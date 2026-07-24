@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "plan": "point-inspector-group-step",
+  "planDoc": "docs/point-inspector-group-step/point-inspector-group-step-plan.md",
+  "title": "point-inspector-group-step: групповой диалог редактирования точек (таблица инспектора при мультивыборе ≥2) получает стрелочки ▲/▼ в заголовках редактируемых столбцов (база, биения, L, R). Клик относительно меняет значение столбца во всех отмеченных строках на шаг поля (частоты 0.1, громкости 0.01); Alt делает шаг = 1 (та же конвенция, что GT10.22). Коммит — существующим экшеном apply-all-rows → setMultiplePointValues (GT3.16, один undo на клик); новой поверхности стора/моста нет.",
+  "status": "active",
+  "createdAt": "2026-07-24",
+  "updatedAt": "2026-07-24",
+  "decisions": [
+    {
+      "id": "PGS-D1",
+      "text": "Относительный шаг. Стрелочки заголовка меняют значение каждой затронутой строки на value±шаг (клампинг по полю), как спиннер обычного числового поля — НЕ абсолютная установка одного значения во все (следует из «стрелочки как в обычном edit поле»)."
+    },
+    {
+      "id": "PGS-D2",
+      "text": "Охват = отмеченные (checked) строки — тот же набор, что и «Удалить выбранные». Все строки при открытии отмечены → по умолчанию = все выбранные записи; снятие галочки исключает строку. Кнопки заголовка disable, когда не отмечено ни одной."
+    },
+    {
+      "id": "PGS-D3",
+      "text": "Размер шага: мелкий = существующий шаг поля (частоты 0.1, громкости 0.01); Alt → шаг 1 (конвенция большого шага GT10.22). Признак Alt читается из события клика (fallback — оконный altBigStep), работает мышью и с клавиатуры."
+    },
+    {
+      "id": "PGS-D4",
+      "text": "Коммит переиспользует существующий экшен apply-all-rows → commitAllRows → setMultiplePointValues (GT3.16, ОДИН undo на клик), подмножеством затронутых строк. При выключенном автосохранении шаг только правит буфер (как поштучное редактирование), фиксирует существующая кнопка «Применить». Новых экшенов/методов стора/мостовых сообщений нет → отсоединённое окно (PI-D8) работает без изменений."
+    },
+    {
+      "id": "PGS-D5",
+      "text": "Шаговая математика вынесена в чистую тестируемую stepFieldValue(current, field, direction, big) в gtrack-render.ts (мелкий шаг по полю либо 1 при big, тот же клампинг ≥0/≤1 + округление до 3 знаков против float-мусора). ctrlStepValue делегирует в неё (big=true) — единый источник клампинга, старый тест сохраняется."
+    },
+    {
+      "id": "PGS-D6",
+      "text": "Стрелки только на 4 редактируемых столбцах-значениях (база, биения, L, R). Время (read-only, GT10.40), # и чекбокс — без стрелок."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PGS0.1",
+      "phase": 0,
+      "title": "План + progress.json: требование владельца verbatim, инвентаризация таблицы инспектора/экшена apply-all-rows/ctrlStepValue, решения PGS-D1..D6, шаги, риски, проверка.",
+      "status": "active",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/point-inspector-group-step/point-inspector-group-step-plan.md (новый) [LF]",
+        "MindWaveCore/docs/point-inspector-group-step/point-inspector-group-step-progress.json (новый) [LF]"
+      ],
+      "verify": "validate-ledger.js OK.",
+      "startedAt": "2026-07-24",
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PGS1.1",
+      "phase": 1,
+      "title": "gtrack-render.ts: чистая stepFieldValue(current, field, direction, big) (мелкий шаг по полю / 1 при big, клампинг по полю, округление до 3 знаков); ctrlStepValue делегирует в неё (big=true). Тест stepFieldValue в gtrack-render.test.ts.",
+      "status": "pending",
+      "dependsOn": ["PGS0.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-render.ts (FIELD_FINE_STEP; stepFieldValue; ctrlStepValue → делегат) [LF]",
+        "GnauralCore/ui/composables/gtrack-render.test.ts (тест stepFieldValue: мелкий/большой шаг, клампинг, non-finite, округление) [LF]"
+      ],
+      "verify": "GnauralCore bun test ui (gtrack-render) — зелёно, старый тест ctrlStepValue сохранён.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PGS2.1",
+      "phase": 2,
+      "title": "PointInspectorView.vue: valueColumns, anyChecked, stepColumn(field, dir, ev) — правит буфер отмеченных строк через stepFieldValue, при автосейве эмитит apply-all-rows подмножеством; стрелки ▲/▼ в заголовках 4 столбцов + стили. i18n ru/en (gtrackGroupStepUp/Down/Hint).",
+      "status": "pending",
+      "dependsOn": ["PGS1.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/PointInspectorView.vue (valueColumns; anyChecked; stepColumn; заголовки-стрелки; стили) [CRLF сохранён]",
+        "GnauralCore/ui/i18n/ru.json (gtrackGroupStepUp/Down/Hint) [LF]",
+        "GnauralCore/ui/i18n/en.json (gtrackGroupStepUp/Down/Hint) [LF]"
+      ],
+      "verify": "MindWaveCore/ui bun run typecheck (vue-tsc) чисто + bun run build (quasar) → server/public; GnauralCore bun test ui server зелёно; прогон приложения — стрелки меняют столбец у отмеченных, Alt=шаг1, один клик = один undo.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PGS3.1",
+      "phase": 3,
+      "title": "PAUSE: приёмка владельцем в реальном приложении — выбрать ≥2 точки; ▲/▼ в заголовке столбца меняет параметр во всех отмеченных строках на шаг поля; Alt → шаг 1; снятие галочки исключает строку; при выключенном автосохранении шаг копится и фиксируется «Применить»; один клик = один undo.",
+      "status": "pending",
+      "dependsOn": ["PGS2.1"],
+      "artifacts": [],
+      "verify": "Приёмка владельцем в реальном приложении.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-24",
+      "step": "PGS0.1",
+      "text": "Заведено по требованию владельца (2026-07-24), продолжение point-multiselect-range-groupdrag. Групповой диалог = таблица инспектора при мультивыборе ≥2. Добавляем стрелочки ▲/▼ в заголовки редактируемых столбцов для относительного группового шага (D1), охват — отмеченные строки (D2), мелкий шаг поля / Alt=1 (D3). Ключевой вывод инвентаризации: экшен apply-all-rows → setMultiplePointValues (GT3.16, один undo) и чистая ctrlStepValue уже дают всё нужное — новую поверхность стора/моста вводить не нужно (D4), отсоединённое окно PI-D8 заработает без доп. плумбинга."
+    }
+  ]
+}
