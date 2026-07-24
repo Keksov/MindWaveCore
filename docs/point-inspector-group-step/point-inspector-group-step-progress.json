@@ -58,6 +58,10 @@
     {
       "id": "PGS-D13",
       "text": "Четвёртое уточнение приёмки. Поля строки «Задать всем» перестают выглядеть невидимыми: вместо borderless type=number (спиннер-стрелочки + плейсхолдер «—») — outlined type=text inputmode=decimal с видимой рамкой, без стрелок и без тире. Числовой ввод валидируется/клампится на коммите (clampFieldValue) как и раньше; :step/min/max убраны (стрелок нет)."
+    },
+    {
+      "id": "PGS-D14",
+      "text": "Пятое уточнение приёмки (revises PGS-D9/D12). Убрать автосейв bulk-SET по таймауту ввода: значение применяется ТОЛЬКО по Enter или по потере фокуса (blur), как во всех остальных полях ввода. Оба события — один обработчик onBulkCommit (пишет в буфер отмеченных строк + коммитит сразу при автосейве, иначе «Применить» коммитит). Debounce (BULK_DEBOUNCE_MS/bulkTimers/clearBulkTimer/onBulkInput) и @update:model-value удалены; очистка таймеров из onBeforeUnmount убрана. Легло в ОДИН коммит с параллельным рефактором владельца reconcileTableRows (вынос буфера таблицы + seedSig/rowModelSig в point-inspector-model.ts, undo/redo при открытой форме обновляет таблицу; + point-inspector-model.test.ts) — общий файл PointInspectorView.vue, по решению владельца «коммичу всё вместе» (сборка не ломается)."
     }
   ],
   "steps": [
@@ -218,11 +222,32 @@
       ]
     },
     {
+      "id": "PGS9.1",
+      "phase": 9,
+      "title": "Пятое уточнение приёмки (PGS-D14). PointInspectorView.vue: убран debounce-автосейв bulk-SET — значение применяется только по Enter или blur (единый onBulkCommit); удалены BULK_DEBOUNCE_MS/bulkTimers/clearBulkTimer/onBulkInput, @update:model-value и очистка таймеров. Лёг в один коммит с рефактором владельца reconcileTableRows (общий файл, «коммичу всё вместе»).",
+      "status": "done",
+      "dependsOn": ["PGS6.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/PointInspectorView.vue (bulk: @blur/@keyup.enter → onBulkCommit; удалён debounce; удалена очистка таймеров) [CRLF сохранён 602/602]",
+        "GnauralCore/ui/composables/point-inspector-model.ts (рефактор ВЛАДЕЛЬЦА: TableRowBuf+seedSig, rowModelSig, reconcileTableRows — в одном коммите) [владелец]",
+        "GnauralCore/ui/composables/point-inspector-model.test.ts (тесты ВЛАДЕЛЬЦА reconcileTableRows, 5 кейсов — в одном коммите) [владелец]"
+      ],
+      "verify": "DONE — MindWaveCore/ui bun run typecheck (vue-tsc) чисто + bun run build (quasar) → server/public; GnauralCore bun test ui server: 381 pass / 0 fail (+5 reconcileTableRows владельца). Рантайм-приёмка — PGS3.1. Коммит: GnauralCore f50bb2c (совместно с рефактором владельца, по его решению «коммичу всё вместе»).",
+      "startedAt": "2026-07-24",
+      "finishedAt": "2026-07-24",
+      "blockedReason": null,
+      "evidence": [
+        "typecheck: vue-tsc --noEmit — без вывода (2026-07-24)",
+        "quasar build: Output folder MindWaveCore/server/public (2026-07-24)",
+        "bun test ui server: 381 pass / 0 fail / 1264 expect (2026-07-24)"
+      ]
+    },
+    {
       "id": "PGS3.1",
       "phase": 3,
-      "title": "PAUSE: приёмка владельцем в реальном приложении — выбрать ≥2 точки; ▲/▼ в заголовке столбца меняет параметр во всех отмеченных строках на шаг поля; Alt → шаг 1; снятие галочки исключает строку; при выключенном автосохранении шаг копится и фиксируется «Применить»; один клик = один undo. Раскладка футера (PGS4.1/PGS6.1): «Автосохранение» + «Применить» рядом слева, «Удалить выбранные» крайним справа. Bulk-SET (PGS5.1/PGS6.1/PGS8.1): sticky-шапка не скроллится; строка «Задать всем» — outlined-поля с рамкой без стрелок/тире; пишет абсолютное значение во все отмеченные (Autosave — blur/таймаут; иначе Enter стейджит, «Применить» коммитит). Журнал (PGS7.1): групповые операции = «Правка точек» (мн.ч.); одинаковый групповой SET показывает «Поле: Было → Стало».",
+      "title": "PAUSE: приёмка владельцем в реальном приложении — выбрать ≥2 точки; ▲/▼ в заголовке столбца меняет параметр во всех отмеченных строках на шаг поля; Alt → шаг 1; снятие галочки исключает строку; при выключенном автосохранении шаг копится и фиксируется «Применить»; один клик = один undo. Раскладка футера (PGS4.1/PGS6.1): «Автосохранение» + «Применить» рядом слева, «Удалить выбранные» крайним справа. Bulk-SET (PGS5.1/PGS6.1/PGS8.1/PGS9.1): sticky-шапка не скроллится; строка «Задать всем» — outlined-поля с рамкой без стрелок/тире; пишет абсолютное значение во все отмеченные ТОЛЬКО по Enter или blur (Autosave коммитит сразу, иначе «Применить»). Журнал (PGS7.1): групповые операции = «Правка точек» (мн.ч.); одинаковый групповой SET показывает «Поле: Было → Стало».",
       "status": "active",
-      "dependsOn": ["PGS2.1", "PGS4.1", "PGS5.1", "PGS6.1", "PGS7.1", "PGS8.1"],
+      "dependsOn": ["PGS2.1", "PGS4.1", "PGS5.1", "PGS6.1", "PGS7.1", "PGS8.1", "PGS9.1"],
       "artifacts": [],
       "verify": "Ожидает приёмки владельцем в реальном приложении (typecheck + build + 374 теста зелёные).",
       "startedAt": "2026-07-24",
@@ -261,6 +286,11 @@
       "at": "2026-07-24",
       "step": "PGS8.1",
       "text": "Четвёртое уточнение (по ходу третьей приёмки): поля строки «Задать всем» не читались как поля ввода. Заменены borderless type=number (со стрелочками-спиннером и плейсхолдером «—») на outlined type=text inputmode=decimal — видимая рамка, без стрелок и без тире; :step/min/max убраны, клампинг остаётся на коммите (clampFieldValue). Только шаблон/CSS. Проверено: typecheck чисто + build → server/public. Код: GnauralCore 4c20b72. Осталась PAUSE PGS3.1 — приёмка владельцем всех уточнений в реальном приложении."
+    },
+    {
+      "at": "2026-07-24",
+      "step": "PGS9.1",
+      "text": "Пятое уточнение: убрать save по таймауту в bulk-SET — как во всех остальных полях, применять по Enter или потере фокуса. Удалён debounce (BULK_DEBOUNCE_MS/bulkTimers/onBulkInput/@update:model-value + очистка таймеров); @blur и @keyup.enter → единый onBulkCommit (пишет в буфер отмеченных строк + коммитит сразу при автосейве, иначе «Применить»). ВАЖНО по коммиту: PointInspectorView.vue параллельно правил владелец (рефактор reconcileTableRows: вынос буфера таблицы + seedSig/rowModelSig в point-inspector-model.ts, чтобы undo/redo при открытой форме обновлял таблицу; + point-inspector-model.test.ts, 5 кейсов). Моя правка и рефактор оказались в ОДНОМ файле; по правилу «стейджить только свои файлы» один .vue коммитить нельзя (он импортирует ещё не закоммиченный reconcileTableRows → сломанный HEAD). Спросил владельца — решение «коммичу всё вместе»: все три файла ушли ОДНИМ согласованным коммитом (сборка не ломается), автор — владелец, Claude как co-author. Проверено: typecheck чисто + build → server/public + bun test ui server 381 pass. Код: GnauralCore f50bb2c. Осталась PAUSE PGS3.1."
     }
   ]
 }
