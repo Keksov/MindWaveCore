@@ -70,6 +70,18 @@
     {
       "id": "IR-D11",
       "text": "Обязательный fallback на сегодняшний полный путь (close+open+полный рендер) при любом из условий: изменилась суммарная длительность (сдвинута последняя точка голоса, добавлена/удалена точка в хвосте); изменился состав голосов (добавлен/удалён голос); в миксе есть небезопасные типы голосов (IR-D6); изменились глобальные параметры расписания (loops, overall volume, stereo swap) или параметры анализа (window/hop/zeroPad/winFunc/...). Правило: любое сомнение → полный путь; инкрементальный путь применяется только когда его корректность доказана предикатом."
+    },
+    {
+      "id": "IR-D17",
+      "text": "Индекс предыдущей ревизии (filePath+kind+params+solo → analysisId, renderInputXml, геометрия) живёт ОТДЕЛЬНО от LRU тёплых анализов и переживает вытеснение. Причина: поиск предыдущей ревизии по карте analyses ломался, когда графиков на экране больше, чем ANALYSIS_CACHE_MAX=6 (дорожки + микс + минимап на ForestMeditation — больше): открытие дорожки N вытесняло запись, с которой собиралась сравниваться дорожка N+1, и один промах каскадом лишал patchedWindows ВСЕ остальные дорожки. Анализ тяжёлый (264 МБ сэмплов на 25-минутном расписании) и обязан вытесняться; XML расписания — килобайты, и обязан оставаться."
+    },
+    {
+      "id": "IR-D18",
+      "text": "Попадание в тёплый кеш анализа (SF7.3) тоже отдаёт patchedWindows — те, что были посчитаны для первого открывшего. Причина: соседние представления одного анализа (inline-график дорожки и её подполоса, спектр микса и его волна) открывают один ключ, и промахивается только первое; остальные получали ответ без окон и чистили весь свой кеш тайлов. Безопасно: клиент действует по окнам только если id совпал с тем, что он сам только что закрыл, — представление, у которого этих тайлов не было, их просто игнорирует."
+    },
+    {
+      "id": "IR-D19",
+      "text": "Перезагрузка того же файла (Save) не гасит кадр: close({keepFrame}) оставляет на экране analysis и тайлы (для волны — посчитанные колонки), а решение о судьбе кадра принимает следующий open. Причина: даже с полностью рабочим IR4.2 график гас на ВСЁ время round-trip (полный ре-рендер + декод + STFT — секунды), и владелец видел ровно то же «исчез и перерисовался». Смена filePath или ошибка open кадр по-прежнему гасят: там показывать нечего или показанное больше не соответствует источнику."
     }
   ],
   "steps": [
@@ -99,7 +111,9 @@
       "phase": 1,
       "title": "Audible-scope fingerprint (IR-D2): ключ дискового WAV-кеша и tileContentHash считаются от звучащих голосов + глобальных параметров, а не от всего содержимого .gnaural",
       "status": "done",
-      "dependsOn": ["IR0.1"],
+      "dependsOn": [
+        "IR0.1"
+      ],
       "artifacts": [
         "../GnauralCore/server/gnaural-audible-scope.ts (новый модуль: audibleScopeXml + gnauralAudibleFingerprint)",
         "../GnauralCore/server/gnaural-audible-scope.test.ts (новый, 12 тестов)",
@@ -126,7 +140,9 @@
       "phase": 1,
       "title": "Точечный reloadKey (IR-D3): сигнал изменения несёт множество изменённых voiceId; переоткрываются только представления с пересекающимся solo-набором",
       "status": "done",
-      "dependsOn": ["IR1.1"],
+      "dependsOn": [
+        "IR1.1"
+      ],
       "artifacts": [
         "../GnauralCore/ui/components/TracksPanel.vue (scheduleChangeSeq + voiceChangeSeq + structuralChangeSeq + reloadKeyFor(); 7 мест привязки :reload-key)"
       ],
@@ -146,7 +162,9 @@
       "phase": 1,
       "title": "PAUSE — владелец на реальном приложении: ForestMeditation, правка одной точки, Save. Проверка: дорожки незатронутых голосов не перестраиваются, время до обновления графика",
       "status": "done",
-      "dependsOn": ["IR1.2"],
+      "dependsOn": [
+        "IR1.2"
+      ],
       "artifacts": [],
       "verify": "Подтверждение владельца получено 2026-07-27: «Фазу 1 я проверил, всё ОК».",
       "startedAt": "2026-07-27",
@@ -161,7 +179,9 @@
       "phase": 2,
       "title": "Диапазонный рендер в Gnaural.exe (IR-D5): точный посев состояния голоса в t0 (entry-walk + FpcmPos + накопление фазы по тикам без sin()) + ключ --range <t0> <t1>; harness бит-сравнения",
       "status": "done",
-      "dependsOn": ["IR1.3"],
+      "dependsOn": [
+        "IR1.3"
+      ],
       "artifacts": [
         "../GnauralCore/cli/core/GnauralSynth.pas (seedVoicePhasesAt + renderOfflineWindow + renderOfflineRange)",
         "../GnauralCore/cli/core/GnauralWavWriter.pas (renderRangeToFile + resolveRenderThreads)",
@@ -188,7 +208,9 @@
       "phase": 2,
       "title": "Предикат применимости диапазонного рендера + fallback (IR-D6/IR-D11): single-loop && только безопасные типы голосов; при отказе — сегодняшний полный путь",
       "status": "deferred",
-      "dependsOn": ["IR2.1"],
+      "dependsOn": [
+        "IR2.1"
+      ],
       "artifacts": [],
       "verify": "Не выполняется как отдельный шаг — см. blockedReason.",
       "startedAt": "2026-07-27",
@@ -203,7 +225,9 @@
       "phase": 2,
       "title": "PAUSE — владелец: экспорт и воспроизведение не изменились (щелчков нет), полный рендер по-прежнему бит-в-бит",
       "status": "done",
-      "dependsOn": ["IR2.2"],
+      "dependsOn": [
+        "IR2.2"
+      ],
       "artifacts": [
         "../GnauralCore/server/gnaural-range-render.test.ts (+1 тест: бинауральный + 2 PCM голоса)"
       ],
@@ -223,7 +247,9 @@
       "phase": 3,
       "title": "Серверный расчёт changedRange (IR-D4): diff старого и нового XML при сохранении → {voiceIds, timeStartSec, timeEndSec} + типы в SharedPasCore/ts",
       "status": "done",
-      "dependsOn": ["IR1.3"],
+      "dependsOn": [
+        "IR1.3"
+      ],
       "artifacts": [
         "../GnauralCore/server/gnaural-changed-range.ts (новый: computeChangedRange → none | full(reason) | range{voiceIds, audioIntervals, graphIntervals})",
         "../GnauralCore/server/gnaural-changed-range.test.ts (новый, 20 тестов)",
@@ -245,7 +271,10 @@
       "phase": 3,
       "title": "Склейка (IR-D7): диапазонный рендер чанка + вклейка в копию кешированного WAV под новый content-hash вместо полного рендера. Включает перенесённую из IR2.2 TS-половину: выбор диапазонного пути или полного (код возврата 2 от Gnaural.exe = откат на полный) с явным логом решения",
       "status": "pending",
-      "dependsOn": ["IR2.3", "IR3.1"],
+      "dependsOn": [
+        "IR2.3",
+        "IR3.1"
+      ],
       "artifacts": [
         "../GnauralCore/server/spectrogram-audio-source.ts",
         "../../MindWaveCore/server/audio-cache-manifest.ts"
@@ -261,7 +290,9 @@
       "phase": 3,
       "title": "PAUSE — владелец: время от Save до обновления графика после фазы 3 (декод и STFT ещё полные — измеряем вклад одного только рендера)",
       "status": "pending",
-      "dependsOn": ["IR3.2"],
+      "dependsOn": [
+        "IR3.2"
+      ],
       "artifacts": [],
       "verify": "Подтверждение владельца на реальном приложении. Полный рестарт AppCore.",
       "startedAt": null,
@@ -274,7 +305,9 @@
       "phase": 4,
       "title": "ОПТИМИЗАЦИЯ (переоценена в IR4.2, см. IR-D16): воркер — команда patch-analysis, перезапись диапазона FSamples вместо повторного декода всего WAV. Видимый выигрыш уже даёт IR4.2 без правок воркера; этот шаг убирает оставшийся полный декод (~1–3 с на 265 МБ)",
       "status": "pending",
-      "dependsOn": ["IR4.4"],
+      "dependsOn": [
+        "IR4.4"
+      ],
       "artifacts": [
         "../SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
         "../SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
@@ -291,7 +324,9 @@
       "phase": 4,
       "title": "Сессия + протокол: при локальной правке анализ переоткрывается под ПРЕЖНИМ analysisId, а в spectrogram:opened едет patchedWindows — какие окна времени изменились (IR-D16)",
       "status": "done",
-      "dependsOn": ["IR3.1"],
+      "dependsOn": [
+        "IR3.1"
+      ],
       "artifacts": [
         "../SharedPasCore/ts/spectrogram-protocol.ts (SpectrogramChangedWindow + patchedWindows в spectrogram:opened)",
         "../GnauralCore/server/spectrogram-audio-source.ts (renderInputXml в handle)",
@@ -313,7 +348,9 @@
       "phase": 4,
       "title": "UI (IR-D10): кеш тайлов переживает close(), а на open с прежним analysisId выбрасываются только тайлы, перекрывающие patchedWindows (с расширением на window/2 + hop)",
       "status": "done",
-      "dependsOn": ["IR4.2"],
+      "dependsOn": [
+        "IR4.2"
+      ],
       "artifacts": [
         "../GnauralCore/ui/composables/spectrogram-tiles.ts (SpectrogramTileCache.deleteWhere)",
         "../GnauralCore/ui/composables/spectrogram-tiles.test.ts (+1 тест)",
@@ -332,10 +369,69 @@
       "id": "IR4.4",
       "phase": 4,
       "title": "PAUSE — финальная приёмка владельцем на ForestMeditation: Save → обновление только изменившегося участка волны и спектра",
-      "status": "pending",
-      "dependsOn": ["IR4.3"],
+      "status": "blocked",
+      "dependsOn": [
+        "IR4.3"
+      ],
       "artifacts": [],
       "verify": "Подтверждение владельца на реальном приложении. Полный рестарт AppCore; PERF_LOG_ENABLED выключен на итоговом замере (память instrumentation-becomes-the-bottleneck).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": "Приёмка не пройдена (владелец, 2026-07-27): «двигаю одну точку, сохраняю — график волны и спектра исчезают полностью и потом заново перерисовываются, никакого ускорения не вижу». Причины найдены и закрыты в фазе 5 (IR-D17/D18/D19); новая приёмка — IR5.3.",
+      "evidence": []
+    },
+    {
+      "id": "IR5.1",
+      "phase": 5,
+      "title": "Сервер: индекс предыдущей ревизии, переживающий вытеснение анализа (IR-D17), и выдача patchedWindows при попадании в тёплый кеш (IR-D18)",
+      "status": "done",
+      "dependsOn": [
+        "IR4.4"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session.test.ts"
+      ],
+      "verify": "bun test ui server (430 pass / 0 fail); два новых теста воспроизводят оба дефекта на реальном коде сессии: соседнее представление одного анализа получает те же окна; при 8 графиках (больше ANALYSIS_CACHE_MAX) окна и прежний analysisId получает каждый.",
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-07-27",
+      "blockedReason": null,
+      "evidence": [
+        "До правки те же два теста давали B patched: undefined и per-lane [null×7] — то есть ни один график на экране не сохранял ни одного тайла."
+      ]
+    },
+    {
+      "id": "IR5.2",
+      "phase": 5,
+      "title": "UI: перезагрузка после Save не гасит график — close({keepFrame}) в спектре, минимапе и волне (IR-D19)",
+      "status": "done",
+      "dependsOn": [
+        "IR5.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-spectrogram.ts",
+        "GnauralCore/ui/components/SpectrogramView.vue",
+        "GnauralCore/ui/components/SpectrogramMinimap.vue",
+        "GnauralCore/ui/components/WaveformView.vue"
+      ],
+      "verify": "vue-tsc --noEmit чисто; quasar build успешно; bun test ui server (430 pass / 0 fail). Типизация close(aOptions?) не даёт вызвать keepFrame там, где путь меняется.",
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-07-27",
+      "blockedReason": null,
+      "evidence": [
+        "Побочный эффект в нужную сторону: updateLoading() считает кадр по tiles.length, поэтому при сохранённом кадре вместо полноэкранного оверлея загрузки показывается маленький угловой спиннер."
+      ]
+    },
+    {
+      "id": "IR5.3",
+      "phase": 5,
+      "title": "PAUSE — повторная приёмка владельцем на ForestMeditation и wakeup: Save → график не гаснет, обновляется только изменившийся участок",
+      "status": "pending",
+      "dependsOn": [
+        "IR5.2"
+      ],
+      "artifacts": [],
+      "verify": "Подтверждение владельца на реальном приложении. Полный рестарт AppCore (правки GnauralCore/server не подхватываются bun --watch).",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -370,6 +466,10 @@
     {
       "at": "2026-07-27",
       "text": "IR0.1 стартовал. Владелец сообщил, что при Save график волны и спектра перестраивается целиком от первой до последней точки, и попросил рассмотреть пересчёт только изменившихся участков (точка и её соседи справа и слева). Диагноз подтверждён чтением кода (IR-D1): рвутся сразу четыре слоя — глобальный reloadKey с cache.clear в UI, sha1 всего файла как ключ WAV-кеша, новый TFftwAnalysis с полным декодом, тот же sha1 как tileContentHash (вся пирамида тайлов); всё умножается на число solo-наборов и сериализуется очередью сессии. Выполнимость подтверждена тремя фактами: точки абсолютные и зажаты соседями (правка точки i трогает только [t(i-1), t(i+1)]); параллельный рендерер уже блочный per-voice, а состояние голоса в t0 восстановимо точно (фаза накапливается по 16-сэмпловым тикам без sin()); FSamples в воркере — обычный буфер при ленивом STFT. Отдельная находка (IR-D2): немые голоса пропускаются целиком и не потребляют глобальный bbRand → сужение ключа кеша до звучащих голосов точное, и это даёт дешёвый выигрыш фазы 1 без правок FPC. Владелец выбрал (AskUserQuestion) все три фазы и метод план+леджер. Реализация не начата — IR1.1..IR4.4 pending."
+    },
+    {
+      "at": "2026-07-27",
+      "text": "IR4.4 приёмка провалена: «график волны и спектра исчезают полностью и потом заново перерисовываются, никакого ускорения не вижу». Причин оказалось три, и все три невидимы на одном представлении, которым ограничивались тесты IR4.2. (1) Поиск предыдущей ревизии шёл по LRU тёплых анализов с потолком ANALYSIS_CACHE_MAX=6, а на ForestMeditation графиков больше (дорожки + микс + минимап): открытие одной дорожки вытесняло запись, нужную следующей, и промах шёл каскадом — воспроизведено тестом, patchedWindows не получал НИ ОДИН график. (2) Соседние представления одного анализа (inline-график дорожки и её подполоса) попадают в тёплый кеш, а тот отвечал без patchedWindows — второе представление чистило кеш целиком. (3) Даже при исправных (1) и (2) график гас на всё время round-trip: close() обнулял analysis и tiles, а сам round-trip (полный ре-рендер + декод + STFT) фаза 4 не сокращает вовсе — это фаза 3, отложенная владельцем. Исправлено: отдельный индекс ревизий, переживающий вытеснение (IR-D17); окна отдаются и на тёплом попадании (IR-D18); close({keepFrame}) держит кадр до ответа сервера (IR-D19). Оба серверных дефекта закреплены тестами, которые падали до правки. Приёмка перенесена в IR5.3."
     }
   ]
 }
