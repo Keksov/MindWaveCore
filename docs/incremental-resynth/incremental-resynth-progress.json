@@ -105,19 +105,21 @@
       "id": "IR1.2",
       "phase": 1,
       "title": "Точечный reloadKey (IR-D3): сигнал изменения несёт множество изменённых voiceId; переоткрываются только представления с пересекающимся solo-набором",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["IR1.1"],
       "artifacts": [
-        "../GnauralCore/ui/components/TracksPanel.vue",
-        "../GnauralCore/ui/components/WaveformView.vue",
-        "../GnauralCore/ui/components/SpectrogramView.vue",
-        "../GnauralCore/ui/components/SpectrogramMinimap.vue"
+        "../GnauralCore/ui/components/TracksPanel.vue (scheduleChangeSeq + voiceChangeSeq + structuralChangeSeq + reloadKeyFor(); 7 мест привязки :reload-key)"
       ],
-      "verify": "MindWaveCore/ui: bun run typecheck + bun run build. Реальное приложение: правка одного голоса → дорожки остальных голосов НЕ показывают часы/плейсхолдер и не перерисовываются; overall-стек и минимапа обновляются (изменённый голос входит в микс).",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "MindWaveCore/ui: bun run typecheck (vue-tsc) — чисто; bun run build (quasar) — успешно. GnauralCore bun test ui server: 395 pass / 0 fail. Подтверждение на реальном приложении — шаг IR1.3 (PAUSE).",
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-07-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Компоненты (WaveformView / SpectrogramView / SpectrogramMinimap) НЕ менялись: их prop reloadKey остался number, а вычисление ключа целиком ушло в TracksPanel — вместо одного общего счётчика каждое место привязки получает reloadKeyFor(своё множество голосов). Минимальный радиус правки при том же поведении.",
+        "Разбор изменения: per-voice сигнатура (JSON голоса) + структурная сигнатура (всё, кроме voices, ПЛЮС упорядоченный список voiceId). Изменение структурной части задевает всех (loops, overall volume, stereo swap, добавление/удаление/переупорядочивание голосов); изменение голоса — только тех, кто его рендерит.",
+        "Пустой solo-набор = полный микс (mixVoiceIds возвращает [] когда ничего не исключено) → ключ = общий scheduleChangeSeq: любое изменение содержимого микс задевает. Минимапа solo не передаёт вовсе → reloadKeyFor() тоже полный микс.",
+        "Известный дешёвый краевой случай: если у дорожки ПОЗЖЕ поменять набор голосов и добавить голос, правленный ранее в этой же сессии, её ключ прыгнет 0→seq и сработают оба watch (soloVoiceIds и reloadKey) — лишний open. Он попадает в warm-cache сервера (тот же ключ) и почти бесплатен; в WaveformView такой двойной watch на soloVoiceIds существует и без этой правки (строки 562 и 566)."
+      ]
     },
     {
       "id": "IR1.3",
@@ -290,6 +292,10 @@
     }
   ],
   "log": [
+    {
+      "at": "2026-07-27",
+      "text": "IR1.2 DONE — фаза 1 у PAUSE IR1.3. Глобальный spectrogramReloadKey заменён на reloadKeyFor(множество голосов представления): TracksPanel разбирает изменение расписания на per-voice сигнатуры + структурную часть (всё кроме voices, плюс упорядоченный список voiceId) и ведёт три счётчика — общий, per-voice и структурный. Ключ дорожки = max(структурный, максимум по её голосам); полный микс (пустой solo-набор) и минимапа получают общий счётчик. Сами компоненты не тронуты — их prop остался number, изменилось только то, что в него подаётся. Вместе с IR1.1 это значит: правка одного голоса больше не переоткрывает анализы остальных дорожек (UI), а если бы и переоткрыла — ключ кеша у них прежний, рендера не будет (сервер). Verify: vue-tsc чисто, quasar build успешно, GnauralCore 395 pass / 0 fail. Дальше PAUSE IR1.3 — владелец на реальном приложении (нужен полный рестарт AppCore: правки в GnauralCore/server не подхватываются bun --watch)."
+    },
     {
       "at": "2026-07-27",
       "text": "IR1.1 DONE. Новый модуль GnauralCore/server/gnaural-audible-scope.ts: audibleScopeXml сводит каждый доказуемо неслышимый голос к маркеру <muted-voice id dur>, оставляя дословно всё остальное (звучащие голоса, глобальные теги, байты между блоками); gnauralAudibleFingerprint = sha1 от результата. Ключевое уточнение, найденное при реализации: немой голос НЕ выбрасывается — calibrateVoice суммирует длительности для всех голосов и TotalTime = max по голосам, т.е. немой голос всё ещё задаёт длину рендера; поэтому он сводится к (id, суммарная длительность). Консервативные случаи (preparse-генератор, непарсящийся duration, voice_mute != '1') остаются дословно. Fingerprint считается от ЭФФЕКТИВНОГО входа рендера (solo/project-mute уже применены), и оба пути — HTTP-рендер плеера/экспорта (MindWaveCore/server/audio-cache-key.ts + server.ts) и WS-анализ (spectrogram-audio-source.ts: wavCache fingerprint + tileContentHash) — используют ОДНО определение, иначе полномиксовый single-loop рендер перестал бы быть общей кеш-записью. Тесты: 12 новых на редукцию + 2 поведенческих (правка голоса 1 не меняет ни contentHash, ни wavPath solo-набора голоса 0 и не запускает рендер); GnauralCore 395 pass / 0 fail, MindWaveCore audio-cache 11 pass. Дальше IR1.2 (UI: точечный reloadKey), затем PAUSE IR1.3."
