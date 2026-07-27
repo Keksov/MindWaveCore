@@ -86,6 +86,10 @@
     {
       "id": "IR-D20",
       "text": "Ни один Save не должен размонтировать графики. Найдено после второй приёмки («стало быстрее, но графики гаснут целиком»): TracksPanel держит headless-анализ metaSpec только ради channelCount и durationSec, но hasSpectrogramData = (его analysis !== null) гейтит через v-if ВЕСЬ оверолл-стек волны и спектра и минимап. openMetaAnalysis на каждом Save делал close() → analysis=null → стеки размонтировались на всё время рендера+декода+STFT, унося с собой кеши тайлов своих детей. Пока это так, ни IR4.2, ни IR4.3, ни IR5.2 не могут дать никакого эффекта на оверолл-графиках: кешей, которые они берегут, к моменту ответа уже не существует. Правило: перезагрузка того же пути обязана сохранять кадр на ВСЕХ уровнях, включая те анализы, что сами ничего не рисуют. Смежное: watch(() => props.analysis, …, {deep}) в WaveformView и SpectrogramMinimap сравнивал ССЫЛКУ, а родитель биндит :analysis результатом вызова функции (новый объект на каждый рендер) — те же грабли, что чинились в SpectrogramView 2026-07-16; оба переведены на ключ по сериализованному содержимому."
+    },
+    {
+      "id": "IR-D21",
+      "text": "Диагностика клиента пишется в файл на сервере (server/var/ui-diag.log), а не только в консоль. Причина: у размещённого в WebView2 UI консоль недостижима, а владелец не может поймать последовательность глазами — она разрешается быстрее. Канал: POST /api/ui-diag (батч строк, первый батч сессии обнуляет файл) + ui-diag-log.ts по образцу fs-browser-log.ts. Трассируются ровно те точки, что различают два наблюдаемых поведения: MOUNT/UNMOUNT каждого графика, переключение гейта hasSpectrogramData, какой watcher запустил перезагрузку, close с keepFrame или без, opened LOCALIZED или FULL с числом окон, refetch (plan/fetch/have) и переходы preparing (часы) против fetching (угловой спиннер). Флаг RESYNTH_DIAG_ENABLED выключается по завершении разбора — та же дисциплина, что у PERF_LOG_ENABLED."
     }
   ],
   "steps": [
@@ -448,15 +452,58 @@
       ]
     },
     {
+      "id": "IR6.1",
+      "phase": 6,
+      "title": "Трассировка перезагрузки графиков в server/var/ui-diag.log: MOUNT/UNMOUNT, гейт hasSpectrogramData, источник перезагрузки, keepFrame, LOCALIZED/FULL, refetch, часы против спиннера (IR-D21)",
+      "status": "done",
+      "dependsOn": [
+        "IR5.4"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/ui-diag-log.ts",
+        "MindWaveCore/server/server.ts",
+        "GnauralCore/ui/composables/resynth-diag.ts",
+        "GnauralCore/ui/composables/use-spectrogram.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/SpectrogramView.vue",
+        "GnauralCore/ui/components/SpectrogramMinimap.vue",
+        "GnauralCore/ui/components/WaveformView.vue"
+      ],
+      "verify": "vue-tsc --noEmit чисто; quasar build успешно; серверный typecheck без новых ошибок; bun test ui server 430 pass / 0 fail. Модуль записи проверен прогоном: reset + append, перевод строки внутри строки санитизируется.",
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-07-27",
+      "blockedReason": null,
+      "evidence": [
+        "Часы = оверлей v-if=\"isPreparing\" в SpectrogramView, а preparing = busy && кадра нет; значит «гаснет с часами» и «гаснет без часов» различаются ровно наличием кадра в момент занятости — это и логируется."
+      ]
+    },
+    {
       "id": "IR5.3",
       "phase": 5,
       "title": "PAUSE — повторная приёмка владельцем на ForestMeditation и wakeup: Save → график не гаснет, обновляется только изменившийся участок",
       "status": "pending",
       "dependsOn": [
-        "IR5.4"
+        "IR6.1"
       ],
       "artifacts": [],
       "verify": "Подтверждение владельца на реальном приложении. Полный рестарт AppCore (правки GnauralCore/server не подхватываются bun --watch).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR6.2",
+      "phase": 6,
+      "title": "Выключить RESYNTH_DIAG_ENABLED после разбора (и убрать трассировку, если она больше не нужна)",
+      "status": "pending",
+      "dependsOn": [
+        "IR5.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/resynth-diag.ts"
+      ],
+      "verify": "RESYNTH_DIAG_ENABLED = false; quasar build; в ui-diag.log при Save не появляется новых строк.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -499,6 +546,10 @@
     {
       "at": "2026-07-27",
       "text": "Вторая приёмка: «по ощущениям стало перерисовываться быстрее после сохранения, но графики гаснут целиком». Ускорение = IR5.1 заработал (тайлы действительно сохраняются). Гашение оказалось выше по дереву и обесценивало всё остальное: headless-анализ metaSpec в TracksPanel существует только ради channelCount/durationSec, но hasSpectrogramData гейтит через v-if весь оверолл-стек и минимап, а openMetaAnalysis на каждом Save обнулял его — стеки размонтировались вместе с кешами тайлов своих детей. Плюс в WaveformView и SpectrogramMinimap остался watch по ССЫЛКЕ на props.analysis (родитель биндит результат вызова функции — новый объект на каждый рендер), т.е. они переоткрывались на любом ре-рендере; в SpectrogramView это чинили 2026-07-16, эти двое были пропущены. Исправлено в IR5.4 (IR-D20). Урок тот же, что и в IR5.1, на уровень выше: правка ниже по дереву бесполезна, пока кто-то сверху размонтирует поддерево."
+    },
+    {
+      "at": "2026-07-27",
+      "text": "Владелец: «не могу поймать последовательность, при которой волна и спектр гаснут и начинают отображаться часы, а при каких-то действиях гаснет часть графика без часов и потом рисуется обновлённый фрагмент». Второе — это и есть желаемое поведение (кадр сохранён, перерисовывается только патч), первое — какой-то путь, который всё ещё сбрасывает кадр или размонтирует компонент. Добавлена трассировка IR6.1: клиент шлёт батчи в POST /api/ui-diag, сервер пишет server/var/ui-diag.log (первый батч сессии обнуляет файл). Точки выбраны так, чтобы два поведения различались с одной строки: часы = preparing = занят и кадра нет, поэтому логируются переходы preparing/fetching вместе с числом тайлов; плюс MOUNT/UNMOUNT каждого графика, переключение гейта hasSpectrogramData (массовое размонтирование), источник перезагрузки (filePath / reloadKey / solo / analysis params), close с keepFrame или без, opened LOCALIZED против FULL с числом и границами окон, и refetch с plan/fetch/have."
     }
   ]
 }
