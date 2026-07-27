@@ -15,6 +15,7 @@ import {
   type SpectrogramWavCacheFn,
 } from "../../GnauralCore/server"
 import { isSpectrogramClientMessage } from "../../GnauralCore/server/protocol"
+import { uiDiagAppend } from "./ui-diag-log"
 
 export interface UiSocketData {
   readonly kind: "ui"
@@ -73,6 +74,9 @@ const getSpectrogramSession = (
       resolveSource,
       audioSource,
       tileCacheDir: aContext.spectrogramTileCacheDir,
+      // IR7.2: server-side timings land in the SAME trail as the client's, so one Save reads as one
+      // ordered story instead of two logs that have to be aligned by hand.
+      diag: (line) => uiDiagAppend([`${new Date().toISOString()} server | ${line}`]),
     })
     socketSpectrogram.set(aSocket, session)
   }
