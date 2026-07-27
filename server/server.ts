@@ -27,6 +27,7 @@ import { createLogReplayManager } from "./log-replay"
 import { UNDO_LOG_DIR_NAME, copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
 import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
+import { uiDiagAppend, uiDiagReset } from "./ui-diag-log"
 import { createPublishCallbacks } from "./publish"
 import type { AudioFileKind, AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "./protocol"
 import { isRecord, toJson } from "./protocol"
@@ -1988,6 +1989,24 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     } catch (error) {
       return mapGnauralEditorError(error)
     }
+  }
+
+  // IR6.1: client diagnostics sink -> server/var/ui-diag.log. Instrumentation only; see ui-diag-log.ts.
+  if (segments.length === 2 && segments[1] === "ui-diag") {
+    if (aRequest.method !== "POST") {
+      return errorResponse(405, "Method not allowed")
+    }
+    const body = await parseJsonBody(aRequest)
+    if (!isRecord(body)) {
+      return errorResponse(400, "body must be an object")
+    }
+    if (body.reset === true) {
+      uiDiagReset()
+    }
+    const lines = Array.isArray(body.lines)
+      ? body.lines.filter((line): line is string => typeof line === "string")
+      : []
+    return jsonResponse({ written: uiDiagAppend(lines) })
   }
 
   if (segments.length === 4 && segments[1] === "audio" && segments[2] === "editor" && segments[3] === "history") {
