@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "plan": "incremental-resynth",
+  "planDoc": "docs/incremental-resynth/incremental-resynth-plan.md",
+  "title": "incremental-resynth: после Save пересчитывать только изменившиеся участки волны и спектра. Сейчас Save = полное перестроение (полный рендер Gnaural.exe + полный декод WAV + вся overview-пирамида + сброс всех тайлов в UI), умноженное на число различных solo-наборов и сериализованное очередью сессии. Модель это позволяет: точки хранят абсолютное timeSec и зажаты между соседями, поэтому правка точки i меняет только [t(i-1), t(i+1)] своего голоса. Схема: сужение ключа кеша до звучащих голосов → диапазонный рендер Gnaural.exe с точным посевом состояния → patch-analysis в воркере (перезапись FSamples + инвалидация только перекрывающих тайлов) → точечная инвалидация в UI вместо close/open. Ортогонально wave-spectrum-cache (убрал повторные open) и synth-parallel-render (ускорил полный проход): те бьют по СТОИМОСТИ полного прохода, эта — по ОБЪЁМУ работы.",
+  "status": "active",
+  "createdAt": "2026-07-27",
+  "updatedAt": "2026-07-27",
+  "decisions": [
+    {
+      "id": "IR-D1",
+      "text": "Диагноз (требование 1 владельца подтверждено чтением кода 2026-07-27): Save = полное перестроение волны и спектра от первой до последней точки. Четыре независимых слоя рвутся одновременно: (1) UI бампает глобальный spectrogramReloadKey (TracksPanel.vue:1335), каждое представление делает close()+open(), а open чистит ВЕСЬ кеш тайлов (use-spectrogram.ts:283-285); (2) ключ дискового WAV-кеша — sha1 всего содержимого .gnaural (spectrogram-audio-source.ts:173-180) → промах → Gnaural.exe рендерит расписание целиком; (3) воркер строит новый TFftwAnalysis → полный декод WAV (ForestMeditation ≈ 265 МБ); (4) tileContentHash — тот же изменившийся sha1 (spectrogram-session.ts:407) → пересчитываются ВСЕ тиры overview-пирамиды. Всё это умножается на число различных soloVoiceIds (overall-стек + каждая дорожка с solo-графиком) и сериализуется одной очередью на сокет (spectrogram-session.ts:255-263), т.е. времена складываются. Опорная цифра: полный offline-рендер ForestMeditation 6.2 с (synth-parallel-render, 16 ядер)."
+    },
+    {
+      "id": "IR-D2",
+      "text": "Ключ WAV-кеша и tileContentHash считаются от РЕАЛЬНО ЗВУЧАЩИХ голосов (audible scope) + глобальных параметров расписания, а не от всего содержимого файла. Обоснование (verified 2026-07-27): немой голос пропускается целиком и в периодическом апдейте (GnauralSynth.pas:548), и в посэмпловом синтезе (:646), в параллельном рендерере он исключён из ctx.live — значит немой голос НЕ потребляет даже глобальный bbRand, и выход solo-рендера зависит только от звучащих голосов. Сужение точное, а не эвристическое. Следствие: правка одного голоса оставляет дорожки всех остальных голосов в кеше (WAV и тайлы) — нулевая работа для них."
+    },
+    {
+      "id": "IR-D3",
+      "text": "reloadKey перестаёт быть глобальным сигналом «всё заново». Переоткрываются только те представления, чей solo-набор ПЕРЕСЕКАЕТСЯ с множеством изменённых голосов; overall-стек и минимапа переоткрываются, только если изменённые голоса входят в mixVoiceIds. Реализация — не один общий счётчик, а сигнал с множеством изменённых voiceId; представление сравнивает его со своим soloVoiceIds."
+    },
+    {
+      "id": "IR-D4",
+      "text": "changedRange (изменившийся интервал времени) вычисляется НА СЕРВЕРЕ в момент сохранения, а не в UI: в серверном editor store есть и старый, и новый XML, поэтому это один источник истины для всех путей записи (Save из редактора, voice mute, patch-voice-state), включая записи не из UI. Формула: для каждого голоса сравниваются массивы точек; для каждой изменённой точки берётся [t(prev), t(next)] (для крайних — 0 / конец голоса), результат — объединение по точкам и по голосам. Возвращается вместе с результатом сохранения и множеством изменённых voiceId."
+    },
+    {
+      "id": "IR-D5",
+      "text": "Диапазонный рендер Gnaural.exe: новый ключ командной строки (--range <t0> <t1>) синтезирует только указанный интервал. Состояние каждого голоса в t0 засеивается ТОЧНО: FcurEntry — walk по расписанию до t0; FpcmPos — индекс сэмпла; FsinPosL/R — накопление фазы по пропущенным 16-сэмпловым тикам БЕЗ вызова sin() (≈4.1 млн сложений на голос на 1500 с, миллисекунды). Штатный seek() (GnauralSynth.pas:1097 + resetAllVoiceEntries :210-216) для этого НЕ годится: он сбрасывает FcurEntry в 0 и не восстанавливает фазу — для realtime этого достаточно, для бит-в-бит рендера нет. Критерий приёмки — вырезка из полного рендера и диапазонный рендер совпадают байт в байт."
+    },
+    {
+      "id": "IR-D6",
+      "text": "Область применимости диапазонного рендера = класс canRenderParallel (single-loop и все голоса ∈ {binaural, PCM, iso, isoAlt}) — ровно то множество, которое synth-parallel-render уже выделил как per-voice-независимое. Pink noise (глобальный LCG bbRand, порядок потребления обязателен) и water/rain (общие mother-буферы) в t0 дёшево не восстанавливаются → для расписаний с такими голосами fallback на полный рендер. Jump-ahead для LCG — Q1."
+    },
+    {
+      "id": "IR-D7",
+      "text": "Склеенный (patched) WAV обязан быть ПОБАЙТОВО равен полному рендеру нового содержимого. Причина: по WC-D4 WS-путь анализа делит namespace дискового кеша с HTTP-конвейером плеера и экспорта — расхождение фазы на стыке дало бы щелчок в экспортированном пользователем файле. Поэтому «почти правильная» склейка (например, продолжение фазы с нуля) не принимается ни при каких обстоятельствах; при невозможности точного посева — fallback (IR-D6/IR-D11)."
+    },
+    {
+      "id": "IR-D8",
+      "text": "Воркер SpectrumCore получает новую команду patch-analysis {analysisId, startSample, sampleCount, input, inputOffset}: перезапись диапазона FSamples (SpectrumCoreFftwAnalysis.pas:92 — обычный буфер, STFT ленивый по Opt C) + инвалидация ТОЛЬКО перекрывающих тайлов, и в памяти, и в дисковом кеше тиров. analysisId, frameCount и durationSec не меняются — поэтому клиент сохраняет остальные тайлы, а не открывает анализ заново. Требует пересборки SpectrumCoreFftwWorkerProbe.exe."
+    },
+    {
+      "id": "IR-D9",
+      "text": "Граница STFT: инвалидируется расширенный диапазон [t0 − (window/2 + hop), t1 + (window/2 + hop)] в кадрах. Кадры, окно которых перекрывает стык, посчитаны по смеси старых и новых сэмплов; без расширения на стыке останется артефакт-полоса. То же расширение применяется к инвалидации клиентского кеша тайлов и к кешу peaks."
+    },
+    {
+      "id": "IR-D10",
+      "text": "UI: вместо бампа reloadKey сервер шлёт spectrogram:patched {analysisId, timeStartSec, timeEndSec}. Представление выбрасывает только тайлы, перекрывающие расширенный диапазон (IR-D9), и сбрасывает cacheSig/cacheRaw peaks только если видимое окно с ним пересекается; затем дозапрашивает выброшенное. close()/open() на этом пути не происходит — analysisId остаётся прежним."
+    },
+    {
+      "id": "IR-D11",
+      "text": "Обязательный fallback на сегодняшний полный путь (close+open+полный рендер) при любом из условий: изменилась суммарная длительность (сдвинута последняя точка голоса, добавлена/удалена точка в хвосте); изменился состав голосов (добавлен/удалён голос); в миксе есть небезопасные типы голосов (IR-D6); изменились глобальные параметры расписания (loops, overall volume, stereo swap) или параметры анализа (window/hop/zeroPad/winFunc/...). Правило: любое сомнение → полный путь; инкрементальный путь применяется только когда его корректность доказана предикатом."
+    }
+  ],
+  "steps": [
+    {
+      "id": "IR0.1",
+      "phase": 0,
+      "title": "План + progress.json + verified premises (полное перестроение при Save; абсолютные timeSec с зажимом между соседями; блочный per-voice рендерер; FSamples как обычный буфер; немые голоса не потребляют bbRand)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/incremental-resynth/incremental-resynth-plan.md",
+        "docs/incremental-resynth/incremental-resynth-progress.json"
+      ],
+      "verify": "validate-ledger.js проходит. Премисы подтверждены чтением кода 2026-07-27: (1) reloadKey → close+open + cache.clear (TracksPanel.vue:1335, WaveformView.vue:568, use-spectrogram.ts:283-285); (2) ключ WAV-кеша = sha1 всего .gnaural (spectrogram-audio-source.ts:173-180); (3) tileContentHash = тот же sha1 (spectrogram-session.ts:407); (4) очередь на сокет сериализует все переоткрытия (spectrogram-session.ts:255-263); (5) точки абсолютные, зажаты соседями (use-gtrack-lanes.ts:2003, :1956-1963); (6) FSamples: PSingle, STFT ленивый (SpectrumCoreFftwAnalysis.pas:92); (7) seek() = FcurrentSampleCount + resetAllVoiceEntries, фазу не восстанавливает (GnauralSynth.pas:1097, :210-216); (8) немые голоса пропускаются целиком (:548, :646). Префикс IR свободен (проверено по всем леджерам docs/).",
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-07-27",
+      "blockedReason": null,
+      "evidence": [
+        "Требование 1 владельца проверено и подтверждено: Save действительно перестраивает волну и спектр целиком (IR-D1, четыре независимых слоя).",
+        "Требование 2 выполнимо: три несущих факта (абсолютные timeSec с зажимом между соседями; восстановимое состояние синтеза в t0; FSamples как обычный буфер при ленивом STFT) — раздел 2.2 плана.",
+        "Дополнительно найдено (IR-D2): немые голоса пропускаются целиком и не потребляют глобальный bbRand (GnauralSynth.pas:548, :646) → сужение ключа кеша до звучащих голосов точное; это даёт выигрыш фазы 1 без правок FPC.",
+        "validate-ledger.js: OK, 14 шагов, 11 решений, DAG ацикличен."
+      ]
+    },
+    {
+      "id": "IR1.1",
+      "phase": 1,
+      "title": "Audible-scope fingerprint (IR-D2): ключ дискового WAV-кеша и tileContentHash считаются от звучащих голосов + глобальных параметров, а не от всего содержимого .gnaural",
+      "status": "pending",
+      "dependsOn": ["IR0.1"],
+      "artifacts": [
+        "../GnauralCore/server/spectrogram-audio-source.ts",
+        "../GnauralCore/server/spectrogram-session.ts"
+      ],
+      "verify": "bun test ui server (GnauralCore) — новый тест: два .gnaural, отличающиеся только entries НЕзвучащего для данного solo-набора голоса, дают ОДИН fingerprint и один contentHash; изменение звучащего голоса — разные. Реальное приложение: правка одного голоса в ForestMeditation → Save → Gnaural.exe запускается только для solo-наборов, содержащих этот голос (счётчик запусков в var/*.log).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR1.2",
+      "phase": 1,
+      "title": "Точечный reloadKey (IR-D3): сигнал изменения несёт множество изменённых voiceId; переоткрываются только представления с пересекающимся solo-набором",
+      "status": "pending",
+      "dependsOn": ["IR1.1"],
+      "artifacts": [
+        "../GnauralCore/ui/components/TracksPanel.vue",
+        "../GnauralCore/ui/components/WaveformView.vue",
+        "../GnauralCore/ui/components/SpectrogramView.vue",
+        "../GnauralCore/ui/components/SpectrogramMinimap.vue"
+      ],
+      "verify": "MindWaveCore/ui: bun run typecheck + bun run build. Реальное приложение: правка одного голоса → дорожки остальных голосов НЕ показывают часы/плейсхолдер и не перерисовываются; overall-стек и минимапа обновляются (изменённый голос входит в микс).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR1.3",
+      "phase": 1,
+      "title": "PAUSE — владелец на реальном приложении: ForestMeditation, правка одной точки, Save. Проверка: дорожки незатронутых голосов не перестраиваются, время до обновления графика",
+      "status": "pending",
+      "dependsOn": ["IR1.2"],
+      "artifacts": [],
+      "verify": "Подтверждение владельца. Полный рестарт AppCore перед проверкой (серверные правки в GnauralCore/server не подхватываются bun --watch).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR2.1",
+      "phase": 2,
+      "title": "Диапазонный рендер в Gnaural.exe (IR-D5): точный посев состояния голоса в t0 (entry-walk + FpcmPos + накопление фазы по тикам без sin()) + ключ --range <t0> <t1>; harness бит-сравнения",
+      "status": "pending",
+      "dependsOn": ["IR1.3"],
+      "artifacts": [
+        "../GnauralCore/cli/core/GnauralSynth.pas",
+        "../GnauralCore/cli/core/GnauralApp.pas",
+        "../GnauralCore/cli/build/x64/Gnaural.exe"
+      ],
+      "verify": "Бит-в-бит: полный рендер фикстуры vs конкатенация диапазонных рендеров тех же границ → идентичный sha256 (фикстуры GnauralCore/examples/{circle,hypnosis} + ForestMeditation; базовые хэши зафиксированы в леджере synth-parallel-render). Отдельно: диапазон в середине файла совпадает с соответствующей вырезкой из полного рендера. PASCAL_CONVENTIONS.md соблюдён. Пересборка build_x64.bat (бандл-шэдоу у Gnaural.exe нет).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR2.2",
+      "phase": 2,
+      "title": "Предикат применимости диапазонного рендера + fallback (IR-D6/IR-D11): single-loop && только безопасные типы голосов; при отказе — сегодняшний полный путь",
+      "status": "pending",
+      "dependsOn": ["IR2.1"],
+      "artifacts": [
+        "../GnauralCore/cli/core/GnauralSynth.pas",
+        "../GnauralCore/server/spectrogram-audio-source.ts"
+      ],
+      "verify": "bun test ui server. Расписание с pink noise / rain → предикат отказывает, идёт полный рендер (бит-в-бит с baseline). Расписание binaural+PCM → диапазонный путь. Явный лог решения в var/*.log.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR2.3",
+      "phase": 2,
+      "title": "PAUSE — владелец: экспорт и воспроизведение не изменились (щелчков нет), полный рендер по-прежнему бит-в-бит",
+      "status": "pending",
+      "dependsOn": ["IR2.2"],
+      "artifacts": [],
+      "verify": "Подтверждение владельца на реальном приложении.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR3.1",
+      "phase": 3,
+      "title": "Серверный расчёт changedRange (IR-D4): diff старого и нового XML при сохранении → {voiceIds, timeStartSec, timeEndSec} + типы в SharedPasCore/ts",
+      "status": "pending",
+      "dependsOn": ["IR1.3"],
+      "artifacts": [
+        "../GnauralCore/server/gnaural-editor-store.ts",
+        "../SharedPasCore/ts/spectrogram-protocol.ts"
+      ],
+      "verify": "bun test ui server — тесты на формулу: сдвиг средней точки → [t(prev), t(next)]; правка нескольких точек одного голоса → объединение; правка в разных голосах → объединение по голосам; сдвиг последней точки → флаг «длительность изменилась» (fallback, IR-D11); добавление/удаление точки в середине → корректный интервал.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR3.2",
+      "phase": 3,
+      "title": "Склейка (IR-D7): диапазонный рендер чанка + вклейка в копию кешированного WAV под новый content-hash вместо полного рендера",
+      "status": "pending",
+      "dependsOn": ["IR2.3", "IR3.1"],
+      "artifacts": [
+        "../GnauralCore/server/spectrogram-audio-source.ts",
+        "../../MindWaveCore/server/audio-cache-manifest.ts"
+      ],
+      "verify": "bun test ui server — склеенный WAV побайтово равен полному рендеру нового содержимого (тест на фикстуре: правка точки → склейка vs полный рендер → идентичный sha256). Реальное приложение: Save на ForestMeditation → в var/*.log видно, что синтезирован только диапазон; экспорт этого расписания даёт файл, идентичный полному рендеру.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR3.3",
+      "phase": 3,
+      "title": "PAUSE — владелец: время от Save до обновления графика после фазы 3 (декод и STFT ещё полные — измеряем вклад одного только рендера)",
+      "status": "pending",
+      "dependsOn": ["IR3.2"],
+      "artifacts": [],
+      "verify": "Подтверждение владельца на реальном приложении. Полный рестарт AppCore.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR4.1",
+      "phase": 4,
+      "title": "Воркер: команда patch-analysis (IR-D8/IR-D9) — перезапись диапазона FSamples + инвалидация только перекрывающих тайлов (память + дисковые тиры), с расширением на window/2 + hop",
+      "status": "pending",
+      "dependsOn": ["IR3.3"],
+      "artifacts": [
+        "../SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
+        "../SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "../../MindWaveCore/server/vendor/spectrumcore/win64/manifest.json"
+      ],
+      "verify": "Прямой прогон воркера: open-analysis → тайл A (вне диапазона) и тайл B (внутри) → patch-analysis → тайл A совпадает с прежним, тайл B пересчитан и совпадает с тайлом из свежего open-analysis по пропатченному WAV. PASCAL_CONVENTIONS.md. После сборки обновить бандл-копию exe + manifest.json (иначе AppCore возьмёт старую — память worker-exe-bundled-copy-shadows-dev-build).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR4.2",
+      "phase": 4,
+      "title": "Сессия + протокол: маршрутизация патча на все живые анализы этого пути (все каналы и solo-наборы) + сообщение spectrogram:patched",
+      "status": "pending",
+      "dependsOn": ["IR4.1"],
+      "artifacts": [
+        "../GnauralCore/server/spectrogram-session.ts",
+        "../../MindWaveCore/server/ui-ws-handler.ts",
+        "../SharedPasCore/ts/spectrogram-protocol.ts"
+      ],
+      "verify": "bun test ui server — патч применяется ко всем warm-анализам пути, ключ warm-LRU остаётся валидным (analysisId не меняется), при отказе предиката происходит сегодняшний полный путь. Серверный typecheck локальным tsc 5.7.3.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR4.3",
+      "phase": 4,
+      "title": "UI (IR-D10): точечная инвалидация тайлов и peaks по spectrogram:patched вместо close()/open()",
+      "status": "pending",
+      "dependsOn": ["IR4.2"],
+      "artifacts": [
+        "../GnauralCore/ui/composables/use-spectrogram.ts",
+        "../GnauralCore/ui/components/WaveformView.vue",
+        "../GnauralCore/ui/components/SpectrogramView.vue",
+        "../GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "MindWaveCore/ui: bun run typecheck + bun run build; GnauralCore: bun test ui. Реальное приложение: Save → участки графика вне изменённого диапазона НЕ мигают и не перерисовываются, изменённый участок обновляется; после Save зум/пан по старым участкам мгновенный (тайлы не потеряны).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IR4.4",
+      "phase": 4,
+      "title": "PAUSE — финальная приёмка владельцем на ForestMeditation: Save → обновление только изменившегося участка волны и спектра",
+      "status": "pending",
+      "dependsOn": ["IR4.3"],
+      "artifacts": [],
+      "verify": "Подтверждение владельца на реальном приложении. Полный рестарт AppCore; PERF_LOG_ENABLED выключен на итоговом замере (память instrumentation-becomes-the-bottleneck).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-27",
+      "text": "IR0.1 стартовал. Владелец сообщил, что при Save график волны и спектра перестраивается целиком от первой до последней точки, и попросил рассмотреть пересчёт только изменившихся участков (точка и её соседи справа и слева). Диагноз подтверждён чтением кода (IR-D1): рвутся сразу четыре слоя — глобальный reloadKey с cache.clear в UI, sha1 всего файла как ключ WAV-кеша, новый TFftwAnalysis с полным декодом, тот же sha1 как tileContentHash (вся пирамида тайлов); всё умножается на число solo-наборов и сериализуется очередью сессии. Выполнимость подтверждена тремя фактами: точки абсолютные и зажаты соседями (правка точки i трогает только [t(i-1), t(i+1)]); параллельный рендерер уже блочный per-voice, а состояние голоса в t0 восстановимо точно (фаза накапливается по 16-сэмпловым тикам без sin()); FSamples в воркере — обычный буфер при ленивом STFT. Отдельная находка (IR-D2): немые голоса пропускаются целиком и не потребляют глобальный bbRand → сужение ключа кеша до звучащих голосов точное, и это даёт дешёвый выигрыш фазы 1 без правок FPC. Владелец выбрал (AskUserQuestion) все три фазы и метод план+леджер. Реализация не начата — IR1.1..IR4.4 pending."
+    }
+  ]
+}
