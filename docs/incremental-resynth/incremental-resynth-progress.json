@@ -78,17 +78,28 @@
       "id": "IR1.1",
       "phase": 1,
       "title": "Audible-scope fingerprint (IR-D2): ключ дискового WAV-кеша и tileContentHash считаются от звучащих голосов + глобальных параметров, а не от всего содержимого .gnaural",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["IR0.1"],
       "artifacts": [
-        "../GnauralCore/server/spectrogram-audio-source.ts",
-        "../GnauralCore/server/spectrogram-session.ts"
+        "../GnauralCore/server/gnaural-audible-scope.ts (новый модуль: audibleScopeXml + gnauralAudibleFingerprint)",
+        "../GnauralCore/server/gnaural-audible-scope.test.ts (новый, 12 тестов)",
+        "../GnauralCore/server/spectrogram-audio-source.ts (readRenderInput + audible-scope fingerprint для wavCache и contentHash)",
+        "../GnauralCore/server/spectrogram-audio-source.test.ts (+2 теста IR1.1)",
+        "../../MindWaveCore/server/audio-cache-key.ts (gnauralContentFingerprint делегирует в общий модуль)",
+        "../../MindWaveCore/server/server.ts (renderGnauralSpectrogramWav хэширует эффективный вход)"
       ],
-      "verify": "bun test ui server (GnauralCore) — новый тест: два .gnaural, отличающиеся только entries НЕзвучащего для данного solo-набора голоса, дают ОДИН fingerprint и один contentHash; изменение звучащего голоса — разные. Реальное приложение: правка одного голоса в ForestMeditation → Save → Gnaural.exe запускается только для solo-наборов, содержащих этот голос (счётчик запусков в var/*.log).",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "GnauralCore bun test ui server: 395 pass / 0 fail (в т.ч. 12 новых тестов редукции + 2 поведенческих: правка голоса 1 не меняет ни contentHash, ни wavPath solo-набора голоса 0, и не запускает рендер; правка звучащего голоса — меняет и запускает). MindWaveCore/server bun test audio-cache-key + audio-cache-manifest: 11 pass. Серверный typecheck локальным tsc 5.7.3 (throwaway tsconfig): в затронутых файлах ошибок нет; остались только предсуществующие ошибки в GnauralCore/ui/composables (@protocol не замаплен в серверном tsconfig). Подтверждение на реальном приложении — шаг IR1.3 (PAUSE), после UI-части IR1.2.",
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-07-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Редукция точная, а не эвристическая: немой голос пропускается целиком (GnauralSynth.pas:548 периодика, :646 посэмпл) и не потребляет глобальный bbRand; единственное, что он всё ещё решает — длину рендера, т.к. calibrateVoice суммирует длительности для ВСЕХ голосов, а TotalTime = max по голосам (GnauralSchedule.pas:670-676, :705-706). Поэтому немой голос сводится к (id, суммарная длительность), а не выбрасывается.",
+        "Mute читается точным сравнением строки с '1' (GnauralSchedule.pas:729) — модуль повторяет это сравнение, любое другое значение считается звучащим.",
+        "Консервативные случаи оставлены дословно: немой голос с <entry type=\\\"preparse\\\"> (длительность неизвестна из XML — её решает генератор при парсинге) и немой голос с непарсящимся duration.",
+        "Одно определение fingerprint на оба пути (HTTP-рендер плеера/экспорта и WS-анализ): MindWaveCore/server/audio-cache-key.ts делегирует в GnauralCore/server/gnaural-audible-scope.ts. Иначе полномиксовый single-loop рендер перестал бы быть общей кеш-записью для плеера и спектра.",
+        "Solo-набор намеренно оставлен и в discriminator, и в contentHash: главный выигрыш (правка одного голоса не трогает дорожки остальных) от этого не теряется, а радиус возможной ошибки редукции — меньше.",
+        "Разовое следствие: существующие записи дискового кеша для файлов с немыми голосами один раз промахнутся (ключ изменился) и перезапишутся."
+      ]
     },
     {
       "id": "IR1.2",
@@ -279,6 +290,10 @@
     }
   ],
   "log": [
+    {
+      "at": "2026-07-27",
+      "text": "IR1.1 DONE. Новый модуль GnauralCore/server/gnaural-audible-scope.ts: audibleScopeXml сводит каждый доказуемо неслышимый голос к маркеру <muted-voice id dur>, оставляя дословно всё остальное (звучащие голоса, глобальные теги, байты между блоками); gnauralAudibleFingerprint = sha1 от результата. Ключевое уточнение, найденное при реализации: немой голос НЕ выбрасывается — calibrateVoice суммирует длительности для всех голосов и TotalTime = max по голосам, т.е. немой голос всё ещё задаёт длину рендера; поэтому он сводится к (id, суммарная длительность). Консервативные случаи (preparse-генератор, непарсящийся duration, voice_mute != '1') остаются дословно. Fingerprint считается от ЭФФЕКТИВНОГО входа рендера (solo/project-mute уже применены), и оба пути — HTTP-рендер плеера/экспорта (MindWaveCore/server/audio-cache-key.ts + server.ts) и WS-анализ (spectrogram-audio-source.ts: wavCache fingerprint + tileContentHash) — используют ОДНО определение, иначе полномиксовый single-loop рендер перестал бы быть общей кеш-записью. Тесты: 12 новых на редукцию + 2 поведенческих (правка голоса 1 не меняет ни contentHash, ни wavPath solo-набора голоса 0 и не запускает рендер); GnauralCore 395 pass / 0 fail, MindWaveCore audio-cache 11 pass. Дальше IR1.2 (UI: точечный reloadKey), затем PAUSE IR1.3."
+    },
     {
       "at": "2026-07-27",
       "text": "IR0.1 стартовал. Владелец сообщил, что при Save график волны и спектра перестраивается целиком от первой до последней точки, и попросил рассмотреть пересчёт только изменившихся участков (точка и её соседи справа и слева). Диагноз подтверждён чтением кода (IR-D1): рвутся сразу четыре слоя — глобальный reloadKey с cache.clear в UI, sha1 всего файла как ключ WAV-кеша, новый TFftwAnalysis с полным декодом, тот же sha1 как tileContentHash (вся пирамида тайлов); всё умножается на число solo-наборов и сериализуется очередью сессии. Выполнимость подтверждена тремя фактами: точки абсолютные и зажаты соседями (правка точки i трогает только [t(i-1), t(i+1)]); параллельный рендерер уже блочный per-voice, а состояние голоса в t0 восстановимо точно (фаза накапливается по 16-сэмпловым тикам без sin()); FSamples в воркере — обычный буфер при ленивом STFT. Отдельная находка (IR-D2): немые голоса пропускаются целиком и не потребляют глобальный bbRand → сужение ключа кеша до звучащих голосов точное, и это даёт дешёвый выигрыш фазы 1 без правок FPC. Владелец выбрал (AskUserQuestion) все три фазы и метод план+леджер. Реализация не начата — IR1.1..IR4.4 pending."

@@ -12,14 +12,27 @@ import { createHash } from "node:crypto"
 import { stat } from "node:fs/promises"
 import { basename, extname, join } from "node:path"
 
+import { gnauralAudibleFingerprint } from "../../GnauralCore/server/gnaural-audible-scope"
+
 // NUL separator between key fields — matches the historical server.ts key layout byte-for-byte, so
 // the default (size+mtime) branch keeps existing tmp/audio-render + tmp/audio-conversion entries
 // valid. Written as fromCharCode(0) to keep this source free of literal NUL bytes and escape ambiguity.
 const KEY_SEP = String.fromCharCode(0)
 
-/** sha1 of a .gnaural file's textual content — the content-addressed source fingerprint (WC-D2). */
+/**
+ * The content-addressed source fingerprint of a .gnaural render input (WC-D2).
+ *
+ * incremental-resynth IR1.1 (IR-D2): narrowed from "sha1 of the whole file" to "sha1 of the AUDIBLE
+ * scope" — voices that provably cannot be heard in this render are reduced to (id, total duration).
+ * The reduction itself lives in GnauralCore next to the synth it mirrors; this re-export exists so
+ * the HTTP render path here and the WS analysis path in SpectrogramAudioSource share ONE definition:
+ * the full-mix single-loop render is deliberately the same cache entry for the audio player and the
+ * spectrogram, and two fingerprint implementations would silently split it in two.
+ *
+ * Pass the EFFECTIVE render input (project mute map / solo already applied), not the raw file.
+ */
 export const gnauralContentFingerprint = (aContent: string): string =>
-  createHash("sha1").update(aContent).digest("hex")
+  gnauralAudibleFingerprint(aContent)
 
 export const getAudioOutputCachePath = async (
   aSourceFilePath: string,

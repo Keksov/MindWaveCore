@@ -291,8 +291,10 @@ const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<str
   // wave-spectrum-cache WC1.1 (WC-D2): key the render on the .gnaural CONTENT (read once, reused for
   // the single-loop transform below) so a touch / no-op re-save reuses the cached WAV. The project
   // voice-mute set is external to the file and stays in the discriminator.
+  // incremental-resynth IR1.1 (IR-D2): fingerprint the EFFECTIVE input (project mutes applied) and
+  // only its audible scope, so an edit to a voice this render cannot hear reuses the cached WAV.
   const original = await Bun.file(aSourceFilePath).text()
-  const sourceFingerprint = gnauralContentFingerprint(original)
+  const sourceFingerprint = gnauralContentFingerprint(applyVoiceMuteMap(original, muteMap))
   const cachePath = await getAudioOutputCachePath(aSourceFilePath, "wav", audioRenderCacheDir, discriminator, sourceFingerprint)
   if (await ensureFile(cachePath)) {
     return cachePath
