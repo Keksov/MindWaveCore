@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "plan": "audacity-hotkeys",
+  "planDoc": "docs/audacity-hotkeys/audacity-hotkeys-plan.md",
+  "title": "audacity-hotkeys: набор горячих клавиш редактора треков в стиле Audacity 3.7.8 (зум/размеры, транспорт, позиция и выделение, команды дорожки, фокус дорожки)",
+  "status": "active",
+  "createdAt": "2026-07-28T00:00:00Z",
+  "updatedAt": "2026-07-28T00:00:00Z",
+  "decisions": [
+    {
+      "id": "AH-D1",
+      "text": "Курсор = позиция воспроизведения (владелец 2026-07-28, выбран вариант «дёшево» против отдельного курсора редактирования). Отдельного состояния курсора НЕ вводим: J/K/Home/End/Shift+,/Shift+. делают handleSeek(<сек>); X (play/stop and set cursor) вырождается в обычный стоп (плейхед и так остаётся на месте остановки — это и есть «поставить курсор»); B (play region) = seek на начало выделения + пуск + автостоп на его конце; Space сохраняет нынешнее поведение play/stop от текущей позиции. Принятое расхождение с Audacity: во время воспроизведения курсор нельзя двигать, не прерывая позицию."
+    },
+    {
+      "id": "AH-D2",
+      "text": "Home/End меняют смысл, прежнее поведение переезжает на Alt+Home/Alt+End. Сейчас Home/End панорамируют ВИД к началу/концу клипа с сохранением масштаба (SpectrogramView.vue:795-800, WaveformView.vue, GTrackView.vue:1271-1276). По требованию владельца они становятся «позиция в начало/конец проекта». Чтобы функция не пропала, прежнее панорамирование вешается на Alt+Home/Alt+End — симметрично уже существующим Alt+←/Alt+→ (панорама вида на ±15% пролёта). Это добавление сверх заказанного; помечено как предложение, требует подтверждения на приёмке фазы 4."
+    },
+    {
+      "id": "AH-D3",
+      "text": "Фокус дорожки (владелец 2026-07-28: «Ввести фокус трека + ↑/↓»). Новое эфемерное состояние focusedLaneId: number|null в use-gtrack-lanes (переживает перемонтирование панели, НЕ персистится в localStorage). Множество фокусируемых = gtracks.visibleLanes; общие волна/спектрограмма НЕ фокусируются (у них нет mute/solo/удаления). ↑/↓ — предыдущая/следующая без заворачивания (как в Audacity), Ctrl+Home/Ctrl+End — первая/последняя, scrollIntoView при выходе за видимую область, рамка-модификатор на заголовке дорожки. Первое ↑/↓ без фокуса ставит его на первую дорожку. Сброс при смене файла; при удалении сфокусированной дорожки фокус переходит на соседнюю. Для wav/flac (дорожек нет) все зависящие от фокуса команды — no-op."
+    },
+    {
+      "id": "AH-D4",
+      "text": "Mute/Solo поверх существующего per-voice muted (владелец 2026-07-28: «У нас же уже есть кнопка mute, которая делает ровно это. А кнопка solo должна просто замьютить все остальные треки, оставив текущий»). Первоначальный разбор ошибочно утверждал, что mute отсутствует — на деле per-voice muted persisted в .gnaural (voice_mute), продублирован на заголовке дорожки (BK8a, GTrackView.vue:46-54) и агрегирован в laneMuted/onToggleLaneMuted (TracksPanel.vue:2540-2551). Shift+U = onToggleLaneMuted(focusedLane). Shift+S = solo: замьютить все видимые дорожки кроме сфокусированной, её размьютить; повторное нажатие снимает. Solo НЕ разрушает пользовательские mute: перед включением сохраняется снимок Map<voiceId,muted> в памяти и восстанавливается при снятии; снимок живёт до смены файла; ручное изменение mute при активном solo снимает solo-режим и отбрасывает снимок. Запись — patch-voice-state-batch (один round-trip + перезагрузка расписания), с обязательным предварительным сохранением несохранённых правок кривых (тот же путь, что в onToggleLaneMuted)."
+    },
+    {
+      "id": "AH-D5",
+      "text": "Loop play (Shift+Space) и play region (B) — только локальные wav/flac (владелец 2026-07-28). Для gnaural-воспроизведения no-op: в SharedPasCore/ts/protocol.ts нет ни луп-, ни регион-сообщений (audio_start/stop/pause/resume/seek/set_volume), расширение протокола + FPC cli вынесено за рамки. Реализация в stores/audio.ts поверх HTMLAudioElement: состояние playRegion {startSec, endSec, loop}; граница стережётся requestAnimationFrame-опросом (timeupdate даёт ~4 Гц — слишком грубо для луп-склейки); на endSec: loop=false → стоп, loop=true → currentTime=startSec. Регион = текущее выделение; без выделения Shift+Space лупит весь файл, B — no-op. Сброс региона на стоп, смену файла и ручной seek за его пределы. Кадровый цикл живёт только пока регион активен И идёт воспроизведение."
+    },
+    {
+      "id": "AH-D6",
+      "text": "J/K = ПРЕДЫДУЩАЯ/СЛЕДУЮЩАЯ точка сфокусированной дорожки (владелец 2026-07-28), а не начало/конец клипа. В Audacity J/K ведут к границам клипа; в нашей модели кривая дорожки всегда покрывает весь файл, поэтому буквальный перенос сделал бы J/K полным дубликатом Home/End. Владелец выбрал шаг по точкам от текущей позиции: J → ближайшая точка левее, K → ближайшая правее; ближе по духу к Alt+, / Alt+. (предыдущий/следующий клип) и полезнее в редакторе огибающих. Shift+J/Shift+K растягивают выделение до предыдущей/следующей точки. На крайней точке — no-op (без заворачивания). Без фокуса или без дорожек (wav/flac) — no-op (падать на Home/End смысла нет: точек, к которым шагать, там нет)."
+    },
+    {
+      "id": "AH-D7",
+      "text": "Реестр команд вместо цепочки if. Новый модуль GnauralCore/ui/composables/editor-hotkeys.ts: таблица {id, keys, when, run} (≈30 команд) + чистая функция matchHotkey(event, spec). handleTracksKeyDown сводится к «найти команду → проверить when → выполнить». Мотив: без реестра получается ~30 ветвлений в одном обработчике, ноль тестируемости и ноль обнаружимости. Реестр — единственный источник данных для окна справки (AH-D12) и единственное место, где живёт раскладко-независимый матч (AH-D8). Тесты — чистые функции в editor-hotkeys.test.ts (bun test)."
+    },
+    {
+      "id": "AH-D8",
+      "text": "Раскладко-независимый матч по event.code. Все буквенные хоткеи (J K P B X S U M C Z) матчатся по event.code ('KeyJ'…) И по букве — обобщение существующего isHotkeyLetter (UG2.2b, TracksPanel.vue:2568), который сейчас применён только к Ctrl+S/Z/Y. Без этого в русской раскладке J приходит как 'о' и весь буквенный набор мёртв. Пунктуация (Shift+, / Shift+.) матчится по event.code ('Comma'/'Period'), потому что event.key под Shift даёт '<'/'>' и зависит от раскладки."
+    },
+    {
+      "id": "AH-D9",
+      "text": "Переработка shouldIgnoreHotkey (TracksPanel.vue:2459). Существующий баг: страж возвращает true при фокусе на ЛЮБОЙ button/[role=button], поэтому после клика по шестерёнке заголовка перестают работать даже Space и стрелки. Делим цели на два класса: (а) печатающая цель (input, textarea, select, contenteditable, .cm-editor, .q-dialog, .q-menu, .audio-page__sidebar) — глушим все хоткеи; (б) фокус на кнопке/иконке — глушим только те, что нативно активируют кнопку (Space, Enter), остальные (буквы, стрелки, Home/End) проходят. Ctrl+S/Ctrl+Z/Ctrl+Y как и раньше обрабатываются ДО стража."
+    },
+    {
+      "id": "AH-D10",
+      "text": "Семантика зум-команд. Ctrl+F (fit to width) = fullWindow(duration). Ctrl+1/Ctrl+3 = зум ×2/÷2 вокруг центра вида через zoomWindow (spectrogram-viewport.ts:42). Ctrl+2 (zoom normal) = окно длительностью 1 с вокруг позиции воспроизведения — в Audacity «normal» это фиксированный масштаб, а не «весь файл»; «весь файл» уже занят Ctrl+F. Ctrl+E (zoom to selection) = окно вида по временны́м границам выделения, no-op без выделения. Shift+Z (zoom toggle) = переключение между «весь файл» и последним увеличенным окном (одна ячейка истории вида, сбрасывается при смене файла); Audacity переключает между двумя настраиваемыми пресетами, у нас настройки пресетов нет. Ctrl+Shift+F (fit to height) = распределить высоту скролл-контейнера между всеми видимыми графиками, переиспользуя машинерию onOverallResize* (у неё уже есть режим «все графики», resizeModeOf, TracksPanel.vue:2209). Ctrl+Shift+C / Ctrl+Shift+X = folded=true/false для всех видимых дорожек одной операцией (toggleLaneFolded → нужен batch-вариант setAllLanesFolded)."
+    },
+    {
+      "id": "AH-D11",
+      "text": "Комбинации, зарезервированные браузером. Ctrl+1/Ctrl+2/Ctrl+3 (переключение вкладок) и Ctrl+E (фокус омнибокса) перехватываются Chrome/Edge ДО страницы и не отменяются через preventDefault. В целевой среде (AppCore, WebView2 без вкладок и омнибокса) они работают штатно; в dev-браузере — нет. Реализуем как заказано, а для dev добавляем дубли Alt+= / Alt+0 / Alt+- / Alt+Shift+E, которые браузер не трогает. Следствие для проверки: отсутствие реакции на Ctrl+1 в dev-браузере НЕ означает, что команда не реализована — проверять в AppCore либо через дубли."
+    },
+    {
+      "id": "AH-D13",
+      "text": "Shift+←/Shift+→ = Selection Extend Left/Right; нынешний «seek ±5 s» УБИРАЕТСЯ (владелец 2026-07-28, закрывает AH-Q1). Сейчас Shift+←/→ делают seek ±5 s (SF19.1, SpectrogramView.vue:803/807 и близнецы в WaveformView/GTrackView). Они отдаются под extend, парно к заказанному Ctrl+Shift+←/→ (contract). Крупный шаг seek НЕ переносится никуда — его роль забирают заказанные Shift+, / Shift+. (Cursor Long Jump). Остаются: ←/→ — seek ±1 с, Alt+←/→ — панорама вида ±15%. Величины: long jump 15 с (значение Audacity по умолчанию), шаг extend/contract 1 с (в Audacity это тот же SEEK_STEP, что и у ←/→); обе константы рядом с существующей SEEK_STEP_SEC. Риск R7: из привычного набора уходят ДВА хоткея (этот и Home/End по AH-D2)."
+    },
+    {
+      "id": "AH-D12",
+      "text": "Окно справки по хоткеям на Ctrl+/ (та же клавиша, что в Audacity, ExtraMenus.cpp:57), список команд генерируется из реестра AH-D7, пункт в меню приложения рядом с прочими справочными. Мотив: ~30 невидимых комбинаций без справки необнаружимы, и реестр делает справку почти бесплатной."
+    }
+  ],
+  "steps": [
+    {
+      "id": "AH0.1",
+      "phase": 0,
+      "title": "План + реестр (этот файл + audacity-hotkeys-plan.md); инвентаризация существующего кода под каждую заказанную клавишу",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/audacity-hotkeys/audacity-hotkeys-plan.md: требования владельца verbatim, таблица «что уже есть в коде», решения AH-D1..AH-D12, открытые вопросы AH-Q1/AH-Q2, 8 предложенных улучшений, фазы, риски, проверка",
+        "docs/audacity-hotkeys/audacity-hotkeys-progress.json: решения + шаги"
+      ],
+      "verify": "владелец читает план",
+      "startedAt": "2026-07-28T00:00:00Z",
+      "finishedAt": "2026-07-28T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "Инвентаризация по коду (2026-07-28): найдены все несущие блоки — laneMuted/onToggleLaneMuted (TracksPanel.vue:2540), removeLane/restoreLane (use-gtrack-lanes.ts:1361,1369), toggleLaneFolded (:1415), visibleLanes (:2362), zoomWindow/panWindow/fullWindow (spectrogram-viewport.ts), spectrogramShared.selection (TracksPanel.vue:1445), HTMLAudioElement-воспроизведение (stores/audio.ts:63,668)"
+      ]
+    },
+    {
+      "id": "AH0.2",
+      "phase": 0,
+      "title": "PAUSE: владелец отвечает на AH-Q1 (Shift+←/→: seek ±5 s или extend selection) и на трактовку J/K",
+      "status": "done",
+      "dependsOn": [
+        "AH0.1"
+      ],
+      "artifacts": [
+        "AH-D13: Shift+←/→ = extend selection, seek ±5 s убирается совсем (его роль берут Shift+, / Shift+.)",
+        "AH-D6 переписан: J/K = предыдущая/следующая точка сфокусированной дорожки",
+        "AH-Q2 (Shift+M) закрыт без отдельного решения: открывается панель параметров сфокусированной дорожки (шестерёнка заголовка), подтверждается на приёмке фазы 6"
+      ],
+      "verify": "владелец ответил; ответы внесены в план и в decisions",
+      "startedAt": "2026-07-28T00:00:00Z",
+      "finishedAt": "2026-07-28T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "Ответы владельца 2026-07-28: «Shift+←/→ = extend, seek ±5 с убрать»; «Предыдущая / следующая точка»"
+      ]
+    },
+    {
+      "id": "AH1.1",
+      "phase": 1,
+      "title": "editor-hotkeys.ts: реестр команд + matchHotkey с раскладко-независимым матчем (AH-D7, AH-D8) + юнит-тесты",
+      "status": "pending",
+      "dependsOn": [
+        "AH0.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/editor-hotkeys.ts: HotkeySpec {ctrl?, shift?, alt?, key?, code?}, matchHotkey(event, spec), таблица команд {id, keys, when, run}",
+        "GnauralCore/ui/composables/editor-hotkeys.test.ts: матч по event.code в русской раскладке, Shift+, / Shift+. через Comma/Period, приоритет команд, when-фильтрация"
+      ],
+      "verify": "bun test ui в GnauralCore",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH1.2",
+      "phase": 1,
+      "title": "Переработка стража: печатающая цель против фокуса на кнопке (AH-D9)",
+      "status": "pending",
+      "dependsOn": [
+        "AH1.1"
+      ],
+      "artifacts": [
+        "TracksPanel.vue: shouldIgnoreHotkey заменён на классификацию цели (isTypingTarget / isButtonTarget), Space+Enter глушатся на кнопке, остальное проходит",
+        "тест на классификацию цели (чистая функция, вынесенная в editor-hotkeys.ts)"
+      ],
+      "verify": "bun test ui; живьём: клик по шестерёнке заголовка, затем Space — воспроизведение переключается; фокус в поле инспектора — J/K/Space не срабатывают",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH1.3",
+      "phase": 1,
+      "title": "Миграция существующих хоткеев (Escape, Ctrl+S, Ctrl+Z/Ctrl+Shift+Z, Ctrl+Y, Delete/Backspace, Space, ←/→, Alt+←/→, Home/End) в реестр БЕЗ изменения поведения",
+      "status": "pending",
+      "dependsOn": [
+        "AH1.2"
+      ],
+      "artifacts": [
+        "TracksPanel.vue: handleTracksKeyDown сведён к поиску команды в реестре",
+        "handleNavKey в SpectrogramView/WaveformView/GTrackView остаётся точкой приложения навигации по времени (реестр вызывает его)"
+      ],
+      "verify": "bun test ui; MindWaveCore/ui bun run typecheck + build; живьём: каждый мигрировавший хоткей работает как до миграции",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH1.4",
+      "phase": 1,
+      "title": "PAUSE: приёмка фазы 1 — поведение не изменилось, инфраструктура на месте",
+      "status": "pending",
+      "dependsOn": [
+        "AH1.3"
+      ],
+      "artifacts": [],
+      "verify": "владелец подтверждает отсутствие регрессий в существующих хоткеях",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH2.1",
+      "phase": 2,
+      "title": "Состояние фокуса дорожки + визуальная рамка (AH-D3)",
+      "status": "pending",
+      "dependsOn": [
+        "AH1.4"
+      ],
+      "artifacts": [
+        "use-gtrack-lanes.ts: focusedLaneId + setFocusedLane/moveFocus/focusFirst/focusLast, сброс при смене файла и при removeLane сфокусированной дорожки",
+        "GTrackView.vue + TracksPanel.vue: модификатор --focused на заголовке дорожки",
+        "тесты на переходы фокуса (чистая логика над списком дорожек)"
+      ],
+      "verify": "bun test ui; живьём: рамка видна, переживает перерисовку",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH2.2",
+      "phase": 2,
+      "title": "↑/↓, Ctrl+Home/Ctrl+End по дорожкам + автоскролл к сфокусированной",
+      "status": "pending",
+      "dependsOn": [
+        "AH2.1"
+      ],
+      "artifacts": [
+        "editor-hotkeys.ts: команды focusPrevTrack/focusNextTrack/focusFirstTrack/focusLastTrack",
+        "TracksPanel.vue: scrollIntoView при выходе сфокусированной дорожки за видимую область"
+      ],
+      "verify": "bun test ui; живьём на .gnaural с >5 дорожками: ↑/↓ ходят без заворачивания, Ctrl+Home/Ctrl+End прыгают на края, вид доскроллен",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH2.3",
+      "phase": 2,
+      "title": "PAUSE: приёмка фазы 2 (фокус дорожки)",
+      "status": "pending",
+      "dependsOn": [
+        "AH2.2"
+      ],
+      "artifacts": [],
+      "verify": "владелец подтверждает поведение фокуса и его вид",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH3.1",
+      "phase": 3,
+      "title": "Зум: Ctrl+1/Ctrl+2/Ctrl+3, Ctrl+E, Shift+Z, Ctrl+F (+ дубли Alt+=/Alt+0/Alt+-/Alt+Shift+E по AH-D11)",
+      "status": "pending",
+      "dependsOn": [
+        "AH1.4"
+      ],
+      "artifacts": [
+        "editor-hotkeys.ts: команды zoomIn/zoomNormal/zoomOut/zoomToSelection/zoomToggle/fitToWidth",
+        "TracksPanel.vue или spectrogram-viewport.ts: одна ячейка истории вида под Shift+Z, сброс при смене файла",
+        "тесты на вычисление окна (чистые функции над TimeWindow)"
+      ],
+      "verify": "bun test ui; живьём В APPCORE (в dev-браузере Ctrl+1/2/3 и Ctrl+E перехватываются браузером, AH-D11)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH3.2",
+      "phase": 3,
+      "title": "Ctrl+Shift+F — fit to height: распределить высоту контейнера между всеми видимыми графиками (AH-D10)",
+      "status": "pending",
+      "dependsOn": [
+        "AH3.1"
+      ],
+      "artifacts": [
+        "TracksPanel.vue: команда fitToHeight поверх машинерии onOverallResize* / setLaneGraphHeight"
+      ],
+      "verify": "живьём: сумма высот графиков равна высоте области редактора, вертикальный скролл исчезает",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH3.3",
+      "phase": 3,
+      "title": "Ctrl+Shift+C / Ctrl+Shift+X — свернуть/развернуть все дорожки (batch над folded)",
+      "status": "pending",
+      "dependsOn": [
+        "AH3.1"
+      ],
+      "artifacts": [
+        "use-gtrack-lanes.ts: setAllLanesFolded(folded) — одна операция + один persist (вместо N вызовов toggleLaneFolded)"
+      ],
+      "verify": "bun test ui; живьём: все дорожки сворачиваются/разворачиваются одним нажатием, состояние переживает перезагрузку файла",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH3.4",
+      "phase": 3,
+      "title": "PAUSE: приёмка фазы 3 (зум и размеры)",
+      "status": "pending",
+      "dependsOn": [
+        "AH3.2",
+        "AH3.3"
+      ],
+      "artifacts": [],
+      "verify": "владелец проверяет в AppCore",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH4.1",
+      "phase": 4,
+      "title": "Позиция: J/K (пред./след. точка, AH-D6), Home/End (новая семантика, AH-D2), Alt+Home/Alt+End (прежнее панорамирование), Shift+, / Shift+. (long jump 15 с)",
+      "status": "pending",
+      "dependsOn": [
+        "AH2.3"
+      ],
+      "artifacts": [
+        "editor-hotkeys.ts: cursorPrevPoint/cursorNextPoint/cursorProjectStart/cursorProjectEnd/viewToStart/viewToEnd/cursorLongJumpLeft/cursorLongJumpRight",
+        "TracksPanel.vue: Home/End больше не уходят в handleNavKey как панорама — уходят в seek"
+      ],
+      "verify": "bun test ui; живьём: J/K шагают по точкам сфокусированной дорожки и стоят на крайней, Home/End — на края файла, Alt+Home/Alt+End панорамируют вид как раньше, Shift+, / Shift+. прыгают на 15 с",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH4.2",
+      "phase": 4,
+      "title": "Выделение: Shift+←/Shift+→ (extend, AH-D13), Ctrl+Shift+←/Ctrl+Shift+→ (contract), Shift+J/Shift+K, Shift+Home/Shift+End — поверх spectrogramShared.selection; прежний seek ±5 s удаляется из трёх handleNavKey",
+      "status": "pending",
+      "dependsOn": [
+        "AH4.1"
+      ],
+      "artifacts": [
+        "editor-hotkeys.ts: selectionExtendLeft/selectionExtendRight/selectionContractLeft/selectionContractRight/selectToPrevPoint/selectToNextPoint/selectToProjectStart/selectToProjectEnd",
+        "SpectrogramView/WaveformView/GTrackView: ветка shiftKey (seek ±5 s) удалена из handleNavKey",
+        "чистые функции над SpectrogramSelection (полоса частот при создании с клавиатуры = полная, 0..1) + тесты"
+      ],
+      "verify": "bun test ui; живьём: выделение создаётся с клавиатуры, рисуется на всех дорожках (общее выделение), Ctrl+Shift+←/→ сжимают его с нужной стороны",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH4.3",
+      "phase": 4,
+      "title": "PAUSE: приёмка фазы 4 — особо подтвердить два ушедших привычных хоткея (Home/End по AH-D2 и Shift+←/→ по AH-D13, риск R7) и шаг J/K по точкам (AH-D6)",
+      "status": "pending",
+      "dependsOn": [
+        "AH4.2"
+      ],
+      "artifacts": [],
+      "verify": "владелец подтверждает новую семантику Home/End и J/K",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH5.1",
+      "phase": 5,
+      "title": "Регион и луп локального воспроизведения в stores/audio.ts (AH-D5)",
+      "status": "pending",
+      "dependsOn": [
+        "AH4.3"
+      ],
+      "artifacts": [
+        "stores/audio.ts: playRegion {startSec, endSec, loop} + rAF-сторож границы, сброс на стоп/смену файла/ручной seek за пределы; цикл живёт только при активном регионе И идущем воспроизведении",
+        "тесты на чистую логику границы (следующее действие по текущему времени)"
+      ],
+      "verify": "bun test ui; живьём на .wav: регион не «переезжает» границу, луп склеивается без слышимой паузы",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH5.2",
+      "phase": 5,
+      "title": "Транспортные хоткеи: X (стоп), P (пауза/продолжить), Shift+Space (loop play), B (play region)",
+      "status": "pending",
+      "dependsOn": [
+        "AH5.1"
+      ],
+      "artifacts": [
+        "editor-hotkeys.ts: playStopSetCursor/pauseResume/loopPlay/playRegion с when-гейтом на wav/flac для двух последних",
+        "Space остаётся на существующем emit('toggle-play')"
+      ],
+      "verify": "bun test ui; живьём: на .wav все четыре работают, на .gnaural Shift+Space и B — no-op без ошибок в консоли",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH5.3",
+      "phase": 5,
+      "title": "PAUSE: приёмка фазы 5 (транспорт)",
+      "status": "pending",
+      "dependsOn": [
+        "AH5.2"
+      ],
+      "artifacts": [],
+      "verify": "владелец проверяет на .wav и на .gnaural",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH6.1",
+      "phase": 6,
+      "title": "Shift+U (mute) и Shift+S (solo со снимком mute) для сфокусированной дорожки (AH-D4)",
+      "status": "pending",
+      "dependsOn": [
+        "AH2.3"
+      ],
+      "artifacts": [
+        "TracksPanel.vue: команда toggleFocusedLaneMute (переиспользует onToggleLaneMuted) и toggleFocusedLaneSolo",
+        "снимок Map<voiceId, muted> перед включением solo + восстановление при снятии; ручное изменение mute при активном solo снимает режим",
+        "тесты на чистую функцию вычисления патча solo/unsolo из снимка"
+      ],
+      "verify": "bun test ui; живьём: Shift+S мьютит остальные, повторное Shift+S возвращает РОВНО прежние mute (в т.ч. расставленные вручную до solo); несохранённые правки кривых сохраняются перед патчем, при неудаче сохранения команда отменяется (риск R4)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH6.2",
+      "phase": 6,
+      "title": "Shift+M (меню/параметры дорожки, AH-Q2) и Shift+C (удалить дорожку через removeLane с undo)",
+      "status": "pending",
+      "dependsOn": [
+        "AH6.1"
+      ],
+      "artifacts": [
+        "TracksPanel.vue: программное открытие панели параметров сфокусированной дорожки; удаление через тот же путь, что и кнопка delete в заголовке"
+      ],
+      "verify": "живьём: Shift+C удаляет дорожку, Ctrl+Z возвращает её на прежнее место (removeLane/restoreLane, риск R3); Shift+M открывает параметры сфокусированной дорожки",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH6.3",
+      "phase": 6,
+      "title": "PAUSE: приёмка фазы 6 (команды дорожки)",
+      "status": "pending",
+      "dependsOn": [
+        "AH6.2"
+      ],
+      "artifacts": [],
+      "verify": "владелец проверяет mute/solo/меню/удаление с undo",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH7.1",
+      "phase": 7,
+      "title": "Справка по хоткеям на Ctrl+/ из реестра (AH-D12) + i18n ru/en для всех названий команд",
+      "status": "pending",
+      "dependsOn": [
+        "AH3.4",
+        "AH4.3",
+        "AH5.3",
+        "AH6.3"
+      ],
+      "artifacts": [
+        "панель справки, список команд генерируется из реестра; пункт в меню приложения",
+        "i18n ru/en: названия команд"
+      ],
+      "verify": "MindWaveCore/ui bun run typecheck + build; живьём: Ctrl+/ открывает список, в нём присутствуют все реализованные команды",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AH7.2",
+      "phase": 7,
+      "title": "PAUSE: финальная приёмка всего набора в AppCore на .gnaural и на .wav",
+      "status": "pending",
+      "dependsOn": [
+        "AH7.1"
+      ],
+      "artifacts": [],
+      "verify": "владелец проходит весь список хоткеев в AppCore",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-28T00:00:00Z",
+      "text": "AH0.1/AH0.2: план и реестр заведены, все развилки закрыты владельцем 2026-07-28. Курсор = плейхед; фокус трека + ↑/↓ вводим; mute/solo — поверх существующего per-voice muted (поправка: первоначальный разбор ошибочно счёл, что mute отсутствует); loop/region — только локальные wav/flac; Shift+←/→ отдаются под extend selection, seek ±5 s убирается совсем (AH-D13); J/K — предыдущая/следующая точка дорожки (AH-D6)."
+    }
+  ]
+}
