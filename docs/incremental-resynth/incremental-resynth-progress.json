@@ -683,14 +683,20 @@
         "IR7.3"
       ],
       "artifacts": [
-        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas"
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "GnauralCore/server/spectrogram-patch-analysis.test.ts"
       ],
-      "verify": "bun test server (новые тесты в GnauralCore/server через SpectrogramWorkerManager): после patch-analysis тайлы внутри диапазона совпадают с тайлами анализа, открытого на полностью перерендеренном WAV, а тайлы вне диапазона не изменились. Пересборка воркера + обновление MindWaveCore/server/vendor/spectrumcore/win64 и manifest.json (память worker-exe-bundled-copy-shadows-dev-build).",
-      "status": "pending",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "bun test ui server 446 pass / 0 fail. Гейт: тайлы пропатченного анализа совпадают с тайлами полного перерендера, включая окна на обоих стыках; проверено, что тест падает при неверном смещении патча. Замер: patch-analysis 5 мс против 324 мс полного open-analysis на 264 МБ и 5.7 с полного рендера.",
+      "status": "done",
+      "startedAt": "2026-07-28",
+      "finishedAt": "2026-07-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Оснастка сначала дала ложный результат дважды, и оба раза причина была в ней: (1) сравнивались окна ВНЕ патча — «идентично» ничего не доказывало; (2) взятая из истории владельца правка оказалась в НЕМОМ голосе, и звук не менялся вовсе. Отсюда обязательный контроль «правка видна в этом окне» в постоянном тесте.",
+        "Третья ложная тревога: правленое расписание было положено в scratchpad, а PCM-голоса ForestMeditation ссылаются на *Nature.wav ОТНОСИТЕЛЬНО папки расписания — все они дали тишину, и рендер разошёлся по всему файлу. После переноса рядом с оригиналом расхождение легло ровно в 578.330..590.329 с, то есть точно в рассчитанный audioIntervals: независимое подтверждение IR3.1 на реальном файле.",
+        "Патчатся и SF17.4-братья с другим окном — иначе резкие тайлы на большом зуме показывали бы звук до правки."
+      ]
     },
     {
       "id": "IR8.2",
