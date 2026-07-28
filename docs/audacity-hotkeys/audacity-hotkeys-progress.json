@@ -104,61 +104,72 @@
       "id": "AH1.1",
       "phase": 1,
       "title": "editor-hotkeys.ts: реестр команд + matchHotkey с раскладко-независимым матчем (AH-D7, AH-D8) + юнит-тесты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH0.2"
       ],
       "artifacts": [
-        "GnauralCore/ui/composables/editor-hotkeys.ts: HotkeySpec {ctrl?, shift?, alt?, key?, code?}, matchHotkey(event, spec), таблица команд {id, keys, when, run}",
-        "GnauralCore/ui/composables/editor-hotkeys.test.ts: матч по event.code в русской раскладке, Shift+, / Shift+. через Comma/Period, приоритет команд, when-фильтрация"
+        "GnauralCore/ui/composables/editor-hotkeys.ts: HotkeySpec {code?, key?, ctrl?, shift?, alt?} с ТОЧНЫМ матчем модификаторов (отсутствующий флаг = модификатор не должен быть нажат, иначе J срабатывал бы на Ctrl+J); matchHotkey; HotkeyCommand<TContext> {id, keys, guard, when, run}; findHotkeyCommand (guard → keys → when, первый подошедший); хелперы letterKey/namedKey/codeKey; formatHotkey для справки Ctrl+/ (AH-D12)",
+        "Классификация цели разделена на чистое ядро classifyHotkeyTargetFacts(HotkeyTargetFacts) и DOM-обёртку classifyHotkeyTarget — тесты репозитория идут на голом bun test без DOM, поэтому приоритет 'typing > button > other' проверяется без HTMLElement",
+        "GnauralCore/ui/composables/editor-hotkeys.test.ts: 22 теста — матч по event.code в русской раскладке (KeyJ/'о'), по логической клавише на AZERTY (Semicolon/'m'), Meta как Ctrl, Shift+, через Comma при event.key '<'/'Б', различение Shift+← и Ctrl+Shift+← (extend против contract, AH-D13), альтернативные комбинации одной команды (дубли AH-D11), фильтрация guard/when, метки formatHotkey"
       ],
       "verify": "bun test ui в GnauralCore",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-28T00:00:00Z",
+      "finishedAt": "2026-07-28T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server (2026-07-28): 472 pass, 0 fail, 40 файлов — из них editor-hotkeys.test.ts 22 pass, 45 expect"
+      ]
     },
     {
       "id": "AH1.2",
       "phase": 1,
       "title": "Переработка стража: печатающая цель против фокуса на кнопке (AH-D9)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH1.1"
       ],
       "artifacts": [
-        "TracksPanel.vue: shouldIgnoreHotkey заменён на классификацию цели (isTypingTarget / isButtonTarget), Space+Enter глушатся на кнопке, остальное проходит",
-        "тест на классификацию цели (чистая функция, вынесенная в editor-hotkeys.ts)"
+        "TracksPanel.vue: shouldIgnoreHotkey удалён, вместо него classifyHotkeyTarget + isHotkeyAllowedOnTarget; всё после стража — класс 'editor' (мёртв в поле ввода, жив при фокусе на кнопке), Space — 'editor-strict' (уступает кнопке, потому что браузер именно им кнопку и нажимает)",
+        "тест на классификацию цели — в editor-hotkeys.test.ts (AH1.1), чистое ядро classifyHotkeyTargetFacts"
       ],
       "verify": "bun test ui; живьём: клик по шестерёнке заголовка, затем Space — воспроизведение переключается; фокус в поле инспектора — J/K/Space не срабатывают",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-28T00:00:00Z",
+      "finishedAt": "2026-07-28T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-28): 361 pass, 0 fail; vue-tsc --noEmit: 0 ошибок",
+        "Живая проверка (клик по шестерёнке → Space) НЕ проводилась — вынесена на приёмку AH1.4"
+      ]
     },
     {
       "id": "AH1.3",
       "phase": 1,
       "title": "Миграция существующих хоткеев (Escape, Ctrl+S, Ctrl+Z/Ctrl+Shift+Z, Ctrl+Y, Delete/Backspace, Space, ←/→, Alt+←/→, Home/End) в реестр БЕЗ изменения поведения",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH1.2"
       ],
       "artifacts": [
-        "TracksPanel.vue: handleTracksKeyDown сведён к поиску команды в реестре",
-        "handleNavKey в SpectrogramView/WaveformView/GTrackView остаётся точкой приложения навигации по времени (реестр вызывает его)"
+        "TracksPanel.vue: TRACKS_HOTKEYS — таблица из 9 команд (closeTracksListPanel / closeDiagnostics / closeInspector / saveEdits / undo / redo / removePoints / trackEditorNav / togglePlay); handleTracksKeyDown сведён к трём строкам: найти команду, preventDefault, выполнить",
+        "isHotkeyLetter и SPECTROGRAM_NAV_KEYS удалены — их роль взяли letterKey/namedKey и таблица",
+        "handleNavKey в SpectrogramView/WaveformView/GTrackView остаётся точкой приложения навигации по времени (команда trackEditorNav вызывает его)",
+        "ЗАФИКСИРОВАННЫЕ СУЖЕНИЯ (модификаторы теперь матчатся точно, раньше — игнорировались): Ctrl+←/→ и Ctrl+Shift+←/→ больше не уходят в handleNavKey (раньше молча делали то же, что голая стрелка; в фазе 4 Ctrl+Shift+←/→ забирает contract выделения); Shift+Escape больше не закрывает панели; Delete/Backspace с модификаторами больше не удаляют точки"
       ],
       "verify": "bun test ui; MindWaveCore/ui bun run typecheck + build; живьём: каждый мигрировавший хоткей работает как до миграции",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-28T00:00:00Z",
+      "finishedAt": "2026-07-28T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-28): 361 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: успешно",
+        "Живая проверка мигрировавших хоткеев НЕ проводилась — вынесена на приёмку AH1.4"
+      ]
     },
     {
       "id": "AH1.4",
       "phase": 1,
       "title": "PAUSE: приёмка фазы 1 — поведение не изменилось, инфраструктура на месте",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AH1.3"
       ],
