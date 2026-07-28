@@ -82,23 +82,35 @@ const audioConversionCacheDir = join(cacheRoot, "audio-conversion")
 const audioRenderCacheDir = join(cacheRoot, "audio-render")
 // wave-spectrum-cache WC2.3 (WC-D5/WC-D6): the worker's persistent coarse-tile disk cache lives here.
 const spectrogramTileCacheDir = join(cacheRoot, "spectrogram-overview")
+// incremental-resynth IR9.4: synthesized edit chunks, reusable across sessions (an undo, a redo, or
+// re-entering a value that was tried before). Identity is content, so a hit is exact.
+const spectrogramChunkCacheDir = join(cacheRoot, "spectrogram-chunks")
 // GT6.1 (owner req. 13, GT-D11): provenance manifest for the audio output cache (render + convert).
 // wave-spectrum-cache WC3.1: the spectrogram-overview tile cache is included so its size is reported
 // and it is removable via the Settings cache UI (its .tileblob files appear as "orphans" — no
 // per-source provenance, since the FPC worker writes them directly).
 const audioCacheManifest = new AudioCacheManifest(
   join(cacheRoot, "audio-cache-manifest.json"),
-  [audioRenderCacheDir, audioConversionCacheDir, spectrogramTileCacheDir],
+  [audioRenderCacheDir, audioConversionCacheDir, spectrogramTileCacheDir, spectrogramChunkCacheDir],
 )
 // wave-spectrum-cache WC3.1: automatic size cap on the tile cache (separate from the audio-render
 // cache so pruning never evicts a WAV the player still needs). Oldest .tileblob files are dropped
 // first; a wrong eviction only costs one recompute. Pruned at startup and on a light interval.
 const SPECTROGRAM_TILE_CACHE_MAX_BYTES = 512 * 1024 * 1024
 const SPECTROGRAM_TILE_CACHE_PRUNE_INTERVAL_MS = 10 * 60 * 1000
+// incremental-resynth IR9.4: synthesized edit chunks. A chunk is a WAV of the edited stretch, so
+// these are much larger than tiles (a 400 s stereo stretch is ~70 MB) but far fewer — one per
+// distinct (content, window). Kept on its own budget for the same reason the tile cache has one:
+// pruning here must never evict a WAV the player still needs.
+const SPECTROGRAM_CHUNK_CACHE_MAX_BYTES = 1024 * 1024 * 1024
 const pruneSpectrogramTileCache = async (): Promise<void> => {
   const { removed, freedBytes } = await pruneDirectoryToBudget(spectrogramTileCacheDir, SPECTROGRAM_TILE_CACHE_MAX_BYTES)
   if (removed > 0) {
     console.log(`[spectrogram-cache] pruned ${removed} tile(s), freed ${Math.round(freedBytes / 1024)} KiB`)
+  }
+  const chunks = await pruneDirectoryToBudget(spectrogramChunkCacheDir, SPECTROGRAM_CHUNK_CACHE_MAX_BYTES)
+  if (chunks.removed > 0) {
+    console.log(`[spectrogram-cache] pruned ${chunks.removed} chunk(s), freed ${Math.round(chunks.freedBytes / 1024 / 1024)} MiB`)
   }
 }
 
@@ -2402,6 +2414,7 @@ server = Bun.serve<SocketData>({
         scheduleWatcher,
         spectrogramWavCache,
         spectrogramTileCacheDir,
+        spectrogramChunkCacheDir,
       })
     },
     async message(aSocket, aMessage) {
@@ -2415,6 +2428,7 @@ server = Bun.serve<SocketData>({
         scheduleWatcher,
         spectrogramWavCache,
         spectrogramTileCacheDir,
+        spectrogramChunkCacheDir,
       })
     },
     close(aSocket) {
@@ -2427,6 +2441,7 @@ server = Bun.serve<SocketData>({
         scheduleWatcher,
         spectrogramWavCache,
         spectrogramTileCacheDir,
+        spectrogramChunkCacheDir,
       })
     }
   }

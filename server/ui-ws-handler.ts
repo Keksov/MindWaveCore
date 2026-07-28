@@ -40,6 +40,9 @@ export interface UiWsContext {
   // wave-spectrum-cache WC2.3 (WC-D5/WC-D6): directory for the worker's persistent coarse-tile disk
   // cache; passed to each SpectrogramSession so re-opens serve the coarse overview from disk.
   readonly spectrogramTileCacheDir: string
+  // incremental-resynth IR9.4: directory for the persistent cache of synthesized edit chunks, so an
+  // undo/redo or a re-entered value reuses the synthesis instead of paying for it again.
+  readonly spectrogramChunkCacheDir: string
 }
 
 const socketWatchedPath = new Map<ServerWebSocket<UiSocketData>, string>()
@@ -74,6 +77,7 @@ const getSpectrogramSession = (
       resolveSource,
       audioSource,
       tileCacheDir: aContext.spectrogramTileCacheDir,
+      chunkCacheDir: aContext.spectrogramChunkCacheDir,
       // IR7.2: server-side timings land in the SAME trail as the client's, so one Save reads as one
       // ordered story instead of two logs that have to be aligned by hand.
       diag: (line) => uiDiagAppend([`${new Date().toISOString()} server | ${line}`]),
