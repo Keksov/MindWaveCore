@@ -304,17 +304,19 @@
       "id": "AH2.3",
       "phase": 2,
       "title": "PAUSE: приёмка фазы 2 (фокус дорожки, включая общие графики)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "AH2.2",
         "AH2.4"
       ],
       "artifacts": [],
       "verify": "владелец подтверждает поведение фокуса и его вид",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29: «фокус, ↑/↓ работает»"
+      ]
     },
     {
       "id": "AH3.1",
@@ -401,50 +403,62 @@
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29 подтвердил Ctrl+Shift+F и дубли Alt+X/Alt+C",
+        "ЕЩЁ НЕ ПОДТВЕРЖДЕНО: зум-команды Ctrl+1/Ctrl+2/Ctrl+3, Ctrl+E, Shift+Z, Ctrl+F — проверять только в AppCore (AH-D11)"
+      ]
     },
     {
       "id": "AH4.1",
       "phase": 4,
       "title": "Позиция: J/K (пред./след. точка, AH-D6), Home/End (новая семантика, AH-D2), Alt+Home/Alt+End (прежнее панорамирование), Shift+, / Shift+. (long jump 15 с)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH2.3"
       ],
       "artifacts": [
-        "editor-hotkeys.ts: cursorPrevPoint/cursorNextPoint/cursorProjectStart/cursorProjectEnd/viewToStart/viewToEnd/cursorLongJumpLeft/cursorLongJumpRight",
-        "TracksPanel.vue: Home/End больше не уходят в handleNavKey как панорама — уходят в seek"
+        "GnauralCore/ui/composables/time-selection.ts: чистые правила оси времени — seekTarget, prevPointTime/nextPointTime (строгое сравнение с EPSILON, чтобы зажатая J шагала по точкам, а не залипала на той, где уже стоит плейхед; без заворачивания), константы LONG_JUMP_SEC=15 и SEEK_STEP_SEC=1",
+        "GnauralCore/ui/composables/time-selection.test.ts: 16 тестов",
+        "TracksPanel.vue: команды cursorProjectStart (Home), cursorProjectEnd (End), viewToEdge переехал на Alt+Home/Alt+End (AH-D2), cursorLongJumpLeft/Right (Shift+, / Shift+. по физическому коду), cursorPrevPoint/cursorNextPoint (J/K, под условием наличия сфокусированной дорожки)",
+        "focusedLanePointTimes собирает времена точек ВСЕХ голосов дорожки — дорожка может группировать несколько",
+        "playheadSec(): gtrackPlayheadSec равен null, пока позиция неизвестна; для этих команд это начало файла"
       ],
       "verify": "bun test ui; живьём: J/K шагают по точкам сфокусированной дорожки и стоят на крайней, Home/End — на края файла, Alt+Home/Alt+End панорамируют вид как раньше, Shift+, / Shift+. прыгают на 15 с",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 405 pass, 0 fail (16 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded"
+      ]
     },
     {
       "id": "AH4.2",
       "phase": 4,
       "title": "Выделение: Shift+←/Shift+→ (extend, AH-D13), Ctrl+Shift+←/Ctrl+Shift+→ (contract), Shift+J/Shift+K, Shift+Home/Shift+End — поверх spectrogramShared.selection; прежний seek ±5 s удаляется из трёх handleNavKey",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH4.1"
       ],
       "artifacts": [
-        "editor-hotkeys.ts: selectionExtendLeft/selectionExtendRight/selectionContractLeft/selectionContractRight/selectToPrevPoint/selectToNextPoint/selectToProjectStart/selectToProjectEnd",
-        "SpectrogramView/WaveformView/GTrackView: ветка shiftKey (seek ±5 s) удалена из handleNavKey",
-        "чистые функции над SpectrogramSelection (полоса частот при создании с клавиатуры = полная, 0..1) + тесты"
+        "time-selection.ts: selectionExtend (без выделения плейхед засевает нулевую ширину, поэтому первое нажатие выделяет ровно один шаг — как Audacity от своего курсора), selectionContract (сжатие за нулевую ширину НЕ инвертирует диапазон, а снимает выделение — единственное осмысленное завершение для модели без нулевого курсора-выделения), selectionToTarget",
+        "TracksPanel.vue: selectionExtendLeft/Right (Shift+←/→), selectionContractLeft/Right (Ctrl+Shift+→ / Ctrl+Shift+← — перекрёстная пара, как в Audacity: сжатие СЛЕВА двигает левый край ВПРАВО), selectToProjectStart/End (Shift+Home/End), selectToPrevPoint/NextPoint (Shift+J/K)",
+        "applyTimeSelection: полоса частот не клавиатурное понятие — существующее выделение сохраняет полосу, заданную мышью, а свежее занимает всю высоту, иначе Shift+← молча создавал бы невидимый прямоугольник нулевой высоты",
+        "SpectrogramView/WaveformView/GTrackView: ветка seek ±5 s по shiftKey удалена вместе с константой SEEK_STEP_SEC_LARGE, комментарии-описания клавиш обновлены",
+        "Новая группа справки selection + i18n ru/en (15 строк); мёртвый ключ hotkey_seekStepLarge удалён"
       ],
       "verify": "bun test ui; живьём: выделение создаётся с клавиатуры, рисуется на всех дорожках (общее выделение), Ctrl+Shift+←/→ сжимают его с нужной стороны",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 405 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded; паритет ключей i18n ru/en проверен"
+      ]
     },
     {
       "id": "AH4.3",
       "phase": 4,
       "title": "PAUSE: приёмка фазы 4 — особо подтвердить два ушедших привычных хоткея (Home/End по AH-D2 и Shift+←/→ по AH-D13, риск R7) и шаг J/K по точкам (AH-D6)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AH4.2"
       ],
