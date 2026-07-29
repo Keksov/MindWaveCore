@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "plan": "editor-history-read-gate",
+  "planDoc": "docs/editor-history-read-gate/editor-history-read-gate-plan.md",
+  "title": "editor-history-read-gate: GET /api/audio/editor отдаёт 403 для пресетов вне «пишущих» корней, хотя это READ. Подтверждено curl: 403 = проверка размещения .history (gnaural-editor-store.ts:518-523), а файловая проверка корней проходит (schedule на тот же путь = 200). resolveEditorFile гоняет write-ориентированную .history-проверку на КАЖДОЙ операции, включая read-only loadDocument; ошибка глотается use-gtrack-lanes .catch → пометка generator-голосов молча теряется. Фикс: resolveEditorFile({requireHistoryWritable=false}) для reads (loadDocument/чтение истории), true для writes (save/autosave/commit/restore/снапшот). Корректность write-пути (ложный ли негатив realpath-асимметрии) — отдельный follow-up.",
+  "status": "active",
+  "createdAt": "2026-07-19",
+  "updatedAt": "2026-07-29",
+  "decisions": [
+    {
+      "id": "EH-D1",
+      "text": "Первопричина (подтверждена curl по running-серверу :9000): resolveEditorFile (общий для всех editor-операций) требует размещаемость сиблинг-каталога .history даже на чтении. GET /api/audio/editor → 403 {\"error\":\"History directory would be created outside the allowed roots\"}; GET /api/audio/schedule на тот же путь → 200/138970 байт (файловая проверка корней проходит). Reads не создают .history — проверка тут лишняя и ложно 403-ит пресеты, где realpath(dirname(файла)) выходит за корни, хотя realpath(файла) внутри корня."
+    },
+    {
+      "id": "EH-D2",
+      "text": "Фикс: параметризовать resolveEditorFile(path, roots, { requireHistoryWritable = false }). READ (loadDocument, чтение/список истории) → false (без .history-проверки) → 403 уходит, generator-голоса снова фиксируются. WRITE (save, autosave, commit, restore, создание history-снапшота) → true (проверка сохраняется). Точный список read/write вызовов свести по gnaural-editor-store.ts (284=read; 300/333/380/454=write; 346/360 — проверить)."
+    },
+    {
+      "id": "EH-D3",
+      "text": "Корректность WRITE-пути — отдельный вопрос (вне READ-фикса): ложный ли негатив от realpath-асимметрии (тогда и save пресета зря 403-ит) или легитимная непишущая локация. Если владелец увидит 403 и на сохранении пресета — подтвердить логированием канонического набора корней + realpath(parentDir) в var/*.log и выровнять канонизацию. Follow-up."
+    }
+  ],
+  "steps": [
+    {
+      "id": "EH0.1",
+      "phase": 0,
+      "title": "План + progress.json (docs): премиса/авторизация владельца, подтверждённый диагноз (curl), решения EH-D1..D3, шаги, риски, проверка.",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/editor-history-read-gate/editor-history-read-gate-plan.md (новый) [LF]",
+        "MindWaveCore/docs/editor-history-read-gate/editor-history-read-gate-progress.json (новый) [LF]"
+      ],
+      "verify": "DONE — validate-ledger.js OK.",
+      "startedAt": "2026-07-19",
+      "finishedAt": "2026-07-19",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "EH1.1",
+      "phase": 1,
+      "title": "Подтверждение первопричины curl-пробами по running-серверу: editor → 403 с сообщением .history; schedule на тот же путь → 200 (файловая проверка проходит).",
+      "status": "done",
+      "dependsOn": ["EH0.1"],
+      "artifacts": [],
+      "verify": "DONE — curl :9000: GET /api/audio/editor?path=<ForestMeditation.gnaural> → HTTP 403 {\"error\":\"History directory would be created outside the allowed roots\"}; GET /api/audio/schedule?path=<тот же> → HTTP 200, 138970 байт. Подтверждает: падает .history-проверка (gnaural-editor-store.ts:523), файловая проверка корней проходит.",
+      "startedAt": "2026-07-19",
+      "finishedAt": "2026-07-19",
+      "blockedReason": null,
+      "evidence": [
+        "curl 2026-07-19: editor 403 {\"error\":\"History directory would be created outside the allowed roots\"}; schedule 200/138970."
+      ]
+    },
+    {
+      "id": "EH2.1",
+      "phase": 2,
+      "title": "gnaural-editor-store.ts: resolveEditorFile получает aRequireHistoryWritable (default true — fail-safe: writes сохраняют проверку); read-вызовы (loadDocument:284, listHistory:346, loadHistoryContent:360) → false, write-вызовы (saveDocument:300, autosaveDocument:333, restoreDocument:380, patchVoiceStates:454) → default true. historyDir/parentDir всё ещё вычисляются всегда (нужны в return); гейтится только .history-проверка размещения.",
+      "status": "done",
+      "dependsOn": ["EH1.1"],
+      "artifacts": [
+        "GnauralCore/server/gnaural-editor-store.ts (resolveEditorFile: новый параметр aRequireHistoryWritable=true; .history-проверка обёрнута в if(aRequireHistoryWritable); 3 read-вызова передают false) [LF]"
+      ],
+      "verify": "DONE (код+тесты) — read/write развод по вызовам подтверждён grep (284/346/360=false; 300/333/380/454=default true). GnauralCore bun test server: 40 pass / 0 fail (ui не затронут, изменение серверное). Юнит-тест НЕ добавлен осознанно: воспроизведение бага требует realpath-дивергенции (файл-симлинк с таргетом внутри корня при родителе снаружи) — не портируемо на Windows без привилегии символьных ссылок, и в репо нет fs-харнесса для editor-store (прецедент viewmode: «нет mount-харнесса» → не форсим хрупкий тест). Рантайм-приёмка — EH3.1.",
+      "startedAt": "2026-07-19",
+      "finishedAt": "2026-07-19",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "EH3.1",
+      "phase": 3,
+      "title": "PAUSE: владелец в реальном приложении (после рестарта AppCore) — пресет открывается без 403 в консоли, generator-голоса залочены; сохранение по-прежнему пишет .history там, где валидно. После «ok» — атомарный коммит EH2.1 (GnauralCore/server).",
+      "status": "deferred",
+      "dependsOn": ["EH2.1"],
+      "artifacts": [],
+      "verify": "НЕ ПРОВОДИЛАСЬ — владелец отказался от живой приёмки (квиз 2026-07-29: «Закоммитить без приёмки»).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": "Владелец решил закоммитить EH2.1 без живой приёмки (квиз 2026-07-29), чтобы не блокировать старт track-editor. Приёмка снята сознательно: track-editor TE1.2 удаляет подсистему .history целиком, вместе с самой .history-проверкой размещения — первопричина 403 исчезает по построению, а параметр aRequireHistoryWritable станет мёртвым кодом и уйдёт там же. Живьём фикс не наблюдался: единственное подтверждение — curl-пробы EH1.1 и bun test server 40/0.",
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-19",
+      "step": "EH1.1",
+      "text": "Отдельный леджер заведён по согласию владельца (2026-07-19 «Да»). Баг найден при диагностике graphs-render-placeholder. Первопричина подтверждена curl-пробами по running-серверу :9000 (без правок кода и без репро владельца): editor 403 = .history-проверка, schedule 200 = файловая проверка корней проходит. Метод канонизации у обеих проверок одинаков (realpath), различие — что realpath'ится: сам файл (внутри корня) против dirname(файла) (снаружи). Реализация (EH2.1) не начата — pending. Не смешиваю с незакоммиченным фиксом graphs-render-placeholder (GnauralCore/ui), т.к. этот фикс в GnauralCore/server; стейджить раздельно."
+    },
+    {
+      "at": "2026-07-19",
+      "step": "EH2.1",
+      "text": "[2026-07-29 дополнение] EH2.1 закоммичен без живой приёмки — владелец так решил в квизе ревизии track-editor: фикс лежал незакоммиченным в gnaural-editor-store.ts, а track-editor фаза A (TE1.2) вырезает из того же файла всю подсистему .history. EH3.1 переведён в deferred (приёмка снята сознательно, не выполнена). Фича фактически поглощается track-editor: после TE1.2 .history-проверки размещения не остаётся, и параметр aRequireHistoryWritable уходит вместе с ней. ОРИГИНАЛЬНАЯ ЗАПИСЬ: Реализовано (владелец: «чинить сейчас параллельно»). resolveEditorFile получил aRequireHistoryWritable=true (fail-safe default); .history-проверка размещения обёрнута в if(aRequireHistoryWritable), а historyDir/parentDir по-прежнему вычисляются всегда (нужны в return для чтения истории). 3 read-вызова (loadDocument/listHistory/loadHistoryContent) передают false → 403 на чтении пресета уходит, generator-голоса снова фиксируются; 4 write-вызова (save/autosave/restore/patchVoiceStates) сохраняют строгую проверку по умолчанию. Verify: bun test server 40/0; grep-развод вызовов. Тест не форсил (нужна непортируемая realpath-дивергенция; нет fs-харнесса — как в viewmode). graphs-render-placeholder уже закоммичен отдельно (GnauralCore 239f042 + MindWaveCore 80a0e15). EH2.1-код и этот леджер НЕ коммичу до EH3.1 (рестарт AppCore + приёмка владельцем)."
+    }
+  ]
+}
