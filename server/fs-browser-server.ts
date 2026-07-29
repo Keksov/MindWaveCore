@@ -138,6 +138,14 @@ export const startFsBrowserServer = (aRegistry: FsProviderRegistry): FsBrowserSe
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    // FB-diag fix (2026-07-22): the ROOT of the "folder open sticks on the hourglass" bug is stale
+    // keep-alive socket reuse. Bun's default idleTimeout is 10s, so an idle browser<->fs-server
+    // keep-alive socket is closed server-side after 10s; if the user then opens the NEXT folder (a very
+    // common >10s gap) the browser reuses that just-closed socket and the request vanishes — it never
+    // reaches this fetch handler (no REQ line) and the client fetch hangs. Holding idle sockets for the
+    // max (255s) keeps them alive across normal navigation gaps so the browser doesn't reuse a dead one.
+    // The client's timeout+retry (stores/fs-browser.ts) stays as the safety net.
+    idleTimeout: 255,
     async fetch(aRequest) {
       if (aRequest.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: CORS_HEADERS })
