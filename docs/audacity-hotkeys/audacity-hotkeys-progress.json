@@ -169,59 +169,68 @@
       "id": "AH1.4",
       "phase": 1,
       "title": "PAUSE: приёмка фазы 1 — поведение не изменилось, инфраструктура на месте",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "AH1.3"
       ],
       "artifacts": [],
       "verify": "владелец подтверждает отсутствие регрессий в существующих хоткеях",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-28T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29: «Принято»"
+      ]
     },
     {
       "id": "AH2.1",
       "phase": 2,
       "title": "Состояние фокуса дорожки + визуальная рамка (AH-D3)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH1.4"
       ],
       "artifacts": [
-        "use-gtrack-lanes.ts: focusedLaneId + setFocusedLane/moveFocus/focusFirst/focusLast, сброс при смене файла и при removeLane сфокусированной дорожки",
-        "GTrackView.vue + TracksPanel.vue: модификатор --focused на заголовке дорожки",
-        "тесты на переходы фокуса (чистая логика над списком дорожек)"
+        "GnauralCore/ui/composables/lane-focus.ts: чистые правила навигации — focusByDelta (без заворачивания, отсутствующий или устаревший фокус → первая дорожка), focusEdge, focusAfterRemoval (принимает список ДО удаления), clampFocus",
+        "GnauralCore/ui/composables/lane-focus.test.ts: 13 тестов",
+        "use-gtrack-lanes.ts: focusedLaneId (эфемерный — не в localStorage и не в проект, сбрасывается в buildModel рядом с selection), computed focusedLane (уже склампленный, устаревший id наружу не течёт), visibleLaneIds, setFocusedLane/moveFocus/focusLaneEdge; removeLane передаёт фокус соседу ДО сжатия списка",
+        "TracksPanel.vue: модификатор --focused на заголовке дорожки (подсветка + inset-акцент слева); фокус ставится по pointerdown на заголовке И по pointerdown.capture на любом графике дорожки — иначе Shift+U после клика по кривой мьютил бы не ту дорожку"
       ],
       "verify": "bun test ui; живьём: рамка видна, переживает перерисовку",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 374 pass, 0 fail (13 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded"
+      ]
     },
     {
       "id": "AH2.2",
       "phase": 2,
       "title": "↑/↓, Ctrl+Home/Ctrl+End по дорожкам + автоскролл к сфокусированной",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH2.1"
       ],
       "artifacts": [
-        "editor-hotkeys.ts: команды focusPrevTrack/focusNextTrack/focusFirstTrack/focusLastTrack",
-        "TracksPanel.vue: scrollIntoView при выходе сфокусированной дорожки за видимую область"
+        "TracksPanel.vue: команды focusPrevTrack/focusNextTrack/focusFirstTrack/focusLastTrack в TRACKS_HOTKEYS",
+        "TracksPanel.vue: revealFocusedLane — scrollIntoView({block:'nearest'}) по data-gtrack-header внутри rootEl, на nextTick после смены фокуса",
+        "Все четыре команды закрыты условием hasFocusableLanes: на голом wav/flac (дорожек нет) ↑/↓ сохраняют штатную прокрутку страницы вместо бессмысленного preventDefault"
       ],
       "verify": "bun test ui; живьём на .gnaural с >5 дорожками: ↑/↓ ходят без заворачивания, Ctrl+Home/Ctrl+End прыгают на края, вид доскроллен",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 374 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded",
+        "Живая проверка ↑/↓ и автоскролла НЕ проводилась — вынесена на приёмку AH2.3"
+      ]
     },
     {
       "id": "AH2.3",
       "phase": 2,
       "title": "PAUSE: приёмка фазы 2 (фокус дорожки)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AH2.2"
       ],
