@@ -519,58 +519,69 @@
       "id": "AH5.3",
       "phase": 5,
       "title": "PAUSE: приёмка фазы 5 (транспорт)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "AH5.2"
       ],
       "artifacts": [],
       "verify": "владелец проверяет на .wav и на .gnaural",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29: «Проверил, всё хорошо» — X / P / Shift+Space / B на локальном файле"
+      ]
     },
     {
       "id": "AH6.1",
       "phase": 6,
       "title": "Shift+U (mute) и Shift+S (solo со снимком mute) для сфокусированной дорожки (AH-D4)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH2.3"
       ],
       "artifacts": [
-        "TracksPanel.vue: команда toggleFocusedLaneMute (переиспользует onToggleLaneMuted) и toggleFocusedLaneSolo",
-        "снимок Map<voiceId, muted> перед включением solo + восстановление при снятии; ручное изменение mute при активном solo снимает режим",
-        "тесты на чистую функцию вычисления патча solo/unsolo из снимка"
+        "GnauralCore/ui/composables/lane-solo.ts: чистая арифметика патчей — soloMutePatches (возвращает ТОЛЬКО реально меняющиеся голоса: патч уходит на сервер с перезагрузкой расписания, поэтому холостая запись стоит настоящего round-trip), muteSnapshot, restoreMutePatches. Голос, входящий сразу в несколько дорожек, разрешается в пользу сфокусированной — быть слышимым и есть смысл команды.",
+        "GnauralCore/ui/composables/lane-solo.test.ts: 8 тестов, включая ключевой сценарий — снятие соло возвращает mute, расставленный руками ДО соло, а не стирает его",
+        "TracksPanel.vue: soloLaneId + soloSnapshot; снимок переживает переключение соло на другую дорожку (он описывает состояние ДО любого соло) и умирает вместе с файлом или с ручным mute",
+        "Ручной mute снимает режим соло и ОТБРАСЫВАЕТ снимок, а не восстанавливает его: восстановление отменило бы только что запрошенный mute",
+        "applyMutePatches повторяет защиту кнопки mute: патч перезагружает расписание и снёс бы несохранённые правки кривых, поэтому они сохраняются первыми; при неудаче сохранения команда отменяется целиком, а не применяется наполовину (риск R4)",
+        "Команды toggleTrackMute (Shift+U) и toggleTrackSolo (Shift+S) под условием сфокусированной ДОРОЖКИ — на общем графике мьютить нечего (AH-D14)"
       ],
       "verify": "bun test ui; живьём: Shift+S мьютит остальные, повторное Shift+S возвращает РОВНО прежние mute (в т.ч. расставленные вручную до solo); несохранённые правки кривых сохраняются перед патчем, при неудаче сохранения команда отменяется (риск R4)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 430 pass, 0 fail (8 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded"
+      ]
     },
     {
       "id": "AH6.2",
       "phase": 6,
       "title": "Shift+M (меню/параметры дорожки, AH-Q2) и Shift+C (удалить дорожку через removeLane с undo)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH6.1"
       ],
       "artifacts": [
-        "TracksPanel.vue: программное открытие панели параметров сфокусированной дорожки; удаление через тот же путь, что и кнопка delete в заголовке"
+        "TracksPanel.vue: openFocusedRowSettings — Shift+M открывает то же, что шестерёнка сфокусированного ряда: оверлей настроек дорожки, группу настроек общей волны либо панель параметров общего спектра. Это единственная трековая команда, осмысленная на общем графике, потому что шестерёнка есть у каждого ряда (AH-D14, AH-Q2).",
+        "Команда removeTrack (Shift+C) идёт через существующий onRemoveLane, то есть через removeLane + уведомление с действием «Отменить» (restoreLane на прежний индекс) — тот же путь, что у кнопки удаления, поэтому Ctrl+Z-подобный возврат работает так же (риск R3)",
+        "i18n ru/en: четыре описания команд фазы 6"
       ],
       "verify": "живьём: Shift+C удаляет дорожку, Ctrl+Z возвращает её на прежнее место (removeLane/restoreLane, риск R3); Shift+M открывает параметры сфокусированной дорожки",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 430 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded; паритет ключей i18n ru/en проверен"
+      ]
     },
     {
       "id": "AH6.3",
       "phase": 6,
       "title": "PAUSE: приёмка фазы 6 (команды дорожки)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AH6.2"
       ],
