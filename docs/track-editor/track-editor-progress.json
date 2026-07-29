@@ -205,14 +205,24 @@
       "id": "TE2.3",
       "phase": "Фаза B — Оболочка + staging + Применить",
       "title": "«Применить (N)»: одна m.edit-транзакция в живую модель, одна запись главного журнала с меткой-сводкой; N = число изменённых точек/параметров модели (mute не считается — TE-D4); disabled при пустом staging",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE2.2"],
-      "artifacts": [],
-      "verify": "После «Применить» в панели журнала ровно одна новая запись с меткой-сводкой; undo откатывает её целиком.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (applyEditTransaction: одна транзакция в живую модель + штатный syncSchedule/refreshEditState; экспорт) [LF]",
+        "GnauralCore/ui/composables/use-track-editor-staging.ts (apply(): дифф staged-vs-live в момент нажатия → одна транзакция → пересборка staging) [LF]",
+        "GnauralCore/ui/components/TrackEditorDialog.vue (кнопка «Применить (N)», disabled при пустом staging, тост) [LF]",
+        "GnauralCore/ui/components/UndoJournalPanel.vue (иконка для нового вида записи track-editor-apply) [LF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (метка вида записи + 3 ключа кнопки) [LF]"
+      ],
+      "verify": "DONE в автоматической части: vue-tsc чист, quasar build успешен, GnauralCore bun test ui 434 pass / 0 fail. Одна запись на транзакцию гарантирована самим commitEdit и покрыта тестом TE2.2 («оба поля одной транзакции сворачиваются в ОДНУ запись, undo/redo возвращают оба»). Живьём — на PAUSE TE2.5: после «Применить» в журнале ровно одна новая запись, undo откатывает её целиком.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правки идут не напрямую в модель, а через новый applyEditTransaction в use-gtrack-lanes: прямой m.edit() из чужого композабла не вызвал бы syncSchedule/refreshEditState — график не перерисовался бы, а undo-log не засинкался. Это тот же класс тихой поломки, что postmessage-cannot-clone-vue-proxy.",
+        "Метка-сводка сделана переиспользованием журнала, а не вторым каналом подписи: новый kind 'track-editor-apply' даёт заголовок строки, имена голосов подставляет сам commitEdit, а число изменений журнал уже считает через describeStepChangeCount.",
+        "TS-ловушка: model в use-gtrack-lanes — глубокий ref, Vue разворачивает класс структурно, и колбэк с номинальным GTrackModel не принимает его. Параметр типизирован NonNullable<typeof model.value>."
+      ]
     },
     {
       "id": "TE2.4",
