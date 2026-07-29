@@ -2415,6 +2415,7 @@ server = Bun.serve<SocketData>({
         spectrogramWavCache,
         spectrogramTileCacheDir,
         spectrogramChunkCacheDir,
+        projectVoiceMuteMap,
       })
     },
     async message(aSocket, aMessage) {
@@ -2429,6 +2430,7 @@ server = Bun.serve<SocketData>({
         spectrogramWavCache,
         spectrogramTileCacheDir,
         spectrogramChunkCacheDir,
+        projectVoiceMuteMap,
       })
     },
     close(aSocket) {
@@ -2442,6 +2444,7 @@ server = Bun.serve<SocketData>({
         spectrogramWavCache,
         spectrogramTileCacheDir,
         spectrogramChunkCacheDir,
+        projectVoiceMuteMap,
       })
     }
   }

@@ -43,6 +43,9 @@ export interface UiWsContext {
   // incremental-resynth IR9.4: directory for the persistent cache of synthesized edit chunks, so an
   // undo/redo or a re-entered value reuses the synthesis instead of paying for it again.
   readonly spectrogramChunkCacheDir: string
+  // voice-mute-graph-sync VM1.1: the project's voice mute state for a source (PR2.4 made mute project
+  // data). Supplied by the host so GnauralCore stays unaware of projects.
+  readonly projectVoiceMuteMap: (aFilePath: string) => Promise<ReadonlyMap<number, boolean>>
 }
 
 const socketWatchedPath = new Map<ServerWebSocket<UiSocketData>, string>()
@@ -72,7 +75,13 @@ const getSpectrogramSession = (
     }
     // wave-spectrum-cache WC1.2/WC2.3: give this socket's audio source the persistent disk render
     // cache, and the session the worker's coarse-tile cache directory.
-    const audioSource = new SpectrogramAudioSource({ wavCache: aContext.spectrogramWavCache })
+    const audioSource = new SpectrogramAudioSource({
+      wavCache: aContext.spectrogramWavCache,
+      // voice-mute-graph-sync VM1.1: the graphs must read the SAME mute state playback reads. Voice
+      // mute is project data since PR2.4, so the file's own <voice_mute> tags are stale — and the
+      // spectrogram path was the one place still trusting them.
+      projectMuteMap: aContext.projectVoiceMuteMap,
+    })
     session = new SpectrogramSession({
       resolveSource,
       audioSource,
