@@ -393,19 +393,18 @@
       "id": "AH3.4",
       "phase": 3,
       "title": "PAUSE: приёмка фазы 3 (зум и размеры)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "AH3.2",
         "AH3.3"
       ],
       "artifacts": [],
       "verify": "владелец проверяет в AppCore",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
       "evidence": [
-        "Владелец 2026-07-29 подтвердил Ctrl+Shift+F и дубли Alt+X/Alt+C",
-        "ЕЩЁ НЕ ПОДТВЕРЖДЕНО: зум-команды Ctrl+1/Ctrl+2/Ctrl+3, Ctrl+E, Shift+Z, Ctrl+F — проверять только в AppCore (AH-D11)"
+        "Владелец 2026-07-29: «Всё работает» — зум-команды проверены в AppCore вместе с остальным списком"
       ]
     },
     {
@@ -458,16 +457,18 @@
       "id": "AH4.3",
       "phase": 4,
       "title": "PAUSE: приёмка фазы 4 — особо подтвердить два ушедших привычных хоткея (Home/End по AH-D2 и Shift+←/→ по AH-D13, риск R7) и шаг J/K по точкам (AH-D6)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "AH4.2"
       ],
       "artifacts": [],
       "verify": "владелец подтверждает новую семантику Home/End и J/K",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29: «Всё работает» по полному списку комбинаций фаз 1-4, включая смену смысла Home/End и Shift+←/→"
+      ]
     },
     {
       "id": "AH5.1",
@@ -613,6 +614,31 @@
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
+    },
+    {
+      "id": "AH4.4",
+      "phase": 4,
+      "title": "Shift+J/K шагают по узлам при повторных нажатиях, Ctrl+Shift+J/K сжимают (владелец 2026-07-29)",
+      "status": "done",
+      "dependsOn": [
+        "AH4.3"
+      ],
+      "artifacts": [
+        "Причина правки: прежние Shift+J/K мерили от ПЛЕЙХЕДА, поэтому повторные нажатия были идемпотентны — плейхед не движется, и каждый раз выделялась одна и та же точка.",
+        "time-selection.ts: selectionExtendToPoint отталкивается от КРАЯ выделения (плейхед лишь засевает нулевую ширину, когда выделения нет) и возвращает null, если на этой стороне точек больше нет — вызывающий оставляет выделение как есть, без заворачивания",
+        "time-selection.ts: selectionContractToPoint двигает край к следующей точке ВНУТРИ выделения; схлопывание на другой край или отсутствие точек внутри снимает выделение — то же правило, что у стрелочного сжатия",
+        "Сторона сжатия следует уже принятой перекрёстной конвенции Ctrl+Shift+←/→ (клавиша называет направление ДВИЖЕНИЯ края): Ctrl+Shift+K двигает ЛЕВЫЙ край вправо, Ctrl+Shift+J — ПРАВЫЙ край влево",
+        "Дубли Alt+K / Alt+J добавлены превентивно по AH-D11: Ctrl+Shift+J в Chromium — консоль DevTools, то есть в dev-браузере и в любом WebView2 с включёнными DevTools канонический биндинг до страницы может не дойти",
+        "time-selection.test.ts: +9 тестов, включая проверку, что повторные нажатия ИДУТ ДАЛЬШЕ, а не топчутся на месте",
+        "i18n ru/en: четыре описания вместо двух прежних"
+      ],
+      "verify": "bun test ui; typecheck + build; живьём: Shift+J дважды подряд расширяет выделение на две точки, Ctrl+Shift+K возвращает его обратно",
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "bun test ui (2026-07-29): 414 pass, 0 fail (9 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded"
+      ]
     }
   ],
   "log": [
