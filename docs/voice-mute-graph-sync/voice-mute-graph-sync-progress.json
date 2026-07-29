@@ -3,7 +3,7 @@
   "plan": "voice-mute-graph-sync",
   "planDoc": "docs/voice-mute-graph-sync/voice-mute-graph-sync-plan.md",
   "title": "voice-mute-graph-sync: графики должны читать те же мьюты, что и звук",
-  "status": "deferred",
+  "status": "active",
   "createdAt": "2026-07-29",
   "updatedAt": "2026-07-29",
   "decisions": [
@@ -21,29 +21,44 @@
       "id": "VM1.1",
       "phase": 1,
       "title": "Проброс карты мьютов проекта в SpectrogramAudioSource + применение в readRenderInput вместе с solo (VM-D2)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
-      "artifacts": [],
-      "verify": "bun test ui server; графики файла со старыми <voice_mute> начинают совпадать со звуком.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/spectrogram-voice-mute.test.ts",
+        "MindWaveCore/server/ui-ws-handler.ts",
+        "MindWaveCore/server/server.ts"
+      ],
+      "verify": "bun test ui server 489 pass / 0 fail; серверный typecheck чист. Тесты: анмьют из проекта перекрывает немой флаг файла; рендеру отдаётся ровно то, от чего считан хеш.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Вход рендера сведён к ОДНОЙ функции (файл -> мьюты проекта -> solo): хеш и сам рендер строили его порознь, и карта, попавшая только в одно из двух, заставила бы кеш отвечать звуком, не соответствующим собственному ключу.",
+        "Порядок намеренный: мьюты проекта — постоянное состояние, solo — временный вид «послушать один голос», поэтому solo применяется последним и побеждает."
+      ]
     },
     {
       "id": "VM1.2",
       "phase": 1,
       "title": "Карта мьютов входит в отпечаток рендера WS-пути, иначе смена мьюта не инвалидирует WAV и тайлы",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "VM1.1"
       ],
-      "artifacts": [],
-      "verify": "Тест: смена мьюта меняет contentHash и приводит к новому рендеру.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session.test.ts",
+        "GnauralCore/server/spectrogram-voice-mute.test.ts"
+      ],
+      "verify": "bun test ui server 489 pass / 0 fail. Тест: смена одной лишь карты мьютов меняет content hash и возвращается к прежнему при возврате состояния.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Ключ тёплого анализа переведён с mtime на содержимое эффективного входа рендера: мьют файл не меняет, поэтому при ключе по mtime график ответил бы из тёплого кеша.",
+        "Побочный эффект в нужную сторону: неизменённый файл больше не переоткрывает анализ из-за одного лишь сдвига mtime. Существовавший тест утверждал ДВА открытия воркера, противореча собственному заголовку; обновлён до одного."
+      ]
     },
     {
       "id": "VM1.3",
@@ -65,6 +80,14 @@
     {
       "at": "2026-07-29",
       "text": "Заведён по итогам разбора «alert перестал проигрываться». Мьют исправен и сохраняется в проект; расходятся графики и звук. Работа отложена владельцем: «Давай отложим работу над mute на отдельный план». По дороге я дважды сделал неверный вывод (про проверку .history и про отвергнутую запись) — первый раз потому, что смоделировал isPathInsideBase вместо вызова настоящей функции; оба опровергнуты наблюдением, и это стоит помнить как цену моделирования вместо вызова."
+    },
+    {
+      "at": "2026-07-29",
+      "text": "Владелец: «Закрываем текущий план. Переходим к плану по mute». Начат VM1.1."
+    },
+    {
+      "at": "2026-07-29",
+      "text": "VM1.1 и VM1.2 сделаны. Осталась приёмка VM1.3 на реальном приложении."
     }
   ]
 }
