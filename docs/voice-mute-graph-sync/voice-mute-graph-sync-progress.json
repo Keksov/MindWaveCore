@@ -3,7 +3,7 @@
   "plan": "voice-mute-graph-sync",
   "planDoc": "docs/voice-mute-graph-sync/voice-mute-graph-sync-plan.md",
   "title": "voice-mute-graph-sync: графики должны читать те же мьюты, что и звук",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-29",
   "updatedAt": "2026-07-29",
   "decisions": [
@@ -64,16 +64,18 @@
       "id": "VM1.3",
       "phase": 1,
       "title": "PAUSE — владелец: графики и звук согласны о мьютах на alert и на файле с шумом",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "VM1.2"
       ],
       "artifacts": [],
       "verify": "Подтверждение владельца.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29: «Проверил. Всё работает правильно. Принято»."
+      ]
     }
   ],
   "log": [
@@ -88,6 +90,10 @@
     {
       "at": "2026-07-29",
       "text": "VM1.1 и VM1.2 сделаны. Осталась приёмка VM1.3 на реальном приложении."
+    },
+    {
+      "at": "2026-07-29",
+      "text": "Приёмка VM1.3 пройдена, план закрыт. Графики и звук читают одно состояние мьютов. Побочно: неизменённый файл больше не переоткрывает анализ из-за одного лишь сдвига mtime."
     }
   ]
 }
