@@ -143,29 +143,38 @@
       "id": "TE1.4",
       "phase": "Фаза A — Удаление общего редактора и .history",
       "title": "PAUSE: приёмка фазы A владельцем",
-      "status": "active",
+      "status": "done",
       "dependsOn": ["TE1.3"],
       "artifacts": [],
-      "verify": "Явное подтверждение владельца ПОСЛЕ ПОЛНОГО РЕСТАРТА AppCore (серверная часть в GnauralCore/server, bun --watch её не подхватывает): вкладки «Редактор» нет и таб-бара тоже (остался бы один «Плеер»), Ctrl+S визуального редактора сохраняет файл и графики пересобираются, пресеты открываются без 403 в консоли, ничего не сломалось.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE — владелец проверил живьём после рестарта AppCore и принял фазу A («Проверил, всё хорошо», 2026-07-29).\nИсходный критерий: явное подтверждение владельца ПОСЛЕ ПОЛНОГО РЕСТАРТА AppCore (серверная часть в GnauralCore/server, bun --watch её не подхватывает): вкладки «Редактор» нет и таб-бара тоже (остался бы один «Плеер»), Ctrl+S визуального редактора сохраняет файл и графики пересобираются, пресеты открываются без 403 в консоли, ничего не сломалось.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец: «Проверил, всё хорошо» (2026-07-29) — приёмка фазы A. Фича editor-history-read-gate этим закрыта фактически: причина 403 удалена вместе с .history."
+      ]
     },
     {
       "id": "TE2.1",
       "phase": "Фаза B — Оболочка + staging + Применить",
       "title": "Иконка в баре трека + PanelWindow «Редактор трека» (пустая оболочка: имя трека, общая длительность; один экземпляр, переключение треков)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE1.4"],
       "artifacts": [
-        "GnauralCore/ui/components/TracksPanel.vue"
+        "GnauralCore/ui/stores/track-editor-panel.ts (новый: PanelWindowState + ref целевой дорожки, по образцу lane-spectrum-panel) [LF]",
+        "GnauralCore/ui/components/TrackEditorDialog.vue (новый: обёртка PanelWindow, оболочка — голоса + длительность) [LF]",
+        "GnauralCore/ui/components/TracksPanel.vue (иконка edit_note в баре трека рядом с шестерёнкой + openTrackEditor) [LF]",
+        "GnauralCore/ui/pages/AudioPage.vue (монтирование в dock-wrap, dockWrapClass) [LF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (5 ключей trackEditor*) [LF]"
       ],
-      "verify": "Иконка в каждом баре трека открывает докабл/детачбл панель; повторное открытие с другого трека переключает содержимое.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE в автоматической части: GnauralCore bun test ui 430 pass / 0 fail; MindWaveCore/ui vue-tsc чист, quasar build успешен. Живьём владелец смотрит на PAUSE TE2.5. Поведение: иконка edit_note в каждом баре трека открывает панель на этом треке; клик по иконке уже открытого трека закрывает панель; клик по другому треку переключает содержимое (один экземпляр, ретаргет — паттерн lane-spectrum). По умолчанию правый док, 460px (TE-D3).",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ДЕТАЧ ВЫКЛЮЧЕН (allow-detach=false), решение по TE-D17 отложено, НЕ отменено. Причина: детач открывает отдельное окно со СВОИМ синглтоном gtracks — staging фазы B там просто не существует. Все четыре детачабельных панели решают это отдельным *Remote-компонентом (родитель шлёт snapshot, ребёнок возвращает одно сериализуемое 'action' — PW-D11/SS-D3). Такой адаптер можно писать только когда у редактора есть содержимое, поэтому решение возвращается в фазах C/D. Владелец просил детачбл/докабл (п. 3) — это долг, а не отказ.",
+        "Прецедент для всего шага — LaneSpectrumSettingsDialog + stores/lane-spectrum-panel (иконка в баре дорожки → один ретаргетируемый PanelWindow), memory reuse-standard-forms."
+      ]
     },
     {
       "id": "TE2.2",
