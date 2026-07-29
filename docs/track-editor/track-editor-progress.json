@@ -180,16 +180,26 @@
       "id": "TE2.2",
       "phase": "Фаза B — Оболочка + staging + Применить",
       "title": "Staging-копия голосов трека (второй инстанс GTrackModel со своим createGTrackHistory, прецедент use-gtrack-lanes.ts:1102) + бары голосов: сворачиваемые, имя (инлайн), mute, mono. Добавить публичные сеттеры description/mono в модель — их нет (replaceVoice приватный, gtrack-model.ts:815), хотя дельта на них в commitEdit уже считается (:753). mute — мимо staging, прямо в voiceState (TE-D4)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE2.1"],
       "artifacts": [
-        "GnauralCore/ui/composables/gtrack-model.ts"
+        "GnauralCore/ui/composables/gtrack-model.ts (публичные setVoiceDescription/setVoiceMono — с ensureOpen + assertEditable, как у остальных мутаторов) [LF]",
+        "GnauralCore/ui/composables/gtrack-model.test.ts (4 теста на новые сеттеры: изменение+dirty, одна запись журнала и undo/redo, вне транзакции и preparse — throw, no-op не коммитится) [LF]",
+        "GnauralCore/ui/composables/use-track-editor-staging.ts (новый: staging-инстанс GTrackModel со своим createGTrackHistory, ретаргет, дифф staged-vs-live, счётчик) [LF]",
+        "GnauralCore/ui/components/TrackEditorDialog.vue (сворачиваемые бары голосов: имя, mono, mute, метка изменённого, счётчик точек) [LF]",
+        "GnauralCore/ui/pages/AudioPage.vue (проброс patch-voice-state в общий обработчик) [LF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (6 ключей) [LF]"
       ],
-      "verify": "Правки имени/mono видны в редакторе, живая модель и главный журнал не меняются до «Применить»; mute переключается сразу и в счётчик «Применить (N)» не входит.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE в автоматической части: GnauralCore bun test ui 434 pass / 0 fail (было 430 — 4 новых теста на сеттеры); MindWaveCore/ui vue-tsc чист, quasar build успешен. Живьём владелец смотрит на PAUSE TE2.5: правки имени/mono видны в редакторе и не трогают живую модель и главный журнал до «Применить»; mute переключается сразу и в счётчик не входит.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Staging = второй инстанс GTrackModel из editableToSchedule(live.schedule, true) со своим createGTrackHistory (прецедент — временная модель в use-gtrack-lanes). withPointIds=true, чтобы идентичность точек пережила round-trip для фазы C.",
+        "mute вынесен из staging по TE-D4: путь тот же, что у списка треков (emit patch-voice-state → AudioPage → voiceState проекта). В UI это сказано прямо подсказкой под переключателем, чтобы «Применить» не выглядел ответственным за mute.",
+        "Тесты на новые сеттеры написаны сразу, а не «потом»: ровно этот класс дыр (публичный путь без покрытия) дал промах в TE1.2.",
+        "Смена инстанса живой модели (другой файл/перезагрузка с диска) пересобирает staging — иначе редактор показывал бы голоса чужого файла. Staged-правки при этом пока теряются; draft-передача — TE-D10, фаза D."
+      ]
     },
     {
       "id": "TE2.3",
