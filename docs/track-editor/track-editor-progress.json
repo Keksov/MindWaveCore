@@ -280,14 +280,26 @@
       "id": "TE3.2",
       "phase": "Фаза C — Общий механизм таблицы точек",
       "title": "Колонка времени с клампом (TE-D7) в общем механизме — в ОБОИХ режимах: границы соседних точек, последняя точка голоса без верхней границы, ввод за пределом зажимается",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE3.1"],
-      "artifacts": [],
-      "verify": "Тест на модели: кламп соблюдается, последняя точка растёт без ограничений, порядок строк НЕ меняется ни при какой правке времени (инвариант позиционной адресации). Живьём — время правится в обеих поверхностях.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (setPointTime — одиночная правка времени с клампом, kind 'point-move'; setMultiplePointValues принимает опциональный timeSec и применяет его в ТОЙ ЖЕ транзакции) [CRLF]",
+        "GnauralCore/ui/composables/point-inspector-model.ts (действие apply-row-time; timeSec в записях apply-all-rows; PointTableAction расширен) [CRLF]",
+        "GnauralCore/ui/composables/point-inspector-actions.ts (commitRowTime в PointInspectorApi + ветка нового действия) [CRLF]",
+        "GnauralCore/ui/composables/use-point-inspector.ts (commitRowTime → gtracks.setPointTime; commitAllRows пробрасывает timeSec) [CRLF]",
+        "GnauralCore/ui/components/PointInspectorPanel.vue, PointInspectorDialog.vue (новый член адаптера в обоих потребителях) [CRLF]",
+        "GnauralCore/ui/components/PointTableView.vue (редактируемая ячейка времени + степпер Alt+Arrow по ней; батч несёт время) [LF]",
+        "GnauralCore/ui/composables/gtrack-model.test.ts (5 тестов на инвариант: кламп с двух сторон, свободный хвост у последней точки, сохранение id и индексов, возврат зажатого времени, несколько сдвигов в одной транзакции) [LF]"
+      ],
+      "verify": "DONE — GnauralCore bun test ui: 439 pass / 0 fail (было 434, +5 тестов на инвариант клампа); MindWaveCore/ui vue-tsc чист, quasar build успешен. Инвариант «порядок строк не меняется» проверен тестом на модели, а не только глазами. Живьём обе поверхности — на PAUSE TE3.6.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Кламп НЕ писался заново: movePoint + clampPointTime в модели реализуют ровно правило владельца — границы соседей, у последней точки upper = +Infinity, зажим вместо отказа. Добавлен только floor в 0 на уровне операции: у первой точки нижнего соседа нет, и в графике отрицательное время не набрать, а в таблице — можно.",
+        "Время в таблице пошло ОТДЕЛЬНЫМ действием (apply-row-time), а не полем PointRowValues: у commitRow/setPointValues контракт «только значения, никогда время» с обоснованием про переиндексацию — ломать его нельзя. В батче время едет рядом со values и применяется внутри той же транзакции, поэтому смешанное «Применить» остаётся одной записью журнала.",
+        "Ограничение GT10.40 («в таблице нет времени, иначе поедут ключи voiceId:pointIndex») снято именно клампом, а не обходом: без переупорядочивания позиционная адресация валидна. Это записано комментарием в setPointTime и закреплено тестом на id/индексы."
+      ]
     },
     {
       "id": "TE3.3",
