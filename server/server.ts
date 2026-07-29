@@ -786,7 +786,6 @@ interface AudioScheduleVoiceBatchPatchResponse {
   readonly modifiedAtMs: number
   readonly savedAt: string
   readonly changed: boolean
-  readonly historyFileName: string | null
   readonly items: readonly {
     readonly voiceId: number
     readonly voiceIndex: number
@@ -1983,26 +1982,6 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     }
   }
 
-  if (segments.length === 4 && segments[1] === "audio" && segments[2] === "editor" && segments[3] === "autosave") {
-    if (aRequest.method !== "POST") {
-      return errorResponse(405, "Method not allowed")
-    }
-
-    try {
-      const body = await parseJsonBody(aRequest)
-      if (!isRecord(body) || typeof body.path !== "string" || typeof body.content !== "string") {
-        return errorResponse(400, "path and content are required")
-      }
-
-      return jsonResponse(await gnauralEditorStore.autosaveDocument({
-        path: body.path,
-        content: body.content,
-      }, await getAudioAccessRoots()))
-    } catch (error) {
-      return mapGnauralEditorError(error)
-    }
-  }
-
   // IR6.1: client diagnostics sink -> server/var/ui-diag.log. Instrumentation only; see ui-diag-log.ts.
   if (segments.length === 2 && segments[1] === "ui-diag") {
     if (aRequest.method !== "POST") {
@@ -2021,87 +2000,9 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     return jsonResponse({ written: uiDiagAppend(lines) })
   }
 
-  if (segments.length === 4 && segments[1] === "audio" && segments[2] === "editor" && segments[3] === "history") {
-    if (aRequest.method !== "GET") {
-      return errorResponse(405, "Method not allowed")
-    }
-
-    const requestedPath = url.searchParams.get("path")
-    if (requestedPath === null || requestedPath.trim() === "") {
-      return errorResponse(400, "path query parameter is required")
-    }
-
-    try {
-      return jsonResponse(await gnauralEditorStore.listHistory(requestedPath, await getAudioAccessRoots()))
-    } catch (error) {
-      return mapGnauralEditorError(error)
-    }
-  }
-
-  if (
-    segments.length === 5 &&
-    segments[1] === "audio" &&
-    segments[2] === "editor" &&
-    segments[3] === "history" &&
-    segments[4] === "content"
-  ) {
-    if (aRequest.method !== "GET") {
-      return errorResponse(405, "Method not allowed")
-    }
-
-    const requestedPath = url.searchParams.get("path")
-    const historyFileName = url.searchParams.get("name")
-    if (requestedPath === null || requestedPath.trim() === "") {
-      return errorResponse(400, "path query parameter is required")
-    }
-
-    if (historyFileName === null || historyFileName.trim() === "") {
-      return errorResponse(400, "name query parameter is required")
-    }
-
-    try {
-      return jsonResponse(await gnauralEditorStore.loadHistoryContent(
-        requestedPath,
-        historyFileName,
-        await getAudioAccessRoots(),
-      ))
-    } catch (error) {
-      return mapGnauralEditorError(error)
-    }
-  }
-
-  if (
-    segments.length === 5 &&
-    segments[1] === "audio" &&
-    segments[2] === "editor" &&
-    segments[3] === "history" &&
-    segments[4] === "restore"
-  ) {
-    if (aRequest.method !== "POST") {
-      return errorResponse(405, "Method not allowed")
-    }
-
-    try {
-      const body = await parseJsonBody(aRequest)
-      if (
-        !isRecord(body) ||
-        typeof body.path !== "string" ||
-        typeof body.historyFileName !== "string" ||
-        typeof body.expectedModifiedAtMs !== "number" ||
-        !Number.isFinite(body.expectedModifiedAtMs)
-      ) {
-        return errorResponse(400, "path, historyFileName, and expectedModifiedAtMs are required")
-      }
-
-      return jsonResponse(await gnauralEditorStore.restoreDocument({
-        path: body.path,
-        historyFileName: body.historyFileName,
-        expectedModifiedAtMs: body.expectedModifiedAtMs,
-      }, await getAudioAccessRoots()))
-    } catch (error) {
-      return mapGnauralEditorError(error)
-    }
-  }
+  // track-editor TE1.2 (TE-D1): /api/audio/editor/{autosave,history,history/content,history/restore}
+  // are gone with the `.history` subsystem. /api/audio/editor and /api/audio/editor/save stay —
+  // the VISUAL editor's Save uses them (fetch → patchGnauralXml → save → loadGnauralSchedule).
 
   if (segments.length >= 3 && segments[1] === "logs") {
     const sessionId = parseSessionId(segments[2])
@@ -2455,7 +2356,7 @@ registerShutdownHandlers()
 console.log(`[server] listening on http://localhost:${server.port}`)
 console.log(`[server] file-browse (loopback-only): ${fsBrowserServer.url}`)
 console.log(`[server] static files: ${publicDir}`)
-console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/autosave, /api/audio/editor/history, /api/project-settings, /api/projects, /api/projects/{open,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
+console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/project-settings, /api/projects, /api/projects/{open,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
 if (isUiOnlyMode) {
   console.log("[server] UI-only mode: BodyMonitor.exe autostart disabled")
 }

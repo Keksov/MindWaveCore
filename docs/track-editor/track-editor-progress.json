@@ -105,18 +105,23 @@
       "id": "TE1.2",
       "phase": "Фаза A — Удаление общего редактора и .history",
       "title": "Сервер: удалить эндпоинты autosave/history/restore и историю в gnaural-editor-store.ts (включая снапшот-часть saveDocument); обновить протокол-типы и тесты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE1.1"],
       "artifacts": [
-        "GnauralCore/server/gnaural-editor-store.ts",
-        "MindWaveCore/server/server.ts",
-        "SharedPasCore/ts/protocol.ts"
+        "GnauralCore/server/gnaural-editor-store.ts (4 публичных метода истории, 7 приватных хелперов, 5 констант/хелперов имён файлов, SnapshotResult, historyDir, параметр aRequireHistoryWritable и .history-проверка размещения) [LF]",
+        "MindWaveCore/server/server.ts (4 роута: autosave, history, history/content, history/restore; historyFileName в batch-patch response; строка списка эндпоинтов) [LF]",
+        "SharedPasCore/ts/protocol.ts (AudioEditorAutosaveRequest, AudioEditorHistoryEntry/Response/ContentResponse, AudioEditorRestoreRequest/Response; поле historyFileName из Save- и VoicePatch-ответов) [LF]",
+        "GnauralCore/ui/audio-api.ts (historyFileName из локального типа batch-patch ответа) [LF]"
       ],
-      "verify": "saveDocument сохраняет атомарную запись + валидацию Gnaural.exe + optimistic concurrency, но не пишет .history; history/autosave/restore эндпоинтов нет; bun test ui server зелёный.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE — saveDocument остался: optimistic concurrency (assertExpectedModifiedAt) + validateXmlContent + атомарная запись через temp + Gnaural.exe (commitValidatedContent/validateStagedFile), но снапшотов больше не создаёт; /api/audio/editor и /save на месте, четырёх history-роутов нет. GnauralCore bun test ui server: 545 pass / 0 fail. MindWaveCore/ui: vue-tsc чист, quasar build успешен. MindWaveCore/server tsc (обход из памяти server-typecheck-bunx-tsc-drift): чисто, кроме предсуществующего шума @protocol/implicit-any по кросс-репным ui-файлам.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "НАХОДКА: удаление escapeRegExp сломало replaceOrInsertVoiceTag (:103) — ReferenceError на пути patchVoiceState. bun test ui server остался ЗЕЛЁНЫМ (545/0): этот путь тестами не покрыт. Поймал только серверный tsc, который не входит в штатный verify. Хелпер возвращён с комментарием, почему он пережил историю.",
+        "MindWaveCore bun test server: 134 pass / 4 fail — все четыре падения предсуществующие (fs-browser-server FB1.3/FB1.4), воспроизводятся при отложенном server.ts (git stash) и к правке отношения не имеют.",
+        "EH2.1 (editor-history-read-gate) стал мёртвым кодом и удалён этим шагом вместе с .history-проверкой размещения — как и было записано при переводе EH3.1 в deferred."
+      ]
     },
     {
       "id": "TE1.3",
