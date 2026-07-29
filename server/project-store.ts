@@ -25,6 +25,35 @@ export const PROJECT_FILE_NAME = "project.scp.json"
 export const UNDO_FILE_NAME = "undo.json"
 /** undo-versioned-log VL3.1: the per-project append-only commit log folder (version-log-store). */
 export const UNDO_LOG_DIR_NAME = "undo-log"
+/**
+ * track-editor TE4.1 (TE-D15): the per-track editor keeps its DRAFT journals in their own logs, one
+ * subfolder each, so the main undo log's lifecycle does not touch them — clearing the project history
+ * must not wipe unapplied drafts, and pruning one must not prune the other. Same engine
+ * (version-log-store), different directory.
+ */
+export const DRAFT_LOGS_DIR_NAME = "track-drafts"
+
+/**
+ * A draft log's folder name arrives from the client, so it is a path segment under our control only if
+ * we validate it: alphanumeric start (so no "." or ".."), then alphanumerics, dot, dash, underscore —
+ * never a separator. Mirrors the tag-name discipline of version-log-store.
+ */
+const DRAFT_LOG_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+export function isValidDraftLogName(aName: string): boolean {
+  return DRAFT_LOG_NAME_PATTERN.test(aName)
+}
+
+/**
+ * The log directory for a project: the main undo log when `aLogName` is null, otherwise that project's
+ * named draft log. Returns null for an invalid name — the caller answers 400 rather than touching the
+ * filesystem. Pure (no I/O), so the routing rule is unit-testable.
+ */
+export function resolveProjectLogDir(aProjectDir: string, aLogName: string | null): string | null {
+  if (aLogName === null) return join(aProjectDir, UNDO_LOG_DIR_NAME)
+  if (!isValidDraftLogName(aLogName)) return null
+  return join(aProjectDir, DRAFT_LOGS_DIR_NAME, aLogName)
+}
 export const PROJECT_KIND = "SoundCoreProject"
 
 const SLUG_MAX_LENGTH = 40
@@ -491,6 +520,11 @@ class ProjectStoreImpl implements ProjectStore {
     const { dir, data } = await this.requireProjectData(aProjectId)
 
     // VL4.4 (S15): the bundle carries the whole commit log; an empty log exports as null.
+    // track-editor TE4.1 (TE-D15): the per-track editor's DRAFT logs are deliberately NOT in the
+    // bundle. A draft is unapplied work against one machine's current file state, and the bundle slot
+    // is a single log — carrying N drafts would change the bundle schema for data that is meaningless
+    // once the project is opened elsewhere. Drafts survive a restart (owner req. 6) because they live
+    // in the project folder, not because they travel with an export.
     let undoLog: ProjectUndoLogBundle | null = null
     const versionLog = this.options.versionLog
     if (versionLog !== undefined) {
@@ -645,17 +679,32 @@ class ProjectStoreImpl implements ProjectStore {
     // project's undo footprint — the undo-log/ folder alone (legacy undo.json is dead and
     // uncounted, undo-legacy-removal UR-D3).
     let undoLogBytes = 0
+    const addDirBytes = async (aLogDir: string): Promise<void> => {
+      try {
+        for (const entry of await readdir(aLogDir, { withFileTypes: true })) {
+          if (entry.isFile()) {
+            undoLogBytes += await stat(join(aLogDir, entry.name))
+              .then((s) => s.size)
+              .catch(() => 0)
+          }
+        }
+      } catch {
+        // The folder does not exist yet.
+      }
+    }
+    await addDirBytes(join(aDir, UNDO_LOG_DIR_NAME))
+    // track-editor TE4.1 (TE-D15): the per-track editor's draft logs are part of the project's undo
+    // footprint too, so the reported size counts them — otherwise a project with big drafts would
+    // report a small journal.
     try {
-      const logDir = join(aDir, UNDO_LOG_DIR_NAME)
-      for (const entry of await readdir(logDir, { withFileTypes: true })) {
-        if (entry.isFile()) {
-          undoLogBytes += await stat(join(logDir, entry.name))
-            .then((s) => s.size)
-            .catch(() => 0)
+      const draftsRoot = join(aDir, DRAFT_LOGS_DIR_NAME)
+      for (const entry of await readdir(draftsRoot, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          await addDirBytes(join(draftsRoot, entry.name))
         }
       }
     } catch {
-      // The project has no undo-log folder yet.
+      // No drafts yet.
     }
     const undoJournalBytes = undoLogBytes === 0 ? null : undoLogBytes
 

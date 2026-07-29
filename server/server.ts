@@ -24,7 +24,7 @@ import { createLocalFsProvider } from "./fs-browser-local"
 import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
 import { createLogReplayManager } from "./log-replay"
-import { UNDO_LOG_DIR_NAME, copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, type ProjectsMigrationSummary } from "./project-store"
+import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
 import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
 import { uiDiagAppend, uiDiagReset } from "./ui-diag-log"
@@ -69,10 +69,18 @@ const versionLogStore = createVersionLogStore()
 
 const projectStore = createProjectStore({ resolveUserDataRoot: resolveEffectiveUserDataRoot, versionLog: versionLogStore })
 
-const resolveUndoLogDir = async (aProjectId: string): Promise<string | null> => {
+// track-editor TE4.1 (TE-D15): the undo-log routes address the project's MAIN log by default and a
+// named DRAFT log when `log` is given (the per-track editor's unapplied changes). Two distinct
+// directories, so clear/GC/prune of one never reaches the other. `undefined` = not requested (main),
+// and an invalid name resolves to null so the caller answers 400 instead of touching the filesystem.
+const resolveUndoLogDir = async (aProjectId: string, aLogName?: string | null): Promise<string | null> => {
   const info = await projectStore.getProject(aProjectId)
-  return info === null ? null : join(info.dir, UNDO_LOG_DIR_NAME)
+  if (info === null) return null
+  return resolveProjectLogDir(info.dir, aLogName ?? null)
 }
+
+/** The `log` query/body value, normalized: "" and absent both mean the main log. */
+const readLogName = (aRaw: unknown): string | null => (typeof aRaw === "string" && aRaw.trim() !== "" ? aRaw.trim() : null)
 
 // wave-spectrum-cache WC1.5 (WC-D6, owner req 2026-07-19): all cache artifacts live under the common
 // cache root %LOCALAPPDATA%\KKSoundCore\cache (honouring a user_data_root override) instead of the
@@ -1471,9 +1479,13 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     try {
       const perfStart = perfNow()
       const id = url.searchParams.get("id") ?? ""
-      const logDir = await resolveUndoLogDir(id)
-      if (logDir === null) {
+      const logName = readLogName(url.searchParams.get("log"))
+      if ((await projectStore.getProject(id)) === null) {
         return errorResponse(404, "Project not found")
+      }
+      const logDir = await resolveUndoLogDir(id, logName)
+      if (logDir === null) {
+        return errorResponse(400, "Invalid log name")
       }
 
       const from = url.searchParams.get("from") ?? "main"
@@ -1511,9 +1523,13 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       try {
         const perfStart = perfNow()
         const id = url.searchParams.get("id") ?? ""
-        const logDir = await resolveUndoLogDir(id)
-        if (logDir === null) {
+        const logName = readLogName(url.searchParams.get("log"))
+        if ((await projectStore.getProject(id)) === null) {
           return errorResponse(404, "Project not found")
+        }
+        const logDir = await resolveUndoLogDir(id, logName)
+        if (logDir === null) {
+          return errorResponse(400, "Invalid log name")
         }
 
         const branches = await versionLogStore.listBranches(logDir)
@@ -1536,9 +1552,12 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         return errorResponse(400, "id must be provided as a string")
       }
 
-      const logDir = await resolveUndoLogDir(body.id)
-      if (logDir === null) {
+      if ((await projectStore.getProject(body.id)) === null) {
         return errorResponse(404, "Project not found")
+      }
+      const logDir = await resolveUndoLogDir(body.id, readLogName(body.log))
+      if (logDir === null) {
+        return errorResponse(400, "Invalid log name")
       }
 
       if (segments[3] === "append") {
