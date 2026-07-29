@@ -3,9 +3,9 @@
   "plan": "audacity-hotkeys",
   "planDoc": "docs/audacity-hotkeys/audacity-hotkeys-plan.md",
   "title": "audacity-hotkeys: набор горячих клавиш редактора треков в стиле Audacity 3.7.8 (зум/размеры, транспорт, позиция и выделение, команды дорожки, фокус дорожки)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-28T00:00:00Z",
-  "updatedAt": "2026-07-28T00:00:00Z",
+  "updatedAt": "2026-07-29T00:00:00Z",
   "decisions": [
     {
       "id": "AH-D1",
@@ -628,16 +628,18 @@
       "id": "AH7.2",
       "phase": 7,
       "title": "PAUSE: финальная приёмка всего набора в AppCore на .gnaural и на .wav",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH7.1"
       ],
       "artifacts": [],
       "verify": "владелец проходит весь список хоткеев в AppCore",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-07-29: «Проверил. Закрывай» — финальный проход всего набора в AppCore"
+      ]
     },
     {
       "id": "AH4.4",
