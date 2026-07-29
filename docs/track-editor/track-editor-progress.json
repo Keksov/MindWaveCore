@@ -1,0 +1,390 @@
+{
+  "schemaVersion": 1,
+  "plan": "track-editor",
+  "planDoc": "docs/track-editor/track-editor-plan.md",
+  "title": "track-editor: пер-трековый редактор исходника (голоса + Excel-таблица точек + локальный журнал) вместо общего XML-редактора; полный отказ от .history",
+  "status": "active",
+  "createdAt": "2026-07-29T00:00:00Z",
+  "updatedAt": "2026-07-29T00:00:00Z",
+  "decisions": [
+    {
+      "id": "TE-D1",
+      "text": "Полный отказ от .history + удаление общего XML-редактора (вкладка «Редактор», GnauralEditorPanel, autosave-подсистема, эндпоинты /autosave и history list/content/restore). GET /api/audio/editor и POST /api/audio/editor/save остаются — их использует Save визуального редактора; из saveDocument удаляется только создание снапшотов. Папки .history/ на диске не трогаем (пользовательские данные) — просто перестаём читать/писать."
+    },
+    {
+      "id": "TE-D2",
+      "text": "Редактор трека = стандартный PanelWindow (докабл/детачбл), открывается иконкой в баре трека рядом с шестерёнкой. Один экземпляр; открытие для другого трека переключает содержимое (при непустом staging — draft-механизм TE-D10)."
+    },
+    {
+      "id": "TE-D3",
+      "text": "История трека — отдельная PanelWindow-компаньон: авто-открывается/закрывается вместе с редактором, видима по умолчанию, стыкуется справа от редактора (владелец: «дополнительная панель, которую всегда видно, пока открыт редактор»)."
+    },
+    {
+      "id": "TE-D4",
+      "text": "Staging: правки редактора идут в staging-копию голосов трека; живая модель и главный журнал не меняются до «Применить». «Применить» = одна m.edit-транзакция (commitEdit гарантирует ровно один шаг главного журнала) с человекочитаемой меткой-сводкой («Трек “Alpha”: изменено 5 точек, удалена 1»). Кнопка «Применить (N)» со счётчиком, disabled при пустом staging."
+    },
+    {
+      "id": "TE-D5",
+      "text": "Идентичность локального журнала — voiceId (стабильные в файле), не laneId. Хранение — существующий undo-log механизм (append-only NDJSON + refs) в отдельном неймспейсе; переживает перезапуск программы (владелец, п. 6). SQLite и deflate не нужны: храним дельты параметров, не блобы."
+    },
+    {
+      "id": "TE-D6",
+      "text": "Групповая правка точек (table-mode PointInspectorView) и таблица редактора трека базируются на ОДНОМ механизме — общий компонент/композабл таблицы точек с адаптером коммита (владелец 2026-07-29). Отличия ровно два: (1) набор точек — мультивыделение vs все точки голосов трека; (2) адресат коммита — групповой режим пишет сразу в живую модель/главный журнал (без staging и локальной истории), редактор трека — в staging + локальный журнал до «Применить». Excel-операции фазы C получают оба режима. Колонки = поля модели; mono-голос — одна громкость. Никакого XML в основном UI."
+    },
+    {
+      "id": "TE-D7",
+      "text": "Время точек абсолютное (модельная конвенция: {timeSec,...}, сортировка по времени); drag-reorder строк отсутствует — перемещение точки = правка времени в ячейке (квиз 2026-07-29). Правка timeSec может переупорядочить строки (movePoint-семантика)."
+    },
+    {
+      "id": "TE-D8",
+      "text": "Delete и Paste — общий диалог: радио «оставить последующие на местах (in-place)» / «сдвинуть хвост (ripple)» + чекбокс «Больше не спрашивать»; настройка редактора (localStorage), переоткрывается шестерёнкой (владелец + квиз 2026-07-29). Insert (интерполяция строго внутри сегмента) и Append (в конец) — всегда in-place."
+    },
+    {
+      "id": "TE-D9",
+      "text": "Copy/Paste — внутренний буфер приложения (квиз); блок несёт относительные Δt от начала блока, вставка приземляется на время целевой строки."
+    },
+    {
+      "id": "TE-D10",
+      "text": "Взаимоблокировка: визуальный редактор приоритетнее. Визуальная правка голосов трека при непустом staging → авто-draft запись в локальный журнал (метка «draft» + источник/время) + ресинк редактора на живое состояние + постоянный баннер сверху редактора: «Ваши правки сохранены в Draft. Вернуться к ним или редактировать текущее состояние?» с кнопками «Вернуться к правкам» / «Редактировать текущее». Тот же механизм при переключении редактора на другой трек."
+    },
+    {
+      "id": "TE-D11",
+      "text": "После «Вернуться к правкам» «Применить» записывает состояние голосов редактора целиком (последний решает, квиз 2026-07-29); промежуточные визуальные правки этих голосов перекрываются, но остаются в главном журнале (откат возможен). Дифф записи считается staged-vs-live в момент «Применить» — метка всегда честная."
+    },
+    {
+      "id": "TE-D12",
+      "text": "XML escape-hatch — per-voice: показать/заменить XML текущего голоса; валидация — врезка фрагмента в текущий документ + существующий validateStagedFile (Gnaural.exe); в локальный журнал попадает дельта только этого голоса (владелец: «только пришедший XML, относящийся к текущему голосу»)."
+    },
+    {
+      "id": "TE-D13",
+      "text": "Ctrl+Z/Ctrl+Y при фокусе в редакторе ходят по локальному журналу; вне редактора — главный undo как прежде. Хоткеи TracksPanel с guard:'always' не должны срабатывать при вводе в таблице (фокус-классификация)."
+    },
+    {
+      "id": "TE-D14",
+      "text": "Вне скоупа: фича «Регенерация» (Сохранить/Ctrl+S, чекбокс «Автосохранение» инспектора, авто-регенерация) — отложена владельцем («Регенерацию пока отложим»); её принятые квиз-решения и открытый вопрос записи файла зафиксированы в плане, раздел «Отложено»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "TE1.1",
+      "phase": "Фаза A — Удаление общего редактора и .history",
+      "title": "UI: удалить вкладку «Редактор», GnauralEditorPanel.vue, клиентский autosave/keepalive, методы audio-api (autosave/history/restore), i18n-ключи editor*",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/components/GnauralEditorPanel.vue",
+        "GnauralCore/ui/audio-api.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "Вкладки «Редактор» нет; grep не находит ссылок на GnauralEditorPanel/autosaveEditorDocument/history-методы в ui; vue-tsc чист.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE1.2",
+      "phase": "Фаза A — Удаление общего редактора и .history",
+      "title": "Сервер: удалить эндпоинты autosave/history/restore и историю в gnaural-editor-store.ts (включая снапшот-часть saveDocument); обновить протокол-типы и тесты",
+      "status": "pending",
+      "dependsOn": ["TE1.1"],
+      "artifacts": [
+        "GnauralCore/server/gnaural-editor-store.ts",
+        "MindWaveCore/server/server.ts",
+        "SharedPasCore/ts/protocol.ts"
+      ],
+      "verify": "saveDocument сохраняет атомарную запись + валидацию Gnaural.exe + optimistic concurrency, но не пишет .history; history/autosave/restore эндпоинтов нет; bun test ui server зелёный.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE1.3",
+      "phase": "Фаза A — Удаление общего редактора и .history",
+      "title": "Автоматическая проверка: тесты, typecheck, build + Save визуального редактора живьём",
+      "status": "pending",
+      "dependsOn": ["TE1.2"],
+      "artifacts": [],
+      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build. Живьём: Ctrl+S в визуальном редакторе сохраняет файл, графики пересобираются.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE1.4",
+      "phase": "Фаза A — Удаление общего редактора и .history",
+      "title": "PAUSE: приёмка фазы A владельцем",
+      "status": "pending",
+      "dependsOn": ["TE1.3"],
+      "artifacts": [],
+      "verify": "Явное подтверждение владельца: вкладки «Редактор» нет, Save визуального редактора работает, ничего не сломалось.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE2.1",
+      "phase": "Фаза B — Оболочка + staging + Применить",
+      "title": "Иконка в баре трека + PanelWindow «Редактор трека» (пустая оболочка: имя трека, общая длительность; один экземпляр, переключение треков)",
+      "status": "pending",
+      "dependsOn": ["TE1.4"],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "Иконка в каждом баре трека открывает докабл/детачбл панель; повторное открытие с другого трека переключает содержимое.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE2.2",
+      "phase": "Фаза B — Оболочка + staging + Применить",
+      "title": "Staging-копия голосов трека + бары голосов: сворачиваемые, имя (инлайн), mute, mono — правки в staging",
+      "status": "pending",
+      "dependsOn": ["TE2.1"],
+      "artifacts": [],
+      "verify": "Правки имени/mute/mono видны в редакторе, живая модель и главный журнал не меняются до «Применить».",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE2.3",
+      "phase": "Фаза B — Оболочка + staging + Применить",
+      "title": "«Применить (N)»: одна m.edit-транзакция в живую модель, одна запись главного журнала с меткой-сводкой; disabled при пустом staging",
+      "status": "pending",
+      "dependsOn": ["TE2.2"],
+      "artifacts": [],
+      "verify": "После «Применить» в панели журнала ровно одна новая запись с меткой-сводкой; undo откатывает её целиком.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE2.4",
+      "phase": "Фаза B — Оболочка + staging + Применить",
+      "title": "Автоматическая проверка: тесты, typecheck, build",
+      "status": "pending",
+      "dependsOn": ["TE2.3"],
+      "artifacts": [],
+      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE2.5",
+      "phase": "Фаза B — Оболочка + staging + Применить",
+      "title": "PAUSE: приёмка фазы B владельцем",
+      "status": "pending",
+      "dependsOn": ["TE2.4"],
+      "artifacts": [],
+      "verify": "Явное подтверждение владельца: панель, бары голосов, «Применить (N)» с одной записью в журнале.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE3.1",
+      "phase": "Фаза C — Общий механизм таблицы точек",
+      "title": "Извлечь table-mode из PointInspectorView в общий механизм (компонент + композабл) с адаптером коммита (direct/staging); групповой режим — на него с паритетом поведения",
+      "status": "pending",
+      "dependsOn": ["TE2.5"],
+      "artifacts": [
+        "GnauralCore/ui/components/PointInspectorView.vue"
+      ],
+      "verify": "Групповая правка точек работает как раньше (паритет, регресс-проверка живьём); table-mode рендерится общим механизмом.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE3.2",
+      "phase": "Фаза C — Общий механизм таблицы точек",
+      "title": "Таблица в редакторе трека на общем механизме со staging-адаптером: колонки полей, правка ячеек (Enter/Esc), переупорядочивание по времени, подсветка изменённых ячеек",
+      "status": "pending",
+      "dependsOn": ["TE3.1"],
+      "artifacts": [],
+      "verify": "Правка ячейки уходит в staging (не в живую модель); изменённые ячейки подсвечены; правка timeSec переупорядочивает строки.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE3.3",
+      "phase": "Фаза C — Общий механизм таблицы точек",
+      "title": "Excel-операции в общем механизме: выделение диапазонов, Copy/Paste (внутренний буфер, Δt), Delete/Insert/Append, диалог Delete/Paste + «Больше не спрашивать», шестерёнка, Excel-клавиши",
+      "status": "pending",
+      "dependsOn": ["TE3.2"],
+      "artifacts": [],
+      "verify": "Операции работают в обоих режимах: в групповом коммитятся сразу в главный журнал, в редакторе — в staging; диалог Delete/Paste с радио in-place/ripple и «Больше не спрашивать»; настройка меняется шестерёнкой.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE3.4",
+      "phase": "Фаза C — Общий механизм таблицы точек",
+      "title": "Автоматическая проверка: тесты, typecheck, build + обе поверхности живьём",
+      "status": "pending",
+      "dependsOn": ["TE3.3"],
+      "artifacts": [],
+      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build. Живьём: групповая правка (паритет + новые операции) и таблица редактора (staging).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE3.5",
+      "phase": "Фаза C — Общий механизм таблицы точек",
+      "title": "PAUSE: приёмка фазы C владельцем",
+      "status": "pending",
+      "dependsOn": ["TE3.4"],
+      "artifacts": [],
+      "verify": "Явное подтверждение владельца: Excel-таблица в обоих режимах, диалоги времени, паритет групповой правки.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE4.1",
+      "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
+      "title": "Локальный per-voice журнал (undo-log NDJSON, отдельный неймспейс): каждая операция редактора — запись; персистентность между перезапусками; судьба осиротевших черновиков",
+      "status": "pending",
+      "dependsOn": ["TE3.5"],
+      "artifacts": [],
+      "verify": "Правки в редакторе переживают перезапуск программы (staging восстанавливается из локального журнала); черновики голосов, исчезнувших из файла, помечены/спрятаны.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE4.2",
+      "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
+      "title": "Панель-компаньон «История трека» (переиспользование UndoJournalPanel + диалог действий строки): авто-открытие с редактором, стыковка справа, слитый поток по голосам",
+      "status": "pending",
+      "dependsOn": ["TE4.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/UndoJournalPanel.vue"
+      ],
+      "verify": "Открытие редактора автоматически открывает панель истории (видима по умолчанию, справа); закрытие редактора закрывает её; строки — операции локального журнала с действиями (откат/метки).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE4.3",
+      "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
+      "title": "Взаимоблокировка: приоритет визуального — авто-draft + ресинк + баннер («Вернуться к правкам»/«Редактировать текущее»); тот же механизм при переключении трека; «Применить» после возврата — состояние редактора целиком",
+      "status": "pending",
+      "dependsOn": ["TE4.2"],
+      "artifacts": [],
+      "verify": "Визуальная правка голоса при непустом staging создаёт draft-запись, редактор ресинкается, баннер постоянный с двумя кнопками; «Вернуться к правкам» восстанавливает staging; «Применить» пишет состояние редактора целиком (TE-D11).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE4.4",
+      "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
+      "title": "Ctrl+Z/Ctrl+Y в фокусе редактора — по локальному журналу; хоткеи TracksPanel не срабатывают из таблицы",
+      "status": "pending",
+      "dependsOn": ["TE4.3"],
+      "artifacts": [],
+      "verify": "Undo/redo в фокусе редактора ходят по локальному журналу; вне редактора — главный undo; ввод в таблице не триггерит команды TracksPanel с guard:'always'.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE4.5",
+      "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
+      "title": "Автоматическая проверка: тесты, typecheck, build",
+      "status": "pending",
+      "dependsOn": ["TE4.4"],
+      "artifacts": [],
+      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE4.6",
+      "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
+      "title": "PAUSE: приёмка фазы D владельцем",
+      "status": "pending",
+      "dependsOn": ["TE4.5"],
+      "artifacts": [],
+      "verify": "Явное подтверждение владельца: персистентный черновик, панель истории, draft/баннер, локальный undo.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE5.1",
+      "phase": "Фаза E — XML голоса",
+      "title": "Показать/заменить XML текущего голоса; валидация врезкой в документ через Gnaural.exe; запись в локальный журнал (дельта голоса)",
+      "status": "pending",
+      "dependsOn": ["TE4.6"],
+      "artifacts": [],
+      "verify": "XML голоса открывается из бара голоса; вставка невалидного XML отклоняется с ошибкой Gnaural.exe; валидная вставка попадает в staging + локальный журнал как дельта этого голоса.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE5.2",
+      "phase": "Фаза E — XML голоса",
+      "title": "Автоматическая проверка: тесты, typecheck, build",
+      "status": "pending",
+      "dependsOn": ["TE5.1"],
+      "artifacts": [],
+      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TE5.3",
+      "phase": "Фаза E — XML голоса",
+      "title": "PAUSE: финальная приёмка фичи владельцем",
+      "status": "pending",
+      "dependsOn": ["TE5.2"],
+      "artifacts": [],
+      "verify": "Явное подтверждение владельца: фича целиком принята на реальном файле.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-29T00:00:00Z",
+      "text": "Фича заведена после большого дизайн-обсуждения (выросла из редизайна Автосохранения; Регенерация отложена — TE-D14). Ключевые развилки закрыты квизами: одна фича с фазой A первой и PAUSE после каждой фазы; конфликт после возврата к draft — состояние редактора целиком; Paste как Delete (диалог + «не спрашивать»); drag строк убран. Мид-дизайн дополнение владельца: групповая правка точек и редактор трека — один механизм с адаптером коммита (TE-D6)."
+    }
+  ]
+}
