@@ -81,20 +81,25 @@
       "id": "TE1.1",
       "phase": "Фаза A — Удаление общего редактора и .history",
       "title": "UI: удалить вкладку «Редактор», GnauralEditorPanel.vue, клиентский autosave/keepalive, методы audio-api (autosave/history/restore), i18n-ключи editor*",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
-        "GnauralCore/ui/pages/AudioPage.vue",
-        "GnauralCore/ui/components/GnauralEditorPanel.vue",
-        "GnauralCore/ui/audio-api.ts",
-        "GnauralCore/ui/i18n/ru.json",
-        "GnauralCore/ui/i18n/en.json"
+        "GnauralCore/ui/pages/AudioPage.vue (вкладка, q-tabs-строка целиком, GnauralEditorPanelHandle, editorPanelRef, activeContentTab, два вызова prepareFor*, мёртвый CSS __tabs-bar/__tabs + медиазапрос) [LF]",
+        "GnauralCore/ui/components/GnauralEditorPanel.vue (удалён) [LF]",
+        "GnauralCore/ui/audio-api.ts (autosave/history/historyContent/restore + 5 неиспользуемых типов из импорта) [LF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (33 ключа editor* + playerTab) [LF]",
+        "MindWaveCore/ui/src/components/GnauralEditorPanel.vue (реэкспорт-шим, удалён) [LF]"
       ],
-      "verify": "Вкладки «Редактор» нет; grep не находит ссылок на GnauralEditorPanel/autosaveEditorDocument/history-методы в ui; vue-tsc чист.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE — вкладки «Редактор» нет (q-tabs удалён целиком: остался бы one-item таб-бар); grep по ui пуст на GnauralEditorPanel/autosaveEditorDocument/fetchEditorHistory/restoreEditorHistory/editorTab/playerTab/activeContentTab/editorPanelRef/AudioEditorAutosave|History|Restore. GnauralCore bun test ui: 430 pass / 0 fail. MindWaveCore/ui: vue-tsc чист, quasar build успешен.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Ключи editorSaved и editorNoChanges НЕ удалены: их использует Save визуального редактора (TracksPanel.vue:2663,2668) — слепое удаление всех editor* по формулировке шага сломало бы его уведомления.",
+        "Шим MindWaveCore/ui/src/components/GnauralEditorPanel.vue в плане не значился — vue-tsc нашёл его сразу после удаления компонента (TS2307).",
+        "Ключи spectrogramTab/tracksTab остались мёртвыми и ДО этого шага (наследие AC1.1) — не трогал, не мой мусор.",
+        "Клиент больше не зовёт /api/audio/editor/autosave|history|restore; сами эндпоинты живы до TE1.2."
+      ]
     },
     {
       "id": "TE1.2",
