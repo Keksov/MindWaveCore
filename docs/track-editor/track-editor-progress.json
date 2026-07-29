@@ -305,14 +305,26 @@
       "id": "TE3.3",
       "phase": "Фаза C — Общий механизм таблицы точек",
       "title": "Таблицы в редакторе трека на общем механизме со staging-адаптером — по таблице внутри каждого бара голоса (TE-D6): колонки полей, правка ячеек (Enter/Esc), подсветка изменённых ячеек",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE3.2"],
-      "artifacts": [],
-      "verify": "Правка ячейки уходит в staging (не в живую модель); изменённые ячейки подсвечены; в групповом режиме правки по-прежнему уходят сразу.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/use-track-editor-staging.ts (voiceGroups — строки для общей таблицы; applyTableAction — staging-адаптер коммита; подсчёт изменённых точек; apply() переносит точки через replaceVoicePoints) [LF]",
+        "GnauralCore/ui/composables/point-inspector-model.ts (beatFromHalf + tableValuesToPointPatch — конвенция бита в ОДНОМ месте на два адаптера) [CRLF]",
+        "GnauralCore/ui/composables/use-point-inspector.ts (toValuePatch делегирует в общую конвенцию) [CRLF]",
+        "GnauralCore/ui/components/PointTableView.vue (проп hideFooter: у редактора один «Применить» на трек) [LF]",
+        "GnauralCore/ui/components/TrackEditorDialog.vue (таблица внутри каждого бара голоса + счётчик изменённых точек в шапке бара) [LF]",
+        "GnauralCore/ui/composables/point-inspector-model.test.ts (4 теста на конвенцию бита в обе стороны) [CRLF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (ключ trackEditorPointsChanged) [LF]"
+      ],
+      "verify": "DONE — GnauralCore bun test ui 443 pass / 0 fail (было 439, +4 на конвенцию бита), bun test server 116/0; MindWaveCore/ui vue-tsc чист, quasar build успешен. Живьём (правка ячейки уходит в staging, а не в живую модель; групповой режим коммитит сразу) — на PAUSE TE3.6.",
+      "startedAt": "2026-07-30",
+      "finishedAt": "2026-07-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Адаптер получился ровно тем, чем и должен по TE-D6: тот же PointTableAction, что групповой режим отдаёт в живую модель, редактор применяет к staging-инстансу. Отличий два — адресат коммита и спрятанный футер (autosave-чекбокс и второй «Применить» в редакторе были бы ложью, там всё staged до нажатия одной кнопки).",
+        "Конвенция бита (полный бит в таблице против половины в модели) свёрнута в point-inspector-model: beatFromHalf + tableValuesToPointPatch, и use-point-inspector теперь делегирует туда же. Раскоряка между двумя направлениями удваивала бы бит на каждом round-trip и не всплыла бы ни в одном другом тесте — поэтому закреплена тестами обе стороны (план прямо называл это ловушкой).",
+        "Точки переносятся в живую модель через replaceVoicePoints (существующий checkout-примитив), а не пере-проигрыванием отдельных правок: одним вызовом покрываются значения, время, вставка и удаление, а commitEdit всё равно сворачивает это в один компактный points-дельта, так что счётчик в журнале остаётся честным."
+      ]
     },
     {
       "id": "TE3.4",
