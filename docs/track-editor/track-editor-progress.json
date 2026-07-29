@@ -330,14 +330,33 @@
       "id": "TE3.4",
       "phase": "Фаза C — Общий механизм таблицы точек",
       "title": "Excel-операции в общем механизме: выделение диапазонов, Copy/Paste (внутренний буфер, Δt), Delete/Insert/Append, диалог Delete/Paste + «Больше не спрашивать», шестерёнка, Excel-клавиши",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE3.3"],
-      "artifacts": [],
-      "verify": "Операции работают в обоих режимах: в групповом коммитятся сразу в главный журнал, в редакторе — в staging; диалог Delete/Paste с радио in-place/ripple и «Больше не спрашивать»; настройка меняется шестерёнкой; вставка блока подчиняется клампу и не переупорядочивает строки.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/point-table-ops.ts (новый: чистые copyPoints/deletePoints/insertAfter/appendPoint/pasteAt — вся семантика операций и оба хвостовых режима) [LF]",
+        "GnauralCore/ui/composables/point-table-ops.test.ts (новый: 21 тест на семантику, включая инвариант монотонности времени) [LF]",
+        "GnauralCore/ui/composables/use-point-table-prefs.ts (новый: внутренний буфер обмена + запомненный режим хвоста в localStorage) [LF]",
+        "GnauralCore/ui/components/PointTailModeDialog.vue (новый: общий диалог — радио + «Больше не спрашивать»; он же редактор настройки из шестерёнки) [LF]",
+        "GnauralCore/ui/components/PointTableView.vue (тулбар операций, диапазонное выделение клик/Shift/Ctrl, клавиши Ctrl+C/V/Del/Ins, шестерёнка) [LF]",
+        "GnauralCore/ui/composables/point-inspector-model.ts (действия delete-rows/insert-after/append-point/paste-rows + типы PointTailMode/PointClipboardEntry; удалено remove-checked) [CRLF]",
+        "GnauralCore/ui/composables/point-inspector-actions.ts, point-inspector-actions.test.ts (4 новых члена адаптера и ветки; тесты на все новые действия) [CRLF]",
+        "GnauralCore/ui/composables/use-point-inspector.ts (операции против живой модели через те же чистые трансформы + replaceVoicePoints; удалён removeChecked) [CRLF]",
+        "GnauralCore/ui/composables/use-track-editor-staging.ts (те же операции против staging) [LF]",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (удалён осиротевший removePointsBulk) [CRLF]",
+        "GnauralCore/ui/components/PointInspectorPanel.vue, PointInspectorDialog.vue (новые члены адаптера) [CRLF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (13 ключей) [LF]"
+      ],
+      "verify": "DONE — GnauralCore bun test ui: 468 pass / 0 fail (было 443; +21 на семантику операций, +4 на новые действия); MindWaveCore/ui vue-tsc чист, quasar build успешен. Живьём обе поверхности — на PAUSE TE3.6.",
+      "startedAt": "2026-07-30",
+      "finishedAt": "2026-07-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Семантика операций вынесена в чистые функции и закреплена 21 тестом ДО обвязки UI — первые прогоны сразу вскрыли две настоящие двусмысленности, которые иначе уехали бы в приёмку: (1) чему равен закрываемый ripple-пробел при удалении и (2) как ложится вставленный блок относительно сдвинутой строки-цели.",
+        "РЕШЕНИЕ ripple-delete: хвост подтягивается на время, которое ЗАНИМАЛ удаляемый прогон — от первой удаляемой точки до следующей выжившей. Удаление одной точки из 0,10,20,30 даёт 0,10,20. Альтернативы («закрыть весь bracket-пролёт» — тогда одна точка утаскивает хвост на два сегмента; «закрыть только пролёт выделения» — тогда для одной точки ripple вырождается в no-op) отвергнуты как менее предсказуемые. Сдвиги считаются от ИСХОДНЫХ времён и применяются один раз, поэтому результат не зависит от порядка обработки прогонов.",
+        "РЕШЕНИЕ paste: блок начинается ровно на времени строки-цели (TE-D9). При ripple цель и хвост уезжают на длину блока, поэтому последняя точка блока и уехавшая цель делят один момент времени — сегмент нулевой длины, формат это допускает. Массив собирается по порядку, а не сортируется, чтобы не зависеть от стабильности сортировки на совпадающих временах. Это стоит показать владельцу живьём.",
+        "Удаление теперь ВСЕГДА спрашивает про хвост (владелец п. 16), поэтому кнопка удаления в футере переведена на тот же путь, что и кнопка в тулбаре: двух разных удалений с разным поведением в одной таблице быть не должно. Прежнее действие remove-checked осталось без эмитентов и удалено целиком вместе с осиротевшим removePointsBulk; его защиты (пол в 2 точки, сброс мультивыделения) перенесены — пол даёт чистая функция (возвращает null), сброс делает deleteRows.",
+        "Клавиши слушаются на DOM самой таблицы, а не на window: на экране может быть две таблицы (групповая панель и редактор трека), и оконный слушатель отработал бы в обеих. Внутри поля ввода Ctrl+C/V и Del не перехватываются."
+      ]
     },
     {
       "id": "TE3.5",
