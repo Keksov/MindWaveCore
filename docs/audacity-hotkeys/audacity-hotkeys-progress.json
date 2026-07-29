@@ -230,7 +230,8 @@
       "blockedReason": null,
       "evidence": [
         "bun test ui (2026-07-29): 382 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded",
-        "Живая проверка за владельцем — предыдущая правка (AH1.5) проходила те же автотесты и всё равно была наполовину нерабочей: тесты покрывают матчинг и стражи, но не порядок фаз DOM-событий"
+        "Владелец 2026-07-29: «Проверил, работает правильно» — сценарий клик по Mute → Space подтверждён живьём",
+        "Предыдущая правка (AH1.5) проходила те же автотесты и всё равно была наполовину нерабочей: тесты покрывают матчинг и стражи, но не порядок фаз DOM-событий"
       ]
     },
     {
@@ -319,60 +320,76 @@
       "id": "AH3.1",
       "phase": 3,
       "title": "Зум: Ctrl+1/Ctrl+2/Ctrl+3, Ctrl+E, Shift+Z, Ctrl+F (+ дубли Alt+=/Alt+0/Alt+-/Alt+Shift+E по AH-D11)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH1.4"
       ],
       "artifacts": [
-        "editor-hotkeys.ts: команды zoomIn/zoomNormal/zoomOut/zoomToSelection/zoomToggle/fitToWidth",
-        "TracksPanel.vue или spectrogram-viewport.ts: одна ячейка истории вида под Shift+Z, сброс при смене файла",
-        "тесты на вычисление окна (чистые функции над TimeWindow)"
+        "TracksPanel.vue: команды zoomIn/zoomNormal/zoomOut/zoomToSelection/zoomToggle/fitToWidth в TRACKS_HOTKEYS, все под условием spectrogramHasView; zoomToSelection дополнительно требует непустого выделения",
+        "Ctrl+1/Ctrl+3/Ctrl+F переиспользуют существующие действия тулбара (spectrogramZoomIn/Out/Fit), поэтому клавиатура и кнопки не могут разъехаться",
+        "spectrogram-viewport.ts: windowAroundSec (Ctrl+2 — фиксированный масштаб вокруг позиции, как Zoom Normal в Audacity, а не «весь файл») и zoomTogglePlan (Shift+Z), возвращающий и следующий вид, и что запомнить — ветвление не растекается по компоненту",
+        "zoomToggleMemory — одна ячейка истории вида, сбрасывается при смене файла рядом со сбросом view/selection/freqView",
+        "spectrogram-viewport.test.ts: +7 тестов — центрирование и клампинг windowAroundSec, span шире клипа; полный цикл zoomTogglePlan, включая «полный вид без запомненного окна остаётся на месте» (первый Shift+Z на нетронутом клипе не должен выдумывать масштаб) и клампинг устаревшего окна от более длинного файла",
+        "Новая группа справки 'view' (Масштаб и размеры) + i18n ru/en"
       ],
       "verify": "bun test ui; живьём В APPCORE (в dev-браузере Ctrl+1/2/3 и Ctrl+E перехватываются браузером, AH-D11)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 389 pass, 0 fail (7 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded; паритет ключей i18n ru/en проверен",
+        "Живая проверка за владельцем и ТОЛЬКО В APPCORE: в dev-браузере Ctrl+1/2/3 и Ctrl+E перехватываются самим браузером (AH-D11), для него есть дубли Alt+=/Alt+0/Alt+-/Alt+Shift+E"
+      ]
     },
     {
       "id": "AH3.2",
       "phase": 3,
       "title": "Ctrl+Shift+F — fit to height: распределить высоту контейнера между всеми видимыми графиками (AH-D10)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH3.1"
       ],
       "artifacts": [
-        "TracksPanel.vue: команда fitToHeight поверх машинерии onOverallResize* / setLaneGraphHeight"
+        "TracksPanel.vue: fitGraphsToHeight поверх существующего примитива setAllGraphsHeight (режим Shift-ресайза «все графики»)",
+        "Граница между графиками и обвязкой (заголовки рядов, оси времени, отступы) ИЗМЕРЯЕТСЯ, а не моделируется: chrome = scrollHeight - сумма высот графиков. Считать заголовки и оси руками значило бы завести второе, расходящееся описание вёрстки — каждый новый тип ряда молча ломал бы вписывание.",
+        "Каждый ряд-график помечен атрибутом data-graph-row (5 мест: кривая дорожки, соло-волна, соло-спектр, канал общей волны, канал общего спектра), поэтому обе половины суммы читаются из одного DOM",
+        "setAllGraphsHeight клампит по типу графика, поэтому при слишком маленькой цели стек останется прокручиваемым — это честно: при достаточном числе рядов редактор физически не может показать все"
       ],
-      "verify": "живьём: сумма высот графиков равна высоте области редактора, вертикальный скролл исчезает",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "живьём: после Ctrl+Shift+F вертикальный скролл стека исчезает (пока графиков не столько, что упираются в минимальную высоту)",
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded",
+        "Живая проверка за владельцем — вписывание опирается на реальные измерения DOM и вне приложения не проверяется"
+      ]
     },
     {
       "id": "AH3.3",
       "phase": 3,
       "title": "Ctrl+Shift+C / Ctrl+Shift+X — свернуть/развернуть все дорожки (batch над folded)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH3.1"
       ],
       "artifacts": [
-        "use-gtrack-lanes.ts: setAllLanesFolded(folded) — одна операция + один persist (вместо N вызовов toggleLaneFolded)"
+        "use-gtrack-lanes.ts: setAllLanesFolded(folded) — одно присваивание и один persist(); N вызовов toggleLaneFolded переписывали бы весь список дорожек и дёргали localStorage по разу на дорожку. Возвращает, изменилось ли что-нибудь.",
+        "TracksPanel.vue: setAllRowsFolded сворачивает И общие графики (overallGraphs.waveFolded/spectrumFolded) — после AH-D14 они такие же ряды стека, и сворачивание только дорожек оставило бы стек наполовину развёрнутым, что читалось бы как баг",
+        "Команды collapseAllTracks (Ctrl+Shift+C) и expandAllTracks (Ctrl+Shift+X) + i18n ru/en"
       ],
       "verify": "bun test ui; живьём: все дорожки сворачиваются/разворачиваются одним нажатием, состояние переживает перезагрузку файла",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 389 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded"
+      ]
     },
     {
       "id": "AH3.4",
       "phase": 3,
       "title": "PAUSE: приёмка фазы 3 (зум и размеры)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AH3.2",
         "AH3.3"
