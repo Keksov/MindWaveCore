@@ -127,23 +127,26 @@
       "id": "TE1.3",
       "phase": "Фаза A — Удаление общего редактора и .history",
       "title": "Автоматическая проверка: тесты, typecheck, build + Save визуального редактора живьём",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["TE1.2"],
       "artifacts": [],
-      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build. Живьём: Ctrl+S в визуальном редакторе сохраняет файл, графики пересобираются.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE в автоматической части: GnauralCore bun test ui server — 545 pass / 0 fail; MindWaveCore/ui vue-tsc чист; quasar build успешен; MindWaveCore/server tsc чист. ЖИВАЯ ЧАСТЬ МНОЮ НЕ ВЫПОЛНЕНА и не имитировалась: Ctrl+S в визуальном редакторе на реальном файле требует полного рестарта AppCore (bun --watch не подхватывает кросс-репный GnauralCore/server), а приложение владельца может быть запущено — сношу проверку в TE1.4, где она и так дословно входит в приёмку.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore bun test server: 134 pass / 4 fail, все четыре — предсуществующие fs-browser-server (проверено откатом server.ts через git stash).",
+        "Штатный verify фичи (bun test + vue-tsc + quasar build) НЕ поймал бы удаление escapeRegExp — см. evidence TE1.2. Для серверных правок в этой фазе одного штатного набора мало."
+      ]
     },
     {
       "id": "TE1.4",
       "phase": "Фаза A — Удаление общего редактора и .history",
       "title": "PAUSE: приёмка фазы A владельцем",
-      "status": "pending",
+      "status": "active",
       "dependsOn": ["TE1.3"],
       "artifacts": [],
-      "verify": "Явное подтверждение владельца: вкладки «Редактор» нет, Save визуального редактора работает, ничего не сломалось.",
+      "verify": "Явное подтверждение владельца ПОСЛЕ ПОЛНОГО РЕСТАРТА AppCore (серверная часть в GnauralCore/server, bun --watch её не подхватывает): вкладки «Редактор» нет и таб-бара тоже (остался бы один «Плеер»), Ctrl+S визуального редактора сохраняет файл и графики пересобираются, пресеты открываются без 403 в консоли, ничего не сломалось.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
