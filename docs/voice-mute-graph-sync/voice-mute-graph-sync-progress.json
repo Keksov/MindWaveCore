@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "plan": "voice-mute-graph-sync",
+  "planDoc": "docs/voice-mute-graph-sync/voice-mute-graph-sync-plan.md",
+  "title": "voice-mute-graph-sync: графики должны читать те же мьюты, что и звук",
+  "status": "deferred",
+  "createdAt": "2026-07-29",
+  "updatedAt": "2026-07-29",
+  "decisions": [
+    {
+      "id": "VM-D1",
+      "text": "Расхождение установлено измерением, а не чтением: клик владельца обновил project.scp.json (voiceState 0=muted, 1=unmuted); рендер alert с этой картой даёт peak=4673, то есть звук есть; при этом projectVoiceMuteMap вызывается только в трёх местах MindWaveCore/server/server.ts и в WS-путь спектра не попадает, а SpectrogramAudioSource применяет только solo-мьют и читает <voice_mute> из файла как есть. В alert.gnaural оба флага равны 1 — устаревший след с до-PR2.4 времён, поэтому графики показывают тишину независимо от состояния проекта. Звук и графики читают РАЗНЫЕ источники истины."
+    },
+    {
+      "id": "VM-D2",
+      "text": "Решение — пробросить карту мьютов проекта в SpectrogramAudioSource инъекцией хоста (как уже сделано с wavCache), чтобы GnauralCore не знал о проектах, и применять её в readRenderInput вместе с solo. Два подводных камня: карта ОБЯЗАНА войти в отпечаток рендера, иначе смена мьюта не инвалидирует WAV и тайлы (в HTTP-пути это уже есть как voiceMuteFingerprint, в WS-пути аналога нет); и solo должен применяться ПОСЛЕ карты и побеждать, потому что это временный вид «послушать один голос»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "VM1.1",
+      "phase": 1,
+      "title": "Проброс карты мьютов проекта в SpectrogramAudioSource + применение в readRenderInput вместе с solo (VM-D2)",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [],
+      "verify": "bun test ui server; графики файла со старыми <voice_mute> начинают совпадать со звуком.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VM1.2",
+      "phase": 1,
+      "title": "Карта мьютов входит в отпечаток рендера WS-пути, иначе смена мьюта не инвалидирует WAV и тайлы",
+      "status": "pending",
+      "dependsOn": [
+        "VM1.1"
+      ],
+      "artifacts": [],
+      "verify": "Тест: смена мьюта меняет contentHash и приводит к новому рендеру.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VM1.3",
+      "phase": 1,
+      "title": "PAUSE — владелец: графики и звук согласны о мьютах на alert и на файле с шумом",
+      "status": "pending",
+      "dependsOn": [
+        "VM1.2"
+      ],
+      "artifacts": [],
+      "verify": "Подтверждение владельца.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-29",
+      "text": "Заведён по итогам разбора «alert перестал проигрываться». Мьют исправен и сохраняется в проект; расходятся графики и звук. Работа отложена владельцем: «Давай отложим работу над mute на отдельный план». По дороге я дважды сделал неверный вывод (про проверку .history и про отвергнутую запись) — первый раз потому, что смоделировал isPathInsideBase вместо вызова настоящей функции; оба опровергнуты наблюдением, и это стоит помнить как цену моделирования вместо вызова."
+    }
+  ]
+}
