@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "plan": "mute-render-lag",
+  "planDoc": "docs/mute-render-lag/mute-render-lag-plan.md",
+  "title": "mute-render-lag: mute показывается графиками на один клик позже",
+  "status": "active",
+  "createdAt": "2026-07-30",
+  "updatedAt": "2026-07-30",
+  "decisions": [
+    {
+      "id": "MR-D1",
+      "text": "Мьют — не поток view-состояния, а вход СЕРВЕРНОГО рендера, который читается в том же тике: writeProjectSectionFor дебаунсит секцию на 500 мс, поэтому await writeVoiceStatePatches возвращался, ничего не сохранив, а applyVoiceStateLocally сразу бампил reload-key — сервер читал project.scp.json со старым состоянием. В трейле владельца (var/ui-diag.log, 19:08–19:11) одно и то же по смыслу действие ложится то как «patch solo=mix skipped: file unchanged» (гонку выиграл рендер), то как «declined: voice 0: settings outside the entries changed» (выиграла запись). Значит запись секции voiceState должна быть немедленной и awaitable."
+    },
+    {
+      "id": "MR-D2",
+      "text": "Немедленная запись обязана ОТМЕНЯТЬ отложенную запись той же секции. Значение собирается поверх pending-значения (readProjectSectionFor учитывает pending), поэтому дать старому таймеру выстрелить — значит затереть свежую запись тем, из чего она построена. Реальный путь: при первом открытии файла applyProjectVoiceState ставит в ту же очередь СИД секции, и мьют в пределах окна дебаунса терялся именно так."
+    },
+    {
+      "id": "MR-D3",
+      "text": "Ключ живого (in-memory) рендера в SpectrogramAudioSource.acquire должен содержать content hash эффективного входа, а не только kind:path:mtime:solo — мьют живёт в проекте (PR2.4) и mtime файла не двигает. Пока хоть один открытый анализ держит запись (норма: L/R микса плюс каждый лейн), новый acquire отдавал старый WAV за ~1 мс там, где честный рендер занимает ~700 мс, а воркер складывал посчитанные с него тайлы под НОВЫЙ хеш, то есть травил дисковый кеш тайлов звуком, которого никогда не рендерили. Отпечаток уже считается строкой выше — второй формулы не вводим."
+    },
+    {
+      "id": "MR-D4",
+      "text": "Правило «solo побеждает мьют» (VM-D2) в этом плане не меняем: собственный график лейна намеренно не реагирует на мьют, потому что для лейна solo-набор его голосов применяется последним (в трейле — «patch solo=0 skipped: file unchanged» рядом с «declined» для микса). Это осознанное решение, а не дефект; вопрос владельцу задан отдельно, и смена правила будет новым планом."
+    }
+  ],
+  "steps": [
+    {
+      "id": "MR1.1",
+      "phase": 1,
+      "title": "Немедленная (awaitable) запись секции voiceState с отменой отложенной записи той же секции (MR-D1, MR-D2)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/composables/use-voice-state.ts"
+      ],
+      "verify": "bun test ui server 550 pass / 0 fail; MindWaveCore/ui bun run typecheck и bun run build чисты.",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
+      "blockedReason": null,
+      "evidence": [
+        "Добавлен writeProjectSectionNowFor: резолвится только когда сервер подтвердил запись (putSection пишет файл атомарно внутри очереди проекта и отвечает после), и снимает pending-таймер той же секции.",
+        "writeVoiceStatePatches переведён на него: к моменту, когда AudioPage обновляет кешированное расписание и бампит reload-key, состояние мьютов уже на диске.",
+        "Дебаунсный writeProjectSectionFor оставлен для сида при первом открытии — он не читается сервером в том же тике; его затирающий эффект снят отменой pending в MR-D2."
+      ]
+    },
+    {
+      "id": "MR1.2",
+      "phase": 1,
+      "title": "Content hash в ключе живого рендера SpectrogramAudioSource + регрессионный тест (MR-D3)",
+      "status": "done",
+      "dependsOn": [
+        "MR1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/spectrogram-voice-mute.test.ts"
+      ],
+      "verify": "bun test ui server 550 pass / 0 fail. Тест VM1.3: мьют при УДЕРЖИВАЕМОМ предыдущем рендере обязан перерендерить (rendered.length === 2, другой wavPath и другой contentHash).",
+      "startedAt": "2026-07-29",
+      "finishedAt": "2026-07-29",
+      "blockedReason": null,
+      "evidence": [
+        "Проверено, что тест падает на коде до правки: «Expected: 2, Received: 1» — второй acquire не рендерил, то есть тест не проходит сам по себе.",
+        "Существовавший тест VM1.2 брал СВЕЖИЙ SpectrogramAudioSource на каждый хеш, поэтому in-memory кеш через смену мьюта никогда не проходил — это и был пробел, через который дефект жил."
+      ]
+    },
+    {
+      "id": "MR1.3",
+      "phase": 1,
+      "title": "PAUSE — приёмка владельцем на реальном приложении: мьют трека виден в общем спектре И в общей волне с первого клика (требования 1–3)",
+      "status": "pending",
+      "dependsOn": [
+        "MR1.2"
+      ],
+      "artifacts": [],
+      "verify": "Подтверждение владельца после ПОЛНОГО перезапуска AppCore (R2) и однократной чистки кеша тайлов (R1).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-07-30",
+      "text": "Заведён по докладу владельца 2026-07-29 как продолжение voice-mute-graph-sync: там графики и звук сведены к одному источнику истины, здесь — состояние доезжает до рендера с отставанием на клик. Два независимых дефекта, оба подтверждены не рассуждением, а трейлом var/ui-diag.log и падающим тестом: дебаунс записи секции (MR-D1) и ключ живого рендера без мьютов (MR-D3). MR1.1 и MR1.2 сделаны, verify пройден; остаётся приёмка MR1.3 на реальном приложении, в которую входит требование 3 (общий график волны) — если волна всё ещё игнорирует мьют, это новый шаг, а не закрытие плана."
+    }
+  ]
+}
