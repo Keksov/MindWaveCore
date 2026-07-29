@@ -474,43 +474,52 @@
       "id": "AH5.1",
       "phase": 5,
       "title": "Регион и луп локального воспроизведения в stores/audio.ts (AH-D5)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH4.3"
       ],
       "artifacts": [
-        "stores/audio.ts: playRegion {startSec, endSec, loop} + rAF-сторож границы, сброс на стоп/смену файла/ручной seek за пределы; цикл живёт только при активном регионе И идущем воспроизведении",
-        "тесты на чистую логику границы (следующее действие по текущему времени)"
+        "GnauralCore/ui/composables/play-region.ts: чистое правило границы — playRegionAction(region, currentSec) → none/wrap/stop и regionSurvivesSeek. Допуск 8 мс это не подгонка: сторож живёт на requestAnimationFrame (~16 мс), а currentTime растёт непрерывно, поэтому кадр, заметивший конец, уже за ним; полкадра запаса не дают лупу слышимо перелетать и при этом не срабатывают раньше времени.",
+        "GnauralCore/ui/composables/play-region.test.ts: 8 тестов",
+        "stores/audio.ts: playRegion + setPlayRegion; сторож на requestAnimationFrame, а НЕ на timeupdate (тот даёт ~4 Гц — слишком грубо, чтобы склеить луп без слышимого разрыва). Кадровый цикл существует только пока регион задан И идёт воспроизведение, иначе ничего не крутится вхолостую.",
+        "Регион снимается на стоп, на ended и при seek ЗА его пределы — вернуть пользователя обратно следующим кадром было бы неотличимо от бага"
       ],
       "verify": "bun test ui; живьём на .wav: регион не «переезжает» границу, луп склеивается без слышимой паузы",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 422 pass, 0 fail (8 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded"
+      ]
     },
     {
       "id": "AH5.2",
       "phase": 5,
       "title": "Транспортные хоткеи: X (стоп), P (пауза/продолжить), Shift+Space (loop play), B (play region)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "AH5.1"
       ],
       "artifacts": [
-        "editor-hotkeys.ts: playStopSetCursor/pauseResume/loopPlay/playRegion с when-гейтом на wav/flac для двух последних",
-        "Space остаётся на существующем emit('toggle-play')"
+        "TracksPanel.vue: команды transportStop (X), transportPause (P), loopPlay (Shift+Space), playRegion (B) + новые emit transport-stop / transport-pause / play-region",
+        "X останавливает по-настоящему, тогда как Space лишь ставит на паузу — AH-D1 свёл Audacity-шное «and set cursor» к обычному стопу, потому что плейхед у нас и так остаётся на месте остановки",
+        "Shift+Space и B закрыты условием localPlaybackAvailable(): у cli gnaural нет ни луп-, ни регион-сообщения. Без выделения Shift+Space лупит весь файл, а B молчит — играть «регион» нечего",
+        "AudioPage.vue: handleTracksStop/Pause/PlayRegion. Регион взводится ДО старта, чтобы кадровый сторож увидел его в момент перехода в playing; воспроизведение всегда начинается с начала региона — нажатие B это просьба услышать участок, а не продолжить с места плейхеда",
+        "i18n ru/en: описание Space уточнено на «воспроизведение / пауза» (стопом теперь занимается X)"
       ],
       "verify": "bun test ui; живьём: на .wav все четыре работают, на .gnaural Shift+Space и B — no-op без ошибок в консоли",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-29T00:00:00Z",
+      "finishedAt": "2026-07-29T00:00:00Z",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui (2026-07-29): 422 pass, 0 fail; vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded; паритет ключей i18n ru/en проверен"
+      ]
     },
     {
       "id": "AH5.3",
       "phase": 5,
       "title": "PAUSE: приёмка фазы 5 (транспорт)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "AH5.2"
       ],
@@ -638,7 +647,8 @@
       "blockedReason": null,
       "evidence": [
         "bun test ui (2026-07-29): 414 pass, 0 fail (9 новых); vue-tsc --noEmit: 0 ошибок; quasar build: Build succeeded",
-        "Владелец 2026-07-29: «Поменяй местами действия Ctrl+Shift+J и Ctrl+Shift+K» — переставлены keys, действия и описания остались на месте"
+        "Владелец 2026-07-29: «Поменяй местами действия Ctrl+Shift+J и Ctrl+Shift+K» — переставлены keys, действия и описания остались на месте",
+        "Владелец 2026-07-29: «Работает. Принято» — после перестановки Ctrl+Shift+J/K"
       ]
     }
   ],
