@@ -667,16 +667,19 @@
       "id": "TE4.7",
       "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
       "title": "Автоматическая проверка: тесты, typecheck, build",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "TE4.6"
       ],
       "artifacts": [],
-      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE. GnauralCore bun test ui server: 630 pass / 0 fail (фаза D добавила 4+7+8 тестов к 611 на входе). MindWaveCore bun test server: 138 pass / 4 fail — те же четыре предсуществующих fs-browser-server, что и в фазах A и D до этого, к фиче отношения не имеют. MindWaveCore/ui vue-tsc чист, quasar build успешен. MindWaveCore/server tsc: серверных ошибок НЕТ (все 14 сообщений — из файлов GnauralCore/ui, затянутых транзитивно и проверяемых без UI-шного tsconfig: @protocol и implicit any; известный дрейф, memory server-typecheck-bunx-tsc-drift; ui-часть закрыта vue-tsc).",
+      "startedAt": "2026-07-30",
+      "finishedAt": "2026-07-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Серверный tsc запускается ЛОКАЛЬНЫМ tsc из ui (5.7.3) по временной копии tsconfig без ignoreDeprecations: bun run typecheck в server тянет TS7-preview, который ломает baseUrl и сам ignoreDeprecations. Временный tsconfig удалён сразу после прогона.",
+        "Четыре падения fs-browser-server предсуществующие: они про поднятие локального HTTP-сервера в тестовой среде, не про журналы и не про редактор. Зафиксированы такими же в TE1.3 и TE4.1 — фаза D их не трогала."
+      ]
     },
     {
       "id": "TE4.8",
