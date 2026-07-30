@@ -685,13 +685,13 @@
       "id": "TE4.8",
       "phase": "Фаза D — Локальный журнал + draft + взаимоблокировка",
       "title": "PAUSE: приёмка фазы D владельцем",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "TE4.7"
       ],
       "artifacts": [],
       "verify": "Явное подтверждение владельца: персистентный черновик, панель истории (и главный журнал без регресса), draft/баннер, локальный undo.",
-      "startedAt": null,
+      "startedAt": "2026-07-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
