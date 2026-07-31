@@ -739,28 +739,30 @@
       "id": "TE5.2",
       "phase": "Фаза E — XML голоса",
       "title": "Автоматическая проверка: тесты, typecheck, build",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "TE5.1"
       ],
       "artifacts": [],
-      "verify": "GnauralCore: bun test ui server. MindWaveCore/ui: bun run typecheck + bun run build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE. GnauralCore bun test ui server: 642 pass / 0 fail (фаза E добавила 4 теста на блоки голоса). MindWaveCore/ui vue-tsc чист, quasar build успешен. MindWaveCore/server tsc: серверных ошибок нет (известный дрейф по файлам GnauralCore/ui остаётся). Сквозной путь люка проверен на настоящем Gnaural.exe пробником — см. evidence TE5.1.",
+      "startedAt": "2026-07-31",
+      "finishedAt": "2026-07-31",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Новый маршрут /api/audio/editor/validate подхватился работающим сервером без перезапуска AppCore (MindWaveCore/server под наблюдением bun --watch, в отличие от GnauralCore/server): пробник получил и отказ с диагностикой Gnaural, и успешный разбор."
+      ]
     },
     {
       "id": "TE5.3",
       "phase": "Фаза E — XML голоса",
       "title": "PAUSE: финальная приёмка фичи владельцем",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "TE5.2"
       ],
       "artifacts": [],
       "verify": "Явное подтверждение владельца: фича целиком принята на реальном файле.",
-      "startedAt": null,
+      "startedAt": "2026-07-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
