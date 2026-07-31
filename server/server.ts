@@ -725,6 +725,40 @@ const dumpGnauralSchedule = async (aFilePath: string): Promise<Response> => {
   return jsonResponse(parsedDump.value)
 }
 
+/**
+ * track-editor TE5.1 (TE-D12): validate a CANDIDATE document by handing it to Gnaural.exe, without
+ * touching the real file. The probe is written NEXT TO the original (same directory) because a
+ * .gnaural may reference resources relative to itself, and it is removed whatever happens.
+ *
+ * A parse failure here is the USER's XML being wrong, so it answers 400 with Gnaural's own diagnostic
+ * — unlike the read path above, where a failed dump means the stored file or the exe is broken (500).
+ * On success the parsed schedule comes back: one round-trip validates the text and yields the voice.
+ */
+const validateGnauralCandidate = async (aFilePath: string, aContent: string): Promise<Response> => {
+  const probePath = join(dirname(aFilePath), `.${basename(aFilePath)}.probe-${randomUUID()}.gnaural`)
+  // Gnaural reports the path as a file:/// URL with forward slashes — both spellings get rewritten.
+  const probeUrl = `file:///${probePath.split("\\").join("/")}`
+  try {
+    await Bun.write(probePath, aContent)
+    const dumped = await dumpGnauralSchedule(probePath)
+    if (dumped.status === 200) return dumped
+    // Unwrap the read path's error envelope so the client shows Gnaural's own words, not a 500 body.
+    const body = await dumped.json().catch(() => null) as { error?: unknown } | null
+    const raw = typeof body?.error === "string" ? body.error : ""
+    // Gnaural names the file it choked on, which here is our throwaway probe. The user pasted XML for
+    // THEIR file, so say so — a dotfile with a uuid in it is noise they cannot act on.
+    const message = raw.split(probePath).join(basename(aFilePath)).split(probeUrl).join(basename(aFilePath))
+    return errorResponse(400, message.trim() === "" ? "Gnaural rejected the edited XML" : message)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to validate the edited XML"
+    return errorResponse(500, message)
+  } finally {
+    await unlink(probePath).catch(() => {
+      // Ignore probe cleanup failures — a stray dotfile is better than a failed validation.
+    })
+  }
+}
+
 const mapGnauralEditorError = (aError: unknown): Response => {
   if (isGnauralEditorStoreError(aError)) {
     return errorResponse(aError.status, aError.message)
@@ -2001,6 +2035,33 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     }
   }
 
+  // track-editor TE5.1 (TE-D12): validate the per-voice XML escape hatch WITHOUT writing the file.
+  // The client splices the user's <voice> block into the current document and sends the whole
+  // candidate; Gnaural.exe is the judge, and its parsed schedule is what comes back on success.
+  if (segments.length === 4 && segments[1] === "audio" && segments[2] === "editor" && segments[3] === "validate") {
+    if (aRequest.method !== "POST") {
+      return errorResponse(405, "Method not allowed")
+    }
+
+    try {
+      const body = await parseJsonBody(aRequest)
+      if (!isRecord(body) || typeof body.path !== "string" || typeof body.content !== "string") {
+        return errorResponse(400, "path and content are required")
+      }
+
+      // The same roots gate as every other file route: a candidate is validated only for a file the
+      // caller is allowed to touch, and only where a .gnaural may live.
+      const resolvedFile = resolveAllowedAudioFilePath(body.path, await getAudioAccessRoots())
+      if (resolvedFile === null || resolvedFile.fileKind !== "gnaural") {
+        return errorResponse(403, "Requested audio file is outside the allowed roots or is not a .gnaural")
+      }
+
+      return await validateGnauralCandidate(resolvedFile.filePath, body.content)
+    } catch (error) {
+      return mapGnauralEditorError(error)
+    }
+  }
+
   // IR6.1: client diagnostics sink -> server/var/ui-diag.log. Instrumentation only; see ui-diag-log.ts.
   if (segments.length === 2 && segments[1] === "ui-diag") {
     if (aRequest.method !== "POST") {
@@ -2375,7 +2436,7 @@ registerShutdownHandlers()
 console.log(`[server] listening on http://localhost:${server.port}`)
 console.log(`[server] file-browse (loopback-only): ${fsBrowserServer.url}`)
 console.log(`[server] static files: ${publicDir}`)
-console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/project-settings, /api/projects, /api/projects/{open,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
+console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
 if (isUiOnlyMode) {
   console.log("[server] UI-only mode: BodyMonitor.exe autostart disabled")
 }
