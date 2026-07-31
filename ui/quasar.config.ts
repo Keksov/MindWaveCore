@@ -44,6 +44,12 @@ export default function (/* ctx */) {
           { find: /^@codemirror\/(.*)$/, replacement: `${packageRoot}/@codemirror/$1` },
           { find: /^echarts$/, replacement: `${packageRoot}/echarts` },
           { find: /^echarts\/(.*)$/, replacement: `${packageRoot}/echarts/$1` },
+          // TE4.8 (track-editor): GnauralCore/ui now carries vue+pinia as devDependencies so its own
+          // `bun test` can boot the composable singletons. Vite resolves a bare import from the
+          // IMPORTING file, so without this pin a GnauralCore composable would bundle that second copy
+          // of vue — two reactivity systems, one app, and singletons that stop being single. Pinia and
+          // the rest were already pinned here for exactly this reason.
+          { find: /^vue$/, replacement: `${packageRoot}/vue/dist/vue.runtime.esm-bundler.js` },
           { find: /^pinia$/, replacement: `${packageRoot}/pinia/dist/pinia.mjs` },
           { find: /^vue-i18n$/, replacement: `${packageRoot}/vue-i18n/dist/vue-i18n.mjs` },
           { find: /^vue-router$/, replacement: `${packageRoot}/vue-router/dist/vue-router.mjs` },
