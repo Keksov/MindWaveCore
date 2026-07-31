@@ -734,14 +734,76 @@ const dumpGnauralSchedule = async (aFilePath: string): Promise<Response> => {
  * — unlike the read path above, where a failed dump means the stored file or the exe is broken (500).
  * On success the parsed schedule comes back: one round-trip validates the text and yields the voice.
  */
-const validateGnauralCandidate = async (aFilePath: string, aContent: string): Promise<Response> => {
+/**
+ * track-editor TE5.5 (owner 2026-07-31: «Добавь --validate-strict в gnaural»): the STRICT pass, run by
+ * Gnaural itself. It reports what the lenient parser swallows — a stale <entrycount>, a non-numeric
+ * attribute, a value out of the editor's range — as issues naming the voice and the entry INDEX. Lines
+ * are the caller's business: the editor has the text and maps index to line.
+ *
+ * No schedule is loaded and no generator is run, so this is cheap enough to call while the user types.
+ */
+const runGnauralStrictValidation = async (aFilePath: string): Promise<{
+  readonly ok: boolean
+  readonly issues: readonly unknown[]
+  readonly error?: string
+}> => {
+  let child: Subprocess<"ignore", "pipe", "pipe">
+  try {
+    child = Bun.spawn([gnauralExePath, "--validate-strict", aFilePath], {
+      cwd: gnauralCwd,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+  } catch (error) {
+    return { ok: false, issues: [], error: error instanceof Error ? error.message : "Failed to spawn Gnaural" }
+  }
+
+  const [stdoutText, stderrText, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+
+  // Malformed XML: Gnaural's own message, with line and position — the client maps it to its block.
+  if (exitCode !== 0) {
+    return { ok: false, issues: [], error: stderrText.trim() || `Gnaural strict validation failed (${exitCode})` }
+  }
+
+  try {
+    const parsed = JSON.parse(stdoutText) as { ok?: unknown; issues?: unknown }
+    const issues = Array.isArray(parsed.issues) ? parsed.issues : []
+    return { ok: parsed.ok === true, issues }
+  } catch {
+    return { ok: false, issues: [], error: "Gnaural strict validation returned invalid JSON" }
+  }
+}
+
+const validateGnauralCandidate = async (
+  aFilePath: string,
+  aContent: string,
+  aWithSchedule: boolean,
+): Promise<Response> => {
   const probePath = join(dirname(aFilePath), `.${basename(aFilePath)}.probe-${randomUUID()}.gnaural`)
   // Gnaural reports the path as a file:/// URL with forward slashes — both spellings get rewritten.
   const probeUrl = `file:///${probePath.split("\\").join("/")}`
   try {
     await Bun.write(probePath, aContent)
+
+    // TE5.5: the strict pass FIRST — it is the cheaper of the two (no schedule, no generators) and it
+    // is the one the editor asks for while typing. `withSchedule` separates the two uses: linting wants
+    // issues only, accepting the text also wants the parsed voice.
+    const strict = await runGnauralStrictValidation(probePath)
+    if (strict.error !== undefined) {
+      const text = strict.error.split(probePath).join(basename(aFilePath)).split(probeUrl).join(basename(aFilePath))
+      return errorResponse(400, text.trim() === "" ? "Gnaural rejected the edited XML" : text)
+    }
+    if (!aWithSchedule || strict.issues.length > 0) {
+      return jsonResponse({ issues: strict.issues })
+    }
+
     const dumped = await dumpGnauralSchedule(probePath)
-    if (dumped.status === 200) return dumped
+    if (dumped.status === 200) return jsonResponse({ issues: [], schedule: await dumped.json() })
     // Unwrap the read path's error envelope so the client shows Gnaural's own words, not a 500 body.
     const body = await dumped.json().catch(() => null) as { error?: unknown } | null
     const raw = typeof body?.error === "string" ? body.error : ""
@@ -2056,7 +2118,7 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         return errorResponse(403, "Requested audio file is outside the allowed roots or is not a .gnaural")
       }
 
-      return await validateGnauralCandidate(resolvedFile.filePath, body.content)
+      return await validateGnauralCandidate(resolvedFile.filePath, body.content, body.withSchedule === true)
     } catch (error) {
       return mapGnauralEditorError(error)
     }
