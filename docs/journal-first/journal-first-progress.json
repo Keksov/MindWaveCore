@@ -127,33 +127,38 @@
       "id": "JF1.3",
       "phase": "Фаза A — write-through: файл следует за журналом",
       "title": "Удаление «Сохранить», dirty-индикатора, Ctrl+S и страховочных сохранений (JF-D3)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JF1.1"
       ],
       "artifacts": [
-        "GnauralCore/ui/components/TracksPanel.vue (кнопка, dirty, Ctrl+S)",
-        "GnauralCore/ui/pages/AudioPage.vue (гард «сохранить перед voice-patch»)"
+        "GnauralCore/ui/components/TracksPanel.vue (кнопка Save + dirty-подсветка, saveGtrackEdits/savingEdits/тосты, диалог TE-D10a(4), mute-гарды → прямой движок, Ctrl+S → тихий флаш) [CRLF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (−9 осиротевших ключей; hotkey_saveEdits переформулирован) [LF]"
       ],
-      "verify": "Grep-чистота по удалённым символам; тесты/typecheck/build; живьём.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE в автоматической части: grep чист по saveGtrackEdits/savingEdits/confirmSaveWithPendingEdits и всем удалённым ключам; GnauralCore bun test ui server 672 pass / 0 fail; MindWaveCore/ui vue-tsc чист, quasar build успешен. Живьём (кнопки нет; Ctrl+S тихий; mute при недописанном хвосте не поднимает ложный диалог) — на PAUSE JF1.4.",
+      "startedAt": "2026-08-01",
+      "finishedAt": "2026-08-01",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Удалены: кнопка Save с dirty-подсветкой (она и была единственным dirty-индикатором), saveGtrackEdits/savingEdits с тостами «Файл сохранён»/«Изменений нет», диалог TE-D10a(4) confirmSaveWithPendingEdits — автозапись пишет ЖИВУЮ модель, staged-голоса остаются черновиком, т.е. ровно то, что делала его опция «сохранить без них».",
+        "ОТСТУПЛЕНИЕ от JF-D3 №1 (на PAUSE JF1.4): ПРИВЯЗКА Ctrl+S оставлена как тихий немедленный флаш без кнопки и тостов — совпавшие клавиши preventDefault'ятся, и именно это подавляло браузерный диалог «Сохранить страницу» (WebView2); полное удаление привязки вернуло бы его. Титул в справке хоткеев: «Дописать изменения в файл сейчас (файл сохраняется автоматически)».",
+        "ОТСТУПЛЕНИЕ №2 (на PAUSE JF1.4): страховочные «сохранить перед mute-патчем» не удалены, а переведены на прямой вызов движка gtracks.saveEdits: их смысл сменился с «спасти несохранённое» на «дописать хвост дебаунса перед перезагрузкой с изменённым содержимым» — без флаша mute-клик при недописанном хвосте поднимал бы ложный конфликт-диалог JF1.2. Центральный гард AudioPage и так звал движок напрямую — не тронут.",
+        "i18n: удалены 9 ключей (trackEditorSave*×5, gtrackSave, gtrackSaveDirty, editorSaved, editorNoChanges) в обоих языках; gtrackSaveFailed жив — им пользуются гарды."
+      ]
     },
     {
       "id": "JF1.4",
       "phase": "Фаза A — write-through: файл следует за журналом",
-      "title": "PAUSE: приёмка фазы A владельцем (файл обновляется сам; конфликт-диалог; «Сохранить» нет; решения JF-D2/D3/D9)",
-      "status": "pending",
+      "title": "PAUSE: приёмка фазы A владельцем (файл обновляется сам; конфликт-диалог; «Сохранить» нет; решения JF-D2/D3/D9; находка о последней точке)",
+      "status": "active",
       "dependsOn": [
         "JF1.1",
         "JF1.2",
         "JF1.3"
       ],
       "artifacts": [],
-      "verify": "Владелец живьём: правка → файл и спектр обновились сами; подмена файла снаружи → диалог; Ctrl+S/кнопки нет; такт записи не мешает работе.",
-      "startedAt": null,
+      "verify": "Владелец живьём: правка → файл и спектр обновились сами (без Ctrl+S); подмена файла снаружи между правками → диалог, оба исхода работают; кнопки Save нет, Ctrl+S тихий; такт записи не мешает работе. Решения на подтверждение: такт 250 мс (JF-D2), Ctrl+S как тихий флаш и mute-гарды как флаш (JF1.3 evidence), форма диалога (JF-D9). Плюс развилка НАХОДКИ JF1.1: значения последней точки голоса в файле не существуют (цикличность формата) — правка последней точки и end-click-фикс молча откатываются; выбрать: зеркалить last:=first / последняя точка как производный «призрак» в UI / расширение формата.",
+      "startedAt": "2026-08-01",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
