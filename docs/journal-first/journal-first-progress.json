@@ -285,14 +285,16 @@
       "id": "JF3.2",
       "phase": "Фаза C — редактор трека и форма на живой модели",
       "title": "XML-люк → живая модель той же валидацией Gnaural; тексты подсказок (JF-D11)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JF3.1"
       ],
-      "artifacts": [],
-      "verify": "Тесты люка зелёные; живьём: принятый XML сразу в графике/журнале/файле, отвергнутый — с меткой строки в гаттере.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/i18n/ru.json, en.json (trackEditorVoiceXmlHint/Applied: «сразу в журнал и файл») [LF]"
+      ],
+      "verify": "Код люка перешёл на живую модель ещё в JF3.1 (общая воронка editStaging); этим шагом обновлены тексты подсказок. Тесты люка зелёные в составе 673/0; живьём (принятый XML сразу в графике/журнале/файле, отвергнутый — с меткой в гаттере) — на PAUSE JF3.6.",
+      "startedAt": "2026-08-02",
+      "finishedAt": "2026-08-02",
       "blockedReason": null,
       "evidence": []
     },
