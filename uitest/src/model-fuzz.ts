@@ -64,8 +64,10 @@ interface Real {
   selftest: boolean
 }
 
+// [aria-expanded] отличает панельные тумблеры тулбара от одноимённых иконок внутри панелей
+// (открытый «Редактор трека» содержит свою кнопку history — .first() без фильтра попадал в неё).
 const panelButton = (aReal: Real, aIcon: PanelIcon) =>
-  aReal.page.locator(`button:has(i:text-is("${aIcon}"))`).first()
+  aReal.page.locator(`button[aria-expanded]:has(i:text-is("${aIcon}"))`).first()
 
 const editCell = (aReal: Real) =>
   aReal.page.locator(`td[data-step-field="baseFreq"][data-step-row="${aReal.targetRow}"] input`).first()
@@ -92,27 +94,40 @@ async function assertInvariants(aModel: Model, aReal: Real, aAfter: string): Pro
     fail(`маршрут после «${aAfter}»: модель ${aModel.route}, реально ${hash}`)
   }
   if (aModel.route === "#/audio") {
+    // Реальное состояние поллим до 2с: Vue-патчи и реконсиляция после undo асинхронны (под
+    // нагрузкой прод-сборка отвечает не мгновенно) — обычная задержка не баг; устойчивое
+    // расхождение — баг.
     for (const icon of PANEL_ICONS) {
-      const expanded = (await panelButton(aReal, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true"
+      const expanded = await pollUntil(
+        async () => (await panelButton(aReal, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true",
+        (aShown) => aShown === aModel.panels[icon],
+        aReal,
+      )
       if (expanded !== aModel.panels[icon]) {
         fail(`панель ${icon} после «${aAfter}»: модель ${aModel.panels[icon]}, реально ${expanded}`)
       }
     }
     // UF4.1: значение целевой ячейки = модель (инвариант журнала: undo/redo ходят по значениям).
-    // Значение поллим до 2с: UI обновляется асинхронно (реконсиляция после undo идёт через сервер),
-    // обычная задержка — не баг; устойчивое расхождение — баг.
-    const deadline = Date.now() + 2000
-    let shown = Number.NaN
-    for (;;) {
-      shown = Number(await editCell(aReal).inputValue({ timeout: 5000 }))
-      if (shown === aModel.editValue || Date.now() >= deadline) {
-        break
-      }
-      await aReal.page.waitForTimeout(150)
-    }
+    const shown = await pollUntil(
+      async () => Number(await editCell(aReal).inputValue({ timeout: 5000 })),
+      (aValue) => aValue === aModel.editValue,
+      aReal,
+    )
     if (shown !== aModel.editValue) {
       fail(`baseFreq точки ${aReal.targetRow} после «${aAfter}»: модель ${aModel.editValue}, реально ${shown}`)
     }
+  }
+}
+
+/** Перечитывает реальное состояние до совпадения с ожиданием, максимум 2с; возвращает последнее. */
+async function pollUntil<T>(aRead: () => Promise<T>, aMatches: (aValue: T) => boolean, aReal: Real): Promise<T> {
+  const deadline = Date.now() + 2000
+  for (;;) {
+    const value = await aRead()
+    if (aMatches(value) || Date.now() >= deadline) {
+      return value
+    }
+    await aReal.page.waitForTimeout(150)
   }
 }
 
@@ -268,6 +283,21 @@ try {
   await fc.assert(
     fc.asyncProperty(fc.commands(commandArbs, { size: "+1" }), async (aCommands) => {
       const context = await browser!.newContext({ viewport: { width: 1600, height: 900 } })
+      // Плавающие панели по умолчанию открываются ПОВЕРХ тулбара TracksPanel (rect 140,90,900x600) —
+      // перекрытый тумблер не кликается (и пользователем тоже: он бы передвинул окно). Рассаживаем
+      // окна persisted-прямоугольниками по непересекающимся зонам ниже тулбара до загрузки страницы.
+      await context.addInitScript(() => {
+        const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
+          "track-editor": { x: 20, y: 190, w: 760, h: 660 },
+          "undo-journal": { x: 800, y: 190, w: 380, h: 460 },
+          "point-inspector": { x: 1190, y: 190, w: 390, h: 460 },
+          "track-list": { x: 800, y: 660, w: 380, h: 200 },
+        }
+        for (const [panelId, rect] of Object.entries(floats)) {
+          localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
+          localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+        }
+      })
       const page = await context.newPage()
       const real: Real = { page, errors: [], targetRow: "", selftest: args.selftest }
       page.on("pageerror", (aError) => real.errors.push(`pageerror: ${String(aError)}`))
@@ -302,7 +332,17 @@ try {
           model.panels[icon] = (await panelButton(real, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true"
         }
 
-        await fc.asyncModelRun(() => ({ model, real }), aCommands)
+        try {
+          await fc.asyncModelRun(() => ({ model, real }), aCommands)
+        } catch (error) {
+          // fast-check в отчёте прячет текст исключения — дублируем его в консоль/отчёт сами.
+          const message = String(error instanceof Error ? error.message : error).split("\n").slice(0, 4).join(" | ")
+          if (!invariantFailures.includes(message)) {
+            invariantFailures.push(message)
+          }
+          console.log(`[command-error] ${message}`)
+          throw error
+        }
       } finally {
         await context.close()
       }
