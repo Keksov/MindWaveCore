@@ -262,20 +262,24 @@
     {
       "id": "JF3.1",
       "phase": "Фаза C — редактор трека и форма на живой модели",
-      "title": "Адаптер редактора → живые операции gtracks; снятие регистрации захвата; undo редактора → глобальный (JF-D7)",
-      "status": "pending",
-      "dependsOn": [
-        "JF2.3"
-      ],
+      "title": "Адаптер редактора → живые операции gtracks; снятие регистрации захвата; undo редактора → глобальный (JF-D7) [ПЕРЕНЕСЁН владельцем вперёд, 2026-08-02]",
+      "status": "done",
+      "dependsOn": [],
       "artifacts": [
-        "GnauralCore/ui/composables/use-track-editor-staging.ts (applyTableAction, voiceGroups, сеттеры имени/mono)",
-        "GnauralCore/ui/components/TrackEditorDialog.vue (undo-кнопки, хоткеи)"
+        "GnauralCore/ui/composables/use-track-editor-staging.ts (editStaging → живая модель через applyEditTransaction; kinds → журнальная лексика point-*; setCaptureAdapter удалён; recordDraft удалён; capturedIds всегда пуст; undo/canUndo → глобальные) [LF]",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (снят [draft-diag]-лог; captureRef остаётся null) [LF]",
+        "GnauralCore/ui/composables/track-editor-staging.test.ts (переписан под новый контракт) [LF]"
       ],
-      "verify": "Тесты (переписанный пробник-паттерн с реальными синглтонами), typecheck/build; живьём: правка в редакторе сразу видна в графике, журнале и файле.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE в автоматической части: GnauralCore bun test ui server 673 pass / 0 fail; MindWaveCore/ui vue-tsc чист, quasar build успешен. Живьём владелец проверяет свой сценарий (его прямой запрос «давай перенесём и я проверю»).",
+      "startedAt": "2026-08-02",
+      "finishedAt": "2026-08-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ПЕРЕНОС: выполнен вне очереди по слову владельца («Ах, я думал, что ты это уже полностью удалил. Давай перенесём и я проверю») после третьего ложного-для-новой-модели баннера — репро был захватом, работавшим ровно по TE-D10a.",
+        "Реализация одним рычагом: editStaging — единственная воронка ВСЕХ записей редактора (таблица, имя/mono, XML-люк, restoreVoiceState панели истории) — перенаправлена в живую модель через gtracks.applyEditTransaction; kinds таблицы отображены в существующую журнальную лексику (apply-row→point-edit, delete-rows→point-remove, …), чтобы строки журнала читались как обычные правки. Регистрация capture-адаптера удалена: captureRef=null, значит overlay, editTarget-маршрутизация и selectionWouldMix инертны до их удаления в JF4.1. recordDraft удалён — журналы черновиков больше не пополняются вовсе.",
+        "Следствия: staging — читающее зеркало (resync-вотч пересобирает его от liveSchedule после каждой правки); pendingCount всегда 0 → «Применить (0)» мёртв (кнопка и баннер удаляются в JF3.4); парковка и баннер ФИЗИЧЕСКИ недостижимы; правка в редакторе немедленно в журнале, файле (write-through) и спектре — одинаково с графиком. Побочно restoreVoiceState панели истории теперь восстанавливает голос В ЖИВУЮ модель новой записью — семантика компенсирующего восстановления (JF-D12) пришла досрочно.",
+        "Смоук-тест переписан под новый контракт и кодирует ТОЧНЫЙ репро владельца из приёмки: правка при открытом редакторе → закрыть → правка в графике → открыть — conflictVoiceIds и pendingVoiceIds пусты (баннера и иконок нет), правка из редактора лежит в живой модели с шагом kind=point-edit, undo редактора двигает глобальный журнал. [draft-diag]-логирование раунда 3 снято по слову владельца («логирование не нужно»)."
+      ]
     },
     {
       "id": "JF3.2",
