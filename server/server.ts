@@ -1268,6 +1268,14 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
   server.publish("ui", toJson(aEvent))
 }
 
+// JF7.5 (owner 2026-08-02): the journal's SERVER-side trail, written into the same
+// var/ui-diag.log the client posts to, so an edit can be followed from the gesture to the file on
+// disk in ONE time-ordered file. Pure instrumentation; never throws into a request.
+const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
+  const parts = Object.entries(aFields).map(([k, v]) => `${k}=${String(v)}`).join(" ")
+  uiDiagAppend([`        srv [journal-srv] ${aWhat} ${parts}`])
+}
+
 const scheduleWatcher = createScheduleWatcher((filePath) => {
   publishAudioEvent({ type: "audio_schedule_changed", filePath })
 })
@@ -1611,6 +1619,7 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       })
       const payload: ProjectUndoLogChainResponse = { id, commits: chain.commits, refs: chain.refs, hasMore: chain.hasMore }
       perfLog("GET undo-log (handler)", perfStart, { commits: chain.commits.length })
+      journalSrvDiag("chain read", { commits: chain.commits.length, hasMore: chain.hasMore, main: String(chain.refs.main), head: String(chain.refs.head) })
       return jsonResponse(payload)
     } catch (error) {
       return mapProjectStoreError(error)
@@ -1693,6 +1702,19 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
           commits: (body.commits as unknown[]).length,
           appended: result.appended,
         })
+        // JF7.5 (owner: «протоколировать… события в бекэнде»): the journal's server half, in the
+        // same trail as the client's — so one file answers «did the edit reach the log».
+        journalSrvDiag("append", {
+          log: readLogName(body.log) ?? "main",
+          sent: (body.commits as unknown[]).length,
+          appended: result.appended,
+          skipped: result.skipped,
+          rejectedFrom: String(result.rejectedFrom),
+          advanceMain: body.advanceMain === true,
+          first: String((body.commits as { cid?: string }[])[0]?.cid),
+          refsMain: String(result.refs.main),
+          refsHead: String(result.refs.head),
+        })
         // S3: the accepted prefix IS persisted — a cut batch answers 409 with the same body.
         return jsonResponse(payload, result.rejectedFrom === null ? 200 : 409)
       }
@@ -1729,12 +1751,14 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         const refs = await versionLogStore.putRefs(logDir, patch)
         const payload: ProjectUndoLogRefsResponse = { id: body.id, refs }
         perfLog("POST undo-log/refs (handler)", perfStart)
+        journalSrvDiag("refs", { log: readLogName(body.log) ?? "main", main: String(refs.main), head: String(refs.head), tags: Object.keys(refs.tags ?? {}).length })
         return jsonResponse(payload)
       }
 
       if (segments[3] === "clear") {
         await versionLogStore.clear(logDir)
         perfLog("POST undo-log/clear (handler)", perfStart)
+        journalSrvDiag("CLEAR (whole log deleted)", { log: readLogName(body.log) ?? "main" })
         return new Response(null, { status: 204 })
       }
 
@@ -1746,6 +1770,7 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         // OB-D3: 409 when the tip is not a branch tip or a tag protects its exclusive suffix.
         const deleted = await versionLogStore.deleteBranch(logDir, body.tip)
         const payload: ProjectUndoLogDeleteBranchResponse = { id: body.id, deleted }
+        journalSrvDiag("delete-branch", { tip: body.tip, deleted })
         perfLog("POST undo-log/delete-branch (handler)", perfStart, { deleted })
         return jsonResponse(payload)
       }
