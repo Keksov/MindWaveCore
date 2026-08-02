@@ -34,6 +34,18 @@
   {
    "id": "UF-D7",
    "text": "Запуск руками (CI нет): из MindWaveCore/uitest — bun run fuzz (слой 1), bun run fuzz:model (слой 2), повтор находки bun run fuzz -- --seed=<seed>."
+  },
+  {
+   "id": "UF-D8",
+   "text": "Слой 2, команды правок — через таблицу «Редактор трека» (TrackEditorDialog→PointTableView): DOM-стабильные адреса td[data-step-field][data-step-row=voiceId:pointIndex] input; канвас GTrackView отвергнут (пиксельные координаты вершин хрупки). Модель: ожидаемое значение поля точки + стеки undo/redo; сверка после каждой команды. Undo=Ctrl+Z (guard always; TE4.6 staging — проверяем наблюдаемую семантику). Значения целые в безопасном диапазоне (квантование JF1.1)."
+  },
+  {
+   "id": "UF-D9",
+   "text": "Soak-режим: src/soak.ts — N последовательных фазз-прогонов (seed = базовый+i) + model-based прогон; сводный artifacts/soak-<ts>/summary.json; exit!=0 при находках. Ночной запуск руками/планировщиком Windows (CI нет), рекомендация 30–60 мин."
+  },
+  {
+   "id": "UF-D10",
+   "text": "AI-слой: src/ai-explore.ts, агентный цикл на @anthropic-ai/sdk; модель по умолчанию claude-sonnet-5 (владелец 2026-08-02: Sonnet, не Haiku — задача агентная+визуальная, разница цены при кэшировании непринципиальна), флаг --model. Инструменты: screenshot(+DOM-контекст), click, type, press, wait, report_finding, finish. Последние N скриншотов в контексте, prompt caching, бюджет --turns (30). Требует ANTHROPIC_API_KEY. Отчёт artifacts/ai-<ts>/report.json. Песочница UF-D4."
   }
  ],
  "steps": [
@@ -164,10 +176,64 @@
    "id": "UF3.PAUSE",
    "phase": "3. Приёмка",
    "title": "PAUSE: приёмка владельцем; решения о расширении команд слоя 2 (правки точек, инварианты журнала), AI-слое, регулярности прогонов",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF1.4", "UF2.2"],
    "artifacts": [],
    "verify": "решения владельца зафиксированы в плане/леджере",
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
+   "blockedReason": null,
+   "evidence": [
+    "владелец 2026-08-02 (требование 3): «Делаем все три пункта» — расширение слоя 2, регулярные прогоны, AI-слой; модель AI-слоя по рекомендации — claude-sonnet-5 (UF-D10)"
+   ]
+  },
+  {
+   "id": "UF4.1",
+   "phase": "4. Расширение",
+   "title": "Слой 2: команды правок через таблицу «Редактор трека» (EditPoint/Undo/Redo со стеками значений в модели), инварианты значения точки после каждой команды",
+   "status": "pending",
+   "dependsOn": ["UF3.PAUSE"],
+   "artifacts": ["MindWaveCore/uitest/src/model-fuzz.ts"],
+   "verify": "прогон зелёный; селфтест со сломанной моделью значения даёт минимизированное репро с командой правки",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF4.2",
+   "phase": "4. Расширение",
+   "title": "Soak-режим: src/soak.ts — серия фазз-прогонов + model-based, сводный отчёт, инструкция ночного запуска",
+   "status": "pending",
+   "dependsOn": ["UF3.PAUSE"],
+   "artifacts": ["MindWaveCore/uitest/src/soak.ts"],
+   "verify": "короткий soak (3 прогона) отрабатывает, summary.json агрегирует находки, exit-код корректен",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF4.3",
+   "phase": "4. Расширение",
+   "title": "AI-слой: src/ai-explore.ts — агентный цикл Sonnet 5 (скриншот→действие→оценка), report_finding, бюджет ходов",
+   "status": "pending",
+   "dependsOn": ["UF3.PAUSE"],
+   "artifacts": ["MindWaveCore/uitest/src/ai-explore.ts"],
+   "verify": "прогон с ANTHROPIC_API_KEY: агент делает осмысленные действия, отчёт создаётся; без ключа — внятная ошибка",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF4.PAUSE",
+   "phase": "4. Расширение",
+   "title": "PAUSE: приёмка фазы 4 владельцем (разбор находок, регулярность soak, расширение AI-слоя)",
+   "status": "pending",
+   "dependsOn": ["UF4.1", "UF4.2", "UF4.3"],
+   "artifacts": [],
+   "verify": "решения владельца зафиксированы",
    "startedAt": null,
    "finishedAt": null,
    "blockedReason": null,
