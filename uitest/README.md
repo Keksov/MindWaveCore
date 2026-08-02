@@ -25,7 +25,12 @@ node src\fuzz.ts                         # слой 1: gremlins.js monkey-фаз
 node src\fuzz.ts --seed=12345 --duration=60 --headed --no-preload --selftest
 node src\model-fuzz.ts                   # слой 2: fast-check model-based (5 прогонов)
 node src\model-fuzz.ts --seed=11 --runs=10 --selftest
+node src\soak.ts                         # soak: 10 фазз-прогонов + model-based, сводка
+node src\soak.ts --fuzz-runs=15 --fuzz-duration=180 --model-runs=15   # ночной (~60 мин)
 ```
+
+Soak пишет `artifacts/soak-<ts>/summary.json` со ссылками на отчёты всех прогонов; exit 1,
+если хоть один прогон дал находки. Регулярный запуск — руками или планировщиком Windows.
 
 Оба слоя сами предзагружают фикстуру. В песочницу попадают `uitest/fixtures/*.gnaural`
 (литеральные точки — цель правок слоя 2; правки идут в файл и переживают перезагрузку) и
