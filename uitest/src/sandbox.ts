@@ -43,16 +43,20 @@ async function portIsFree(aPort: number): Promise<boolean> {
 }
 
 async function copyFixtures(aFilesDir: string): Promise<string[]> {
+  // Пример копируется ЦЕЛОЙ папкой: .gnaural может ссылаться на preparse-генератор (<имя>.exe)
+  // рядом с собой — без него Gnaural.exe --dump-schedule падает.
   const fixtures: string[] = []
   for (const entry of await readdir(examplesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) {
       continue
     }
     const exampleDir = join(examplesDir, entry.name)
+    const targetDir = join(aFilesDir, entry.name)
+    await mkdir(targetDir, { recursive: true })
     for (const file of await readdir(exampleDir)) {
+      const target = join(targetDir, basename(file))
+      await copyFile(join(exampleDir, file), target)
       if (file.toLowerCase().endsWith(".gnaural")) {
-        const target = join(aFilesDir, basename(file))
-        await copyFile(join(exampleDir, file), target)
         fixtures.push(target)
       }
     }

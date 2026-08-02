@@ -20,10 +20,16 @@ cd MindWaveCore\uitest
 
 ```bat
 node src\smoke.ts                        # проверка Playwright
-node src\fuzz.ts                         # слой 1: gremlins.js monkey-фазз
-node src\fuzz.ts --seed=12345 --duration=60
-node src\model-fuzz.ts                   # слой 2: fast-check model-based
+node src\sandbox-check.ts                # проверка изоляции песочницы (fence)
+node src\fuzz.ts                         # слой 1: gremlins.js monkey-фазз (90с)
+node src\fuzz.ts --seed=12345 --duration=60 --headed --no-preload --selftest
+node src\model-fuzz.ts                   # слой 2: fast-check model-based (5 прогонов)
+node src\model-fuzz.ts --seed=11 --runs=10 --selftest
 ```
+
+Оба слоя сами предзагружают фикстуру (`GnauralCore/examples/*` копируются в песочницу целыми
+папками — .gnaural ссылается на preparse-генератор рядом с собой). `--selftest` подсовывает
+искусственную ошибку и проверяет, что харнесс её ловит (слой 2 — ещё и минимизирует репро).
 
 Артефакты прогона (report.json, скриншоты ошибок) — `artifacts/<timestamp>-seed<seed>/`
 (в гит не попадают). Ненулевой exit code = есть находки.

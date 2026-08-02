@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { chromium, type Page } from "playwright"
 
+import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -21,7 +22,7 @@ interface Finding {
   readonly screenshot?: string
 }
 
-function parseArgs(): { seed: number; durationMs: number; route: string; headed: boolean; selftest: boolean } {
+function parseArgs(): { seed: number; durationMs: number; route: string; headed: boolean; selftest: boolean; preload: boolean } {
   const get = (aName: string): string | undefined =>
     process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
   return {
@@ -30,6 +31,7 @@ function parseArgs(): { seed: number; durationMs: number; route: string; headed:
     route: get("route") ?? "#/audio",
     headed: process.argv.includes("--headed"),
     selftest: process.argv.includes("--selftest"),
+    preload: !process.argv.includes("--no-preload"),
   }
 }
 
@@ -102,6 +104,20 @@ try {
   const targetUrl = `${sandbox.baseUrl}/${args.route}`
   await page.goto(targetUrl, { waitUntil: "load" })
   await page.waitForTimeout(1500)
+
+  // UF1.4: фаззить пустой редактор почти бесполезно — предзагружаем фикстуру из песочницы тем же
+  // действием стора, что и диалог открытия (selectExternalPath, FB3.2). Доступ к Pinia — через
+  // публичный $pinia прод-сборки.
+  if (args.preload) {
+    const fixture = sandbox.fixturePaths[0]
+    if (fixture === undefined) {
+      throw new Error("нет фикстур в песочнице")
+    }
+    await preloadFixture(page, fixture)
+    console.log(`[fuzz] фикстура открыта: ${fixture}`)
+    await page.waitForTimeout(2000)
+    await page.screenshot({ path: join(runDir, "initial-state.png"), timeout: 5000 }).catch(() => {})
+  }
 
   if (args.selftest) {
     await page.evaluate(() => {

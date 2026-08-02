@@ -114,40 +114,51 @@
    "id": "UF1.4",
    "phase": "1. Фазз",
    "title": "Боевой прогон слоя 1 против реального приложения, разбор находок, отчёт владельцу",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF1.3"],
-   "artifacts": ["MindWaveCore/uitest/artifacts/ (не в гите)"],
+   "artifacts": ["MindWaveCore/uitest/artifacts/ (не в гите)", "MindWaveCore/uitest/src/app-driver.ts"],
    "verify": "не менее 3 прогонов с разными seed; находки классифицированы (баг приложения / шум харнесса); шум подавлен allowlist'ом осознанно",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "предзагрузка фикстуры: selectExternalPath через $pinia прод-сборки (#q-app.__vue_app__), вынесена в app-driver.ts; initial-state.png подтверждает полный редактор (дорожки circle.gnaural, волна, спектр)",
+    "5 прогонов с фикстурой: seed 7/101 (25с/120с), 202/303/404 (по 150с) — 0 находок приложения",
+    "единственная находка (seed 7): HTTP 500 /api/audio/schedule — дефект ХАРНЕССА, не приложения: фикстура копировалась без preparse-генератора (<имя>.exe рядом с .gnaural); исправлено копированием папки примера целиком, все 3 фикстуры отдают 200",
+    "allowlist console.error пуст — глушить нечего"
+   ]
   },
   {
    "id": "UF2.1",
    "phase": "2. Model-based",
    "title": "Скелет слоя 2: fast-check model-based, команды (undo/redo/панель точек/вкладки), инварианты (консоль, живость, панели=модель), минимизация репро",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF1.2"],
    "artifacts": ["MindWaveCore/uitest/src/model-fuzz.ts"],
    "verify": "прогон зелёный на здоровом приложении; искусственно сломанный инвариант даёт минимизированное репро",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "команды: TogglePanel(tune|history|queue_music — тумблеры TracksPanel, реальное состояние = aria-expanded), SwitchTab(АУДИО/ЛОГ/АРХИВ/НАСТРОЙКИ), Undo/Redo; инварианты после каждой: ошибок нет, страница жива, hash = модель, aria-expanded панелей = модель",
+    "--selftest (модель тумблера history нарочно не обновляется): fast-check свёл падающую последовательность из 14 команд к единственной TogglePanel(history) — минимизация репро доказана",
+    "грабля node strip-only: parameter properties в конструкторах не поддерживаются — поля объявлены явно"
+   ]
   },
   {
    "id": "UF2.2",
    "phase": "2. Model-based",
    "title": "Прогон слоя 2, разбор находок, отчёт",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF2.1"],
    "artifacts": [],
    "verify": "прогон с зафиксированным numRuns; находки классифицированы",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "seed=11, runs=4: OK, 0 находок (панельные тумблеры/вкладки/undo-redo на circle.gnaural); отчёт artifacts/model-2026-08-02-13-28-15-seed11/report.json"
+   ]
   },
   {
    "id": "UF3.PAUSE",
@@ -168,6 +179,16 @@
    "at": "2026-08-02",
    "step": "UF0.1",
    "note": "Выбор инструментов: ego-lite отклонён (macOS-браузер для AI-агентов, не тестирование); слой 1 = gremlins.js+Playwright, слой 2 = fast-check model-based. Разведкой подтверждено: браузерной автоматизации в воркспейсе нет; write-through делает изоляцию данных обязательной (UF-D4)."
+  },
+  {
+   "at": "2026-08-02",
+   "step": "UF1.4",
+   "note": "Итог фазы 1: 5 seed-прогонов (25–150с) на circle.gnaural — багов приложения не найдено; единственная находка оказалась дефектом харнесса (фикстура без preparse-генератора → 500 на /api/audio/schedule; исправлено). Обе линии обороны изоляции проверены боем: fence вернул 403 на файл вне песочницы, teardown не оставляет процессов."
+  },
+  {
+   "at": "2026-08-02",
+   "step": "UF2.2",
+   "note": "Итог фазы 2 (скелет): обычные прогоны зелёные; селфтест минимизировал 14 команд до 1 — механика доказана. Готово к расширению набора команд (правки точек/голосов, инварианты журнала undo) — решение на PAUSE UF3."
   }
  ]
 }
