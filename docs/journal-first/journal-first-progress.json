@@ -5,7 +5,7 @@
   "title": "journal-first: журнал — источник правды; write-through в .gnaural, упразднение черновиков/захвата/«Сохранить», журнал голоса как производный вид, параметр «Автоматически обновлять спектр и волну»",
   "status": "active",
   "createdAt": "2026-08-01T10:00:00Z",
-  "updatedAt": "2026-08-01T13:00:00Z",
+  "updatedAt": "2026-08-02T22:00:00Z",
   "decisions": [
     {
       "id": "JF-D1",
@@ -265,6 +265,28 @@
       ]
     },
     {
+      "id": "JF7.3",
+      "phase": "Фаза A3 — возврат к исходному состоянию (вопрос владельца, 2026-08-02, JF-D17)",
+      "title": "Регрессия: журнал пуст после перезапуска — принятие журнала через проигрывание вместо совпадения снимка",
+      "status": "done",
+      "dependsOn": [
+        "JF1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/undo-log-adoption.ts (findCursorByReplay + фолбэк в planUndoLogAdoption) [LF]",
+        "GnauralCore/ui/composables/undo-log-adoption.test.ts (+3 теста на настоящей модели) [LF]"
+      ],
+      "verify": "DONE: GnauralCore bun test ui server 680 pass / 0 fail (+3); vue-tsc чист, quasar build успешен. ПРОВЕРЕНО НА РЕАЛЬНЫХ ДАННЫХ ВЛАДЕЛЬЦА (пробник на настоящем логе wakeup + настоящем файле через Gnaural.exe): до фикса ни один из 2 снимков лога не совпадал с файлом (отсюда пустой журнал), после — план принимается, курсор 7/7, 7 правок. Живьём владелец: правки, перезапуск, журнал на месте.",
+      "startedAt": "2026-08-02",
+      "finishedAt": "2026-08-02",
+      "blockedReason": null,
+      "evidence": [
+        "МОЯ РЕГРЕССИЯ, введённая в раунде 4 приёмки JF1.4. Принятие журнала требовало СНИМКА, чья подпись равна содержимому файла — такой снимок писало сохранение (VL4.2, «сохранение — естественный якорь»). Убрав жадные якоря ради чистой ленты, я не заметил, что снял единственную опору принятия: под write-through файл всегда на верхушке цепочки, снимки — раз в 50 дельт, совпадать не с чем ⇒ «adopt refused: signature mismatch» ⇒ журнал пуст при каждом открытии.",
+        "УРОК: удаляя механизм, я проверил только его видимое назначение (строки в ленте) и не проследил ВТОРОГО потребителя (принятие журнала). Оба жили в одном файле в 60 строках друг от друга. Ни один тест не покрывал цикл «правка → перезапуск → журнал» — тесты принятия работали на синтетических снимках с заранее совпадающей подписью.",
+        "Лечение — не возвращать якоря, а убрать саму зависимость: курсор ищется проигрыванием (базовый снимок восстанавливается, дельты накатываются вперёд до совпадения с файлом) — тот же приём, которым чекаут восстанавливает состояние. Гарантия сохранена: журнал принимается только на состояние, которое лог действительно порождает; внешне изменённый файл отвергается, как и раньше (проверено тестом)."
+      ]
+    },
+    {
       "id": "JF2.1",
       "phase": "Фаза B — параметр «Автоматически обновлять спектр и волну»",
       "title": "Настройка (глобальная, localStorage; UI в диалоге настроек аудио-окна) + гейт бампа reloadKey (JF-D5)",
@@ -392,20 +414,23 @@
       "id": "JF3.5",
       "phase": "Фаза C — редактор трека и форма на живой модели",
       "title": "Форма без флажка: чекбокс «автоприменение», кнопка «Применить» формы, set-autosave, prop autosave, localStorage-ключ (JF-D6)",
-      "status": "pending",
-      "dependsOn": [
-        "JF2.3"
-      ],
+      "status": "done",
+      "dependsOn": [],
       "artifacts": [
-        "GnauralCore/ui/components/PointInspectorView.vue",
-        "GnauralCore/ui/components/PointTableView.vue",
-        "GnauralCore/ui/composables/use-point-inspector.ts, point-inspector-model.ts, point-inspector-actions.ts"
+        "GnauralCore/ui/components/PointInspectorView.vue (чекбокс + парная «Применить»; autosaveForm→commitForm) [CRLF]",
+        "GnauralCore/ui/components/PointTableView.vue (prop autosave, чекбокс и «Применить» в подвале; гейты сняты) [LF]",
+        "GnauralCore/ui/composables/point-inspector-model.ts, point-inspector-actions.ts, use-point-inspector.ts, use-point-inspector-snapshot.ts, use-gtrack-lanes.ts (set-autosave, setAutosave, pointAutosave + ключ localStorage) [LF]",
+        "GnauralCore/ui/components/PointInspectorPanel.vue, PointInspectorDialog.vue, PointInspectorRemote.vue, TrackEditorDialog.vue [CRLF/LF]",
+        "GnauralCore/ui/i18n/ru.json,en.json (gtrackAutosave удалён; подсказка bulk-SET переписана) [LF]"
       ],
-      "verify": "Тесты/typecheck/build; живьём: форма фиксирует по blur/Enter, как таблица; следов автоприменения нет (grep).",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE: grep чист по autosave вне комментариев; GnauralCore bun test ui server 677/0 (−1 тест на удалённое действие); vue-tsc чист, quasar build успешен. Живьём (поле фиксируется по blur/Enter как строка таблицы) — на PAUSE JF3.6.",
+      "startedAt": "2026-08-02",
+      "finishedAt": "2026-08-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Требование владельца 5: «автосохранение на одиночной форме можно убрать совсем… пусть поведение будет однообразно». Флаг был последним местом, где правка могла НЕ примениться сразу — в journal-first это противоречие: журнал делает нежелательное значение дешёвым.",
+        "Удалено целиком: действие set-autosave из контракта действий, prop autosave таблицы, поле снапшота, метод setAutosave по всей цепочке адаптеров (в т.ч. в отсоединённом окне), ключ mindwave-gtrack-point-autosave и обе кнопки «Применить» (формы и подвала таблицы). Обработчики переименованы в commitForm/commitRowNow/commitRowTimeNow — имя «autosave» больше ничего не значит."
+      ]
     },
     {
       "id": "JF3.6",
