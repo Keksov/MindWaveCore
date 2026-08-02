@@ -48,7 +48,9 @@ type SocketData = UiSocketData
 
 const hostDir = import.meta.dir
 const workspaceRoot = resolve(import.meta.dir, "..", "..", "..")
-const runtimeDir = hostDir
+// ui-fuzz UF1.2 (UF-D4a): the fuzz harness runs a second server instance whose var/ (settings DB,
+// journals, session state) must not collide with the owner's; unset in normal operation.
+const runtimeDir = Bun.env.MW_RUNTIME_DIR?.trim() || hostDir
 const publicDir = join(hostDir, "public")
 const uiDir = resolve(hostDir, "..", "ui")
 const { gnauralCwd, gnauralExePath } = resolveGnauralExecutablePath()
@@ -126,8 +128,14 @@ const pruneSpectrogramTileCache = async (): Promise<void> => {
 // provider's roots = the whole machine) instead of the removed presetsRoot. The byte/analysis-serving
 // endpoints are additionally restricted to loopback (AC3.2/Q2=b), so this does NOT widen LAN exposure.
 const localFsProvider = createLocalFsProvider()
+// ui-fuzz UF1.2 (UF-D4d): with MW_WRITE_FENCE set, source-file access (editor load/save,
+// voice-state patches — the write-through path) is confined to that root, so a fuzz run cannot
+// rewrite real .gnaural files; unset in normal operation.
+const writeFenceRoot = Bun.env.MW_WRITE_FENCE?.trim() ?? ""
 const getAudioAccessRoots = async (): Promise<readonly string[]> =>
-  (await localFsProvider.listRoots()).map((aRoot) => aRoot.path)
+  writeFenceRoot !== ""
+    ? [writeFenceRoot]
+    : (await localFsProvider.listRoots()).map((aRoot) => aRoot.path)
 let gnauralSession: GnauralSession
 
 const MAX_RESTART_ATTEMPTS = 5

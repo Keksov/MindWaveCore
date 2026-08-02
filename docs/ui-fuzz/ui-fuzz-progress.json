@@ -75,17 +75,22 @@
    "id": "UF1.2",
    "phase": "1. Фазз",
    "title": "Изоляция: MW_RUNTIME_DIR + MW_WRITE_FENCE в server.ts; sandbox-лаунчер uitest (создать песочницу, скопировать фикстуры, поднять сервер PORT=3377, дождаться готовности, погасить)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF1.1"],
    "artifacts": [
     "MindWaveCore/server/server.ts",
-    "MindWaveCore/uitest/src/sandbox.ts"
+    "MindWaveCore/uitest/src/sandbox.ts",
+    "MindWaveCore/uitest/src/sandbox-check.ts"
    ],
    "verify": "bun test таргетно в MindWaveCore/server по задетым модулям + typecheck локальным tsc 5.7.3 (throwaway tsconfig); smoke: лаунчер поднимает сервер в песочнице, var/ создаётся в песочнице, запись вне fence отклоняется, без env поведение прежнее",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "server.ts: runtimeDir = MW_RUNTIME_DIR ?? hostDir; getAudioAccessRoots -> [MW_WRITE_FENCE] при заданном env (fence опирается на существующий resolveAllowedAudioFilePath); оба — no-op без env",
+    "MindWaveCore/server bun test: 142 pass, 0 fail; typecheck tsc 5.7.3 (throwaway tsconfig + @protocol alias): OK",
+    "sandbox-check: 8/8 PASS — var/ в песочнице; save/load вне fence = 403, файл не изменён; load+save фикстуры внутри fence = 200; сервер поднялся на 3377, погашен taskkill /T"
+   ]
   },
   {
    "id": "UF1.3",

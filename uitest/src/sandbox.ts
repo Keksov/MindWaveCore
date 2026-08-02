@@ -1,0 +1,137 @@
+// UF1.2 (UF-D3/UF-D4): запуск ОТДЕЛЬНОГО экземпляра бэкенда в песочнице для фазз-прогонов.
+// Дев-серверы владельца (9000/3300) не трогаются; var/ и пользовательские данные уходят во
+// временный каталог; MW_WRITE_FENCE не даёт переписать реальные .gnaural (write-through JF-D2).
+import { spawn, type ChildProcess } from "node:child_process"
+import { createWriteStream, existsSync } from "node:fs"
+import { copyFile, mkdir, readdir } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { basename, dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+export const serverDir = resolve(uitestDir, "..", "server")
+const examplesDir = resolve(uitestDir, "..", "..", "GnauralCore", "examples")
+
+export interface SandboxServer {
+  readonly baseUrl: string
+  readonly port: number
+  readonly sandboxDir: string
+  /** Единственный разрешённый для записи корень (MW_WRITE_FENCE); здесь лежат фикстуры. */
+  readonly filesDir: string
+  readonly runtimeDir: string
+  readonly fixturePaths: readonly string[]
+  readonly serverLogPath: string
+  stop(): Promise<void>
+}
+
+export interface SandboxOptions {
+  port?: number
+  /** Куда класть песочницу; по умолчанию — %TEMP%/mindwave-uitest/sbx-<ts>-<pid>. */
+  sandboxDir?: string
+  log?: (aLine: string) => void
+}
+
+const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
+
+async function portIsFree(aPort: number): Promise<boolean> {
+  try {
+    await fetch(`http://127.0.0.1:${aPort}/`, { signal: AbortSignal.timeout(1500) })
+    return false
+  } catch {
+    return true
+  }
+}
+
+async function copyFixtures(aFilesDir: string): Promise<string[]> {
+  const fixtures: string[] = []
+  for (const entry of await readdir(examplesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue
+    }
+    const exampleDir = join(examplesDir, entry.name)
+    for (const file of await readdir(exampleDir)) {
+      if (file.toLowerCase().endsWith(".gnaural")) {
+        const target = join(aFilesDir, basename(file))
+        await copyFile(join(exampleDir, file), target)
+        fixtures.push(target)
+      }
+    }
+  }
+  return fixtures
+}
+
+export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise<SandboxServer> {
+  const log = aOptions.log ?? ((aLine: string) => console.log(aLine))
+  const port = aOptions.port ?? Number(process.env.MW_UITEST_PORT ?? 3377)
+
+  if (!existsSync(join(serverDir, "public", "index.html"))) {
+    throw new Error(`server/public/index.html отсутствует — соберите UI: cd MindWaveCore/ui && bun run build`)
+  }
+  if (!(await portIsFree(port))) {
+    throw new Error(`порт ${port} уже занят — останови процесс или задай MW_UITEST_PORT`)
+  }
+
+  const sandboxDir = aOptions.sandboxDir ?? join(tmpdir(), "mindwave-uitest", `sbx-${Date.now()}-${process.pid}`)
+  const runtimeDir = join(sandboxDir, "runtime")
+  const localAppDataDir = join(sandboxDir, "localappdata")
+  const filesDir = join(sandboxDir, "files")
+  for (const dir of [runtimeDir, localAppDataDir, filesDir]) {
+    await mkdir(dir, { recursive: true })
+  }
+  const fixturePaths = await copyFixtures(filesDir)
+
+  const serverLogPath = join(sandboxDir, "server.log")
+  const serverLog = createWriteStream(serverLogPath)
+  const child: ChildProcess = spawn(join(serverDir, "bun.exe"), ["run", "server.ts"], {
+    cwd: serverDir,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      MW_RUNTIME_DIR: runtimeDir,
+      MW_WRITE_FENCE: filesDir,
+      LOCALAPPDATA: localAppDataDir,
+      NO_PROXY: "localhost,127.0.0.1,::1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+  child.stdout?.pipe(serverLog)
+  child.stderr?.pipe(serverLog)
+
+  let exited = false
+  child.on("exit", () => {
+    exited = true
+  })
+
+  const baseUrl = `http://127.0.0.1:${port}`
+  const deadline = Date.now() + 30_000
+  let ready = false
+  while (Date.now() < deadline && !exited) {
+    try {
+      const response = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(2000) })
+      if (response.status < 500) {
+        ready = true
+        break
+      }
+    } catch {
+      // ещё поднимается
+    }
+    await sleep(300)
+  }
+
+  const stop = async (): Promise<void> => {
+    if (!exited && child.pid !== undefined) {
+      // Убиваем ДЕРЕВО процессов: bun мог породить gnaural/ffmpeg-детей (правило: не оставлять сирот).
+      const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
+      await new Promise((aResolve) => killer.on("exit", aResolve))
+    }
+    await new Promise((aResolve) => serverLog.end(aResolve))
+  }
+
+  if (!ready) {
+    await stop()
+    throw new Error(`сервер в песочнице не поднялся за 30с — смотри ${serverLogPath}`)
+  }
+
+  log(`[sandbox] server up: ${baseUrl} (sandbox: ${sandboxDir})`)
+  return { baseUrl, port, sandboxDir, filesDir, runtimeDir, fixturePaths, serverLogPath, stop }
+}
