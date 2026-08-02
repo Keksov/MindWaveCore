@@ -96,14 +96,19 @@
    "id": "UF1.3",
    "phase": "1. Фазз",
    "title": "Фазз-раннер слоя 1: gremlins.js inject, seed, каналы ошибок (pageerror/console/диалоги/HTTP>=500/hang), скриншоты, JSON-отчёт, exit code",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF1.2"],
    "artifacts": ["MindWaveCore/uitest/src/fuzz.ts"],
    "verify": "прогон на #/audio с фикстурой: отчёт создан, seed повторяет последовательность, искусственная ошибка (проброшенный throw) ловится в отчёт",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "--selftest (seed=1234, 20с): pageerror 'uitest-selftest-error' пойман, report.json создан, exit=1",
+    "seed=42, 30с: 0 находок, exit=0; final-state.png показывает следы кликов гремлинов по всему шеллу и мусорный ввод в поле позиции — фазз реально взаимодействует с UI",
+    "teardown чист: порт 3377 свободен, из bun-процессов остались только дев-серверы владельца (--watch)",
+    "фазз чанками по 15с (seed чанка = seed+индекс): переживает реальную навигацию/уход с маршрута; watchdog на зависание; дочерние окна detach-панелей закрываются; клик по «Выход» отфильтрован"
+   ]
   },
   {
    "id": "UF1.4",

@@ -1,0 +1,195 @@
+// UF1.3 (UF-D5): слой 1 — monkey-фазз gremlins.js под Playwright против сервера в песочнице.
+// Запуск: node src/fuzz.ts [--seed=N] [--duration=SEC] [--route=#/audio] [--headed] [--selftest]
+// Отчёт: artifacts/<ts>-seed<seed>/report.json + скриншоты находок. Exit 1 = есть находки.
+import { mkdir, writeFile } from "node:fs/promises"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { chromium, type Page } from "playwright"
+
+import { startSandboxServer } from "./sandbox.ts"
+
+const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const gremlinsDistPath = join(uitestDir, "node_modules", "gremlins.js", "dist", "gremlins.min.js")
+
+// Известный шум, не являющийся багом приложения, глушим ОСОЗНАННО (план: риск «ложные console.error»).
+const CONSOLE_ALLOWLIST: RegExp[] = []
+
+interface Finding {
+  readonly type: "pageerror" | "console.error" | "dialog" | "http" | "crash" | "hang" | "page-closed"
+  readonly message: string
+  readonly at: string
+  readonly screenshot?: string
+}
+
+function parseArgs(): { seed: number; durationMs: number; route: string; headed: boolean; selftest: boolean } {
+  const get = (aName: string): string | undefined =>
+    process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
+  return {
+    seed: Number(get("seed") ?? Math.floor(Math.random() * 2 ** 31)),
+    durationMs: Number(get("duration") ?? 90) * 1000,
+    route: get("route") ?? "#/audio",
+    headed: process.argv.includes("--headed"),
+    selftest: process.argv.includes("--selftest"),
+  }
+}
+
+const args = parseArgs()
+const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
+const runDir = join(uitestDir, "artifacts", `${stamp}-seed${args.seed}`)
+await mkdir(runDir, { recursive: true })
+
+const findings: Finding[] = []
+let screenshotCount = 0
+
+async function record(aPage: Page | null, aType: Finding["type"], aMessage: string): Promise<void> {
+  let screenshot: string | undefined
+  if (aPage !== null && screenshotCount < 20) {
+    screenshotCount += 1
+    screenshot = `finding-${String(findings.length + 1).padStart(3, "0")}.png`
+    try {
+      await aPage.screenshot({ path: join(runDir, screenshot), timeout: 5000 })
+    } catch {
+      screenshot = undefined
+    }
+  }
+  findings.push({ type: aType, message: aMessage.slice(0, 2000), at: new Date().toISOString(), screenshot })
+  console.log(`[finding] ${aType}: ${aMessage.slice(0, 200).replace(/\s+/g, " ")}`)
+}
+
+const sandbox = await startSandboxServer()
+const browser = await chromium.launch({ headless: !args.headed })
+try {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 900 } })
+  await context.addInitScript({ path: gremlinsDistPath })
+  const page = await context.newPage()
+
+  page.on("pageerror", (aError) => {
+    void record(page, "pageerror", String(aError))
+  })
+  page.on("console", (aMessage) => {
+    if (aMessage.type() !== "error") {
+      return
+    }
+    const text = aMessage.text()
+    // Сетевые 4xx/5xx браузер дублирует в консоль — их ловит канал http/финдинги ниже.
+    if (text.startsWith("Failed to load resource")) {
+      return
+    }
+    if (CONSOLE_ALLOWLIST.some((aPattern) => aPattern.test(text))) {
+      return
+    }
+    void record(page, "console.error", text)
+  })
+  page.on("dialog", (aDialog) => {
+    void record(null, "dialog", `${aDialog.type()}: ${aDialog.message()}`)
+    void aDialog.dismiss().catch(() => {})
+  })
+  page.on("response", (aResponse) => {
+    if (aResponse.status() >= 500) {
+      void record(page, "http", `${aResponse.status()} ${aResponse.request().method()} ${aResponse.url()}`)
+    }
+  })
+  page.on("crash", () => {
+    void record(null, "crash", "page crashed")
+  })
+  // Detach-панели открывают дочерние окна — для слоя 1 просто закрываем, это не ошибка.
+  context.on("page", (aPopup) => {
+    if (aPopup !== page) {
+      void aPopup.close().catch(() => {})
+    }
+  })
+
+  const targetUrl = `${sandbox.baseUrl}/${args.route}`
+  await page.goto(targetUrl, { waitUntil: "load" })
+  await page.waitForTimeout(1500)
+
+  if (args.selftest) {
+    await page.evaluate(() => {
+      setTimeout(() => {
+        throw new Error("uitest-selftest-error")
+      }, 500)
+    })
+  }
+
+  // Фазз чанками по 15с: если гремлин увёл страницу с маршрута или разрушил контекст (реальная
+  // навигация), возвращаемся и продолжаем; seed чанка = seed + индекс (воспроизводимость).
+  const CHUNK_MS = 15_000
+  const deadline = Date.now() + args.durationMs
+  let chunkIndex = 0
+  while (Date.now() < deadline) {
+    const chunkMs = Math.min(CHUNK_MS, deadline - Date.now())
+    const chunkSeed = args.seed + chunkIndex
+    chunkIndex += 1
+    try {
+      await Promise.race([
+        page.evaluate(
+          ({ seed, durationMs }) =>
+            new Promise<string>((aResolve, aReject) => {
+              const g = (window as never as { gremlins: typeof import("gremlins.js") }).gremlins
+              const horde = g.createHorde({
+                randomizer: new g.Chance(seed),
+                species: [
+                  g.species.clicker({
+                    canClick: (aElement: Element) => {
+                      const text = ((aElement as HTMLElement).innerText ?? "").trim().toLowerCase()
+                      // Не даём гремлинам закрыть приложение через пункт меню.
+                      return text !== "выход" && text !== "exit"
+                    },
+                  }),
+                  g.species.formFiller(),
+                  g.species.typer(),
+                  g.species.scroller(),
+                ],
+                mogwais: [g.mogwais.alert(), g.mogwais.gizmo({ maxErrors: 1000 })],
+                strategies: [g.strategies.distribution({ delay: 25, nb: Math.ceil(durationMs / 25) })],
+              })
+              setTimeout(() => horde.stop(), durationMs)
+              horde.unleash().then(() => aResolve("done"), aReject)
+            }),
+          { seed: chunkSeed, durationMs: chunkMs },
+        ),
+        new Promise<string>((_, aReject) => setTimeout(() => aReject(new Error("uitest-hang")), chunkMs + 20_000)),
+      ])
+    } catch (error) {
+      const message = String(error)
+      if (message.includes("uitest-hang")) {
+        await record(page, "hang", `страница не ответила за ${chunkMs / 1000 + 20}с (chunk seed ${chunkSeed})`)
+        break
+      }
+      if (page.isClosed()) {
+        await record(null, "page-closed", `chunk seed ${chunkSeed}: ${message}`)
+        break
+      }
+      // Контекст разрушен реальной навигацией — возвращаемся на маршрут и продолжаем.
+      console.log(`[fuzz] контекст прерван (chunk seed ${chunkSeed}), возвращаюсь на ${args.route}`)
+      await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
+      await page.waitForTimeout(1000)
+    }
+    if (!page.url().includes(args.route)) {
+      await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
+      await page.waitForTimeout(500)
+    }
+  }
+
+  if (!page.isClosed()) {
+    await page.screenshot({ path: join(runDir, "final-state.png"), timeout: 5000 }).catch(() => {})
+  }
+} finally {
+  await browser.close().catch(() => {})
+  await sandbox.stop()
+}
+
+const report = {
+  seed: args.seed,
+  durationSec: args.durationMs / 1000,
+  route: args.route,
+  selftest: args.selftest,
+  startedAt: stamp,
+  serverLog: sandbox.serverLogPath,
+  sandboxDir: sandbox.sandboxDir,
+  findingCount: findings.length,
+  findings,
+}
+await writeFile(join(runDir, "report.json"), JSON.stringify(report, null, 2))
+console.log(`\n[fuzz] seed=${args.seed} находок: ${findings.length}; отчёт: ${join(runDir, "report.json")}`)
+process.exit(findings.length > 0 ? 1 : 0)
