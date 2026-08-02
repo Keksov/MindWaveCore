@@ -3,9 +3,11 @@
 // страница жива, реальное состояние панелей = модель). При падении fast-check МИНИМИЗИРУЕТ
 // последовательность команд до кратчайшего репро — это главное преимущество перед голым рандомом.
 // Запуск: node src/model-fuzz.ts [--seed=N] [--runs=N] [--headed] [--selftest]
-// Скелет: панельные тумблеры TracksPanel + вкладки шелла + undo/redo. Расширение набора команд
-// (правки точек/голосов, инварианты журнала) — после приёмки на PAUSE UF3.
-import { mkdir, writeFile } from "node:fs/promises"
+// Команды: панельные тумблеры TracksPanel, вкладки шелла, и (UF4.1, UF-D8) правки baseFreq точки
+// через таблицу «Редактор трека» с undo/redo — модель ведёт ожидаемое значение и стеки, реальное
+// значение ячейки сверяется после каждой команды (инвариант журнала: отмена возвращает прежнее
+// значение, повтор — возвращает правку).
+import { copyFile, mkdir, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import fc from "fast-check"
@@ -41,20 +43,42 @@ const SHELL_TABS = [
   { label: "НАСТРОЙКИ", hash: "#/settings" },
 ] as const
 
+/** UF4.1: безопасные целые значения baseFreq (квантование JF1.1 целых не трогает). */
+const EDIT_VALUES = [120, 180, 240, 310, 420] as const
+
 interface Model {
   route: string
   panels: Record<PanelIcon, boolean>
+  /** UF4.1 (UF-D8): ожидаемое значение baseFreq целевой точки + стеки undo/redo. */
+  editValue: number
+  undoStack: number[]
+  redoStack: number[]
 }
 
 interface Real {
   page: Page
   errors: string[]
-  /** UF2.1 verify: --selftest намеренно ломает модель тумблера «Журнал операций». */
+  /** Адрес целевой строки таблицы «Редактор трека»: `voiceId:pointIndex`. */
+  targetRow: string
+  /** UF4.1 verify: --selftest намеренно ломает модель значения при EditPoint. */
   selftest: boolean
 }
 
 const panelButton = (aReal: Real, aIcon: PanelIcon) =>
   aReal.page.locator(`button:has(i:text-is("${aIcon}"))`).first()
+
+const editCell = (aReal: Real) =>
+  aReal.page.locator(`td[data-step-field="baseFreq"][data-step-row="${aReal.targetRow}"] input`).first()
+
+/** Ctrl+Z/Ctrl+Y должны уходить оконному хоткею, а не полю ввода — снимаем фокус с input. */
+async function blurActiveElement(aReal: Real): Promise<void> {
+  await aReal.page.evaluate(() => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) {
+      active.blur()
+    }
+  })
+}
 
 async function assertInvariants(aModel: Model, aReal: Real, aAfter: string): Promise<void> {
   if (aReal.page.isClosed()) {
@@ -65,16 +89,39 @@ async function assertInvariants(aModel: Model, aReal: Real, aAfter: string): Pro
   }
   const hash = new URL(aReal.page.url()).hash || "#/"
   if (!hash.startsWith(aModel.route)) {
-    throw new Error(`маршрут после «${aAfter}»: модель ${aModel.route}, реально ${hash}`)
+    fail(`маршрут после «${aAfter}»: модель ${aModel.route}, реально ${hash}`)
   }
   if (aModel.route === "#/audio") {
     for (const icon of PANEL_ICONS) {
       const expanded = (await panelButton(aReal, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true"
       if (expanded !== aModel.panels[icon]) {
-        throw new Error(`панель ${icon} после «${aAfter}»: модель ${aModel.panels[icon]}, реально ${expanded}`)
+        fail(`панель ${icon} после «${aAfter}»: модель ${aModel.panels[icon]}, реально ${expanded}`)
       }
     }
+    // UF4.1: значение целевой ячейки = модель (инвариант журнала: undo/redo ходят по значениям).
+    // Значение поллим до 2с: UI обновляется асинхронно (реконсиляция после undo идёт через сервер),
+    // обычная задержка — не баг; устойчивое расхождение — баг.
+    const deadline = Date.now() + 2000
+    let shown = Number.NaN
+    for (;;) {
+      shown = Number(await editCell(aReal).inputValue({ timeout: 5000 }))
+      if (shown === aModel.editValue || Date.now() >= deadline) {
+        break
+      }
+      await aReal.page.waitForTimeout(150)
+    }
+    if (shown !== aModel.editValue) {
+      fail(`baseFreq точки ${aReal.targetRow} после «${aAfter}»: модель ${aModel.editValue}, реально ${shown}`)
+    }
   }
+}
+
+/** Текст последних расхождений — fast-check не включает его в свой отчёт, копим сами. */
+const invariantFailures: string[] = []
+function fail(aMessage: string): never {
+  invariantFailures.push(aMessage)
+  console.log(`[invariant] ${aMessage}`)
+  throw new Error(aMessage)
 }
 
 // --- Команды ------------------------------------------------------------------------------------
@@ -91,11 +138,7 @@ class TogglePanelCommand implements Command {
   }
   public async run(aModel: Model, aReal: Real): Promise<void> {
     await panelButton(aReal, this.icon).click({ timeout: 5000 })
-    // Селфтест UF2.1: «Журнал операций» нарочно не отражаем в модели — инвариант обязан упасть,
-    // а fast-check — свести последовательность к одной этой команде.
-    if (!(aReal.selftest && this.icon === "history")) {
-      aModel.panels[this.icon] = !aModel.panels[this.icon]
-    }
+    aModel.panels[this.icon] = !aModel.panels[this.icon]
     await aReal.page.waitForTimeout(200)
     await assertInvariants(aModel, aReal, this.toString())
   }
@@ -123,6 +166,36 @@ class SwitchTabCommand implements Command {
   }
 }
 
+/** UF4.1: правка baseFreq целевой точки через input таблицы (blur+Enter = commitRowNow → журнал). */
+class EditPointCommand implements Command {
+  private readonly value: number
+  public constructor(aValue: number) {
+    this.value = aValue
+  }
+  public check(aModel: Model): boolean {
+    // Правка тем же значением — no-op, журнал её отбрасывает (edit-unification); не генерируем.
+    return aModel.route === "#/audio" && aModel.editValue !== this.value
+  }
+  public async run(aModel: Model, aReal: Real): Promise<void> {
+    const cell = editCell(aReal)
+    await cell.fill(String(this.value), { timeout: 5000 })
+    await cell.press("Enter")
+    // Селфтест UF4.1: модель значения нарочно не обновляем — инвариант обязан упасть,
+    // а fast-check — свести последовательность к одной команде правки.
+    if (!aReal.selftest) {
+      aModel.undoStack.push(aModel.editValue)
+      aModel.editValue = this.value
+      aModel.redoStack = []
+    }
+    await aReal.page.waitForTimeout(400)
+    await blurActiveElement(aReal)
+    await assertInvariants(aModel, aReal, this.toString())
+  }
+  public toString(): string {
+    return `EditPoint(${this.value})`
+  }
+}
+
 class UndoRedoCommand implements Command {
   private readonly redo: boolean
   public constructor(aRedo: boolean) {
@@ -132,9 +205,24 @@ class UndoRedoCommand implements Command {
     return aModel.route === "#/audio"
   }
   public async run(aModel: Model, aReal: Real): Promise<void> {
-    // Без команд правки undo/redo — no-op по данным; инвариант «ничего не падает» всё равно ценен.
+    await blurActiveElement(aReal)
     await aReal.page.keyboard.press(this.redo ? "Control+y" : "Control+z")
-    await aReal.page.waitForTimeout(150)
+    // Модель журнала по значениям: undo возвращает прежнее значение, redo — отменённую правку;
+    // при пустом стеке команда — no-op по данным.
+    if (this.redo) {
+      const next = aModel.redoStack.pop()
+      if (next !== undefined) {
+        aModel.undoStack.push(aModel.editValue)
+        aModel.editValue = next
+      }
+    } else {
+      const previous = aModel.undoStack.pop()
+      if (previous !== undefined) {
+        aModel.redoStack.push(aModel.editValue)
+        aModel.editValue = previous
+      }
+    }
+    await aReal.page.waitForTimeout(400)
     await assertInvariants(aModel, aReal, this.toString())
   }
   public toString(): string {
@@ -158,9 +246,21 @@ try {
     throw new Error("нет фикстур в песочнице")
   }
 
+  // Журнал undo персистентен per-файл (journal-first: история живёт в project store сервера и
+  // переживает перезапуски) — каждому прогону свойства нужен СВОЙ файл, иначе Ctrl+Z первого же
+  // прогона отменяет правки предыдущего. Копируем фикстуру под уникальным именем.
+  let runCounter = 0
+  const freshFixture = async (): Promise<string> => {
+    runCounter += 1
+    const target = join(dirname(fixture), `points-run${runCounter}.gnaural`)
+    await copyFile(fixture, target)
+    return target
+  }
+
   const commandArbs = [
     ...PANEL_ICONS.map((aIcon) => fc.constant<Command>(new TogglePanelCommand(aIcon))),
     ...SHELL_TABS.map((aTab) => fc.constant<Command>(new SwitchTabCommand(aTab))),
+    ...EDIT_VALUES.map((aValue) => fc.constant<Command>(new EditPointCommand(aValue))),
     fc.constant<Command>(new UndoRedoCommand(false)),
     fc.constant<Command>(new UndoRedoCommand(true)),
   ]
@@ -169,7 +269,7 @@ try {
     fc.asyncProperty(fc.commands(commandArbs, { size: "+1" }), async (aCommands) => {
       const context = await browser!.newContext({ viewport: { width: 1600, height: 900 } })
       const page = await context.newPage()
-      const real: Real = { page, errors: [], selftest: args.selftest }
+      const real: Real = { page, errors: [], targetRow: "", selftest: args.selftest }
       page.on("pageerror", (aError) => real.errors.push(`pageerror: ${String(aError)}`))
       page.on("console", (aMessage) => {
         if (aMessage.type() === "error" && !aMessage.text().startsWith("Failed to load resource")) {
@@ -179,10 +279,25 @@ try {
       try {
         await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
         await page.waitForTimeout(1000)
-        await preloadFixture(page, fixture)
+        await preloadFixture(page, await freshFixture())
         await page.waitForTimeout(1500)
 
-        const model: Model = { route: "#/audio", panels: { tune: false, history: false, queue_music: false } }
+        // UF4.1: открываем «Редактор трека» первой дорожки и берём первую строку как цель правок.
+        await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 5000 })
+        const firstCell = page.locator('td[data-step-field="baseFreq"][data-step-row]').first()
+        const targetRow = await firstCell.getAttribute("data-step-row", { timeout: 10_000 })
+        if (targetRow === null) {
+          throw new Error("таблица «Редактор трека» не открылась (нет data-step-row)")
+        }
+        real.targetRow = targetRow
+
+        const model: Model = {
+          route: "#/audio",
+          panels: { tune: false, history: false, queue_music: false },
+          editValue: Number(await editCell(real).inputValue({ timeout: 5000 })),
+          undoStack: [],
+          redoStack: [],
+        }
         for (const icon of PANEL_ICONS) {
           model.panels[icon] = (await panelButton(real, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true"
         }
@@ -202,7 +317,7 @@ try {
   await sandbox.stop()
 }
 
-const report = { seed: args.seed, runs: args.runs, selftest: args.selftest, startedAt: stamp, ok: failure === null, failure }
+const report = { seed: args.seed, runs: args.runs, selftest: args.selftest, startedAt: stamp, ok: failure === null, failure, invariantFailures }
 await writeFile(join(runDir, "report.json"), JSON.stringify(report, null, 2))
 console.log(`\n[model-fuzz] seed=${args.seed} ${failure === null ? "OK" : "FAILURE"}; отчёт: ${join(runDir, "report.json")}`)
 process.exit(failure === null ? 0 : 1)

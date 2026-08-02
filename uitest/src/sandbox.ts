@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url"
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 export const serverDir = resolve(uitestDir, "..", "server")
 const examplesDir = resolve(uitestDir, "..", "..", "GnauralCore", "examples")
+const localFixturesDir = join(uitestDir, "fixtures")
 
 export interface SandboxServer {
   readonly baseUrl: string
@@ -43,9 +44,19 @@ async function portIsFree(aPort: number): Promise<boolean> {
 }
 
 async function copyFixtures(aFilesDir: string): Promise<string[]> {
+  const fixtures: string[] = []
+  // UF4.1: локальные фикстуры харнесса идут ПЕРВЫМИ (fixturePaths[0] — цель правок слоя 2):
+  // points.gnaural — литеральные точки; правки примеров с preparse-генератором не персистятся
+  // (точки пересоздаются генератором при перезагрузке расписания).
+  for (const file of await readdir(localFixturesDir)) {
+    if (file.toLowerCase().endsWith(".gnaural")) {
+      const target = join(aFilesDir, basename(file))
+      await copyFile(join(localFixturesDir, file), target)
+      fixtures.push(target)
+    }
+  }
   // Пример копируется ЦЕЛОЙ папкой: .gnaural может ссылаться на preparse-генератор (<имя>.exe)
   // рядом с собой — без него Gnaural.exe --dump-schedule падает.
-  const fixtures: string[] = []
   for (const entry of await readdir(examplesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) {
       continue

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gnaural>
+  <title>uitest points</title>
+  <author>ui-fuzz harness</author>
+  <schedule_description>UF4.1: литеральные точки (без preparse) — правки честно персистятся в файл.</schedule_description>
+  <loops>1</loops>
+  <overallvolume_left>1.0</overallvolume_left>
+  <overallvolume_right>1.0</overallvolume_right>
+  <stereoswap>0</stereoswap>
+  <voice>
+    <id>0</id>
+    <type>0</type>
+    <description>uitest voice A</description>
+    <voice_mute>0</voice_mute>
+    <voice_mono>0</voice_mono>
+    <entries>
+      <entry duration="10" basefreq="140" beatfreq="4" volume_left="0.5" volume_right="0.5"/>
+      <entry duration="15" basefreq="160" beatfreq="6" volume_left="0.6" volume_right="0.6"/>
+      <entry duration="20" basefreq="200" beatfreq="8" volume_left="0.5" volume_right="0.5"/>
+      <entry duration="15" basefreq="180" beatfreq="5" volume_left="0.4" volume_right="0.4"/>
+    </entries>
+  </voice>
+  <voice>
+    <id>1</id>
+    <type>0</type>
+    <description>uitest voice B</description>
+    <voice_mute>0</voice_mute>
+    <voice_mono>0</voice_mono>
+    <entries>
+      <entry duration="12" basefreq="90" beatfreq="3" volume_left="0.5" volume_right="0.5"/>
+      <entry duration="18" basefreq="110" beatfreq="7" volume_left="0.55" volume_right="0.55"/>
+      <entry duration="30" basefreq="100" beatfreq="4" volume_left="0.5" volume_right="0.5"/>
+    </entries>
+  </voice>
+</gnaural>
