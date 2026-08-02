@@ -230,14 +230,17 @@
    "id": "UF4.3",
    "phase": "4. Расширение",
    "title": "AI-слой: src/ai-explore.ts — агентный цикл Sonnet 5 (скриншот→действие→оценка), report_finding, бюджет ходов",
-   "status": "pending",
+   "status": "blocked",
    "dependsOn": ["UF3.PAUSE"],
    "artifacts": ["MindWaveCore/uitest/src/ai-explore.ts"],
    "verify": "прогон с ANTHROPIC_API_KEY: агент делает осмысленные действия, отчёт создаётся; без ключа — внятная ошибка",
-   "startedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
    "finishedAt": null,
-   "blockedReason": null,
-   "evidence": []
+   "blockedReason": "код готов; без-ключевой путь проверен (префлайт models.retrieve ДО старта песочницы, exit=2 с внятным сообщением), но боевой прогон требует ANTHROPIC_API_KEY — на машине ключа/профиля нет, запуск за владельцем: set ANTHROPIC_API_KEY=... && node src/ai-explore.ts",
+   "evidence": [
+    "инструменты: screenshot(+URL+pageerrors), click(x,y,double), type_text, press, wait, report_finding, finish; system-промпт с запретом «Выход»; в контексте последние 3 скриншота (стоимость); prompt caching top-level; refusal обрабатывается",
+    "без ключа: [ai] нет доступа к Claude API... exit=2, песочница не стартует; неверная модель: отдельное сообщение (404)"
+   ]
   },
   {
    "id": "UF4.PAUSE",

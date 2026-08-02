@@ -32,6 +32,18 @@ node src\soak.ts --fuzz-runs=15 --fuzz-duration=180 --model-runs=15   # ночн
 Soak пишет `artifacts/soak-<ts>/summary.json` со ссылками на отчёты всех прогонов; exit 1,
 если хоть один прогон дал находки. Регулярный запуск — руками или планировщиком Windows.
 
+## AI-слой (UF4.3)
+
+```bat
+set ANTHROPIC_API_KEY=sk-ant-...
+node src\ai-explore.ts                   # Sonnet 5, 30 ходов (~$1-3 с кэшированием)
+node src\ai-explore.ts --model=claude-sonnet-5 --turns=50 --headed
+```
+
+Агент исследует приложение в песочнице (скриншот → действие → оценка), ищет смысловые аномалии
+и пишет их через report_finding в `artifacts/ai-<ts>/report.json` (+скриншоты). Модель по
+умолчанию — `claude-sonnet-5` (UF-D10); в контексте держатся последние 3 скриншота.
+
 Оба слоя сами предзагружают фикстуру. В песочницу попадают `uitest/fixtures/*.gnaural`
 (литеральные точки — цель правок слоя 2; правки идут в файл и переживают перезагрузку) и
 `GnauralCore/examples/*` целыми папками (preparse: .gnaural ссылается на генератор рядом с собой;
