@@ -41,7 +41,20 @@ PASS/FAIL-проверками (стиль sandbox-check), для автомат
 node src\scenario-group-step.ts          # чек-лист PGS3.1: групповой шаг ▲/▼, Alt, галочки, undo
 ```
 
-## AI-слой (UF4.3)
+## AI-слой (UF4.3 / UF4.6)
+
+**Основной путь — через залогиненный Claude Code CLI, ключ не нужен:**
+
+```bat
+node src\ai-explore-cli.ts               # sonnet, 40 ходов
+node src\ai-explore-cli.ts --model=sonnet --turns=70
+```
+
+`ai-explore-cli.ts` поднимает MCP-мост `mcp-browser.ts` (песочница + браузер + инструменты
+screenshot/click/type_text/press/wait/report_finding) и отдаёт его агенту `claude -p`. Промпт идёт
+через stdin — многострочный `-p <текст>` на Windows режется шеллом.
+
+**Альтернатива — прямой вызов API (нужен ключ):**
 
 ```bat
 set ANTHROPIC_API_KEY=sk-ant-...

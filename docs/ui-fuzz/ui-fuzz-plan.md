@@ -94,6 +94,14 @@
   оба, правка применяется в момент внесения. Пауза между шагами 1.2с — чтобы не триггерить
   известную гонку отката быстрых серий (лог UF4.2): сценарий проверяет семантику группового шага,
   гонку ловит model-based слой.
+- **UF-D12 (AI-слой через Claude Code CLI).** На машине владельца залогинен **Claude Code CLI**
+  (`claude`), а не `ant`; API-ключа нет. Поэтому основной путь AI-слоя — `src/ai-explore-cli.ts`:
+  поднимает MCP-мост `src/mcp-browser.ts` (владеет песочницей+браузером, отдаёт наружу
+  screenshot/click/type_text/press/wait/report_finding) и передаёт его агенту `claude -p
+  --mcp-config … --allowedTools mcp__uitest__*`. Ключ не нужен — используется логин CLI; файл
+  учётных данных Claude Code НЕ читается (доступ к нему закрыт и обходить его нельзя).
+  Промпт передаётся ТОЛЬКО через stdin: многострочный `-p <текст>` на Windows режется шеллом.
+  `src/ai-explore.ts` (прямой вызов API) остаётся как альтернатива при наличии ANTHROPIC_API_KEY.
 - **UF-D10 (AI-слой).** `src/ai-explore.ts`: агентный цикл на `@anthropic-ai/sdk` — модель
   по умолчанию `claude-sonnet-5` (решение владельца, требование 3), флаг `--model`. Инструменты:
   screenshot (+DOM-контекст), click, type, press, wait, report_finding, finish. Скриншоты в
