@@ -319,14 +319,18 @@
       "id": "JF3.4",
       "phase": "Фаза C — редактор трека и форма на живой модели",
       "title": "Удаление UI черновиков: «Применить»/«Отменить», баннеры, warning-иконки, скан логов (JF-D11)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JF3.1"
       ],
-      "artifacts": [],
-      "verify": "Grep-чистота; тесты/typecheck/build; живьём: редактор без кнопок применения, баннеров и иконок.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/components/TrackEditorDialog.vue (кнопка «Применить (N)», парковочный баннер с двумя кнопками, бейджи/счётчики «изменено», applyLabel/onApply/conflictCount/onReturnToDraft/onDismissDraft, CSS баннера) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (warning-иконка у имени трека, trackHasPendingEdits) [CRLF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (−9 ключей: trackEditorApply/ApplyN/Applied, PointsChanged, DraftConflict/Return/Dismiss/Returned, PendingWarning) [LF]"
+      ],
+      "verify": "DONE в автоматической части: grep чист по всем удалённым символам и ключам; GnauralCore bun test ui server 673 pass / 0 fail; MindWaveCore/ui vue-tsc чист, quasar build успешен. Скан логов выключен ещё раундом 2 приёмки JF1.4. Живьём (редактор без кнопок применения, баннеров и иконок) — на PAUSE JF3.6.",
+      "startedAt": "2026-08-02",
+      "finishedAt": "2026-08-02",
       "blockedReason": null,
       "evidence": []
     },
