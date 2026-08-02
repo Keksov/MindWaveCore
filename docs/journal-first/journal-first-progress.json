@@ -302,16 +302,19 @@
       "id": "JF3.3",
       "phase": "Фаза C — редактор трека и форма на живой модели",
       "title": "История трека — производный источник: фильтр шагов общего журнала по голосам трека; rollback = компенсирующее восстановление (JF-D12)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JF3.1"
       ],
       "artifacts": [
-        "GnauralCore/ui/composables/use-track-history-source.ts (новая реализация поверх фильтра)"
+        "GnauralCore/ui/composables/track-history-view.ts (новый, Vue-free: проекция шагов на голоса с пересборкой метки, маппинг курсора, реконструкция состояний через обе формы дельт) [LF]",
+        "GnauralCore/ui/composables/use-track-history-source.ts (переписан: id 'track-history', реактивные computed над undoSteps/undoCursor, rollback = одна live-запись kind 'checkout' «Откат к версии») [LF]",
+        "GnauralCore/ui/composables/gtrack-model.ts (applyPointsDeltaSide экспортирован) [LF]",
+        "GnauralCore/ui/composables/track-history-view.test.ts (новый: 5 тестов на шагах НАСТОЯЩЕЙ модели) [LF]"
       ],
-      "verify": "Тесты источника: фильтр по voiceId, порядок строк, компенсирующая запись с меткой «восстановление» (история не переписана); живьём: панель показывает правки голосов трека из общего журнала.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE в автоматической части: 5 тестов вида на шагах реальной GTrackModel (проекция группового шага режется до голосов трека с пересборкой метки; курсор маппится мимо чужих шагов; реконструкция вниз до нуля возвращает исходное состояние через компактные И whole-voice дельты; вверх — воспроизводит текущее; нетронутые голоса в результат не попадают). GnauralCore bun test ui server 678 pass / 0 fail (+5); vue-tsc чист, quasar build успешен. Живьём (панель показывает правки голосов трека из общего журнала, «Применить» на строке даёт запись «Откат к версии») — на PAUSE JF3.6.",
+      "startedAt": "2026-08-02",
+      "finishedAt": "2026-08-02",
       "blockedReason": null,
       "evidence": []
     },
