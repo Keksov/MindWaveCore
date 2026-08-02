@@ -59,14 +59,17 @@
    "id": "UF1.1",
    "phase": "1. Фазз",
    "title": "Каркас MindWaveCore/uitest/: package.json (playwright, gremlins.js, fast-check), установка Chromium, .gitignore (artifacts/, node_modules/), README",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["UF0.1"],
    "artifacts": ["MindWaveCore/uitest/"],
    "verify": "bun install зелёный; playwright запускает пустую страницу (smoke-скрипт)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "bun install: 10 packages (playwright@1.62.1, gremlins.js@2.2.0, fast-check@4.x); playwright install chromium: chromium-1234 + headless_shell",
+    "smoke: OK (chromium 151.0.7922.34) — но через node: bun run виснет на chromium.launch() под Windows → применён fallback UF-D2, раннер = node v22.18 (нативный .ts), зафиксировано в README и scripts"
+   ]
   },
   {
    "id": "UF1.2",

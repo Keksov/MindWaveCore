@@ -1,0 +1,20 @@
+{
+  "name": "mindwave-uitest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node src/smoke.ts",
+    "fuzz": "node src/fuzz.ts",
+    "fuzz:model": "node src/model-fuzz.ts"
+  },
+  "dependencies": {
+    "fast-check": "^4.1.1",
+    "gremlins.js": "^2.2.0",
+    "playwright": "^1.54.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.7.0"
+  }
+}
