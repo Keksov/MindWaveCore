@@ -1,0 +1,160 @@
+{
+ "schemaVersion": 1,
+ "plan": "ui-fuzz",
+ "planDoc": "docs/ui-fuzz/ui-fuzz-plan.md",
+ "title": "ui-fuzz: автоматическое UI-тестирование — фазз (gremlins.js+Playwright) + model-based слой (fast-check)",
+ "status": "active",
+ "createdAt": "2026-08-02T00:00:00Z",
+ "updatedAt": "2026-08-02",
+ "decisions": [
+  {
+   "id": "UF-D1",
+   "text": "Харнесс — новый каталог MindWaveCore/uitest/ с собственным package.json (playwright, gremlins.js, fast-check). Не в ui/ (не смешивать зависимости Quasar-приложения), не в GnauralCore (покрывает весь шелл). Артефакты — uitest/artifacts/ (gitignored), песочницы — во временном каталоге."
+  },
+  {
+   "id": "UF-D2",
+   "text": "Раннер: Playwright как библиотека (не @playwright/test) + его Chromium; запуск bun'ом (vendored server/bun.exe), fallback node v22 при несовместимостях. Причины: контроль цикла фазза, гарантированный teardown (headless-Edge CDP-пробы текли процессами/профилями — не повторять), seed-воспроизводимость."
+  },
+  {
+   "id": "UF-D3",
+   "text": "Цель прогона — отдельный экземпляр бэкенда в песочнице: PORT=3377, prod-режим (server/public после quasar build), URL http://localhost:3377/#/audio. Дев-серверы владельца на 9000/3300 не трогаем. NO_PROXY/ensureLoopbackNoProxy учтены."
+  },
+  {
+   "id": "UF-D4",
+   "text": "Изоляция данных ОБЯЗАТЕЛЬНА (write-through JF-D2: правки редактора пишутся в исходный .gnaural — фазз без песочницы перепишет реальные файлы). Механизм: (a) env-override MW_RUNTIME_DIR в server.ts (runtimeDir = Bun.env.MW_RUNTIME_DIR ?? hostDir); (b) LOCALAPPDATA → песочница (defaultUserDataRoot); (c) фикстуры = копии GnauralCore/examples/*.gnaural в песочнице; (d) серверный предохранитель MW_WRITE_FENCE=<root> — эндпоинты записи исходников отказывают путям вне корня; без env поведение прежнее. Клиентские фильтры кликов — best-effort, предохранитель — обязательная линия обороны."
+  },
+  {
+   "id": "UF-D5",
+   "text": "Слой 1 — gremlins.js через addInitScript, seed обязателен (в имени каталога артефактов). Каналы ошибок: pageerror, console.error, неожиданные диалоги, HTTP >= 500, таймаут зависшей страницы. На ошибку — скриншот + JSON-отчёт artifacts/<timestamp>-seed<seed>/report.json; ненулевой exit code при находках. Фильтр кликов от file-open — снижение шума, не защита."
+  },
+  {
+   "id": "UF-D6",
+   "text": "Слой 2 — fast-check model-based поверх Playwright: команды = атомарные действия (в скелете: undo, redo, открыть/закрыть панель точек, переключение вкладок шелла), инварианты после каждого шага (консоль чиста, страница жива, состояние панелей = модель). fast-check автоминимизирует падающую последовательность. Расширение (правки точек/голосов, инварианты журнала) — после приёмки скелета на PAUSE."
+  },
+  {
+   "id": "UF-D7",
+   "text": "Запуск руками (CI нет): из MindWaveCore/uitest — bun run fuzz (слой 1), bun run fuzz:model (слой 2), повтор находки bun run fuzz -- --seed=<seed>."
+  }
+ ],
+ "steps": [
+  {
+   "id": "UF0.1",
+   "phase": "0. Планирование",
+   "title": "План + леджер (решения UF-D1..UF-D7, фазы, риски, verify)",
+   "status": "done",
+   "dependsOn": [],
+   "artifacts": [
+    "MindWaveCore/docs/ui-fuzz/ui-fuzz-plan.md",
+    "MindWaveCore/docs/ui-fuzz/ui-fuzz-progress.json"
+   ],
+   "verify": "validate-ledger.js зелёный",
+   "startedAt": "2026-08-02T00:00:00Z",
+   "finishedAt": "2026-08-02T00:00:00Z",
+   "blockedReason": null,
+   "evidence": [
+    "validate-ledger.js: OK, 8 steps, 7 decisions, DAG acyclic, no stale statuses"
+   ]
+  },
+  {
+   "id": "UF1.1",
+   "phase": "1. Фазз",
+   "title": "Каркас MindWaveCore/uitest/: package.json (playwright, gremlins.js, fast-check), установка Chromium, .gitignore (artifacts/, node_modules/), README",
+   "status": "pending",
+   "dependsOn": ["UF0.1"],
+   "artifacts": ["MindWaveCore/uitest/"],
+   "verify": "bun install зелёный; playwright запускает пустую страницу (smoke-скрипт)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF1.2",
+   "phase": "1. Фазз",
+   "title": "Изоляция: MW_RUNTIME_DIR + MW_WRITE_FENCE в server.ts; sandbox-лаунчер uitest (создать песочницу, скопировать фикстуры, поднять сервер PORT=3377, дождаться готовности, погасить)",
+   "status": "pending",
+   "dependsOn": ["UF1.1"],
+   "artifacts": [
+    "MindWaveCore/server/server.ts",
+    "MindWaveCore/uitest/src/sandbox.ts"
+   ],
+   "verify": "bun test таргетно в MindWaveCore/server по задетым модулям + typecheck локальным tsc 5.7.3 (throwaway tsconfig); smoke: лаунчер поднимает сервер в песочнице, var/ создаётся в песочнице, запись вне fence отклоняется, без env поведение прежнее",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF1.3",
+   "phase": "1. Фазз",
+   "title": "Фазз-раннер слоя 1: gremlins.js inject, seed, каналы ошибок (pageerror/console/диалоги/HTTP>=500/hang), скриншоты, JSON-отчёт, exit code",
+   "status": "pending",
+   "dependsOn": ["UF1.2"],
+   "artifacts": ["MindWaveCore/uitest/src/fuzz.ts"],
+   "verify": "прогон на #/audio с фикстурой: отчёт создан, seed повторяет последовательность, искусственная ошибка (проброшенный throw) ловится в отчёт",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF1.4",
+   "phase": "1. Фазз",
+   "title": "Боевой прогон слоя 1 против реального приложения, разбор находок, отчёт владельцу",
+   "status": "pending",
+   "dependsOn": ["UF1.3"],
+   "artifacts": ["MindWaveCore/uitest/artifacts/ (не в гите)"],
+   "verify": "не менее 3 прогонов с разными seed; находки классифицированы (баг приложения / шум харнесса); шум подавлен allowlist'ом осознанно",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF2.1",
+   "phase": "2. Model-based",
+   "title": "Скелет слоя 2: fast-check model-based, команды (undo/redo/панель точек/вкладки), инварианты (консоль, живость, панели=модель), минимизация репро",
+   "status": "pending",
+   "dependsOn": ["UF1.2"],
+   "artifacts": ["MindWaveCore/uitest/src/model-fuzz.ts"],
+   "verify": "прогон зелёный на здоровом приложении; искусственно сломанный инвариант даёт минимизированное репро",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF2.2",
+   "phase": "2. Model-based",
+   "title": "Прогон слоя 2, разбор находок, отчёт",
+   "status": "pending",
+   "dependsOn": ["UF2.1"],
+   "artifacts": [],
+   "verify": "прогон с зафиксированным numRuns; находки классифицированы",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "UF3.PAUSE",
+   "phase": "3. Приёмка",
+   "title": "PAUSE: приёмка владельцем; решения о расширении команд слоя 2 (правки точек, инварианты журнала), AI-слое, регулярности прогонов",
+   "status": "pending",
+   "dependsOn": ["UF1.4", "UF2.2"],
+   "artifacts": [],
+   "verify": "решения владельца зафиксированы в плане/леджере",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-08-02",
+   "step": "UF0.1",
+   "note": "Выбор инструментов: ego-lite отклонён (macOS-браузер для AI-агентов, не тестирование); слой 1 = gremlins.js+Playwright, слой 2 = fast-check model-based. Разведкой подтверждено: браузерной автоматизации в воркспейсе нет; write-through делает изоляцию данных обязательной (UF-D4)."
+  }
+ ]
+}
