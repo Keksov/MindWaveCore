@@ -41,6 +41,16 @@ try {
     `x: список=${listBox?.x ?? "?"}, свойства=${propsBox?.x ?? "?"}`,
   )
 
+  // Владелец 2026-08-04: «Поменяй иконку на кнопке "Параметры точки", а то она такая же как у
+  // свойств файла». Две кнопки в одном тулбаре не должны выглядеть одинаково — проверяем это,
+  // а не то, какая именно иконка выбрана.
+  const iconOf = async (aLabel: string): Promise<string> =>
+    (await page.locator(`button[aria-label="${aLabel}"] i`).first().innerText().catch(() => "?")).trim()
+  const propsIcon = await iconOf("Свойства расписания")
+  const pointIcon = await iconOf("Параметры точки")
+  check("иконки «Свойств расписания» и «Параметров точки» различаются", propsIcon !== pointIcon,
+    `свойства=${propsIcon}, точка=${pointIcon}`)
+
   // (2) Диалог открывается и показывает свойства документа.
   await propsBtn.click()
   await page.waitForTimeout(800)
