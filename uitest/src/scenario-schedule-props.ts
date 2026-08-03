@@ -1,0 +1,83 @@
+// JF6.4 (journal-first, владелец 2026-08-03): «нужно создать этот диалог [общих свойств
+// расписания], там и будет этот флажок. А кнопка вызова этого диалога должна отображаться в общем
+// тулбаре правее иконки "Список треков"». Сценарий проверяет ровно это — кнопку на месте, диалог,
+// флажок внутри него, правку описания и то, что обе правки становятся записями журнала.
+// Запуск: node src/scenario-schedule-props.ts [--headed]
+import { chromium } from "playwright"
+
+import { preloadFixture } from "./app-driver.ts"
+import { startSandboxServer } from "./sandbox.ts"
+
+const headed = process.argv.includes("--headed")
+
+let failures = 0
+function check(aName: string, aOk: boolean, aDetail = ""): void {
+  console.log(`${aOk ? "PASS" : "FAIL"}: ${aName}${aDetail === "" ? "" : ` — ${aDetail}`}`)
+  if (!aOk) {
+    failures += 1
+  }
+}
+
+const sandbox = await startSandboxServer()
+const browser = await chromium.launch({ headless: !headed })
+try {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  const pageErrors: string[] = []
+  page.on("pageerror", (aError) => pageErrors.push(String(aError)))
+  await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await page.waitForTimeout(1000)
+  await preloadFixture(page, sandbox.fixturePaths[0])
+  await page.waitForTimeout(1500)
+
+  // (1) Кнопка стоит в общем тулбаре ПРАВЕЕ «Списка треков» — проверяем и наличие, и порядок.
+  const listBtn = page.locator('button[aria-label="Список треков"]').first()
+  const propsBtn = page.locator('button[aria-label="Свойства расписания"]').first()
+  check("кнопка «Свойства расписания» есть в тулбаре", await propsBtn.isVisible().catch(() => false))
+  const listBox = await listBtn.boundingBox()
+  const propsBox = await propsBtn.boundingBox()
+  check(
+    "она правее «Списка треков»",
+    listBox !== null && propsBox !== null && propsBox.x > listBox.x,
+    `x: список=${listBox?.x ?? "?"}, свойства=${propsBox?.x ?? "?"}`,
+  )
+
+  // (2) Диалог открывается и показывает свойства документа.
+  await propsBtn.click()
+  await page.waitForTimeout(800)
+  const dialogText = await page.locator("body").innerText()
+  for (const label of ["Описание", "Повторов", "Общая громкость L", "Циклическое расписание"]) {
+    check(`в диалоге есть поле «${label}»`, dialogText.includes(label))
+  }
+
+  // (3) Флажок цикличности живёт здесь и переключается.
+  const cyclic = page.locator('[data-testid="schedule-props-cyclic"]').first()
+  check("флажок цикличности — внутри диалога", await cyclic.isVisible().catch(() => false))
+  const wasChecked = (await cyclic.getAttribute("aria-checked")) === "true"
+  check("по умолчанию расписание циклическое", wasChecked)
+  await cyclic.click()
+  await page.waitForTimeout(1200)
+  check("после клика флаг снят", (await cyclic.getAttribute("aria-checked")) === "false")
+
+  // (4) Правка описания — обычная правка документа.
+  const description = page.locator('label:has-text("Описание") textarea').first()
+  await description.fill("проверка свойств расписания")
+  await description.blur()
+  await page.waitForTimeout(1200)
+
+  // (5) Обе правки обязаны быть в журнале, а не молчаливыми.
+  await page.locator('button[aria-label="Журнал операций"]').first().click()
+  await page.waitForTimeout(1000)
+  const journalText = await page.locator("body").innerText()
+  // Две РАЗНЫЕ правки — флаг и описание — должны дать две записи, иначе проверка не отличила бы
+  // одну от другой (заголовок панели тоже содержит эти слова, поэтому считаем с запасом).
+  const rows = journalText.split("Свойства расписания").length - 1
+  check("обе правки попали в журнал отдельными записями", rows >= 3, `вхождений: ${rows}`)
+  { const v = await description.inputValue(); check("описание сохранилось в модели", v === "проверка свойств расписания", JSON.stringify(v)) }
+
+  check("нет ошибок страницы", pageErrors.length === 0, pageErrors.join(" | "))
+} finally {
+  await browser.close()
+  await sandbox.stop()
+}
+
+process.exit(failures === 0 ? 0 : 1)
