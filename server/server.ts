@@ -1273,7 +1273,7 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // disk in ONE time-ordered file. Pure instrumentation; never throws into a request.
 // OFF since the owner accepted the fix chain live (2026-08-03). Flip together with its client twin
 // JOURNAL_DIAG_ENABLED (GnauralCore/ui/composables/journal-diag.ts) — one trail, two halves.
-const JOURNAL_SRV_DIAG_ENABLED = true
+const JOURNAL_SRV_DIAG_ENABLED = false
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return
