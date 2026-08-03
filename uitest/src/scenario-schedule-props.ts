@@ -52,6 +52,18 @@ try {
   // (3) Флажок цикличности живёт здесь и переключается.
   const cyclic = page.locator('[data-testid="schedule-props-cyclic"]').first()
   check("флажок цикличности — внутри диалога", await cyclic.isVisible().catch(() => false))
+
+  // Владелец 2026-08-04: «Поля "Повторов" и "Циклическое расписание" должны находиться рядом».
+  // Проверяем именно СОСЕДСТВО: между ними не должно оказаться другого поля.
+  const loopsBox = await page.locator('label:has-text("Повторов")').first().boundingBox()
+  const cyclicBox = await cyclic.boundingBox()
+  const volBox = await page.locator('label:has-text("Общая громкость L")').first().boundingBox()
+  check(
+    "«Циклическое расписание» стоит сразу за «Повторов», до громкостей",
+    loopsBox !== null && cyclicBox !== null && volBox !== null
+      && cyclicBox.y > loopsBox.y && cyclicBox.y < volBox.y,
+    `y: повторов=${loopsBox?.y ?? "?"}, цикличность=${cyclicBox?.y ?? "?"}, громкость=${volBox?.y ?? "?"}`,
+  )
   const wasChecked = (await cyclic.getAttribute("aria-checked")) === "true"
   check("по умолчанию расписание циклическое", wasChecked)
   await cyclic.click()
