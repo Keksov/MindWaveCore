@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-05",
+  "runs": [
+    {
+      "id": "R-2026-08-05-01",
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
+      "profile": "full",
+      "build": "MindWaveCore/ui пересобран перед прогоном; HEAD 3f73f11 (JF4.2)",
+      "results": [
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "seed=824686700, 90 с, находок 0",
+          "artifacts": "uitest/artifacts/2026-08-04-21-05-37-seed824686700/report.json"
+        },
+        {
+          "test": "T-02",
+          "result": "findings",
+          "detail": "seed=1185535224, свёрнуто до [EditPoint(420),EditPoint(310),EditPoint(120)] → F-0002",
+          "artifacts": "uitest/artifacts/model-2026-08-04-21-05-35-seed1185535224/report.json"
+        },
+        {
+          "test": "T-03",
+          "result": "fail",
+          "detail": "12/13 PASS; упала проверка «4 клика = 4 отмены» → F-0001 (при триаже отвергнута, тест починен)",
+          "artifacts": ""
+        }
+      ],
+      "findings": ["F-0001", "F-0002"],
+      "notes": "Первый прогон QA-контура. Три теста запускались параллельно — под нагрузкой T-03 дал ложное падение (см. F-0001); с этого прогона правило: не более двух одновременно. T-04 в прогон не входил."
+    }
+  ]
+}

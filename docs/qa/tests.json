@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-05",
+  "nextId": 8,
+  "profiles": {
+    "fast": ["T-01", "T-03", "T-04"],
+    "full": ["T-06", "T-07", "T-01", "T-02", "T-03", "T-04"],
+    "soak": ["T-05"]
+  },
+  "tests": [
+    {
+      "id": "T-01",
+      "title": "Monkey-фазз: бессмысленные клики не роняют приложение",
+      "file": "uitest/src/fuzz.ts",
+      "cmd": "node src/fuzz.ts --duration=90",
+      "kind": "fuzz",
+      "guards": ["QA-I13"],
+      "costSec": 110,
+      "state": "enabled",
+      "lastRun": "2026-08-05",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "gremlins.js под Playwright; каналы: pageerror, console.error, диалоги, HTTP>=500, зависание. Клики по «Выход» отфильтрованы."
+    },
+    {
+      "id": "T-02",
+      "title": "Model-based: значение точки после серии правок совпадает с моделью",
+      "file": "uitest/src/model-fuzz.ts",
+      "cmd": "node src/model-fuzz.ts --runs=6",
+      "kind": "model",
+      "guards": ["QA-I05", "QA-I04"],
+      "costSec": 260,
+      "state": "enabled",
+      "lastRun": "2026-08-05",
+      "lastResult": "findings",
+      "flaky": 0,
+      "notes": "fast-check с минимизацией репро; каждому прогону — своя копия фикстуры (журнал персистентен per-файл). Сейчас стабильно ловит F-0002."
+    },
+    {
+      "id": "T-03",
+      "title": "Сценарий: групповой шаг ▲/▼ в заголовке столбца (чек-лист приёмки PGS3.1)",
+      "file": "uitest/src/scenario-group-step.ts",
+      "cmd": "node src/scenario-group-step.ts",
+      "kind": "scenario",
+      "guards": ["QA-I11", "QA-I04"],
+      "costSec": 45,
+      "state": "enabled",
+      "lastRun": "2026-08-05",
+      "lastResult": "pass",
+      "flaky": 1,
+      "notes": "17/17 после починки: фиксированные паузы заменены ожиданием условия (ложное падение F-0001 под нагрузкой). Каждая из 4 отмен теперь сверяется с ОЖИДАЕМЫМ промежуточным состоянием — потеря шага даст таймаут и FAIL."
+    },
+    {
+      "id": "T-04",
+      "title": "Сценарий: панель «Свойства расписания», флаг цикличности, правки как записи журнала",
+      "file": "uitest/src/scenario-schedule-props.ts",
+      "cmd": "node src/scenario-schedule-props.ts",
+      "kind": "scenario",
+      "guards": ["QA-I01", "QA-I04"],
+      "costSec": 45,
+      "state": "enabled",
+      "lastRun": null,
+      "lastResult": null,
+      "flaky": 0,
+      "notes": "Написан под JF6.4. В прогоне R-2026-08-05-01 не запускался — включён в профиль fast со следующего прогона."
+    },
+    {
+      "id": "T-05",
+      "title": "Soak: серия фазз-прогонов + model-based со сводкой",
+      "file": "uitest/src/soak.ts",
+      "cmd": "node src/soak.ts --fuzz-runs=15 --fuzz-duration=180 --model-runs=15",
+      "kind": "fuzz",
+      "guards": ["QA-I13", "QA-I05"],
+      "costSec": 3600,
+      "state": "enabled",
+      "lastRun": null,
+      "lastResult": null,
+      "flaky": 0,
+      "notes": "Ночной профиль (~60 мин). Пишет artifacts/soak-<ts>/summary.json; exit 1 при находках."
+    },
+    {
+      "id": "T-06",
+      "title": "Smoke: Playwright поднимается и закрывается без остатка",
+      "file": "uitest/src/smoke.ts",
+      "cmd": "node src/smoke.ts",
+      "kind": "smoke",
+      "guards": [],
+      "costSec": 10,
+      "state": "enabled",
+      "lastRun": null,
+      "lastResult": null,
+      "flaky": 0,
+      "notes": "Самопроверка харнесса, не поведения программы."
+    },
+    {
+      "id": "T-07",
+      "title": "Smoke: песочница изолирует запись (MW_WRITE_FENCE)",
+      "file": "uitest/src/sandbox-check.ts",
+      "cmd": "node src/sandbox-check.ts",
+      "kind": "smoke",
+      "guards": [],
+      "costSec": 25,
+      "state": "enabled",
+      "lastRun": null,
+      "lastResult": null,
+      "flaky": 0,
+      "notes": "ОБЯЗАТЕЛЕН перед любым прогоном на новой машине: write-through пишет правки в исходный .gnaural, без fence фазз испортит реальные файлы."
+    }
+  ]
+}

@@ -1,353 +1,449 @@
 {
- "schemaVersion": 1,
- "plan": "ui-fuzz",
- "planDoc": "docs/ui-fuzz/ui-fuzz-plan.md",
- "title": "ui-fuzz: автоматическое UI-тестирование — фазз (gremlins.js+Playwright) + model-based слой (fast-check)",
- "status": "active",
- "createdAt": "2026-08-02T00:00:00Z",
- "updatedAt": "2026-08-02",
- "decisions": [
-  {
-   "id": "UF-D1",
-   "text": "Харнесс — новый каталог MindWaveCore/uitest/ с собственным package.json (playwright, gremlins.js, fast-check). Не в ui/ (не смешивать зависимости Quasar-приложения), не в GnauralCore (покрывает весь шелл). Артефакты — uitest/artifacts/ (gitignored), песочницы — во временном каталоге."
-  },
-  {
-   "id": "UF-D2",
-   "text": "Раннер: Playwright как библиотека (не @playwright/test) + его Chromium; запуск bun'ом (vendored server/bun.exe), fallback node v22 при несовместимостях. Причины: контроль цикла фазза, гарантированный teardown (headless-Edge CDP-пробы текли процессами/профилями — не повторять), seed-воспроизводимость."
-  },
-  {
-   "id": "UF-D3",
-   "text": "Цель прогона — отдельный экземпляр бэкенда в песочнице: PORT=3377, prod-режим (server/public после quasar build), URL http://localhost:3377/#/audio. Дев-серверы владельца на 9000/3300 не трогаем. NO_PROXY/ensureLoopbackNoProxy учтены."
-  },
-  {
-   "id": "UF-D4",
-   "text": "Изоляция данных ОБЯЗАТЕЛЬНА (write-through JF-D2: правки редактора пишутся в исходный .gnaural — фазз без песочницы перепишет реальные файлы). Механизм: (a) env-override MW_RUNTIME_DIR в server.ts (runtimeDir = Bun.env.MW_RUNTIME_DIR ?? hostDir); (b) LOCALAPPDATA → песочница (defaultUserDataRoot); (c) фикстуры = копии GnauralCore/examples/*.gnaural в песочнице; (d) серверный предохранитель MW_WRITE_FENCE=<root> — эндпоинты записи исходников отказывают путям вне корня; без env поведение прежнее. Клиентские фильтры кликов — best-effort, предохранитель — обязательная линия обороны."
-  },
-  {
-   "id": "UF-D5",
-   "text": "Слой 1 — gremlins.js через addInitScript, seed обязателен (в имени каталога артефактов). Каналы ошибок: pageerror, console.error, неожиданные диалоги, HTTP >= 500, таймаут зависшей страницы. На ошибку — скриншот + JSON-отчёт artifacts/<timestamp>-seed<seed>/report.json; ненулевой exit code при находках. Фильтр кликов от file-open — снижение шума, не защита."
-  },
-  {
-   "id": "UF-D6",
-   "text": "Слой 2 — fast-check model-based поверх Playwright: команды = атомарные действия (в скелете: undo, redo, открыть/закрыть панель точек, переключение вкладок шелла), инварианты после каждого шага (консоль чиста, страница жива, состояние панелей = модель). fast-check автоминимизирует падающую последовательность. Расширение (правки точек/голосов, инварианты журнала) — после приёмки скелета на PAUSE."
-  },
-  {
-   "id": "UF-D7",
-   "text": "Запуск руками (CI нет): из MindWaveCore/uitest — bun run fuzz (слой 1), bun run fuzz:model (слой 2), повтор находки bun run fuzz -- --seed=<seed>."
-  },
-  {
-   "id": "UF-D8",
-   "text": "Слой 2, команды правок — через таблицу «Редактор трека» (TrackEditorDialog→PointTableView): DOM-стабильные адреса td[data-step-field][data-step-row=voiceId:pointIndex] input; канвас GTrackView отвергнут (пиксельные координаты вершин хрупки). Модель: ожидаемое значение поля точки + стеки undo/redo; сверка после каждой команды. Undo=Ctrl+Z (guard always; TE4.6 staging — проверяем наблюдаемую семантику). Значения целые в безопасном диапазоне (квантование JF1.1)."
-  },
-  {
-   "id": "UF-D9",
-   "text": "Soak-режим: src/soak.ts — N последовательных фазз-прогонов (seed = базовый+i) + model-based прогон; сводный artifacts/soak-<ts>/summary.json; exit!=0 при находках. Ночной запуск руками/планировщиком Windows (CI нет), рекомендация 30–60 мин."
-  },
-  {
-   "id": "UF-D10",
-   "text": "AI-слой: src/ai-explore.ts, агентный цикл на @anthropic-ai/sdk; модель по умолчанию claude-sonnet-5 (владелец 2026-08-02: Sonnet, не Haiku — задача агентная+визуальная, разница цены при кэшировании непринципиальна), флаг --model. Инструменты: screenshot(+DOM-контекст), click, type, press, wait, report_finding, finish. Последние N скриншотов в контексте, prompt caching, бюджет --turns (30). Требует ANTHROPIC_API_KEY. Отчёт artifacts/ai-<ts>/report.json. Песочница UF-D4."
-  }
- ],
- "steps": [
-  {
-   "id": "UF0.1",
-   "phase": "0. Планирование",
-   "title": "План + леджер (решения UF-D1..UF-D7, фазы, риски, verify)",
-   "status": "done",
-   "dependsOn": [],
-   "artifacts": [
-    "MindWaveCore/docs/ui-fuzz/ui-fuzz-plan.md",
-    "MindWaveCore/docs/ui-fuzz/ui-fuzz-progress.json"
-   ],
-   "verify": "validate-ledger.js зелёный",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "validate-ledger.js: OK, 8 steps, 7 decisions, DAG acyclic, no stale statuses"
-   ]
-  },
-  {
-   "id": "UF1.1",
-   "phase": "1. Фазз",
-   "title": "Каркас MindWaveCore/uitest/: package.json (playwright, gremlins.js, fast-check), установка Chromium, .gitignore (artifacts/, node_modules/), README",
-   "status": "done",
-   "dependsOn": ["UF0.1"],
-   "artifacts": ["MindWaveCore/uitest/"],
-   "verify": "bun install зелёный; playwright запускает пустую страницу (smoke-скрипт)",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "bun install: 10 packages (playwright@1.62.1, gremlins.js@2.2.0, fast-check@4.x); playwright install chromium: chromium-1234 + headless_shell",
-    "smoke: OK (chromium 151.0.7922.34) — но через node: bun run виснет на chromium.launch() под Windows → применён fallback UF-D2, раннер = node v22.18 (нативный .ts), зафиксировано в README и scripts"
-   ]
-  },
-  {
-   "id": "UF1.2",
-   "phase": "1. Фазз",
-   "title": "Изоляция: MW_RUNTIME_DIR + MW_WRITE_FENCE в server.ts; sandbox-лаунчер uitest (создать песочницу, скопировать фикстуры, поднять сервер PORT=3377, дождаться готовности, погасить)",
-   "status": "done",
-   "dependsOn": ["UF1.1"],
-   "artifacts": [
-    "MindWaveCore/server/server.ts",
-    "MindWaveCore/uitest/src/sandbox.ts",
-    "MindWaveCore/uitest/src/sandbox-check.ts"
-   ],
-   "verify": "bun test таргетно в MindWaveCore/server по задетым модулям + typecheck локальным tsc 5.7.3 (throwaway tsconfig); smoke: лаунчер поднимает сервер в песочнице, var/ создаётся в песочнице, запись вне fence отклоняется, без env поведение прежнее",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "server.ts: runtimeDir = MW_RUNTIME_DIR ?? hostDir; getAudioAccessRoots -> [MW_WRITE_FENCE] при заданном env (fence опирается на существующий resolveAllowedAudioFilePath); оба — no-op без env",
-    "MindWaveCore/server bun test: 142 pass, 0 fail; typecheck tsc 5.7.3 (throwaway tsconfig + @protocol alias): OK",
-    "sandbox-check: 8/8 PASS — var/ в песочнице; save/load вне fence = 403, файл не изменён; load+save фикстуры внутри fence = 200; сервер поднялся на 3377, погашен taskkill /T"
-   ]
-  },
-  {
-   "id": "UF1.3",
-   "phase": "1. Фазз",
-   "title": "Фазз-раннер слоя 1: gremlins.js inject, seed, каналы ошибок (pageerror/console/диалоги/HTTP>=500/hang), скриншоты, JSON-отчёт, exit code",
-   "status": "done",
-   "dependsOn": ["UF1.2"],
-   "artifacts": ["MindWaveCore/uitest/src/fuzz.ts"],
-   "verify": "прогон на #/audio с фикстурой: отчёт создан, seed повторяет последовательность, искусственная ошибка (проброшенный throw) ловится в отчёт",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "--selftest (seed=1234, 20с): pageerror 'uitest-selftest-error' пойман, report.json создан, exit=1",
-    "seed=42, 30с: 0 находок, exit=0; final-state.png показывает следы кликов гремлинов по всему шеллу и мусорный ввод в поле позиции — фазз реально взаимодействует с UI",
-    "teardown чист: порт 3377 свободен, из bun-процессов остались только дев-серверы владельца (--watch)",
-    "фазз чанками по 15с (seed чанка = seed+индекс): переживает реальную навигацию/уход с маршрута; watchdog на зависание; дочерние окна detach-панелей закрываются; клик по «Выход» отфильтрован"
-   ]
-  },
-  {
-   "id": "UF1.4",
-   "phase": "1. Фазз",
-   "title": "Боевой прогон слоя 1 против реального приложения, разбор находок, отчёт владельцу",
-   "status": "done",
-   "dependsOn": ["UF1.3"],
-   "artifacts": ["MindWaveCore/uitest/artifacts/ (не в гите)", "MindWaveCore/uitest/src/app-driver.ts"],
-   "verify": "не менее 3 прогонов с разными seed; находки классифицированы (баг приложения / шум харнесса); шум подавлен allowlist'ом осознанно",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "предзагрузка фикстуры: selectExternalPath через $pinia прод-сборки (#q-app.__vue_app__), вынесена в app-driver.ts; initial-state.png подтверждает полный редактор (дорожки circle.gnaural, волна, спектр)",
-    "5 прогонов с фикстурой: seed 7/101 (25с/120с), 202/303/404 (по 150с) — 0 находок приложения",
-    "единственная находка (seed 7): HTTP 500 /api/audio/schedule — дефект ХАРНЕССА, не приложения: фикстура копировалась без preparse-генератора (<имя>.exe рядом с .gnaural); исправлено копированием папки примера целиком, все 3 фикстуры отдают 200",
-    "allowlist console.error пуст — глушить нечего"
-   ]
-  },
-  {
-   "id": "UF2.1",
-   "phase": "2. Model-based",
-   "title": "Скелет слоя 2: fast-check model-based, команды (undo/redo/панель точек/вкладки), инварианты (консоль, живость, панели=модель), минимизация репро",
-   "status": "done",
-   "dependsOn": ["UF1.2"],
-   "artifacts": ["MindWaveCore/uitest/src/model-fuzz.ts"],
-   "verify": "прогон зелёный на здоровом приложении; искусственно сломанный инвариант даёт минимизированное репро",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "команды: TogglePanel(tune|history|queue_music — тумблеры TracksPanel, реальное состояние = aria-expanded), SwitchTab(АУДИО/ЛОГ/АРХИВ/НАСТРОЙКИ), Undo/Redo; инварианты после каждой: ошибок нет, страница жива, hash = модель, aria-expanded панелей = модель",
-    "--selftest (модель тумблера history нарочно не обновляется): fast-check свёл падающую последовательность из 14 команд к единственной TogglePanel(history) — минимизация репро доказана",
-    "грабля node strip-only: parameter properties в конструкторах не поддерживаются — поля объявлены явно"
-   ]
-  },
-  {
-   "id": "UF2.2",
-   "phase": "2. Model-based",
-   "title": "Прогон слоя 2, разбор находок, отчёт",
-   "status": "done",
-   "dependsOn": ["UF2.1"],
-   "artifacts": [],
-   "verify": "прогон с зафиксированным numRuns; находки классифицированы",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "seed=11, runs=4: OK, 0 находок (панельные тумблеры/вкладки/undo-redo на circle.gnaural); отчёт artifacts/model-2026-08-02-13-28-15-seed11/report.json"
-   ]
-  },
-  {
-   "id": "UF3.PAUSE",
-   "phase": "3. Приёмка",
-   "title": "PAUSE: приёмка владельцем; решения о расширении команд слоя 2 (правки точек, инварианты журнала), AI-слое, регулярности прогонов",
-   "status": "done",
-   "dependsOn": ["UF1.4", "UF2.2"],
-   "artifacts": [],
-   "verify": "решения владельца зафиксированы в плане/леджере",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "владелец 2026-08-02 (требование 3): «Делаем все три пункта» — расширение слоя 2, регулярные прогоны, AI-слой; модель AI-слоя по рекомендации — claude-sonnet-5 (UF-D10)"
-   ]
-  },
-  {
-   "id": "UF4.1",
-   "phase": "4. Расширение",
-   "title": "Слой 2: команды правок через таблицу «Редактор трека» (EditPoint/Undo/Redo со стеками значений в модели), инварианты значения точки после каждой команды",
-   "status": "done",
-   "dependsOn": ["UF3.PAUSE"],
-   "artifacts": [
-    "MindWaveCore/uitest/src/model-fuzz.ts",
-    "MindWaveCore/uitest/fixtures/points.gnaural",
-    "MindWaveCore/uitest/src/sandbox.ts"
-   ],
-   "verify": "прогон зелёный; селфтест со сломанной моделью значения даёт минимизированное репро с командой правки",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "селфтест: минимизация до [EditPoint(310)], Shrunk 0 — команда правки ловится",
-    "фикстура fixtures/points.gnaural (литеральные точки): write-through в файл подтверждён (basefreq 140→310 в XML сразу после Enter), правка переживает уход/возврат вкладки",
-    "изоляция: каждому прогону свойства — своя копия фикстуры (журнал undo персистентен per-файл by design; общий файл давал ложные срабатывания — Ctrl+Z отменял правки предыдущего прогона)",
-    "инвариант значения поллится 2с (реконсиляция асинхронная): обычная задержка не флачит, устойчивое расхождение — находка",
-    "НАХОДКИ (см. log): правки preparse-точек тихо теряются; Edit→Undo→Edit возвращает отменённое значение (детерминированно); Redo сразу после Undo теряется (гонка)"
-   ]
-  },
-  {
-   "id": "UF4.2",
-   "phase": "4. Расширение",
-   "title": "Soak-режим: src/soak.ts — серия фазз-прогонов + model-based, сводный отчёт, инструкция ночного запуска",
-   "status": "done",
-   "dependsOn": ["UF3.PAUSE"],
-   "artifacts": ["MindWaveCore/uitest/src/soak.ts"],
-   "verify": "короткий soak (3 прогона) отрабатывает, summary.json агрегирует находки, exit-код корректен",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "короткий soak (2 фазза по 20с + model-based 2 прогона): 3 прогона, 1 с находкой, exit=1, summary.json со ссылками на отчёты",
-    "model-слой в soak нашёл НОВЫЙ вариант находки (2): EditPoint(420)→EditPoint(180)→EditPoint(240) — в ячейке снова 420; быстрые последовательные правки откатываются к раннему значению и БЕЗ undo (см. log)"
-   ]
-  },
-  {
-   "id": "UF4.3",
-   "phase": "4. Расширение",
-   "title": "AI-слой: src/ai-explore.ts — агентный цикл Sonnet 5 (скриншот→действие→оценка), report_finding, бюджет ходов",
-   "status": "blocked",
-   "dependsOn": ["UF3.PAUSE"],
-   "artifacts": ["MindWaveCore/uitest/src/ai-explore.ts"],
-   "verify": "прогон с ANTHROPIC_API_KEY: агент делает осмысленные действия, отчёт создаётся; без ключа — внятная ошибка",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": null,
-   "blockedReason": "код готов; без-ключевой путь проверен (префлайт models.retrieve ДО старта песочницы, exit=2 с внятным сообщением), но боевой прогон требует ANTHROPIC_API_KEY — на машине ключа/профиля нет, запуск за владельцем: set ANTHROPIC_API_KEY=... && node src/ai-explore.ts",
-   "evidence": [
-    "инструменты: screenshot(+URL+pageerrors), click(x,y,double), type_text, press, wait, report_finding, finish; system-промпт с запретом «Выход»; в контексте последние 3 скриншота (стоимость); prompt caching top-level; refusal обрабатывается",
-    "без ключа: [ai] нет доступа к Claude API... exit=2, песочница не стартует; неверная модель: отдельное сообщение (404)"
-   ]
-  },
-  {
-   "id": "UF4.4",
-   "phase": "4. Расширение",
-   "title": "Сценарный слой (UF-D11): scenario-group-step.ts — чек-лист приёмки PGS3.1 через реальный UI (степперы столбца, Alt-шаг, галочки, один клик = один undo)",
-   "status": "done",
-   "dependsOn": ["UF3.PAUSE"],
-   "artifacts": ["MindWaveCore/uitest/src/scenario-group-step.ts"],
-   "verify": "прогон сценария зелёный на текущем приложении; каждый пункт актуального чек-листа покрыт отдельным check",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "13/13 PASS с первого прогона: степпер disabled без отметок; ▲ +0.1 у обеих отмеченных (140→140.1, 160→160.1), неотмеченная не тронута; Alt+▲ +1; ▼ −0.1; снятая галочка исключает строку; 4 клика = 4 undo — все строки вернулись к 140/160/200; pageerrors нет",
-    "пункт чек-листа про «Автосохранение»/«Применить» не покрыт ОСОЗНАННО — устарел: JF3.4/JF3.5 удалили оба (правка применяется сразу); зафиксировано в UF-D11",
-    "пауза между шагами 1.2с — сценарий не должен ложно падать на известной гонке отката быстрых серий (лог UF4.2)"
-   ]
-  },
-  {
-   "id": "UF4.5",
-   "phase": "4. Расширение",
-   "title": "Полный прогон набора + устойчивость харнесса слоя 2 (локатор тумблеров, раскладка плавающих панелей, текст ошибок команд в отчёте)",
-   "status": "done",
-   "dependsOn": ["UF4.1", "UF4.2", "UF4.4"],
-   "artifacts": ["MindWaveCore/uitest/src/model-fuzz.ts"],
-   "verify": "прогон всех слоёв; ложные срабатывания слоя 2 устранены, оставшиеся падения — подтверждённые находки приложения",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "ТРИ дефекта ХАРНЕССА (не приложения), найдены и исправлены: (а) локатор тумблера ловил одноимённую иконку history ВНУТРИ открытого «Редактора трека» — добавлен фильтр [aria-expanded]; (б) плавающие панели (rect 140,90,900x600) перекрывали тулбар TracksPanel, клик по тумблеру таймаутился — прогон рассаживает окна persisted-прямоугольниками через addInitScript; (в) fast-check прятал текст исключения команды — ловим и кладём в report.invariantFailures",
-    "селфтест после правок по-прежнему минимизирует до [EditPoint(310)] — детектор не сломан",
-    "полный прогон 2026-08-02: GnauralCore 683/0; MindWaveCore server 135/7 (7 падений — чужая незавершённая работа владельца по формату журнала, «Invalid commit shape», см. log); smoke/sandbox-check/scenario-group-step — зелёные; fuzz seed 1001/1002 по 90с — 0 находок; model-fuzz — красный на подтверждённых находках журнала"
-   ]
-  },
-  {
-   "id": "UF4.6",
-   "phase": "4. Расширение",
-   "title": "AI-слой через залогиненный Claude Code CLI (UF-D12): MCP-мост mcp-browser.ts + раннер ai-explore-cli.ts — без ANTHROPIC_API_KEY",
-   "status": "done",
-   "dependsOn": ["UF4.3"],
-   "artifacts": [
-    "MindWaveCore/uitest/src/mcp-browser.ts",
-    "MindWaveCore/uitest/src/ai-explore-cli.ts"
-   ],
-   "verify": "прогон `node src/ai-explore-cli.ts`: агент осмысленно ходит по приложению, скриншоты и отчёт создаются, находки (если есть) попадают в findings.jsonl",
-   "startedAt": "2026-08-02T00:00:00Z",
-   "finishedAt": "2026-08-02T00:00:00Z",
-   "blockedReason": null,
-   "evidence": [
-    "на машине залогинен Claude Code CLI 2.1.220; `ant` НЕ установлен, ANTHROPIC_API_KEY нет; файл учётных данных Claude Code читать запрещено (классификатор) — обходить не стал, вместо этого отдаём браузер агенту через MCP",
-    "грабля Windows: многострочный `-p <текст>` режется шеллом (агент получил одно слово «Ты») — промпт идёт только через stdin",
-    "первый прогон (30 ходов): агент открыл «Список треков» и «Параметры точки», выбрал точку 25с/200Гц, 13 скриншотов, упёрся в лимит до отчёта — в промпт добавлено требование не откладывать report_finding",
-    "боевой прогон (70 ходов, sonnet): 30 скриншотов, 1 находка — «Общая волна рендерится плоским блоком после переключения глаза в Списке треков» (artifacts/ai-cli-2026-08-02-20-23-31)",
-    "НАХОДКА НЕ ПОДТВЕРЖДЕНА независимой проверкой: метрика огибающей (std заполнения по колонкам волновых канвасов) до/после «глаза» неизменна (mean 40.1/45.1, std 8.15/9.34); mute отдельно проверен — честно уменьшает амплитуду вдвое (mean 22/24, std 4.14/4.46) и ПОЛНОСТЬЮ восстанавливается при unmute. Плоская волна на скриншоте агента, скорее всего, следствие его же более ранних правок громкости/частоты биений (кривые базовой частоты при этом не меняются, поэтому выглядело как «рендер сломался»).",
-    "вывод по слою: агент работоспособен и генерирует правдоподобные гипотезы, но его находки ОБЯЗАНЫ проходить инструментальную проверку перед докладом владельцу — как эта"
-   ]
-  },
-  {
-   "id": "UF4.PAUSE",
-   "phase": "4. Расширение",
-   "title": "PAUSE: приёмка фазы 4 владельцем (разбор находок, регулярность soak, расширение AI-слоя)",
-   "status": "pending",
-   "dependsOn": ["UF4.1", "UF4.2", "UF4.3", "UF4.4", "UF4.5"],
-   "artifacts": [],
-   "verify": "решения владельца зафиксированы",
-   "startedAt": null,
-   "finishedAt": null,
-   "blockedReason": null,
-   "evidence": []
-  }
- ],
- "log": [
-  {
-   "at": "2026-08-02",
-   "step": "UF0.1",
-   "note": "Выбор инструментов: ego-lite отклонён (macOS-браузер для AI-агентов, не тестирование); слой 1 = gremlins.js+Playwright, слой 2 = fast-check model-based. Разведкой подтверждено: браузерной автоматизации в воркспейсе нет; write-through делает изоляцию данных обязательной (UF-D4)."
-  },
-  {
-   "at": "2026-08-02",
-   "step": "UF1.4",
-   "note": "Итог фазы 1: 5 seed-прогонов (25–150с) на circle.gnaural — багов приложения не найдено; единственная находка оказалась дефектом харнесса (фикстура без preparse-генератора → 500 на /api/audio/schedule; исправлено). Обе линии обороны изоляции проверены боем: fence вернул 403 на файл вне песочницы, teardown не оставляет процессов."
-  },
-  {
-   "at": "2026-08-02",
-   "step": "UF2.2",
-   "note": "Итог фазы 2 (скелет): обычные прогоны зелёные; селфтест минимизировал 14 команд до 1 — механика доказана. Готово к расширению набора команд (правки точек/голосов, инварианты журнала undo) — решение на PAUSE UF3."
-  },
-  {
-   "at": "2026-08-02",
-   "step": "UF4.1",
-   "note": "ТРИ НАХОДКИ ПРИЛОЖЕНИЯ (все воспроизводимы, отчёты в uitest/artifacts/model-*): (1) правка точки preparse-голоса (examples/circle и др.) выглядит применённой, но тихо теряется при уходе/возврате на вкладку АУДИО — точки пересоздаются генератором, файл не меняется, ошибок нет; вопрос владельцу: должна ли таблица вообще позволять правку preparse-точек. (2) ДЕТЕРМИНИРОВАННО (fast-check seed=77, минимизировано до 3 команд; воспроизводится и с паузами 1.5с): EditPoint(240)→Undo→EditPoint(180) — вместо 180 в ячейке и модели оказывается ОТМЕНЁННОЕ 240; подозрение на ветвление журнала (undo-branch-merge/orphan-branches) при новой правке после undo. (3) ГОНКА (seed=21): Redo сразу (~0.5с) после Undo теряется — значение остаётся отменённым; с паузой ≥1.5с проходит. До исправления (2)-(3) прогоны model-fuzz будут красными — это ожидаемо."
-  },
-  {
-   "at": "2026-08-02",
-   "step": "UF4.6",
-   "note": "AI-слой поехал через залогиненный Claude Code CLI (ключ не нужен). Первый боевой прогон: 70 ходов, 30 скриншотов, одна находка — и она НЕ подтвердилась при инструментальной перепроверке (см. evidence UF4.6). Практический вывод для регламента: находки AI-слоя — гипотезы, а не факты; докладывать владельцу только после воспроизведения метрикой/сценарием. Побочная польза: под перепроверку написана метрика огибающей волны (std заполнения канваса) — годится как основа будущего scenario-теста на регресс рендера волны."
-  },
-  {
-   "at": "2026-08-02",
-   "step": "UF4.5",
-   "note": "Полный прогон набора. ВНЕШНЯЯ КРАСНОТА (не наша): MindWaveCore/server 7 падений в version-log-conformance — VersionLogError «Invalid commit shape» из assertValidInput; утром того же дня было 142/0, между прогонами владелец вёл работу по инвариантам формата журнала (JF7.5/JF7.6, коммиты a9d5294 и 2cd3586). ПЕРВОПРИЧИНА НАЙДЕНА (диагностика инструментированной копией теста): после JF7.6 последняя точка голоса ЗЕРКАЛИТ первую (циклический формат), поэтому editPoint(model, 2, ...) в фикстуре из 3 точек — no-op и НЕ создаёт шаг истории. Хелпер SessionSync ведёт positions[] по индексам шагов; шагов на один меньше, чем ждёт тест, positions[3] остаётся дырой → в батч уходит коммит с parent: undefined → 400 Invalid commit shape. Затронуты 7 тестов, во всех есть editPoint(..., 2, ...) (строки 180/334/387/427/453/536); остальные version-log-наборы (store/gc/crash/fuzz, 77 тестов) зелёные. Лечение — обновить фикстуру конформанса под новый инвариант (владелец уже сделал это для write-through-теста в GnauralCore, коммит 9547906). К ui-fuzz отношения не имеет. НАША КРАСНОТА: model-fuzz падает на подтверждённых находках журнала (Edit→Undo→Edit и Redo-после-Undo), новый seed=909 дал ещё одну минимизацию: [Redo, EditPoint(120), Undo] → после Undo остаётся 120 вместо 140."
-  },
-  {
-   "at": "2026-08-02",
-   "step": "UF4.2",
-   "note": "Soak-прогон расширил находку (2): откат к раннему значению происходит и БЕЗ undo — EditPoint(420)→EditPoint(180)→EditPoint(240) даёт в ячейке 420 (seed=502, минимизировано; [180→240] и [420→240] по отдельности проходят). Это не undo-специфика, а общая гонка/ветвление в пути коммита правок таблицы."
-  }
- ]
+  "schemaVersion": 1,
+  "plan": "ui-fuzz",
+  "planDoc": "docs/ui-fuzz/ui-fuzz-plan.md",
+  "title": "ui-fuzz: автоматическое UI-тестирование — фазз (gremlins.js+Playwright) + model-based слой (fast-check)",
+  "status": "active",
+  "createdAt": "2026-08-02T00:00:00Z",
+  "updatedAt": "2026-08-05",
+  "decisions": [
+    {
+      "id": "UF-D1",
+      "text": "Харнесс — новый каталог MindWaveCore/uitest/ с собственным package.json (playwright, gremlins.js, fast-check). Не в ui/ (не смешивать зависимости Quasar-приложения), не в GnauralCore (покрывает весь шелл). Артефакты — uitest/artifacts/ (gitignored), песочницы — во временном каталоге."
+    },
+    {
+      "id": "UF-D2",
+      "text": "Раннер: Playwright как библиотека (не @playwright/test) + его Chromium; запуск bun'ом (vendored server/bun.exe), fallback node v22 при несовместимостях. Причины: контроль цикла фазза, гарантированный teardown (headless-Edge CDP-пробы текли процессами/профилями — не повторять), seed-воспроизводимость."
+    },
+    {
+      "id": "UF-D3",
+      "text": "Цель прогона — отдельный экземпляр бэкенда в песочнице: PORT=3377, prod-режим (server/public после quasar build), URL http://localhost:3377/#/audio. Дев-серверы владельца на 9000/3300 не трогаем. NO_PROXY/ensureLoopbackNoProxy учтены."
+    },
+    {
+      "id": "UF-D4",
+      "text": "Изоляция данных ОБЯЗАТЕЛЬНА (write-through JF-D2: правки редактора пишутся в исходный .gnaural — фазз без песочницы перепишет реальные файлы). Механизм: (a) env-override MW_RUNTIME_DIR в server.ts (runtimeDir = Bun.env.MW_RUNTIME_DIR ?? hostDir); (b) LOCALAPPDATA → песочница (defaultUserDataRoot); (c) фикстуры = копии GnauralCore/examples/*.gnaural в песочнице; (d) серверный предохранитель MW_WRITE_FENCE=<root> — эндпоинты записи исходников отказывают путям вне корня; без env поведение прежнее. Клиентские фильтры кликов — best-effort, предохранитель — обязательная линия обороны."
+    },
+    {
+      "id": "UF-D5",
+      "text": "Слой 1 — gremlins.js через addInitScript, seed обязателен (в имени каталога артефактов). Каналы ошибок: pageerror, console.error, неожиданные диалоги, HTTP >= 500, таймаут зависшей страницы. На ошибку — скриншот + JSON-отчёт artifacts/<timestamp>-seed<seed>/report.json; ненулевой exit code при находках. Фильтр кликов от file-open — снижение шума, не защита."
+    },
+    {
+      "id": "UF-D6",
+      "text": "Слой 2 — fast-check model-based поверх Playwright: команды = атомарные действия (в скелете: undo, redo, открыть/закрыть панель точек, переключение вкладок шелла), инварианты после каждого шага (консоль чиста, страница жива, состояние панелей = модель). fast-check автоминимизирует падающую последовательность. Расширение (правки точек/голосов, инварианты журнала) — после приёмки скелета на PAUSE."
+    },
+    {
+      "id": "UF-D7",
+      "text": "Запуск руками (CI нет): из MindWaveCore/uitest — bun run fuzz (слой 1), bun run fuzz:model (слой 2), повтор находки bun run fuzz -- --seed=<seed>."
+    },
+    {
+      "id": "UF-D8",
+      "text": "Слой 2, команды правок — через таблицу «Редактор трека» (TrackEditorDialog→PointTableView): DOM-стабильные адреса td[data-step-field][data-step-row=voiceId:pointIndex] input; канвас GTrackView отвергнут (пиксельные координаты вершин хрупки). Модель: ожидаемое значение поля точки + стеки undo/redo; сверка после каждой команды. Undo=Ctrl+Z (guard always; TE4.6 staging — проверяем наблюдаемую семантику). Значения целые в безопасном диапазоне (квантование JF1.1)."
+    },
+    {
+      "id": "UF-D9",
+      "text": "Soak-режим: src/soak.ts — N последовательных фазз-прогонов (seed = базовый+i) + model-based прогон; сводный artifacts/soak-<ts>/summary.json; exit!=0 при находках. Ночной запуск руками/планировщиком Windows (CI нет), рекомендация 30–60 мин."
+    },
+    {
+      "id": "UF-D10",
+      "text": "AI-слой: src/ai-explore.ts, агентный цикл на @anthropic-ai/sdk; модель по умолчанию claude-sonnet-5 (владелец 2026-08-02: Sonnet, не Haiku — задача агентная+визуальная, разница цены при кэшировании непринципиальна), флаг --model. Инструменты: screenshot(+DOM-контекст), click, type, press, wait, report_finding, finish. Последние N скриншотов в контексте, prompt caching, бюджет --turns (30). Требует ANTHROPIC_API_KEY. Отчёт artifacts/ai-<ts>/report.json. Песочница UF-D4."
+    },
+    {
+      "id": "UF-D13",
+      "title": "QA-контур поверх харнесса: инварианты, реестр находок, каталог тестов, ритуал /qa",
+      "decidedAt": "2026-08-05",
+      "by": "owner",
+      "rationale": "Харнесс не удерживает знание: находки живут в артефактах, вердикты — в переписке, seed перестаёт воспроизводиться при первом изменении кода. Контур docs/qa/ + validate-qa.js + команды /qa run|triage|plan|close. Два жёстких правила: находка не закрывается без регрессионного замка; находка — гипотеза, пока не воспроизведена инструментально."
+    }
+  ],
+  "steps": [
+    {
+      "id": "UF0.1",
+      "phase": "0. Планирование",
+      "title": "План + леджер (решения UF-D1..UF-D7, фазы, риски, verify)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/ui-fuzz/ui-fuzz-plan.md",
+        "MindWaveCore/docs/ui-fuzz/ui-fuzz-progress.json"
+      ],
+      "verify": "validate-ledger.js зелёный",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger.js: OK, 8 steps, 7 decisions, DAG acyclic, no stale statuses"
+      ]
+    },
+    {
+      "id": "UF1.1",
+      "phase": "1. Фазз",
+      "title": "Каркас MindWaveCore/uitest/: package.json (playwright, gremlins.js, fast-check), установка Chromium, .gitignore (artifacts/, node_modules/), README",
+      "status": "done",
+      "dependsOn": [
+        "UF0.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/"
+      ],
+      "verify": "bun install зелёный; playwright запускает пустую страницу (smoke-скрипт)",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "bun install: 10 packages (playwright@1.62.1, gremlins.js@2.2.0, fast-check@4.x); playwright install chromium: chromium-1234 + headless_shell",
+        "smoke: OK (chromium 151.0.7922.34) — но через node: bun run виснет на chromium.launch() под Windows → применён fallback UF-D2, раннер = node v22.18 (нативный .ts), зафиксировано в README и scripts"
+      ]
+    },
+    {
+      "id": "UF1.2",
+      "phase": "1. Фазз",
+      "title": "Изоляция: MW_RUNTIME_DIR + MW_WRITE_FENCE в server.ts; sandbox-лаунчер uitest (создать песочницу, скопировать фикстуры, поднять сервер PORT=3377, дождаться готовности, погасить)",
+      "status": "done",
+      "dependsOn": [
+        "UF1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/uitest/src/sandbox.ts",
+        "MindWaveCore/uitest/src/sandbox-check.ts"
+      ],
+      "verify": "bun test таргетно в MindWaveCore/server по задетым модулям + typecheck локальным tsc 5.7.3 (throwaway tsconfig); smoke: лаунчер поднимает сервер в песочнице, var/ создаётся в песочнице, запись вне fence отклоняется, без env поведение прежнее",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "server.ts: runtimeDir = MW_RUNTIME_DIR ?? hostDir; getAudioAccessRoots -> [MW_WRITE_FENCE] при заданном env (fence опирается на существующий resolveAllowedAudioFilePath); оба — no-op без env",
+        "MindWaveCore/server bun test: 142 pass, 0 fail; typecheck tsc 5.7.3 (throwaway tsconfig + @protocol alias): OK",
+        "sandbox-check: 8/8 PASS — var/ в песочнице; save/load вне fence = 403, файл не изменён; load+save фикстуры внутри fence = 200; сервер поднялся на 3377, погашен taskkill /T"
+      ]
+    },
+    {
+      "id": "UF1.3",
+      "phase": "1. Фазз",
+      "title": "Фазз-раннер слоя 1: gremlins.js inject, seed, каналы ошибок (pageerror/console/диалоги/HTTP>=500/hang), скриншоты, JSON-отчёт, exit code",
+      "status": "done",
+      "dependsOn": [
+        "UF1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/fuzz.ts"
+      ],
+      "verify": "прогон на #/audio с фикстурой: отчёт создан, seed повторяет последовательность, искусственная ошибка (проброшенный throw) ловится в отчёт",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "--selftest (seed=1234, 20с): pageerror 'uitest-selftest-error' пойман, report.json создан, exit=1",
+        "seed=42, 30с: 0 находок, exit=0; final-state.png показывает следы кликов гремлинов по всему шеллу и мусорный ввод в поле позиции — фазз реально взаимодействует с UI",
+        "teardown чист: порт 3377 свободен, из bun-процессов остались только дев-серверы владельца (--watch)",
+        "фазз чанками по 15с (seed чанка = seed+индекс): переживает реальную навигацию/уход с маршрута; watchdog на зависание; дочерние окна detach-панелей закрываются; клик по «Выход» отфильтрован"
+      ]
+    },
+    {
+      "id": "UF1.4",
+      "phase": "1. Фазз",
+      "title": "Боевой прогон слоя 1 против реального приложения, разбор находок, отчёт владельцу",
+      "status": "done",
+      "dependsOn": [
+        "UF1.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/ (не в гите)",
+        "MindWaveCore/uitest/src/app-driver.ts"
+      ],
+      "verify": "не менее 3 прогонов с разными seed; находки классифицированы (баг приложения / шум харнесса); шум подавлен allowlist'ом осознанно",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "предзагрузка фикстуры: selectExternalPath через $pinia прод-сборки (#q-app.__vue_app__), вынесена в app-driver.ts; initial-state.png подтверждает полный редактор (дорожки circle.gnaural, волна, спектр)",
+        "5 прогонов с фикстурой: seed 7/101 (25с/120с), 202/303/404 (по 150с) — 0 находок приложения",
+        "единственная находка (seed 7): HTTP 500 /api/audio/schedule — дефект ХАРНЕССА, не приложения: фикстура копировалась без preparse-генератора (<имя>.exe рядом с .gnaural); исправлено копированием папки примера целиком, все 3 фикстуры отдают 200",
+        "allowlist console.error пуст — глушить нечего"
+      ]
+    },
+    {
+      "id": "UF2.1",
+      "phase": "2. Model-based",
+      "title": "Скелет слоя 2: fast-check model-based, команды (undo/redo/панель точек/вкладки), инварианты (консоль, живость, панели=модель), минимизация репро",
+      "status": "done",
+      "dependsOn": [
+        "UF1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/model-fuzz.ts"
+      ],
+      "verify": "прогон зелёный на здоровом приложении; искусственно сломанный инвариант даёт минимизированное репро",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "команды: TogglePanel(tune|history|queue_music — тумблеры TracksPanel, реальное состояние = aria-expanded), SwitchTab(АУДИО/ЛОГ/АРХИВ/НАСТРОЙКИ), Undo/Redo; инварианты после каждой: ошибок нет, страница жива, hash = модель, aria-expanded панелей = модель",
+        "--selftest (модель тумблера history нарочно не обновляется): fast-check свёл падающую последовательность из 14 команд к единственной TogglePanel(history) — минимизация репро доказана",
+        "грабля node strip-only: parameter properties в конструкторах не поддерживаются — поля объявлены явно"
+      ]
+    },
+    {
+      "id": "UF2.2",
+      "phase": "2. Model-based",
+      "title": "Прогон слоя 2, разбор находок, отчёт",
+      "status": "done",
+      "dependsOn": [
+        "UF2.1"
+      ],
+      "artifacts": [],
+      "verify": "прогон с зафиксированным numRuns; находки классифицированы",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "seed=11, runs=4: OK, 0 находок (панельные тумблеры/вкладки/undo-redo на circle.gnaural); отчёт artifacts/model-2026-08-02-13-28-15-seed11/report.json"
+      ]
+    },
+    {
+      "id": "UF3.PAUSE",
+      "phase": "3. Приёмка",
+      "title": "PAUSE: приёмка владельцем; решения о расширении команд слоя 2 (правки точек, инварианты журнала), AI-слое, регулярности прогонов",
+      "status": "done",
+      "dependsOn": [
+        "UF1.4",
+        "UF2.2"
+      ],
+      "artifacts": [],
+      "verify": "решения владельца зафиксированы в плане/леджере",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "владелец 2026-08-02 (требование 3): «Делаем все три пункта» — расширение слоя 2, регулярные прогоны, AI-слой; модель AI-слоя по рекомендации — claude-sonnet-5 (UF-D10)"
+      ]
+    },
+    {
+      "id": "UF4.1",
+      "phase": "4. Расширение",
+      "title": "Слой 2: команды правок через таблицу «Редактор трека» (EditPoint/Undo/Redo со стеками значений в модели), инварианты значения точки после каждой команды",
+      "status": "done",
+      "dependsOn": [
+        "UF3.PAUSE"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/model-fuzz.ts",
+        "MindWaveCore/uitest/fixtures/points.gnaural",
+        "MindWaveCore/uitest/src/sandbox.ts"
+      ],
+      "verify": "прогон зелёный; селфтест со сломанной моделью значения даёт минимизированное репро с командой правки",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "селфтест: минимизация до [EditPoint(310)], Shrunk 0 — команда правки ловится",
+        "фикстура fixtures/points.gnaural (литеральные точки): write-through в файл подтверждён (basefreq 140→310 в XML сразу после Enter), правка переживает уход/возврат вкладки",
+        "изоляция: каждому прогону свойства — своя копия фикстуры (журнал undo персистентен per-файл by design; общий файл давал ложные срабатывания — Ctrl+Z отменял правки предыдущего прогона)",
+        "инвариант значения поллится 2с (реконсиляция асинхронная): обычная задержка не флачит, устойчивое расхождение — находка",
+        "НАХОДКИ (см. log): правки preparse-точек тихо теряются; Edit→Undo→Edit возвращает отменённое значение (детерминированно); Redo сразу после Undo теряется (гонка)"
+      ]
+    },
+    {
+      "id": "UF4.2",
+      "phase": "4. Расширение",
+      "title": "Soak-режим: src/soak.ts — серия фазз-прогонов + model-based, сводный отчёт, инструкция ночного запуска",
+      "status": "done",
+      "dependsOn": [
+        "UF3.PAUSE"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/soak.ts"
+      ],
+      "verify": "короткий soak (3 прогона) отрабатывает, summary.json агрегирует находки, exit-код корректен",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "короткий soak (2 фазза по 20с + model-based 2 прогона): 3 прогона, 1 с находкой, exit=1, summary.json со ссылками на отчёты",
+        "model-слой в soak нашёл НОВЫЙ вариант находки (2): EditPoint(420)→EditPoint(180)→EditPoint(240) — в ячейке снова 420; быстрые последовательные правки откатываются к раннему значению и БЕЗ undo (см. log)"
+      ]
+    },
+    {
+      "id": "UF4.3",
+      "phase": "4. Расширение",
+      "title": "AI-слой: src/ai-explore.ts — агентный цикл Sonnet 5 (скриншот→действие→оценка), report_finding, бюджет ходов",
+      "status": "blocked",
+      "dependsOn": [
+        "UF3.PAUSE"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/ai-explore.ts"
+      ],
+      "verify": "прогон с ANTHROPIC_API_KEY: агент делает осмысленные действия, отчёт создаётся; без ключа — внятная ошибка",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": null,
+      "blockedReason": "код готов; без-ключевой путь проверен (префлайт models.retrieve ДО старта песочницы, exit=2 с внятным сообщением), но боевой прогон требует ANTHROPIC_API_KEY — на машине ключа/профиля нет, запуск за владельцем: set ANTHROPIC_API_KEY=... && node src/ai-explore.ts",
+      "evidence": [
+        "инструменты: screenshot(+URL+pageerrors), click(x,y,double), type_text, press, wait, report_finding, finish; system-промпт с запретом «Выход»; в контексте последние 3 скриншота (стоимость); prompt caching top-level; refusal обрабатывается",
+        "без ключа: [ai] нет доступа к Claude API... exit=2, песочница не стартует; неверная модель: отдельное сообщение (404)"
+      ]
+    },
+    {
+      "id": "UF4.4",
+      "phase": "4. Расширение",
+      "title": "Сценарный слой (UF-D11): scenario-group-step.ts — чек-лист приёмки PGS3.1 через реальный UI (степперы столбца, Alt-шаг, галочки, один клик = один undo)",
+      "status": "done",
+      "dependsOn": [
+        "UF3.PAUSE"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-group-step.ts"
+      ],
+      "verify": "прогон сценария зелёный на текущем приложении; каждый пункт актуального чек-листа покрыт отдельным check",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "13/13 PASS с первого прогона: степпер disabled без отметок; ▲ +0.1 у обеих отмеченных (140→140.1, 160→160.1), неотмеченная не тронута; Alt+▲ +1; ▼ −0.1; снятая галочка исключает строку; 4 клика = 4 undo — все строки вернулись к 140/160/200; pageerrors нет",
+        "пункт чек-листа про «Автосохранение»/«Применить» не покрыт ОСОЗНАННО — устарел: JF3.4/JF3.5 удалили оба (правка применяется сразу); зафиксировано в UF-D11",
+        "пауза между шагами 1.2с — сценарий не должен ложно падать на известной гонке отката быстрых серий (лог UF4.2)"
+      ]
+    },
+    {
+      "id": "UF4.5",
+      "phase": "4. Расширение",
+      "title": "Полный прогон набора + устойчивость харнесса слоя 2 (локатор тумблеров, раскладка плавающих панелей, текст ошибок команд в отчёте)",
+      "status": "done",
+      "dependsOn": [
+        "UF4.1",
+        "UF4.2",
+        "UF4.4"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/model-fuzz.ts"
+      ],
+      "verify": "прогон всех слоёв; ложные срабатывания слоя 2 устранены, оставшиеся падения — подтверждённые находки приложения",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "ТРИ дефекта ХАРНЕССА (не приложения), найдены и исправлены: (а) локатор тумблера ловил одноимённую иконку history ВНУТРИ открытого «Редактора трека» — добавлен фильтр [aria-expanded]; (б) плавающие панели (rect 140,90,900x600) перекрывали тулбар TracksPanel, клик по тумблеру таймаутился — прогон рассаживает окна persisted-прямоугольниками через addInitScript; (в) fast-check прятал текст исключения команды — ловим и кладём в report.invariantFailures",
+        "селфтест после правок по-прежнему минимизирует до [EditPoint(310)] — детектор не сломан",
+        "полный прогон 2026-08-02: GnauralCore 683/0; MindWaveCore server 135/7 (7 падений — чужая незавершённая работа владельца по формату журнала, «Invalid commit shape», см. log); smoke/sandbox-check/scenario-group-step — зелёные; fuzz seed 1001/1002 по 90с — 0 находок; model-fuzz — красный на подтверждённых находках журнала"
+      ]
+    },
+    {
+      "id": "UF4.6",
+      "phase": "4. Расширение",
+      "title": "AI-слой через залогиненный Claude Code CLI (UF-D12): MCP-мост mcp-browser.ts + раннер ai-explore-cli.ts — без ANTHROPIC_API_KEY",
+      "status": "done",
+      "dependsOn": [
+        "UF4.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/mcp-browser.ts",
+        "MindWaveCore/uitest/src/ai-explore-cli.ts"
+      ],
+      "verify": "прогон `node src/ai-explore-cli.ts`: агент осмысленно ходит по приложению, скриншоты и отчёт создаются, находки (если есть) попадают в findings.jsonl",
+      "startedAt": "2026-08-02T00:00:00Z",
+      "finishedAt": "2026-08-02T00:00:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "на машине залогинен Claude Code CLI 2.1.220; `ant` НЕ установлен, ANTHROPIC_API_KEY нет; файл учётных данных Claude Code читать запрещено (классификатор) — обходить не стал, вместо этого отдаём браузер агенту через MCP",
+        "грабля Windows: многострочный `-p <текст>` режется шеллом (агент получил одно слово «Ты») — промпт идёт только через stdin",
+        "первый прогон (30 ходов): агент открыл «Список треков» и «Параметры точки», выбрал точку 25с/200Гц, 13 скриншотов, упёрся в лимит до отчёта — в промпт добавлено требование не откладывать report_finding",
+        "боевой прогон (70 ходов, sonnet): 30 скриншотов, 1 находка — «Общая волна рендерится плоским блоком после переключения глаза в Списке треков» (artifacts/ai-cli-2026-08-02-20-23-31)",
+        "НАХОДКА НЕ ПОДТВЕРЖДЕНА независимой проверкой: метрика огибающей (std заполнения по колонкам волновых канвасов) до/после «глаза» неизменна (mean 40.1/45.1, std 8.15/9.34); mute отдельно проверен — честно уменьшает амплитуду вдвое (mean 22/24, std 4.14/4.46) и ПОЛНОСТЬЮ восстанавливается при unmute. Плоская волна на скриншоте агента, скорее всего, следствие его же более ранних правок громкости/частоты биений (кривые базовой частоты при этом не меняются, поэтому выглядело как «рендер сломался»).",
+        "вывод по слою: агент работоспособен и генерирует правдоподобные гипотезы, но его находки ОБЯЗАНЫ проходить инструментальную проверку перед докладом владельцу — как эта"
+      ]
+    },
+    {
+      "id": "UF4.PAUSE",
+      "phase": "4. Расширение",
+      "title": "PAUSE: приёмка фазы 4 владельцем (разбор находок, регулярность soak, расширение AI-слоя)",
+      "status": "pending",
+      "dependsOn": [
+        "UF4.1",
+        "UF4.2",
+        "UF4.3",
+        "UF4.4",
+        "UF4.5"
+      ],
+      "artifacts": [],
+      "verify": "решения владельца зафиксированы",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "UF5.1",
+      "phase": "5. QA-контур",
+      "title": "Свежий анализ поверхности тестирования + структура docs/qa/ + валидатор + команды /qa + правило в AGENTS.md",
+      "status": "done",
+      "dependsOn": [
+        "UF4.1",
+        "UF4.2",
+        "UF4.4"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/runs.json",
+        "MindWaveCore/.claude/commands/qa.md",
+        "validate-qa.js",
+        "AGENTS.md"
+      ],
+      "verify": "validate-qa.js OK; прогон профиля full (T-01/T-02/T-03) с пересобранным UI; починенный T-03 17/17",
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
+      "blockedReason": null,
+      "evidence": [
+        "Свежий анализ (владелец: «старые баги ушли, новые пришли»): journal-first демонтировал захват голоса, staging, черновики, кнопку Сохранить, Ctrl+S и флажок автосохранения — тесты на эти сущности мертвы. Новая поверхность риска: write-through в файл, принятие журнала при открытии, курсорные undo/redo, локальный патч графиков.",
+        "Главный вывод: 11 дефектов журнала (JF7.1–7.11) нашёл владелец руками, закрыты юнит-тестами; сквозного UI-инварианта «правка → файл → перезапуск → журнал жив» не стережёт ничто — это самая дорогая дыра (QA-I02/QA-I03).",
+        "Прогон R-2026-08-05-01: T-01 фазз 0 находок; T-02 model-based — F-0002; T-03 сценарий 12/13.",
+        "F-0002 подтверждена инструментально и НЕ является гонкой: три правки подряд (420→310→120) оставляют 420 при паузах 400/1200/2500 мс; по файлу видно, что на диск доходит только первая правка, а третья вызывает перечитывание, затирающее экран. Тот же дефект зафиксирован в логе UF4.2 от 2026-08-02 (seed=502) — он пережил фазу D.",
+        "F-0001 отвергнута при триаже: дефект теста (фиксированные паузы под нагрузкой), T-03 переписан на ожидание условия, 17/17.",
+        "13 инвариантов, 7 тестов, 1 прогон; validate-qa.js OK."
+      ]
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-02",
+      "step": "UF0.1",
+      "note": "Выбор инструментов: ego-lite отклонён (macOS-браузер для AI-агентов, не тестирование); слой 1 = gremlins.js+Playwright, слой 2 = fast-check model-based. Разведкой подтверждено: браузерной автоматизации в воркспейсе нет; write-through делает изоляцию данных обязательной (UF-D4)."
+    },
+    {
+      "at": "2026-08-02",
+      "step": "UF1.4",
+      "note": "Итог фазы 1: 5 seed-прогонов (25–150с) на circle.gnaural — багов приложения не найдено; единственная находка оказалась дефектом харнесса (фикстура без preparse-генератора → 500 на /api/audio/schedule; исправлено). Обе линии обороны изоляции проверены боем: fence вернул 403 на файл вне песочницы, teardown не оставляет процессов."
+    },
+    {
+      "at": "2026-08-02",
+      "step": "UF2.2",
+      "note": "Итог фазы 2 (скелет): обычные прогоны зелёные; селфтест минимизировал 14 команд до 1 — механика доказана. Готово к расширению набора команд (правки точек/голосов, инварианты журнала undo) — решение на PAUSE UF3."
+    },
+    {
+      "at": "2026-08-02",
+      "step": "UF4.1",
+      "note": "ТРИ НАХОДКИ ПРИЛОЖЕНИЯ (все воспроизводимы, отчёты в uitest/artifacts/model-*): (1) правка точки preparse-голоса (examples/circle и др.) выглядит применённой, но тихо теряется при уходе/возврате на вкладку АУДИО — точки пересоздаются генератором, файл не меняется, ошибок нет; вопрос владельцу: должна ли таблица вообще позволять правку preparse-точек. (2) ДЕТЕРМИНИРОВАННО (fast-check seed=77, минимизировано до 3 команд; воспроизводится и с паузами 1.5с): EditPoint(240)→Undo→EditPoint(180) — вместо 180 в ячейке и модели оказывается ОТМЕНЁННОЕ 240; подозрение на ветвление журнала (undo-branch-merge/orphan-branches) при новой правке после undo. (3) ГОНКА (seed=21): Redo сразу (~0.5с) после Undo теряется — значение остаётся отменённым; с паузой ≥1.5с проходит. До исправления (2)-(3) прогоны model-fuzz будут красными — это ожидаемо."
+    },
+    {
+      "at": "2026-08-02",
+      "step": "UF4.6",
+      "note": "AI-слой поехал через залогиненный Claude Code CLI (ключ не нужен). Первый боевой прогон: 70 ходов, 30 скриншотов, одна находка — и она НЕ подтвердилась при инструментальной перепроверке (см. evidence UF4.6). Практический вывод для регламента: находки AI-слоя — гипотезы, а не факты; докладывать владельцу только после воспроизведения метрикой/сценарием. Побочная польза: под перепроверку написана метрика огибающей волны (std заполнения канваса) — годится как основа будущего scenario-теста на регресс рендера волны."
+    },
+    {
+      "at": "2026-08-02",
+      "step": "UF4.5",
+      "note": "Полный прогон набора. ВНЕШНЯЯ КРАСНОТА (не наша): MindWaveCore/server 7 падений в version-log-conformance — VersionLogError «Invalid commit shape» из assertValidInput; утром того же дня было 142/0, между прогонами владелец вёл работу по инвариантам формата журнала (JF7.5/JF7.6, коммиты a9d5294 и 2cd3586). ПЕРВОПРИЧИНА НАЙДЕНА (диагностика инструментированной копией теста): после JF7.6 последняя точка голоса ЗЕРКАЛИТ первую (циклический формат), поэтому editPoint(model, 2, ...) в фикстуре из 3 точек — no-op и НЕ создаёт шаг истории. Хелпер SessionSync ведёт positions[] по индексам шагов; шагов на один меньше, чем ждёт тест, positions[3] остаётся дырой → в батч уходит коммит с parent: undefined → 400 Invalid commit shape. Затронуты 7 тестов, во всех есть editPoint(..., 2, ...) (строки 180/334/387/427/453/536); остальные version-log-наборы (store/gc/crash/fuzz, 77 тестов) зелёные. Лечение — обновить фикстуру конформанса под новый инвариант (владелец уже сделал это для write-through-теста в GnauralCore, коммит 9547906). К ui-fuzz отношения не имеет. НАША КРАСНОТА: model-fuzz падает на подтверждённых находках журнала (Edit→Undo→Edit и Redo-после-Undo), новый seed=909 дал ещё одну минимизацию: [Redo, EditPoint(120), Undo] → после Undo остаётся 120 вместо 140."
+    },
+    {
+      "at": "2026-08-02",
+      "step": "UF4.2",
+      "note": "Soak-прогон расширил находку (2): откат к раннему значению происходит и БЕЗ undo — EditPoint(420)→EditPoint(180)→EditPoint(240) даёт в ячейке 420 (seed=502, минимизировано; [180→240] и [420→240] по отдельности проходят). Это не undo-специфика, а общая гонка/ветвление в пути коммита правок таблицы."
+    },
+    {
+      "at": "2026-08-05",
+      "step": "UF5.1",
+      "note": "Регламент триажа рождён из двух случаев подряд: находка AI-агента про «плоскую волну» (2026-08-04) не подтвердилась пиксельной метрикой, а F-0001 оказалась дефектом самого теста. Отсюда правило: находка — гипотеза, пока не воспроизведена инструментально, и владельцу докладывается только воспроизведённое."
+    }
+  ]
 }
