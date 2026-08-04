@@ -1275,7 +1275,9 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // JOURNAL_DIAG_ENABLED (GnauralCore/ui/composables/journal-diag.ts) — one trail, two halves.
 // ON again 2026-08-04 (JF8.1): the graphs redraw twice after a point move; the server half of that
 // question is the file watcher answering our own write-through save.
-const JOURNAL_SRV_DIAG_ENABLED = true
+// OFF the same day — owner accepted JF8.2…JF8.4 live. The watcher line did its job: it showed that
+// the second reload is our own write coming back, and that it bumps no reload key.
+const JOURNAL_SRV_DIAG_ENABLED = false
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return
