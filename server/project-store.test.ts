@@ -5,14 +5,12 @@ import { join } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 
 import {
-  DRAFT_LOGS_DIR_NAME,
   PROJECT_FILE_NAME,
   PROJECTS_DIR_NAME,
   SerialQueues,
   UNDO_FILE_NAME,
   UNDO_LOG_DIR_NAME,
   copyProjectsTree,
-  isValidDraftLogName,
   resolveProjectLogDir,
   createProjectFileData,
   createProjectStore,
@@ -492,32 +490,13 @@ describe("defaultUserDataRoot (PR1.4 / PR-D6)", () => {
   })
 })
 
-// track-editor TE4.1 (TE-D15): the per-track editor addresses its own DRAFT logs through the same
-// undo-log routes, so the folder name comes from the CLIENT. These pin the routing rule and, more
-// importantly, that a hostile name can never escape the project folder.
-describe("project log dir routing (TE4.1)", () => {
+// JF4.2 (JF-D23): the routing used to take a log NAME from the client and answer with a draft log
+// under track-drafts/, so these tests pinned the traversal defence as much as the routing. Drafts are
+// gone; a project has exactly one log directory and no name to validate.
+describe("project log dir routing", () => {
   const dir = join("C:", "data", "projects", "demo-1234abcd")
 
-  test("no name addresses the main undo log", () => {
-    expect(resolveProjectLogDir(dir, null)).toBe(join(dir, UNDO_LOG_DIR_NAME))
-  })
-
-  test("a name addresses a draft log under its own root, never the main log", () => {
-    expect(resolveProjectLogDir(dir, "voice-7")).toBe(join(dir, DRAFT_LOGS_DIR_NAME, "voice-7"))
-    expect(resolveProjectLogDir(dir, "voice-7")).not.toBe(join(dir, UNDO_LOG_DIR_NAME))
-  })
-
-  test("separators, traversal and dot-names are refused", () => {
-    for (const bad of ["..", ".", "../x", "a/b", "a\b", ".hidden", "", " ", "a".repeat(65), "C:", "a:b", "a*b"]) {
-      expect(isValidDraftLogName(bad)).toBe(false)
-      expect(resolveProjectLogDir(dir, bad)).toBeNull()
-    }
-  })
-
-  test("plain names are accepted", () => {
-    for (const ok of ["voice-7", "v7", "a_b.c-9", "A".repeat(64)]) {
-      expect(isValidDraftLogName(ok)).toBe(true)
-      expect(resolveProjectLogDir(dir, ok)).toBe(join(dir, DRAFT_LOGS_DIR_NAME, ok))
-    }
+  test("a project addresses its one undo log", () => {
+    expect(resolveProjectLogDir(dir)).toBe(join(dir, UNDO_LOG_DIR_NAME))
   })
 })

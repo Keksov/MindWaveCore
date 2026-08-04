@@ -25,34 +25,14 @@ export const PROJECT_FILE_NAME = "project.scp.json"
 export const UNDO_FILE_NAME = "undo.json"
 /** undo-versioned-log VL3.1: the per-project append-only commit log folder (version-log-store). */
 export const UNDO_LOG_DIR_NAME = "undo-log"
-/**
- * track-editor TE4.1 (TE-D15): the per-track editor keeps its DRAFT journals in their own logs, one
- * subfolder each, so the main undo log's lifecycle does not touch them — clearing the project history
- * must not wipe unapplied drafts, and pruning one must not prune the other. Same engine
- * (version-log-store), different directory.
- */
-export const DRAFT_LOGS_DIR_NAME = "track-drafts"
+// JF4.2 (JF-D23): the per-track editor used to keep DRAFT journals in `track-drafts/<name>/`, one
+// subfolder per voice, with their own lifecycle so clearing the project history could not wipe
+// unapplied drafts. Drafts are gone (journal-first: one document, one journal), and with them the
+// directory, the name validation and the `log` parameter that selected them.
 
-/**
- * A draft log's folder name arrives from the client, so it is a path segment under our control only if
- * we validate it: alphanumeric start (so no "." or ".."), then alphanumerics, dot, dash, underscore —
- * never a separator. Mirrors the tag-name discipline of version-log-store.
- */
-const DRAFT_LOG_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
-
-export function isValidDraftLogName(aName: string): boolean {
-  return DRAFT_LOG_NAME_PATTERN.test(aName)
-}
-
-/**
- * The log directory for a project: the main undo log when `aLogName` is null, otherwise that project's
- * named draft log. Returns null for an invalid name — the caller answers 400 rather than touching the
- * filesystem. Pure (no I/O), so the routing rule is unit-testable.
- */
-export function resolveProjectLogDir(aProjectDir: string, aLogName: string | null): string | null {
-  if (aLogName === null) return join(aProjectDir, UNDO_LOG_DIR_NAME)
-  if (!isValidDraftLogName(aLogName)) return null
-  return join(aProjectDir, DRAFT_LOGS_DIR_NAME, aLogName)
+/** The project's undo log directory. Pure (no I/O), so the routing rule stays unit-testable. */
+export function resolveProjectLogDir(aProjectDir: string): string {
+  return join(aProjectDir, UNDO_LOG_DIR_NAME)
 }
 export const PROJECT_KIND = "SoundCoreProject"
 
@@ -693,19 +673,6 @@ class ProjectStoreImpl implements ProjectStore {
       }
     }
     await addDirBytes(join(aDir, UNDO_LOG_DIR_NAME))
-    // track-editor TE4.1 (TE-D15): the per-track editor's draft logs are part of the project's undo
-    // footprint too, so the reported size counts them — otherwise a project with big drafts would
-    // report a small journal.
-    try {
-      const draftsRoot = join(aDir, DRAFT_LOGS_DIR_NAME)
-      for (const entry of await readdir(draftsRoot, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          await addDirBytes(join(draftsRoot, entry.name))
-        }
-      }
-    } catch {
-      // No drafts yet.
-    }
     const undoJournalBytes = undoLogBytes === 0 ? null : undoLogBytes
 
     return {

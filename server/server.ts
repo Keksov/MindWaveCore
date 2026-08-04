@@ -71,18 +71,13 @@ const versionLogStore = createVersionLogStore()
 
 const projectStore = createProjectStore({ resolveUserDataRoot: resolveEffectiveUserDataRoot, versionLog: versionLogStore })
 
-// track-editor TE4.1 (TE-D15): the undo-log routes address the project's MAIN log by default and a
-// named DRAFT log when `log` is given (the per-track editor's unapplied changes). Two distinct
-// directories, so clear/GC/prune of one never reaches the other. `undefined` = not requested (main),
-// and an invalid name resolves to null so the caller answers 400 instead of touching the filesystem.
-const resolveUndoLogDir = async (aProjectId: string, aLogName?: string | null): Promise<string | null> => {
+// JF4.2 (JF-D23): one project, one undo log. These routes used to take a `log` name and answer from
+// a second directory (`track-drafts/<name>/`) — the per-track editor's drafts, gone with phase D.
+const resolveUndoLogDir = async (aProjectId: string): Promise<string | null> => {
   const info = await projectStore.getProject(aProjectId)
   if (info === null) return null
-  return resolveProjectLogDir(info.dir, aLogName ?? null)
+  return resolveProjectLogDir(info.dir)
 }
-
-/** The `log` query/body value, normalized: "" and absent both mean the main log. */
-const readLogName = (aRaw: unknown): string | null => (typeof aRaw === "string" && aRaw.trim() !== "" ? aRaw.trim() : null)
 
 // wave-spectrum-cache WC1.5 (WC-D6, owner req 2026-07-19): all cache artifacts live under the common
 // cache root %LOCALAPPDATA%\KKSoundCore\cache (honouring a user_data_root override) instead of the
@@ -1611,11 +1606,11 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     try {
       const perfStart = perfNow()
       const id = url.searchParams.get("id") ?? ""
-      const logName = readLogName(url.searchParams.get("log"))
+
       if ((await projectStore.getProject(id)) === null) {
         return errorResponse(404, "Project not found")
       }
-      const logDir = await resolveUndoLogDir(id, logName)
+      const logDir = await resolveUndoLogDir(id)
       if (logDir === null) {
         return errorResponse(400, "Invalid log name")
       }
@@ -1656,11 +1651,11 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       try {
         const perfStart = perfNow()
         const id = url.searchParams.get("id") ?? ""
-        const logName = readLogName(url.searchParams.get("log"))
+  
         if ((await projectStore.getProject(id)) === null) {
           return errorResponse(404, "Project not found")
         }
-        const logDir = await resolveUndoLogDir(id, logName)
+        const logDir = await resolveUndoLogDir(id)
         if (logDir === null) {
           return errorResponse(400, "Invalid log name")
         }
@@ -1688,7 +1683,7 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       if ((await projectStore.getProject(body.id)) === null) {
         return errorResponse(404, "Project not found")
       }
-      const logDir = await resolveUndoLogDir(body.id, readLogName(body.log))
+      const logDir = await resolveUndoLogDir(body.id)
       if (logDir === null) {
         return errorResponse(400, "Invalid log name")
       }
@@ -1725,7 +1720,6 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         // JF7.5 (owner: «протоколировать… события в бекэнде»): the journal's server half, in the
         // same trail as the client's — so one file answers «did the edit reach the log».
         journalSrvDiag("append", {
-          log: readLogName(body.log) ?? "main",
           sent: (body.commits as unknown[]).length,
           appended: result.appended,
           skipped: result.skipped,
@@ -1771,14 +1765,14 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         const refs = await versionLogStore.putRefs(logDir, patch)
         const payload: ProjectUndoLogRefsResponse = { id: body.id, refs }
         perfLog("POST undo-log/refs (handler)", perfStart)
-        journalSrvDiag("refs", { log: readLogName(body.log) ?? "main", main: String(refs.main), head: String(refs.head), tags: Object.keys(refs.tags ?? {}).length })
+        journalSrvDiag("refs", { main: String(refs.main), head: String(refs.head), tags: Object.keys(refs.tags ?? {}).length })
         return jsonResponse(payload)
       }
 
       if (segments[3] === "clear") {
         await versionLogStore.clear(logDir)
         perfLog("POST undo-log/clear (handler)", perfStart)
-        journalSrvDiag("CLEAR (whole log deleted)", { log: readLogName(body.log) ?? "main" })
+        journalSrvDiag("CLEAR (whole log deleted)", {})
         return new Response(null, { status: 204 })
       }
 
