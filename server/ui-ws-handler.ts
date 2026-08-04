@@ -75,21 +75,27 @@ const getSpectrogramSession = (
     }
     // wave-spectrum-cache WC1.2/WC2.3: give this socket's audio source the persistent disk render
     // cache, and the session the worker's coarse-tile cache directory.
+    // IR7.2: server-side timings land in the SAME trail as the client's, so one Save reads as one
+    // ordered story instead of two logs that have to be aligned by hand.
+    const diag = (aLine: string): void => {
+      uiDiagAppend([`${new Date().toISOString()} server | ${aLine}`])
+    }
     const audioSource = new SpectrogramAudioSource({
       wavCache: aContext.spectrogramWavCache,
       // voice-mute-graph-sync VM1.1: the graphs must read the SAME mute state playback reads. Voice
       // mute is project data since PR2.4, so the file's own <voice_mute> tags are stale — and the
       // spectrogram path was the one place still trusting them.
       projectMuteMap: aContext.projectVoiceMuteMap,
+      // JF8.1: the same trail, one line per acquire — the file mtime and fingerprint a picture was
+      // actually drawn from. The session's own lines say WHEN it rendered; this says FROM WHAT.
+      diag,
     })
     session = new SpectrogramSession({
       resolveSource,
       audioSource,
       tileCacheDir: aContext.spectrogramTileCacheDir,
       chunkCacheDir: aContext.spectrogramChunkCacheDir,
-      // IR7.2: server-side timings land in the SAME trail as the client's, so one Save reads as one
-      // ordered story instead of two logs that have to be aligned by hand.
-      diag: (line) => uiDiagAppend([`${new Date().toISOString()} server | ${line}`]),
+      diag,
     })
     socketSpectrogram.set(aSocket, session)
   }

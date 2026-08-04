@@ -1273,7 +1273,9 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // disk in ONE time-ordered file. Pure instrumentation; never throws into a request.
 // OFF since the owner accepted the fix chain live (2026-08-03). Flip together with its client twin
 // JOURNAL_DIAG_ENABLED (GnauralCore/ui/composables/journal-diag.ts) — one trail, two halves.
-const JOURNAL_SRV_DIAG_ENABLED = false
+// ON again 2026-08-04 (JF8.1): the graphs redraw twice after a point move; the server half of that
+// question is the file watcher answering our own write-through save.
+const JOURNAL_SRV_DIAG_ENABLED = true
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return
@@ -1282,6 +1284,17 @@ const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number |
 }
 
 const scheduleWatcher = createScheduleWatcher((filePath) => {
+  // JF8.1: with write-through (JF-D2) this watcher fires on OUR OWN save, ~300 ms after the write,
+  // and the client answers it with a SECOND schedule reload. That second wave is a prime suspect for
+  // «сначала фрагмент, потом песочные часы и весь график целиком», so the trail has to say when the
+  // watcher spoke and what the file looked like at that moment.
+  void stat(filePath)
+    .then((info) => journalSrvDiag("schedule watcher -> audio_schedule_changed", {
+      file: basename(filePath),
+      mtime: info.mtimeMs,
+      bytes: info.size,
+    }))
+    .catch(() => undefined)
   publishAudioEvent({ type: "audio_schedule_changed", filePath })
 })
 
