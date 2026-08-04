@@ -11,9 +11,10 @@ import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 
-/** Пауза между шагами: коммит+журнал асинхронны, а быстрые серии триггерят известную гонку
- *  отката (находка UF4.2) — сценарий проверяет семантику группового шага, не гонку. */
-const SETTLE_MS = 1200
+/** Ждём УСЛОВИЯ, а не времени. Применение правки асинхронно (журнал → модель → файл → таблица);
+ *  фиксированная пауза давала ложные падения под нагрузкой — находка F-0001, отвергнута при
+ *  триаже как дефект теста. Чувствительность сохранена: настоящая потеря шага даёт таймаут и FAIL. */
+const WAIT_MS = 10_000
 
 let failures = 0
 function check(aName: string, aOk: boolean, aDetail = ""): void {
@@ -58,7 +59,19 @@ try {
     }
     return result
   }
-  const settle = () => page.waitForTimeout(SETTLE_MS)
+  /** Крутится, пока значения не станут ожидаемыми (null — «любое»), затем возвращает то, что есть. */
+  const waitValues = async (aExpected: readonly (number | null)[]): Promise<number[]> => {
+    const deadline = Date.now() + WAIT_MS
+    let last = await values()
+    while (Date.now() < deadline) {
+      last = await values()
+      if (aExpected.every((aValue, aIndex) => aValue === null || last[aIndex] === aValue)) {
+        return last
+      }
+      await page.waitForTimeout(150)
+    }
+    return last
+  }
 
   const initial = await values()
   console.log(`начальные значения ${ROWS.join(", ")}: ${initial.join(", ")}`)
@@ -74,23 +87,20 @@ try {
 
   // 2. ▲ — +0.1 у обеих отмеченных, третья не тронута.
   await stepUp.click()
-  await settle()
-  let now = await values()
+  let now = await waitValues([round3(initial[0] + 0.1), round3(initial[1] + 0.1), initial[2]])
   check("▲: строка 0 +0.1", now[0] === round3(initial[0] + 0.1), `ожидалось ${round3(initial[0] + 0.1)}, реально ${now[0]}`)
   check("▲: строка 1 +0.1", now[1] === round3(initial[1] + 0.1), `ожидалось ${round3(initial[1] + 0.1)}, реально ${now[1]}`)
   check("▲: неотмеченная строка 2 не изменилась", now[2] === initial[2], `реально ${now[2]}`)
 
   // 3. Alt+▲ — крупный шаг +1.
   await stepUp.click({ modifiers: ["Alt"] })
-  await settle()
-  now = await values()
+  now = await waitValues([round3(initial[0] + 1.1), round3(initial[1] + 1.1), null])
   check("Alt+▲: строка 0 +1", now[0] === round3(initial[0] + 1.1), `реально ${now[0]}`)
   check("Alt+▲: строка 1 +1", now[1] === round3(initial[1] + 1.1), `реально ${now[1]}`)
 
   // 4. ▼ — −0.1.
   await stepDown.click()
-  await settle()
-  now = await values()
+  now = await waitValues([round3(initial[0] + 1.0), round3(initial[1] + 1.0), null])
   check("▼: строка 0 −0.1", now[0] === round3(initial[0] + 1.0), `реально ${now[0]}`)
   check("▼: строка 1 −0.1", now[1] === round3(initial[1] + 1.0), `реально ${now[1]}`)
 
@@ -98,24 +108,36 @@ try {
   await rowCheckbox(ROWS[1]).click()
   await page.waitForTimeout(200)
   await stepUp.click()
-  await settle()
-  now = await values()
+  now = await waitValues([round3(initial[0] + 1.1), null, null])
   check("после снятия галочки: строка 0 шагнула", now[0] === round3(initial[0] + 1.1), `реально ${now[0]}`)
   check("после снятия галочки: строка 1 не тронута", now[1] === round3(initial[1] + 1.0), `реально ${now[1]}`)
 
-  // 6. Один клик = один undo: 4 клика назад возвращают ВСЕ строки к начальным значениям.
+  // 6. Один клик = один undo (QA-I04): 4 клика назад проходят ТЕ ЖЕ промежуточные состояния в
+  // обратном порядке и возвращают все строки к начальным. Каждое состояние ждём отдельно —
+  // иначе теряется различие «шаг не записался» и «отмена ещё не дорисовалась».
   const blur = () => page.evaluate(() => {
     const active = document.activeElement
     if (active instanceof HTMLElement) {
       active.blur()
     }
   })
-  for (let i = 0; i < 4; i += 1) {
+  const undoSteps: readonly (readonly (number | null)[])[] = [
+    [round3(initial[0] + 1.0), round3(initial[1] + 1.0), null],
+    [round3(initial[0] + 1.1), round3(initial[1] + 1.1), null],
+    [round3(initial[0] + 0.1), round3(initial[1] + 0.1), null],
+    [initial[0], initial[1], null],
+  ]
+  for (let i = 0; i < undoSteps.length; i += 1) {
     await blur()
     await page.keyboard.press("Control+z")
-    await settle()
+    now = await waitValues(undoSteps[i])
+    const expected = undoSteps[i]
+    check(
+      `отмена ${i + 1} из 4`,
+      expected.every((aValue, aIndex) => aValue === null || now[aIndex] === aValue),
+      `ожидалось ${expected.map((aValue) => (aValue === null ? "*" : aValue)).join(", ")}, реально ${now.join(", ")}`,
+    )
   }
-  now = await values()
   check(
     "4 клика = 4 undo: все значения вернулись к начальным",
     now.every((aValue, aIndex) => aValue === initial[aIndex]),
