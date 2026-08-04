@@ -840,20 +840,27 @@
       "id": "JF4.1",
       "phase": "Фаза D — вывод механики из эксплуатации",
       "title": "Удаление захвата и staging: captureRef/editTarget/afterEdit-ветки/наложение voices/selectionWouldMix/lastEditStaged/undoCapturedEdit; use-track-editor-staging → тонкий use-track-editor",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JF3.6"
       ],
       "artifacts": [
-        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
-        "GnauralCore/ui/composables/use-track-editor-staging.ts (переименование/сжатие)",
-        "GnauralCore/ui/components/TracksPanel.vue, GTrackView.vue (стили/бейджи захвата)"
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (GTrackCaptureAdapter, captureRef/setCaptureAdapter, editTarget/afterEdit-маршрутизация, наложение voices, selectionWouldMix, lastEditStaged, areVoicesCaptured/isVoiceCaptured; dragTarget → флаг dragging) [CRLF]",
+        "GnauralCore/ui/composables/track-capture-rule.ts + track-capture-rule.test.ts — удалены [LF]",
+        "GnauralCore/ui/components/TracksPanel.vue (undoCapturedEdit/redoCapturedEdit и их горячие клавиши; импорт редактора) [CRLF]",
+        "GnauralCore/ui/composables/use-point-inspector.ts (третий аргумент маршрутизации у applyEditTransaction) [CRLF]",
+        "GnauralCore/ui/composables/use-track-editor-staging.ts (capturedVoiceIds из интерфейса), components/TrackEditorDialog.vue (комментарий о захвате) [LF]"
       ],
-      "verify": "Тесты/typecheck/build; grep-чистота по удалённым символам.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "DONE: GnauralCore bun test ui server 706 pass / 0 fail (было 714 — минус 8 тестов удалённого track-capture-rule.test.ts, файлов 55 против 56); vue-tsc чист, quasar build успешен. GREP-ЧИСТОТА: setCaptureAdapter, captureRef, lastEditStaged, areVoicesCaptured, isVoiceCaptured, selectionWouldMix(Capture), undoCapturedEdit, capturedVoiceIds, dragTarget — 0 упоминаний в коде; GTrackCaptureAdapter и editTarget остались только в поясняющих комментариях о том, что удалено. Живьём владельцу: JF4.4.",
+      "startedAt": "2026-08-04",
+      "finishedAt": "2026-08-04",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ЗАХВАТ БЫЛ УЖЕ МЁРТВ, НО НЕ УБРАН: setCaptureAdapter к этому моменту не вызывал НИКТО (фаза C перевела редактор на живую модель), то есть captureRef всегда null, а все ветки маршрутизации — недостижимый код, притворяющийся вторым режимом. Проверено grep-ом до правки, а не предположено: единственные упоминания были объявление и комментарий.",
+        "ЧТО ИМЕННО СНЯТО: адаптер GTrackCaptureAdapter; captureRef/setCaptureAdapter; editTarget (выбор модели по голосам, с отказом на смешанном выделении) и afterEdit(staged) → afterEdit() из двух строк; наложение staged-голосов в computed voices (теперь одна истина рендера); selectionWouldMix вместе с модулем track-capture-rule и его тестом; lastEditStaged и оба «захваченных» undo/redo в панели; третий аргумент applyEditTransaction.",
+        "DRAGTARGET СТАЛ ФЛАГОМ, А НЕ ИСЧЕЗ: он держал модель на время жеста, но ВТОРАЯ его роль жива — отложенная запись не должна сохранять полужест (JF1.1). Осталось `let dragging`, и строка следа «auto-write postponed» по-прежнему это показывает.",
+        "ЧИСЛА ТЕСТОВ СОШЛИСЬ НА ГЛАЗ, А НЕ НА ВЕРУ: 714 → 706 при удалении одного файла с 8 тестами; 56 → 55 файлов. Ни один живой тест не сломался и ни один не был подправлен под удаление."
+      ]
     },
     {
       "id": "JF4.2",
@@ -1043,6 +1050,10 @@
     {
       "at": "2026-08-04T22:00:00Z",
       "text": "JF3.6 — владелец принял фазу C живьём: «Проверил, всё работает». Редактор трека и форма точки живут на модели без «Применить». Остаются фаза D (вывод из эксплуатации захвата/staging/черновиков) и фаза E (слияние внешних изменений)."
+    },
+    {
+      "at": "2026-08-04T23:00:00Z",
+      "text": "JF4.1 — снят захват и маршрутизация правок. Ключевая находка: захват уже был мёртв (setCaptureAdapter не вызывал никто с фазы C), то есть editTarget/afterEdit/наложение voices/правило смешанного выделения были недостижимым кодом, притворявшимся вторым режимом. Удалены адаптер, маршрутизация, наложение, track-capture-rule с тестом, «захваченные» undo/redo в панели и третий аргумент applyEditTransaction; dragTarget сжался до флага dragging (его вторая роль — не давать отложенной записи сохранить полужест — жива). 706/0, vue-tsc чист, build успешен, grep по удалённым символам чист."
     }
   ]
 }
