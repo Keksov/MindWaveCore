@@ -12,7 +12,7 @@
 // перезапуск. После каждого шага читаются refs.json и коммиты журнала, а состояние сверяется с
 // файлом. Измеряем, не рассуждаем.
 //
-// Запуск: node src/probe-jpi7-cursor.ts [--headed]
+// Запуск: node src/scenario-journal-cursor.ts [--headed]
 import { readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -196,5 +196,5 @@ try {
   await sandbox.stop()
 }
 
-console.log(failures === 0 ? "\nprobe-jpi7-cursor: OK" : `\nprobe-jpi7-cursor: ${failures} FAIL`)
+console.log(failures === 0 ? "\nscenario-journal-cursor: OK" : `\nscenario-journal-cursor: ${failures} FAIL`)
 process.exit(failures === 0 ? 0 : 1)

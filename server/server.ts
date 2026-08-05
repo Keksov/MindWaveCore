@@ -1280,7 +1280,8 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // ON again 2026-08-05 (JPI7.1): два новых симптома — после перезапуска последнее действие показано
 // отменённым, и откат к исходному состоянию восстановил не всё. Серверная половина нужна, чтобы
 // видеть, каким на самом деле пришёл ref head и что журнал отдал при переоткрытии.
-const JOURNAL_SRV_DIAG_ENABLED = true
+// OFF again 2026-08-05 (JPI7.2) вместе с клиентской половиной — владелец принял обе починки живьём.
+const JOURNAL_SRV_DIAG_ENABLED = false
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return
