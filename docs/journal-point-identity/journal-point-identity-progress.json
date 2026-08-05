@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "plan": "journal-point-identity",
+  "planDoc": "docs/journal-point-identity/journal-point-identity-plan.md",
+  "title": "Дельта журнала в чужом пространстве идентификаторов склеивает массив точек вместо замены",
+  "status": "active",
+  "createdAt": "2026-08-05",
+  "updatedAt": "2026-08-05",
+  "decisions": [
+    {
+      "id": "JPI-D1",
+      "title": "Две починки: источник чужих id и безопасность самой операции",
+      "decidedAt": "2026-08-05",
+      "by": "claude",
+      "rationale": "Корень — checkout, ставящий в живую модель точки реконструированной модели вместе с их id. Но applyPointsDeltaSide обязана быть безопасной сама по себе: дельты приходят и из серверного журнала прошлых сессий, где чужие id уже записаны."
+    },
+    {
+      "id": "JPI-D2",
+      "title": "При расхождении id проигрывание ОТКАЗЫВАЕТ, а не чинит на лету",
+      "decidedAt": "2026-08-05",
+      "by": "claude",
+      "rationale": "Отказ от журнала — исход, который уже существует в коде («journal REFUSED») и который владелец переживал. Молчаливая порча файла — нет. Угадывать соответствие точек по содержимому значит завести вторую, расходящуюся семантику отката."
+    },
+    {
+      "id": "JPI-D3",
+      "title": "checkout переносит ЖИВЫЕ id позиционно",
+      "decidedAt": "2026-08-05",
+      "by": "claude",
+      "rationale": "Ровно то, что уже делает planExternalChangeAdoption («Reuse the log's ids positionally so the step is a DIFF, not a wholesale replace»). Тогда checkout даёт маленькую дельту, и чужие id в журнал не попадают вовсе; побочно лечится раздувание журнала (коммиты 6-8 у владельца весили по 74 дельты вместо 2)."
+    },
+    {
+      "id": "JPI-D4",
+      "title": "QA-I14 — оракул всех сценариев и фазза, а не только новый тест",
+      "decidedAt": "2026-08-05",
+      "by": "claude",
+      "rationale": "Фазз уже сейчас порождает нужные жесты, но смотрит только на ошибки страницы (QA-I13), а дефект молчаливый. Ловить баг и воспроизводить его — разные умения: достаточно другого оракула."
+    },
+    {
+      "id": "JPI-D5",
+      "title": "Замок сверяет .gnaural на диске",
+      "decidedAt": "2026-08-05",
+      "by": "claude",
+      "rationale": "Как и в F-0002: проверка по DOM этот класс дефектов не ловит. Повреждение видно на графике, но ни один DOM-селектор на него не смотрит."
+    },
+    {
+      "id": "JPI-D6",
+      "title": "Миграции старых журналов не пишем",
+      "decidedAt": "2026-08-05",
+      "by": "claude",
+      "rationale": "Журнал владельца с чужими id очищен по его прямому указанию. После JPI-D2 такой журнал будет отвергнут, а не применён — это правильный исход, а не потеря."
+    }
+  ],
+  "steps": [
+    {
+      "id": "JPI0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json по находке F-0003",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/journal-point-identity/journal-point-identity-plan.md",
+        "MindWaveCore/docs/journal-point-identity/journal-point-identity-progress.json"
+      ],
+      "verify": "validate-ledger.js OK; validate-qa.js OK",
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
+      "blockedReason": null,
+      "evidence": [
+        "Измерения перенесены в план разделом 2: улика с диска, разбор журнала владельца (10 коммитов), детерминированное воспроизведение механизма."
+      ]
+    },
+    {
+      "id": "JPI1.1",
+      "phase": "1. Способность и замок",
+      "title": "Драг вершины мышью в харнессе (uitest/src/canvas-drag.ts)",
+      "status": "done",
+      "dependsOn": ["JPI0.1"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/canvas-drag.ts",
+        "MindWaveCore/uitest/src/probe-canvas-drag.ts"
+      ],
+      "verify": "node src/probe-canvas-drag.ts — 8/8 PASS",
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
+      "blockedReason": null,
+      "evidence": [
+        "Весь графический слой был вне охвата: в uitest/src не встречалось ни mouse.down, ни pointerdown.",
+        "Где вершина, решает хит-тест САМОГО приложения: канва выставляет класс gtrack-view__canvas--point, подсказка отдаёт время и частоту. Арифметика времени в пиксель — только гипотеза поиска; при промахе идёт полный обход канвы.",
+        "Драг вершины требует удерживаемого Ctrl: без модификатора нажатие уходит в onClick (инспектор или перемотка). Выяснено измерением — первый прогон дал drag BEGIN = 0.",
+        "Прогон: точка 200@25 перешла через соседа (индекс 2 -> 1), файл пересортировался верно, транзакция закрыта, сторож молчит."
+      ]
+    },
+    {
+      "id": "JPI1.2",
+      "phase": "1. Способность и замок",
+      "title": "Замок механизма: дельта с чужими id не должна растить массив",
+      "status": "done",
+      "dependsOn": ["JPI0.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/f0003-delta-concat.test.ts"
+      ],
+      "verify": "bun test ui/composables/f0003-delta-concat.test.ts — ПАДАЕТ на текущем коде: 10 точек вместо 5",
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
+      "blockedReason": null,
+      "evidence": [
+        "Замок написан ДО починки и показан падающим (дисциплина PEC-D4).",
+        "Три проверки: (1) модели из одного расписания получают разные id; (2) checkout чужими точками даёт дельту «удалить все + вставить все» — та же форма, что в журнале владельца («дельт=74 (+37/-36)»); (3) проигрывание такой дельты на третьем наборе id даёт 10 точек вместо 5 и ломает порядок по времени.",
+        "ВНИМАНИЕ: пока починки нет, bun test ui server КРАСНЫЙ одним этим файлом — так и задумано."
+      ]
+    },
+    {
+      "id": "JPI2.1",
+      "phase": "2. Починка",
+      "title": "applyPointsDeltaSide отказывает при расхождении id вместо склейки (JPI-D2)",
+      "status": "pending",
+      "dependsOn": ["JPI1.2"],
+      "artifacts": [],
+      "verify": "Замок JPI1.2 зеленеет в части «не растит массив»; bun test ui server целиком; vue-tsc + build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "JPI2.2",
+      "phase": "2. Починка",
+      "title": "checkoutUndoCommit переносит живые id позиционно (JPI-D3)",
+      "status": "pending",
+      "dependsOn": ["JPI1.2"],
+      "artifacts": [],
+      "verify": "В следе дельта checkout размером в изменение, а не в весь голос; откат по журналу и по ветке зелёные.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "JPI3.1",
+      "phase": "3. Оракул и сценарий",
+      "title": "QA-I14 оракулом во всех сценариях харнесса и в фаззе (JPI-D4)",
+      "status": "pending",
+      "dependsOn": ["JPI2.1", "JPI2.2"],
+      "artifacts": [],
+      "verify": "Намеренно испорченный файл uitest/evidence/f0003-...-corrupt.gnaural роняет прогон; здоровые прогоны зелёные.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "JPI3.2",
+      "phase": "3. Оракул и сценарий",
+      "title": "Сценарий-замок: драг через соседей + откат + возврат + перезагрузка",
+      "status": "pending",
+      "dependsOn": ["JPI2.1", "JPI2.2"],
+      "artifacts": [],
+      "verify": "node src/scenario-point-drag-journal.ts зелёный; регистрация в tests.json со стережением QA-I14.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "JPI4.1",
+      "phase": "4. Второй симптом",
+      "title": "«Откат не сработал с первого раза»: измерить, оставляет ли потерянный захват транзакцию открытой",
+      "status": "pending",
+      "dependsOn": ["JPI2.2"],
+      "artifacts": [],
+      "verify": "По следу: парные drag BEGIN/END и строки rollback REFUSED. При подтверждении — pointercancel/lostpointercapture в GTrackView.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "JPI5.1",
+      "phase": "5. Приёмка",
+      "title": "Полный verify и выключение трассировки",
+      "status": "pending",
+      "dependsOn": ["JPI3.1", "JPI3.2", "JPI4.1"],
+      "artifacts": [],
+      "verify": "bun test ui server; vue-tsc + build; server tsc; профиль fast; validate-qa.js; JOURNAL_DIAG_ENABLED и JOURNAL_SRV_DIAG_ENABLED = false.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "JPI6.1",
+      "phase": "5. Приёмка",
+      "title": "PAUSE: приёмка владельцем живьём",
+      "status": "pending",
+      "dependsOn": ["JPI5.1"],
+      "artifacts": [],
+      "verify": "Драг через соседей, перемотка журнала и возврат не портят трек; повреждённых файлов не появляется.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-05",
+      "step": "JPI0.1",
+      "note": "Фича заведена по находке F-0003. Диагноз снят не рассуждением, а с двух улик: файл на диске (74 записи вместо 36, один отрицательный интервал на стыке) и журнал владельца, где коммиты kind=checkout несут дельту в 74 точки при здоровой норме 1-2."
+    },
+    {
+      "at": "2026-08-05",
+      "step": "JPI1.1",
+      "note": "Драг мышью потребовал удерживаемого Ctrl — выяснено измерением, а не чтением: первый прогон дал drag BEGIN = 0 при верно найденной вершине."
+    },
+    {
+      "at": "2026-08-05",
+      "step": "JPI1.2",
+      "note": "Слепой поиск последовательности (три прогона, до 30 жестов: драги через соседей, вставки, удаления, откаты, ветки, перезагрузки) повреждения НЕ дал — механика оказалась устойчивее ожидаемого. Решил не наращивать перебор, а прочитать журнал владельца; он назвал момент за минуту. Сохранять улики до чистки окупилось."
+    }
+  ]
+}
