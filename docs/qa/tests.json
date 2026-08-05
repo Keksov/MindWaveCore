@@ -3,9 +3,27 @@
   "updatedAt": "2026-08-05",
   "nextId": 11,
   "profiles": {
-    "fast": ["T-01", "T-03", "T-04", "T-08", "T-10"],
-    "full": ["T-06", "T-07", "T-01", "T-02", "T-03", "T-04", "T-08", "T-09", "T-10"],
-    "soak": ["T-05"]
+    "fast": [
+      "T-01",
+      "T-03",
+      "T-04",
+      "T-08",
+      "T-10"
+    ],
+    "full": [
+      "T-06",
+      "T-07",
+      "T-01",
+      "T-02",
+      "T-03",
+      "T-04",
+      "T-08",
+      "T-09",
+      "T-10"
+    ],
+    "soak": [
+      "T-05"
+    ]
   },
   "tests": [
     {
@@ -14,7 +32,9 @@
       "file": "uitest/src/fuzz.ts",
       "cmd": "node src/fuzz.ts --duration=90",
       "kind": "fuzz",
-      "guards": ["QA-I13"],
+      "guards": [
+        "QA-I13"
+      ],
       "costSec": 110,
       "state": "enabled",
       "lastRun": "2026-08-05",
@@ -28,7 +48,10 @@
       "file": "uitest/src/model-fuzz.ts",
       "cmd": "node src/model-fuzz.ts --runs=6",
       "kind": "model",
-      "guards": ["QA-I05", "QA-I04"],
+      "guards": [
+        "QA-I05",
+        "QA-I04"
+      ],
       "costSec": 260,
       "state": "enabled",
       "lastRun": "2026-08-05",
@@ -42,7 +65,10 @@
       "file": "uitest/src/scenario-group-step.ts",
       "cmd": "node src/scenario-group-step.ts",
       "kind": "scenario",
-      "guards": ["QA-I11", "QA-I04"],
+      "guards": [
+        "QA-I11",
+        "QA-I04"
+      ],
       "costSec": 45,
       "state": "enabled",
       "lastRun": "2026-08-05",
@@ -56,7 +82,10 @@
       "file": "uitest/src/scenario-schedule-props.ts",
       "cmd": "node src/scenario-schedule-props.ts",
       "kind": "scenario",
-      "guards": ["QA-I01", "QA-I04"],
+      "guards": [
+        "QA-I01",
+        "QA-I04"
+      ],
       "costSec": 45,
       "state": "enabled",
       "lastRun": null,
@@ -70,7 +99,10 @@
       "file": "uitest/src/scenario-restart-journal.ts",
       "cmd": "node src/scenario-restart-journal.ts",
       "kind": "scenario",
-      "guards": ["QA-I02", "QA-I03"],
+      "guards": [
+        "QA-I02",
+        "QA-I03"
+      ],
       "costSec": 100,
       "state": "enabled",
       "lastRun": "2026-08-05",
@@ -84,7 +116,10 @@
       "file": "uitest/src/scenario-point-edit-commit.ts",
       "cmd": "node src/scenario-point-edit-commit.ts",
       "kind": "scenario",
-      "guards": ["QA-I05", "QA-I04"],
+      "guards": [
+        "QA-I05",
+        "QA-I04"
+      ],
       "costSec": 120,
       "state": "enabled",
       "lastRun": "2026-08-05",
@@ -98,7 +133,12 @@
       "file": "uitest/src/scenario-jf4-acceptance.ts",
       "cmd": "node src/scenario-jf4-acceptance.ts",
       "kind": "scenario",
-      "guards": ["QA-I03", "QA-I04", "QA-I09", "QA-I12"],
+      "guards": [
+        "QA-I03",
+        "QA-I04",
+        "QA-I09",
+        "QA-I12"
+      ],
       "costSec": 110,
       "state": "enabled",
       "lastRun": "2026-08-05",
@@ -112,13 +152,16 @@
       "file": "uitest/src/soak.ts",
       "cmd": "node src/soak.ts --fuzz-runs=15 --fuzz-duration=180 --model-runs=15",
       "kind": "fuzz",
-      "guards": ["QA-I13", "QA-I05"],
+      "guards": [
+        "QA-I13",
+        "QA-I05"
+      ],
       "costSec": 3600,
       "state": "enabled",
-      "lastRun": null,
-      "lastResult": null,
+      "lastRun": "2026-08-05",
+      "lastResult": "findings",
       "flaky": 0,
-      "notes": "Ночной профиль (~60 мин). Пишет artifacts/soak-<ts>/summary.json; exit 1 при находках."
+      "notes": "Ночной профиль (~50 мин на 15×180с + 15 model). Пишет artifacts/soak-<ts>/summary.json; exit 1 при находках. Прогон R-2026-08-05-04: фазз 0 находок за 45 минут, model-based снова свёл к F-0002 — новых находок нет."
     },
     {
       "id": "T-06",
