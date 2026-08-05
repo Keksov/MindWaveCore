@@ -29,7 +29,35 @@ export interface SandboxOptions {
   port?: number
   /** Куда класть песочницу; по умолчанию — %TEMP%/mindwave-uitest/sbx-<ts>-<pid>. */
   sandboxDir?: string
+  /**
+   * false — НЕ перекладывать фикстуры заново, а взять те, что уже лежат в песочнице. Нужно для
+   * сценария перезапуска (QA-I02): второй запуск поверх того же sandboxDir обязан увидеть файл и
+   * журнал такими, какими их оставил первый, а копирование затёрло бы правки исходной фикстурой.
+   */
+  copyFixtures?: boolean
   log?: (aLine: string) => void
+}
+
+/** Перечисляет .gnaural, уже лежащие в песочнице, в том же порядке, что и copyFixtures. */
+async function listFixtures(aFilesDir: string): Promise<string[]> {
+  const fixtures: string[] = []
+  for (const entry of await readdir(aFilesDir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.toLowerCase().endsWith(".gnaural")) {
+      fixtures.push(join(aFilesDir, entry.name))
+    }
+  }
+  for (const entry of await readdir(aFilesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue
+    }
+    const dir = join(aFilesDir, entry.name)
+    for (const file of await readdir(dir)) {
+      if (file.toLowerCase().endsWith(".gnaural")) {
+        fixtures.push(join(dir, file))
+      }
+    }
+  }
+  return fixtures
 }
 
 const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
@@ -93,7 +121,9 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   for (const dir of [runtimeDir, localAppDataDir, filesDir]) {
     await mkdir(dir, { recursive: true })
   }
-  const fixturePaths = await copyFixtures(filesDir)
+  const fixturePaths = aOptions.copyFixtures === false
+    ? await listFixtures(filesDir)
+    : await copyFixtures(filesDir)
 
   const serverLogPath = join(sandboxDir, "server.log")
   const serverLog = createWriteStream(serverLogPath)
