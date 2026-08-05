@@ -48,6 +48,13 @@
       "decidedAt": "2026-08-05",
       "by": "claude",
       "rationale": "Журнал владельца с чужими id очищен по его прямому указанию. После JPI-D2 такой журнал будет отвергнут, а не применён — это правильный исход, а не потеря."
+    },
+    {
+      "id": "JPI-D7",
+      "title": "Смена всего пространства id пишется целым голосом, а не поточечным диффом (предложение владельца)",
+      "decidedAt": "2026-08-05",
+      "by": "owner",
+      "rationale": "Владелец 2026-08-05: «предлагаю рассматривать обновление из XML как атомарное действие, которое откатывается целиком». Обобщено на все пути: если две стороны шага не разделяют ни одного id точки, это не дифф, а замена голоса целиком. Форма целого голоса в модели уже есть и неуязвима по построению — applyDelta подставляет записанную сторону целиком, без поиска по id. Правило поставлено в commitEdit, куда сходятся ВСЕ пути, поэтому оно закрывает и checkout (коммит 6 у владельца), и внешнюю правку XML (коммит 9). Позиционное переклеймление в checkoutUndoCommit (прежний JPI-D3) стало не нужно."
     }
   ],
   "steps": [
@@ -74,7 +81,9 @@
       "phase": "1. Способность и замок",
       "title": "Драг вершины мышью в харнессе (uitest/src/canvas-drag.ts)",
       "status": "done",
-      "dependsOn": ["JPI0.1"],
+      "dependsOn": [
+        "JPI0.1"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/canvas-drag.ts",
         "MindWaveCore/uitest/src/probe-canvas-drag.ts"
@@ -95,7 +104,9 @@
       "phase": "1. Способность и замок",
       "title": "Замок механизма: дельта с чужими id не должна растить массив",
       "status": "done",
-      "dependsOn": ["JPI0.1"],
+      "dependsOn": [
+        "JPI0.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/f0003-delta-concat.test.ts"
       ],
@@ -113,34 +124,60 @@
       "id": "JPI2.1",
       "phase": "2. Починка",
       "title": "applyPointsDeltaSide отказывает при расхождении id вместо склейки (JPI-D2)",
-      "status": "pending",
-      "dependsOn": ["JPI1.2"],
-      "artifacts": [],
+      "status": "done",
+      "dependsOn": [
+        "JPI1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
       "verify": "Замок JPI1.2 зеленеет в части «не растит массив»; bun test ui server целиком; vue-tsc + build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "pointsDeltaApplicable + canApplyStep: undo/redo проверяют применимость ДО сдвига курсора и до любой мутации — отказ оставляет модель ровно как была; полупримененный шаг был бы хуже той порчи, которую он предотвращает.",
+        "Отказ не молчит: ref journalReplayRefused + console.warn + строка следа; TracksPanel показывает уведомление (композаблы Quasar не импортируют — граница сохранена).",
+        "Два теста gtrack-model.test.ts падали на этой правке — и оказалось, что они САМИ описывали порчу: пересобирали модель из дампа без adoptPointIdsFrom (боевой путь его всегда делает) и проверяли значение, но не число точек. Старое поведение оставляло голос из 4 точек вместо 3, а points[1] случайно держал ожидаемое значение. Тесты приведены к боевому пути и дополнены проверкой числа точек.",
+        "bun test ui server: 689 pass / 0 fail."
+      ]
     },
     {
       "id": "JPI2.2",
       "phase": "2. Починка",
       "title": "checkoutUndoCommit переносит живые id позиционно (JPI-D3)",
-      "status": "pending",
-      "dependsOn": ["JPI1.2"],
-      "artifacts": [],
+      "status": "done",
+      "dependsOn": [
+        "JPI1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/f0003-delta-concat.test.ts"
+      ],
       "verify": "В следе дельта checkout размером в изменение, а не в весь голос; откат по журналу и по ветке зелёные.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "sharesPointIdentity в commitEdit: нет ни одного общего id — шаг пишется целым голосом (JPI-D7).",
+        "Замок зелёный целиком (5/5): смена пространства id даёт НЕ поточечную дельту; обычная правка по-прежнему поточечная (одна точка, форма не огрубилась); шаг целым голосом откатывается и повторяется на любом состоянии без роста массива; поточечная дельта в чужом пространстве отказывает и не двигает курсор.",
+        "Живая проверка путей: probe-canvas-drag 8/8, scenario-restart-journal 8/8 (перезапуск и отмена после него), scenario-group-step 17/17, scenario-jf4-acceptance 14/14. probe-f0003-branch показывает, что checkout брошенной ветки отрабатывает корректно и массив цел — его прежняя гипотеза «ломает массив» больше не подтверждается.",
+        "vue-tsc чист, quasar build ок."
+      ]
     },
     {
       "id": "JPI3.1",
       "phase": "3. Оракул и сценарий",
       "title": "QA-I14 оракулом во всех сценариях харнесса и в фаззе (JPI-D4)",
       "status": "pending",
-      "dependsOn": ["JPI2.1", "JPI2.2"],
+      "dependsOn": [
+        "JPI2.1",
+        "JPI2.2"
+      ],
       "artifacts": [],
       "verify": "Намеренно испорченный файл uitest/evidence/f0003-...-corrupt.gnaural роняет прогон; здоровые прогоны зелёные.",
       "startedAt": null,
@@ -153,7 +190,10 @@
       "phase": "3. Оракул и сценарий",
       "title": "Сценарий-замок: драг через соседей + откат + возврат + перезагрузка",
       "status": "pending",
-      "dependsOn": ["JPI2.1", "JPI2.2"],
+      "dependsOn": [
+        "JPI2.1",
+        "JPI2.2"
+      ],
       "artifacts": [],
       "verify": "node src/scenario-point-drag-journal.ts зелёный; регистрация в tests.json со стережением QA-I14.",
       "startedAt": null,
@@ -166,7 +206,9 @@
       "phase": "4. Второй симптом",
       "title": "«Откат не сработал с первого раза»: измерить, оставляет ли потерянный захват транзакцию открытой",
       "status": "pending",
-      "dependsOn": ["JPI2.2"],
+      "dependsOn": [
+        "JPI2.2"
+      ],
       "artifacts": [],
       "verify": "По следу: парные drag BEGIN/END и строки rollback REFUSED. При подтверждении — pointercancel/lostpointercapture в GTrackView.",
       "startedAt": null,
@@ -179,7 +221,11 @@
       "phase": "5. Приёмка",
       "title": "Полный verify и выключение трассировки",
       "status": "pending",
-      "dependsOn": ["JPI3.1", "JPI3.2", "JPI4.1"],
+      "dependsOn": [
+        "JPI3.1",
+        "JPI3.2",
+        "JPI4.1"
+      ],
       "artifacts": [],
       "verify": "bun test ui server; vue-tsc + build; server tsc; профиль fast; validate-qa.js; JOURNAL_DIAG_ENABLED и JOURNAL_SRV_DIAG_ENABLED = false.",
       "startedAt": null,
@@ -192,7 +238,9 @@
       "phase": "5. Приёмка",
       "title": "PAUSE: приёмка владельцем живьём",
       "status": "pending",
-      "dependsOn": ["JPI5.1"],
+      "dependsOn": [
+        "JPI5.1"
+      ],
       "artifacts": [],
       "verify": "Драг через соседей, перемотка журнала и возврат не портят трек; повреждённых файлов не появляется.",
       "startedAt": null,
