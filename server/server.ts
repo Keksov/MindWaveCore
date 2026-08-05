@@ -1272,7 +1272,10 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // question is the file watcher answering our own write-through save.
 // OFF the same day — owner accepted JF8.2…JF8.4 live. The watcher line did its job: it showed that
 // the second reload is our own write coming back, and that it bumps no reload key.
-const JOURNAL_SRV_DIAG_ENABLED = false
+// ON again 2026-08-05 (QA finding F-0003): a voice was written to disk holding TWO concatenated
+// states of itself. The client half names the gesture; this half says which of those writes actually
+// reached the file and what the undo-log served back when the journal was rewound.
+const JOURNAL_SRV_DIAG_ENABLED = true
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return
