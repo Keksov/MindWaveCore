@@ -1277,7 +1277,10 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // reached the file and what the undo-log served back when the journal was rewound.
 // OFF again 2026-08-05 (JPI5.1) вместе с клиентской половиной — правило «инструментовку не оставлять
 // включённой» (AGENTS.md). Обратный флип — одна строка здесь и одна в journal-diag.ts.
-const JOURNAL_SRV_DIAG_ENABLED = false
+// ON again 2026-08-05 (JPI7.1): два новых симптома — после перезапуска последнее действие показано
+// отменённым, и откат к исходному состоянию восстановил не всё. Серверная половина нужна, чтобы
+// видеть, каким на самом деле пришёл ref head и что журнал отдал при переоткрытии.
+const JOURNAL_SRV_DIAG_ENABLED = true
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return

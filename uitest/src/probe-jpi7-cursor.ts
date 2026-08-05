@@ -1,0 +1,200 @@
+// JPI7.1 — два симптома, о которых владелец сообщил 2026-08-05 после приёмки:
+//   (1) после перезапуска ПОСЛЕДНЕЕ действие в журнале показано отменённым, хотя состояние верное;
+//   (2) откат к исходному состоянию восстановил не всё — одна точка осталась смещённой.
+//
+// Улики с его машины, снятые до опыта:
+//   refs.json:  "main": "msgggfhs-0",  "head": "smsgg72af-base"   <- head застрял на БАЗОВОМ СНИМКЕ
+//               при main, ушедшем на 27 коммитов вперёд;
+//   в журнале ДВА коммита kind=external, хотя правил он только редактором — то есть дважды при
+//   открытии состояние файла не совпало с тем, что журнал считал текущим.
+//
+// Здесь та же форма сессии проходится автономно: правки -> откат к исходному -> ещё правки ->
+// перезапуск. После каждого шага читаются refs.json и коммиты журнала, а состояние сверяется с
+// файлом. Измеряем, не рассуждаем.
+//
+// Запуск: node src/probe-jpi7-cursor.ts [--headed]
+import { readFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { chromium, type Locator, type Page } from "playwright"
+
+import { preloadFixture } from "./app-driver.ts"
+import { dragVertex, laneCanvases } from "./canvas-drag.ts"
+import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
+
+const headed = process.argv.includes("--headed")
+const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const GEOMETRY = { durationSec: 60 }
+const SETTLE_MS = 1600
+
+let failures = 0
+const check = (aName: string, aOk: boolean, aDetail = ""): void => {
+  console.log(`${aOk ? "PASS" : "FAIL"}: ${aName}${aDetail === "" ? "" : ` — ${aDetail}`}`)
+  if (!aOk) failures += 1
+}
+const info = (aLine: string): void => console.log(`  · ${aLine}`)
+
+const sandboxDir = join(tmpdir(), "mindwave-uitest", `jpi7-${Date.now()}-${process.pid}`)
+let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir })
+const browser = await chromium.launch({ headless: !headed })
+const fixture = sandbox.fixturePaths[0]!
+
+interface FilePoint { readonly t: number; readonly base: number }
+const filePoints = async (): Promise<FilePoint[]> => {
+  const xml = await readFile(fixture, "utf8")
+  const voice = xml.slice(xml.indexOf("<voice>"), xml.indexOf("</voice>"))
+  let t = 0
+  return [...voice.matchAll(/<entry\b[^>]*\bduration="(-?[\d.]+)"[^>]*\bbasefreq="([\d.]+)"/g)].map((aM) => {
+    const point: FilePoint = { t, base: Number(aM[2]) }
+    t += Number(aM[1])
+    return point
+  })
+}
+const show = (aPoints: readonly FilePoint[]): string =>
+  aPoints.map((aP) => `${aP.base}@${aP.t.toFixed(1)}`).join(", ")
+
+/** Журнал проекта в песочнице: refs + коммиты. Каталог проекта один — фикстура одна. */
+const projectDir = async (): Promise<string | null> => {
+  const { readdir } = await import("node:fs/promises")
+  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
+  const dirs = await readdir(root).catch(() => [] as string[])
+  return dirs.length === 0 ? null : join(root, dirs[0]!)
+}
+const readRefs = async (): Promise<{ main?: string; head?: string } | null> => {
+  const dir = await projectDir()
+  if (dir === null) return null
+  const raw = await readFile(join(dir, "undo-log", "refs.json"), "utf8").catch(() => null)
+  return raw === null ? null : JSON.parse(raw) as { main?: string; head?: string }
+}
+const readCommits = async (): Promise<{ cid: string; type: string; kind: string }[]> => {
+  const dir = await projectDir()
+  if (dir === null) return []
+  const raw = await readFile(join(dir, "undo-log", "seg-00000001.jsonl"), "utf8").catch(() => "")
+  return raw.split("\n").filter((aL) => aL.trim() !== "").map((aL) => {
+    const c = JSON.parse(aL) as { cid: string; type: string; payload?: { step?: { kind?: string }; kind?: string } }
+    return { cid: c.cid, type: c.type, kind: c.payload?.step?.kind ?? c.payload?.kind ?? "-" }
+  })
+}
+
+const journalRows = (aPage: Page): Locator => aPage.locator(".undo-journal-panel__list .q-item")
+const applyItem = (aPage: Page): Locator =>
+  aPage.locator('.q-item:has-text("откатить состояние к этой записи")').first()
+
+const openApp = async (): Promise<Page> => {
+  const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
+  await context.addInitScript(() => {
+    localStorage.setItem("mindwave-panel-undo-journal-mode", "floating")
+    localStorage.setItem("mindwave-panel-undo-journal-float", JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
+  })
+  const page = await context.newPage()
+  await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await page.waitForTimeout(1000)
+  await preloadFixture(page, fixture)
+  await page.waitForTimeout(3500)
+  await laneCanvases(page).first().waitFor({ timeout: 25_000 })
+  const journalButton = page.locator('button:has(i:text-is("history"))').first()
+  if (await journalButton.count() > 0) {
+    await journalButton.click()
+    await page.waitForTimeout(1200)
+  }
+  return page
+}
+
+/** Сколько строк журнала показаны ОТМЕНЁННЫМИ (класс с --undone/--dimmed по разметке панели). */
+const undoneRows = async (aPage: Page): Promise<number> =>
+  aPage.locator(".undo-journal-panel__list .q-item[class*='undone'], .undo-journal-panel__list .q-item[class*='redo']").count()
+
+let page = await openApp()
+const pageErrors: string[] = []
+page.on("pageerror", (aError) => pageErrors.push(String(aError)))
+
+try {
+  const original = await filePoints()
+  info(`исходное состояние файла: ${show(original)}`)
+
+  // --- серия правок ------------------------------------------------------------------------------
+  console.log("\n[1] серия правок")
+  await dragVertex(page, laneCanvases(page).first(), 25, 18, GEOMETRY)
+  await page.waitForTimeout(SETTLE_MS)
+  await dragVertex(page, laneCanvases(page).first(), 45, 38, GEOMETRY)
+  await page.waitForTimeout(SETTLE_MS)
+  await dragVertex(page, laneCanvases(page).first(), 10, 6, GEOMETRY)
+  await page.waitForTimeout(SETTLE_MS + 800)
+  const edited = await filePoints()
+  info(`после правок: ${show(edited)}`)
+  info(`строк журнала: ${await journalRows(page).count()}`)
+  const refs1 = await readRefs()
+  info(`refs: main=${refs1?.main} head=${refs1?.head}`)
+  check("head не отстаёт от main после правок", refs1?.head === refs1?.main,
+    `main=${refs1?.main}, head=${refs1?.head}`)
+
+  // --- откат к исходному состоянию ---------------------------------------------------------------
+  console.log("\n[2] откат к САМОЙ РАННЕЙ записи журнала")
+  const rows = await journalRows(page).count()
+  await journalRows(page).nth(rows - 1).click()
+  await page.waitForTimeout(800)
+  if (await applyItem(page).count() > 0 && !(await applyItem(page).isDisabled().catch(() => true))) {
+    await applyItem(page).click()
+    await page.waitForTimeout(3200)
+  }
+  await page.keyboard.press("Escape")
+  await page.waitForTimeout(SETTLE_MS + 800)
+  const rolledBack = await filePoints()
+  info(`после отката: ${show(rolledBack)}`)
+  check("откат к исходной записи ВОССТАНОВИЛ состояние полностью", show(rolledBack) === show(original),
+    `ожидалось ${show(original)}, получено ${show(rolledBack)}`)
+  const refs2 = await readRefs()
+  info(`refs: main=${refs2?.main} head=${refs2?.head}`)
+
+  // --- правки поверх отката ----------------------------------------------------------------------
+  console.log("\n[3] ещё правки поверх отката (рождается ветка)")
+  await dragVertex(page, laneCanvases(page).first(), (await filePoints())[2]!.t, 32, GEOMETRY)
+  await page.waitForTimeout(SETTLE_MS + 1200)
+  const forked = await filePoints()
+  info(`после правки: ${show(forked)}`)
+  const refs3 = await readRefs()
+  info(`refs: main=${refs3?.main} head=${refs3?.head}`)
+  check("head догнал main после правки поверх отката", refs3?.head === refs3?.main,
+    `main=${refs3?.main}, head=${refs3?.head}`)
+
+  // --- перезапуск ---------------------------------------------------------------------------------
+  console.log("\n[4] перезапуск: гасим браузер и сервер, поднимаем поверх той же песочницы")
+  const beforeRestart = await filePoints()
+  await page.context().close()
+  await browser.contexts().forEach?.(() => undefined)
+  await sandbox.stop()
+  await new Promise((aResolve) => setTimeout(aResolve, 1500))
+  sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures: false })
+  page = await openApp()
+  page.on("pageerror", (aError) => pageErrors.push(String(aError)))
+
+  const afterRestart = await filePoints()
+  info(`файл после перезапуска: ${show(afterRestart)}`)
+  check("перезапуск не тронул файл", show(afterRestart) === show(beforeRestart),
+    `до ${show(beforeRestart)}, после ${show(afterRestart)}`)
+
+  const commits = await readCommits()
+  const externals = commits.filter((aC) => aC.kind === "external")
+  info(`коммитов в журнале: ${commits.length}; из них kind=external: ${externals.length}`)
+  check("перезапуск НЕ породил запись «Правка вне программы»", externals.length === 0,
+    externals.length === 0 ? "" : `появилось ${externals.length}: ${externals.map((aC) => aC.cid).join(", ")} — значит состояние файла не совпало с тем, что журнал считал текущим`)
+
+  const undone = await undoneRows(page)
+  const total = await journalRows(page).count()
+  info(`строк журнала после перезапуска: ${total}, из них показаны отменёнными: ${undone}`)
+  check("после перезапуска ни одна запись не показана отменённой", undone === 0, `отменённых: ${undone}`)
+
+  const refs4 = await readRefs()
+  info(`refs после перезапуска: main=${refs4?.main} head=${refs4?.head}`)
+  check("head указывает на вершину линии, а не на снимок", refs4?.head === refs4?.main,
+    `main=${refs4?.main}, head=${refs4?.head}`)
+
+  check("ошибок страницы нет", pageErrors.length === 0, pageErrors.join(" | "))
+} finally {
+  await browser.close().catch(() => {})
+  await sandbox.stop()
+}
+
+console.log(failures === 0 ? "\nprobe-jpi7-cursor: OK" : `\nprobe-jpi7-cursor: ${failures} FAIL`)
+process.exit(failures === 0 ? 0 : 1)
