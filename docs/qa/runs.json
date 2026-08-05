@@ -125,6 +125,47 @@
       ],
       "findings": [],
       "notes": "Проверка починки F-0002. Плюс GnauralCore bun test ui server 684/0, vue-tsc чист, quasar build успешен."
+    },
+    {
+      "id": "R-2026-08-05-06",
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
+      "profile": "fast",
+      "build": "после починки PEC3.1",
+      "results": [
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "seed=113115829, 90 с, находок 0",
+          "artifacts": "uitest/artifacts/2026-08-05-08-09-28-seed113115829/report.json"
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "17/17",
+          "artifacts": ""
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "14/14 — первый прогон этого сценария в контуре",
+          "artifacts": ""
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "14/14",
+          "artifacts": ""
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "8/8",
+          "artifacts": ""
+        }
+      ],
+      "findings": [],
+      "notes": "Полный verify PEC5.1 перед приёмкой владельцем. Профиль fast целиком зелёный; серверный tsc чист."
     }
   ]
 }

@@ -3,7 +3,7 @@
   "plan": "point-edit-commit",
   "planDoc": "docs/point-edit-commit/point-edit-commit-plan.md",
   "title": "Фиксация правки точки: повторный Enter снова становится жестом журнала",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-05",
   "updatedAt": "2026-08-05",
   "decisions": [
@@ -160,31 +160,39 @@
       "id": "PEC5.1",
       "phase": "5. Verify",
       "title": "Полный verify: bun test ui server; vue-tsc + build; server tsc; validate-qa.js; профиль fast",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PEC4.1"
       ],
       "artifacts": [],
       "verify": "все зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore bun test ui server: 684 pass / 0 fail.",
+        "MindWaveCore/ui: vue-tsc чист, quasar build успешен.",
+        "MindWaveCore/server: tsc 5.7.3 по throwaway-конфигу (@protocol -> SharedPasCore/ts/protocol.ts) — 0 ошибок.",
+        "validate-qa.js: 13 инвариантов, 10 тестов, 0 находок ждут починки.",
+        "ПРОФИЛЬ fast ЦЕЛИКОМ: T-01 monkey-фазз seed=113115829, 90 с, находок 0; T-03 групповой шаг 17/17; T-04 свойства расписания 14/14; T-08 приёмка фазы D 14/14; T-10 перезапуск 8/8. Плюс замок T-09 зелёный."
+      ]
     },
     {
       "id": "PEC6.1",
       "phase": "6. Приёмка",
       "title": "PAUSE: приёмка владельцем — правка одной точки много раз подряд переживает перезапуск; в журнале столько шагов, сколько было разных значений",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PEC5.1"
       ],
       "artifacts": [],
       "verify": "решение владельца зафиксировано",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-08-05: «принято». Правка одной точки много раз подряд без ухода из поля переживает перезапуск; лишних шагов журнала правка тем же значением не создаёт."
+      ]
     }
   ],
   "log": [
@@ -202,6 +210,11 @@
       "at": "2026-08-05",
       "step": "PEC2.1",
       "note": "Диагностика пошла от измерения, а не от догадки: сначала выяснили, что теряется жест (журнал не растёт), и только потом инструментировали путь. Первая гипотеза триажа (mtime-конфликт optimistic concurrency) оказалась неверной — хорошо, что она была записана как гипотеза, а не как причина."
+    },
+    {
+      "at": "2026-08-05",
+      "step": "PEC6.1",
+      "note": "Фича закрыта за один день от находки фазза до приёмки: находка -> триаж с инструментальным воспроизведением -> план с замком, показанным падающим -> измерение первопричины -> починка -> регресс -> приёмка. Ровно тот цикл, ради которого заводился QA-контур."
     }
   ]
 }
