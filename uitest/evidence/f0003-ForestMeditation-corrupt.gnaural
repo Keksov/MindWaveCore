@@ -1,0 +1,1021 @@
+<!-- See http://gnaural.sourceforge.net -->
+<schedule>
+<gnauralfile_version>1.20101006</gnauralfile_version>
+<gnaural_version>1.0.20101006</gnaural_version>
+<date>Fri Oct  8 11:13:52 2010
+</date>
+<title>Forest Sounds</title>
+<schedule_description>Meditation beats mixed with forest sounds</schedule_description>
+<author>Gnaural</author>
+<totaltime>1500</totaltime>
+<voicecount>31</voicecount>
+<totalentrycount>593</totalentrycount>
+<loops>1</loops>
+<overallvolume_left>1</overallvolume_left>
+<overallvolume_right>1</overallvolume_right>
+<stereoswap>0</stereoswap>
+<graphview>1</graphview>
+<voice>
+<description>Meditative voice</description>
+<id>0</id>
+<type>0</type>
+<voice_state>1</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>74</entrycount>
+<entries>
+<entry duration="9" basefreq="262.35" beatfreq="0" volume_left="0.72" volume_right="0.72"/>
+<entry duration="3.972" basefreq="262.1" beatfreq="12" volume_left="0.73" volume_right="0.73"/>
+<entry duration="4.717" basefreq="261.873" beatfreq="11.304" volume_left="0.73" volume_right="0.73"/>
+<entry duration="3.537" basefreq="261.788" beatfreq="10.682" volume_left="0.73" volume_right="0.73"/>
+<entry duration="3.106" basefreq="261.655" beatfreq="10.038" volume_left="0.73" volume_right="0.73"/>
+<entry duration="3.97" basefreq="261.601" beatfreq="9.422" volume_left="0.73" volume_right="0.73"/>
+<entry duration="5.896" basefreq="261.445" beatfreq="8.814" volume_left="0.73" volume_right="0.73"/>
+<entry duration="4.717" basefreq="261.212" beatfreq="8.128" volume_left="0.73" volume_right="0.73"/>
+<entry duration="7.354" basefreq="261.063" beatfreq="7.464" volume_left="0.73" volume_right="0.73"/>
+<entry duration="12.693" basefreq="260.83" beatfreq="6.822" volume_left="0.73" volume_right="0.73"/>
+<entry duration="17.443" basefreq="260.193" beatfreq="6.094" volume_left="0.73" volume_right="0.73"/>
+<entry duration="26.189" basefreq="259.14" beatfreq="5.434" volume_left="0.73" volume_right="0.73"/>
+<entry duration="29.705" basefreq="258.409" beatfreq="4.972" volume_left="0.73" volume_right="0.73"/>
+<entry duration="39.871" basefreq="257.45" beatfreq="4.594" volume_left="0.73" volume_right="0.73"/>
+<entry duration="27.196" basefreq="256.069" beatfreq="4.288" volume_left="0.73" volume_right="0.73"/>
+<entry duration="31.935" basefreq="200" beatfreq="4.972" volume_left="0.73" volume_right="0.73"/>
+<entry duration="76.482" basefreq="254.07" beatfreq="4.058" volume_left="0.73" volume_right="0.73"/>
+<entry duration="90.546" basefreq="251.55" beatfreq="4.038" volume_left="0.735" volume_right="0.735"/>
+<entry duration="99.313" basefreq="249" beatfreq="4" volume_left="0.74" volume_right="0.74"/>
+<entry duration="80.687" basefreq="245.943" beatfreq="3.956" volume_left="0.74" volume_right="0.74"/>
+<entry duration="6" basefreq="243.94" beatfreq="3.9" volume_left="0.74" volume_right="0.74"/>
+<entry duration="6" basefreq="243.77" beatfreq="7" volume_left="0.74" volume_right="0.74"/>
+<entry duration="92.454" basefreq="243.6" beatfreq="3.9" volume_left="0.74" volume_right="0.74"/>
+<entry duration="83.727" basefreq="240.998" beatfreq="3.934" volume_left="0.743" volume_right="0.743"/>
+<entry duration="95.519" basefreq="238.642" beatfreq="4.018" volume_left="0.745" volume_right="0.745"/>
+<entry duration="88.3" basefreq="235.689" beatfreq="4.08" volume_left="0.748" volume_right="0.748"/>
+<entry duration="6" basefreq="233.47" beatfreq="4.17" volume_left="0.75" volume_right="0.75"/>
+<entry duration="6" basefreq="233.3" beatfreq="7" volume_left="0.75" volume_right="0.75"/>
+<entry duration="58.898" basefreq="233.13" beatfreq="4.17" volume_left="0.75" volume_right="0.75"/>
+<entry duration="57.783" basefreq="231.806" beatfreq="4.08" volume_left="0.753" volume_right="0.753"/>
+<entry duration="63.319" basefreq="230.508" beatfreq="4.018" volume_left="0.755" volume_right="0.755"/>
+<entry duration="112.388" basefreq="228.06" beatfreq="3.938" volume_left="0.76" volume_right="0.76"/>
+<entry duration="67.612" basefreq="224.629" beatfreq="3.934" volume_left="0.767" volume_right="0.767"/>
+<entry duration="6" basefreq="222.99" beatfreq="3.9" volume_left="0.77" volume_right="0.77"/>
+<entry duration="6" basefreq="222.82" beatfreq="7" volume_left="0.77" volume_right="0.77"/>
+<entry duration="160.156" basefreq="222.66" beatfreq="3.9" volume_left="0.77" volume_right="0.77"/>
+<entry duration="5.515" basefreq="221.686" beatfreq="3.87" volume_left="0.726" volume_right="0.726"/>
+<entry duration="-1500" basefreq="262.35" beatfreq="0" volume_left="0.72" volume_right="0.72"/>
+<entry duration="9" basefreq="262.35" beatfreq="0" volume_left="0.72" volume_right="0.72"/>
+<entry duration="3.972" basefreq="262.1" beatfreq="12" volume_left="0.73" volume_right="0.73"/>
+<entry duration="4.717" basefreq="261.873" beatfreq="11.304" volume_left="0.73" volume_right="0.73"/>
+<entry duration="3.537" basefreq="261.788" beatfreq="10.682" volume_left="0.73" volume_right="0.73"/>
+<entry duration="3.106" basefreq="261.655" beatfreq="10.038" volume_left="0.73" volume_right="0.73"/>
+<entry duration="3.97" basefreq="261.601" beatfreq="9.422" volume_left="0.73" volume_right="0.73"/>
+<entry duration="5.896" basefreq="261.445" beatfreq="8.814" volume_left="0.73" volume_right="0.73"/>
+<entry duration="4.717" basefreq="261.212" beatfreq="8.128" volume_left="0.73" volume_right="0.73"/>
+<entry duration="7.354" basefreq="261.063" beatfreq="7.464" volume_left="0.73" volume_right="0.73"/>
+<entry duration="12.693" basefreq="260.83" beatfreq="6.822" volume_left="0.73" volume_right="0.73"/>
+<entry duration="17.443" basefreq="260.193" beatfreq="6.094" volume_left="0.73" volume_right="0.73"/>
+<entry duration="55.894" basefreq="259.14" beatfreq="5.434" volume_left="0.73" volume_right="0.73"/>
+<entry duration="39.871" basefreq="257.45" beatfreq="4.594" volume_left="0.73" volume_right="0.73"/>
+<entry duration="27.196" basefreq="256.069" beatfreq="4.288" volume_left="0.73" volume_right="0.73"/>
+<entry duration="31.935" basefreq="193.107" beatfreq="4.972" volume_left="0.73" volume_right="0.73"/>
+<entry duration="76.482" basefreq="254.07" beatfreq="4.058" volume_left="0.73" volume_right="0.73"/>
+<entry duration="90.546" basefreq="251.55" beatfreq="4.038" volume_left="0.735" volume_right="0.735"/>
+<entry duration="99.313" basefreq="249" beatfreq="4" volume_left="0.74" volume_right="0.74"/>
+<entry duration="80.687" basefreq="245.943" beatfreq="3.956" volume_left="0.74" volume_right="0.74"/>
+<entry duration="6" basefreq="243.94" beatfreq="3.9" volume_left="0.74" volume_right="0.74"/>
+<entry duration="6" basefreq="243.77" beatfreq="7" volume_left="0.74" volume_right="0.74"/>
+<entry duration="92.454" basefreq="243.6" beatfreq="3.9" volume_left="0.74" volume_right="0.74"/>
+<entry duration="83.727" basefreq="240.998" beatfreq="3.934" volume_left="0.743" volume_right="0.743"/>
+<entry duration="95.519" basefreq="238.642" beatfreq="4.018" volume_left="0.745" volume_right="0.745"/>
+<entry duration="88.3" basefreq="235.689" beatfreq="4.08" volume_left="0.748" volume_right="0.748"/>
+<entry duration="6" basefreq="233.47" beatfreq="4.17" volume_left="0.75" volume_right="0.75"/>
+<entry duration="6" basefreq="233.3" beatfreq="7" volume_left="0.75" volume_right="0.75"/>
+<entry duration="58.898" basefreq="233.13" beatfreq="4.17" volume_left="0.75" volume_right="0.75"/>
+<entry duration="57.783" basefreq="231.806" beatfreq="4.08" volume_left="0.753" volume_right="0.753"/>
+<entry duration="63.319" basefreq="230.508" beatfreq="4.018" volume_left="0.755" volume_right="0.755"/>
+<entry duration="112.388" basefreq="228.06" beatfreq="3.938" volume_left="0.76" volume_right="0.76"/>
+<entry duration="67.612" basefreq="224.629" beatfreq="3.934" volume_left="0.767" volume_right="0.767"/>
+<entry duration="6" basefreq="222.99" beatfreq="3.9" volume_left="0.77" volume_right="0.77"/>
+<entry duration="6" basefreq="222.82" beatfreq="7" volume_left="0.77" volume_right="0.77"/>
+<entry duration="160.156" basefreq="222.66" beatfreq="3.9" volume_left="0.77" volume_right="0.77"/>
+<entry duration="5.515" basefreq="221.686" beatfreq="3.87" volume_left="0.726" volume_right="0.726"/>
+</entries>
+</voice>
+<voice>
+<description>00Nature.wav</description>
+<id>1</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>15</entrycount>
+<entries>
+<entry duration="0" basefreq="0" beatfreq="0" volume_left="0.076" volume_right="0.052"/>
+<entry duration="108.376" basefreq="0" beatfreq="0" volume_left="0.135" volume_right="0.13"/>
+<entry duration="63.02" basefreq="0" beatfreq="0" volume_left="0.104" volume_right="0.075"/>
+<entry duration="59.314" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.029"/>
+<entry duration="133.599" basefreq="0" beatfreq="0" volume_left="0.135" volume_right="0.07"/>
+<entry duration="57.993" basefreq="0" beatfreq="0" volume_left="0.044" volume_right="0.1"/>
+<entry duration="266.268" basefreq="0" beatfreq="0" volume_left="0.012" volume_right="0.012"/>
+<entry duration="46.3" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.135"/>
+<entry duration="124.915" basefreq="0" beatfreq="0" volume_left="0.115" volume_right="0.006"/>
+<entry duration="122.335" basefreq="0" beatfreq="0" volume_left="0.104" volume_right="0.071"/>
+<entry duration="133.599" basefreq="0" beatfreq="0" volume_left="0.038" volume_right="0.135"/>
+<entry duration="57.993" basefreq="0" beatfreq="0" volume_left="0.1" volume_right="0.031"/>
+<entry duration="266.268" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.012"/>
+<entry duration="46.3" basefreq="0" beatfreq="0" volume_left="0.135" volume_right="0.013"/>
+<entry duration="13.72" basefreq="0" beatfreq="0" volume_left="0.053" volume_right="0.115"/>
+</entries>
+</voice>
+<voice>
+<description>01Nature.wav</description>
+<id>2</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>16</entrycount>
+<entries>
+<entry duration="20.737" basefreq="0" beatfreq="0" volume_left="0.035" volume_right="0.071"/>
+<entry duration="55.412" basefreq="0" beatfreq="0" volume_left="0.061" volume_right="0.033"/>
+<entry duration="59.18" basefreq="0" beatfreq="0" volume_left="0.149" volume_right="0.248"/>
+<entry duration="139.597" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.008"/>
+<entry duration="62.359" basefreq="0" beatfreq="0" volume_left="0.004" volume_right="0.002"/>
+<entry duration="74.382" basefreq="0" beatfreq="0" volume_left="0.049" volume_right="0.022"/>
+<entry duration="69.012" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.03"/>
+<entry duration="346.881" basefreq="0" beatfreq="0" volume_left="0.203" volume_right="0.12"/>
+<entry duration="59.179" basefreq="0" beatfreq="0" volume_left="0.175" volume_right="0.248"/>
+<entry duration="139.597" basefreq="0" beatfreq="0" volume_left="0.008" volume_right="0.002"/>
+<entry duration="62.36" basefreq="0" beatfreq="0" volume_left="0.004" volume_right="0.003"/>
+<entry duration="74.382" basefreq="0" beatfreq="0" volume_left="0.049" volume_right="0.013"/>
+<entry duration="69.011" basefreq="0" beatfreq="0" volume_left="0.025" volume_right="0.03"/>
+<entry duration="143.376" basefreq="0" beatfreq="0" volume_left="0.201" volume_right="0.203"/>
+<entry duration="120.295" basefreq="0" beatfreq="0" volume_left="0.186" volume_right="0.106"/>
+<entry duration="4.24" basefreq="0" beatfreq="0" volume_left="0.068" volume_right="0.28"/>
+</entries>
+</voice>
+<voice>
+<description>02Nature.wav</description>
+<id>3</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>26</entrycount>
+<entries>
+<entry duration="20.122" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.029"/>
+<entry duration="45.116" basefreq="0" beatfreq="0" volume_left="0.004" volume_right="0.014"/>
+<entry duration="58.998" basefreq="0" beatfreq="0" volume_left="0.068" volume_right="0.204"/>
+<entry duration="59.388" basefreq="0" beatfreq="0" volume_left="0.223" volume_right="0.156"/>
+<entry duration="56.556" basefreq="0" beatfreq="0" volume_left="0.24" volume_right="0.217"/>
+<entry duration="63.431" basefreq="0" beatfreq="0" volume_left="0.213" volume_right="0.212"/>
+<entry duration="52.471" basefreq="0" beatfreq="0" volume_left="0.058" volume_right="0.061"/>
+<entry duration="61.079" basefreq="0" beatfreq="0" volume_left="0.242" volume_right="0.171"/>
+<entry duration="55.556" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.003"/>
+<entry duration="44.184" basefreq="0" beatfreq="0" volume_left="0.15" volume_right="0.236"/>
+<entry duration="45.321" basefreq="0" beatfreq="0" volume_left="0.021" volume_right="0.019"/>
+<entry duration="64.979" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.051"/>
+<entry duration="107.349" basefreq="0" beatfreq="0" volume_left="0.199" volume_right="0.096"/>
+<entry duration="82.099" basefreq="0" beatfreq="0" volume_left="0.11" volume_right="0.259"/>
+<entry duration="58.998" basefreq="0" beatfreq="0" volume_left="0.204" volume_right="0.069"/>
+<entry duration="59.388" basefreq="0" beatfreq="0" volume_left="0.223" volume_right="0.014"/>
+<entry duration="56.555" basefreq="0" beatfreq="0" volume_left="0.24" volume_right="0.127"/>
+<entry duration="115.903" basefreq="0" beatfreq="0" volume_left="0.213" volume_right="0.204"/>
+<entry duration="61.078" basefreq="0" beatfreq="0" volume_left="0.089" volume_right="0.242"/>
+<entry duration="55.557" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.014"/>
+<entry duration="44.184" basefreq="0" beatfreq="0" volume_left="0.236" volume_right="0.233"/>
+<entry duration="45.321" basefreq="0" beatfreq="0" volume_left="0.021" volume_right="0.006"/>
+<entry duration="64.979" basefreq="0" beatfreq="0" volume_left="0.051" volume_right="0.018"/>
+<entry duration="51.692" basefreq="0" beatfreq="0" volume_left="0.199" volume_right="0.14"/>
+<entry duration="55.657" basefreq="0" beatfreq="0" volume_left="0.188" volume_right="0.027"/>
+<entry duration="14.039" basefreq="0" beatfreq="0" volume_left="0.109" volume_right="0.259"/>
+</entries>
+</voice>
+<voice>
+<description>03Nature.wav</description>
+<id>4</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>19</entrycount>
+<entries>
+<entry duration="101.878" basefreq="0" beatfreq="0" volume_left="0.021" volume_right="0.011"/>
+<entry duration="47.484" basefreq="0" beatfreq="0" volume_left="0.21" volume_right="0.279"/>
+<entry duration="63.281" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.031"/>
+<entry duration="57.217" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.042"/>
+<entry duration="65.981" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.009"/>
+<entry duration="64.642" basefreq="0" beatfreq="0" volume_left="0.205" volume_right="0.259"/>
+<entry duration="69.218" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.011"/>
+<entry duration="46.672" basefreq="0" beatfreq="0" volume_left="0.027" volume_right="0.026"/>
+<entry duration="141.817" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.045"/>
+<entry duration="195.099" basefreq="0" beatfreq="0" volume_left="0.005" volume_right="0.019"/>
+<entry duration="47.484" basefreq="0" beatfreq="0" volume_left="0.083" volume_right="0.279"/>
+<entry duration="63.281" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.052"/>
+<entry duration="57.217" basefreq="0" beatfreq="0" volume_left="0.042" volume_right="0.002"/>
+<entry duration="65.981" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.009"/>
+<entry duration="64.642" basefreq="0" beatfreq="0" volume_left="0.163" volume_right="0.259"/>
+<entry duration="69.217" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.016"/>
+<entry duration="46.673" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.027"/>
+<entry duration="141.817" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.045"/>
+<entry duration="90.399" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.019"/>
+</entries>
+</voice>
+<voice>
+<description>04Nature.wav</description>
+<id>5</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>20</entrycount>
+<entries>
+<entry duration="21.706" basefreq="0" beatfreq="0" volume_left="0.102" volume_right="0.031"/>
+<entry duration="104.085" basefreq="0" beatfreq="0" volume_left="0.274" volume_right="0.062"/>
+<entry duration="50.11" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.029"/>
+<entry duration="58.523" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.011"/>
+<entry duration="102.925" basefreq="0" beatfreq="0" volume_left="0.097" volume_right="0.254"/>
+<entry duration="135.616" basefreq="0" beatfreq="0" volume_left="0.269" volume_right="0.261"/>
+<entry duration="45.357" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.002"/>
+<entry duration="67.208" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.005"/>
+<entry duration="67.032" basefreq="0" beatfreq="0" volume_left="0.006" volume_right="0.037"/>
+<entry duration="167.702" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.017"/>
+<entry duration="56.938" basefreq="0" beatfreq="0" volume_left="0.18" volume_right="0.171"/>
+<entry duration="50.11" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.003"/>
+<entry duration="58.523" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.008"/>
+<entry duration="48.871" basefreq="0" beatfreq="0" volume_left="0.254" volume_right="0.082"/>
+<entry duration="54.054" basefreq="0" beatfreq="0" volume_left="0.19" volume_right="0.024"/>
+<entry duration="135.615" basefreq="0" beatfreq="0" volume_left="0.269" volume_right="0.138"/>
+<entry duration="45.357" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.007"/>
+<entry duration="67.209" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.005"/>
+<entry duration="67.031" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.005"/>
+<entry duration="96.028" basefreq="0" beatfreq="0" volume_left="0.008" volume_right="0.017"/>
+</entries>
+</voice>
+<voice>
+<description>05Nature.wav</description>
+<id>6</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>13</entrycount>
+<entries>
+<entry duration="94.096" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.031"/>
+<entry duration="69.916" basefreq="0" beatfreq="0" volume_left="0.089" volume_right="0.207"/>
+<entry duration="128.164" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.058"/>
+<entry duration="126.998" basefreq="0" beatfreq="0" volume_left="0.278" volume_right="0.229"/>
+<entry duration="43.876" basefreq="0" beatfreq="0" volume_left="0.051" volume_right="0.033"/>
+<entry duration="122.398" basefreq="0" beatfreq="0" volume_left="0.059" volume_right="0.056"/>
+<entry duration="62.187" basefreq="0" beatfreq="0" volume_left="0.128" volume_right="0.278"/>
+<entry duration="197.872" basefreq="0" beatfreq="0" volume_left="0.045" volume_right="0.061"/>
+<entry duration="198.08" basefreq="0" beatfreq="0" volume_left="0.207" volume_right="0.077"/>
+<entry duration="126.998" basefreq="0" beatfreq="0" volume_left="0.278" volume_right="0.064"/>
+<entry duration="166.274" basefreq="0" beatfreq="0" volume_left="0.025" volume_right="0.051"/>
+<entry duration="128.062" basefreq="0" beatfreq="0" volume_left="0.278" volume_right="0.068"/>
+<entry duration="35.079" basefreq="0" beatfreq="0" volume_left="0.197" volume_right="0.131"/>
+</entries>
+</voice>
+<voice>
+<description>06Nature.wav</description>
+<id>7</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>13</entrycount>
+<entries>
+<entry duration="17.942" basefreq="0" beatfreq="0" volume_left="0.101" volume_right="0.28"/>
+<entry duration="53.323" basefreq="0" beatfreq="0" volume_left="0.248" volume_right="0.154"/>
+<entry duration="60.568" basefreq="0" beatfreq="0" volume_left="0.23" volume_right="0.196"/>
+<entry duration="42.664" basefreq="0" beatfreq="0" volume_left="0.257" volume_right="0.216"/>
+<entry duration="231.827" basefreq="0" beatfreq="0" volume_left="0.027" volume_right="0.019"/>
+<entry duration="78.068" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.007"/>
+<entry duration="216.981" basefreq="0" beatfreq="0" volume_left="0.192" volume_right="0.28"/>
+<entry duration="121.302" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.062"/>
+<entry duration="60.568" basefreq="0" beatfreq="0" volume_left="0.048" volume_right="0.23"/>
+<entry duration="42.664" basefreq="0" beatfreq="0" volume_left="0.242" volume_right="0.257"/>
+<entry duration="231.827" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.027"/>
+<entry duration="78.068" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.007"/>
+<entry duration="264.198" basefreq="0" beatfreq="0" volume_left="0.23" volume_right="0.28"/>
+</entries>
+</voice>
+<voice>
+<description>07Nature.wav</description>
+<id>8</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>19</entrycount>
+<entries>
+<entry duration="4.63" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.006"/>
+<entry duration="199.494" basefreq="0" beatfreq="0" volume_left="0.057" volume_right="0.036"/>
+<entry duration="51.744" basefreq="0" beatfreq="0" volume_left="0.072" volume_right="0.28"/>
+<entry duration="71.016" basefreq="0" beatfreq="0" volume_left="0.023" volume_right="0.024"/>
+<entry duration="69.234" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="65.534" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.014"/>
+<entry duration="120.6" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.055"/>
+<entry duration="61.241" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.027"/>
+<entry duration="68.471" basefreq="0" beatfreq="0" volume_left="0.013" volume_right="0.036"/>
+<entry duration="109.825" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.261"/>
+<entry duration="133.745" basefreq="0" beatfreq="0" volume_left="0.136" volume_right="0.195"/>
+<entry duration="51.744" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.088"/>
+<entry duration="71.016" basefreq="0" beatfreq="0" volume_left="0.01" volume_right="0.024"/>
+<entry duration="69.234" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="65.533" basefreq="0" beatfreq="0" volume_left="0.01" volume_right="0.018"/>
+<entry duration="120.6" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.055"/>
+<entry duration="61.241" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.027"/>
+<entry duration="68.471" basefreq="0" beatfreq="0" volume_left="0.023" volume_right="0.036"/>
+<entry duration="36.627" basefreq="0" beatfreq="0" volume_left="0.261" volume_right="0.192"/>
+</entries>
+</voice>
+<voice>
+<description>08Nature.wav</description>
+<id>9</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>21</entrycount>
+<entries>
+<entry duration="52.972" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="73.833" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.029"/>
+<entry duration="123.645" basefreq="0" beatfreq="0" volume_left="0.027" volume_right="0.037"/>
+<entry duration="52.443" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.009"/>
+<entry duration="60.258" basefreq="0" beatfreq="0" volume_left="0.06" volume_right="0.28"/>
+<entry duration="60.468" basefreq="0" beatfreq="0" volume_left="0.273" volume_right="0.084"/>
+<entry duration="60.582" basefreq="0" beatfreq="0" volume_left="0.017" volume_right="0.04"/>
+<entry duration="60.598" basefreq="0" beatfreq="0" volume_left="0.15" volume_right="0.28"/>
+<entry duration="58.907" basefreq="0" beatfreq="0" volume_left="0.013" volume_right="0.061"/>
+<entry duration="128.299" basefreq="0" beatfreq="0" volume_left="0.054" volume_right="0.25"/>
+<entry duration="72.377" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="73.833" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.029"/>
+<entry duration="62.604" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.029"/>
+<entry duration="61.041" basefreq="0" beatfreq="0" volume_left="0.189" volume_right="0.007"/>
+<entry duration="52.444" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.019"/>
+<entry duration="60.257" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.189"/>
+<entry duration="60.468" basefreq="0" beatfreq="0" volume_left="0.145" volume_right="0.273"/>
+<entry duration="60.583" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.04"/>
+<entry duration="119.503" basefreq="0" beatfreq="0" volume_left="0.158" volume_right="0.28"/>
+<entry duration="128.3" basefreq="0" beatfreq="0" volume_left="0.141" volume_right="0.25"/>
+<entry duration="16.585" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+</entries>
+</voice>
+<voice>
+<description>09Nature.wav</description>
+<id>10</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>22</entrycount>
+<entries>
+<entry duration="142.691" basefreq="0" beatfreq="0" volume_left="0.186" volume_right="0.113"/>
+<entry duration="57.46" basefreq="0" beatfreq="0" volume_left="0.006" volume_right="0.01"/>
+<entry duration="54.355" basefreq="0" beatfreq="0" volume_left="0.012" volume_right="0.014"/>
+<entry duration="132.416" basefreq="0" beatfreq="0" volume_left="0.209" volume_right="0.099"/>
+<entry duration="54.717" basefreq="0" beatfreq="0" volume_left="0.012" volume_right="0.02"/>
+<entry duration="51.724" basefreq="0" beatfreq="0" volume_left="0.178" volume_right="0.26"/>
+<entry duration="66.759" basefreq="0" beatfreq="0" volume_left="0.235" volume_right="0.232"/>
+<entry duration="70.04" basefreq="0" beatfreq="0" volume_left="0.209" volume_right="0.28"/>
+<entry duration="58.067" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.037"/>
+<entry duration="97.367" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.03"/>
+<entry duration="108.506" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.183"/>
+<entry duration="57.459" basefreq="0" beatfreq="0" volume_left="0.006" volume_right="0.01"/>
+<entry duration="54.356" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.014"/>
+<entry duration="75.263" basefreq="0" beatfreq="0" volume_left="0.209" volume_right="0.155"/>
+<entry duration="57.153" basefreq="0" beatfreq="0" volume_left="0.192" volume_right="0.118"/>
+<entry duration="54.717" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.008"/>
+<entry duration="51.724" basefreq="0" beatfreq="0" volume_left="0.26" volume_right="0.239"/>
+<entry duration="66.759" basefreq="0" beatfreq="0" volume_left="0.235" volume_right="0.203"/>
+<entry duration="70.04" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.277"/>
+<entry duration="58.067" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.024"/>
+<entry duration="59.736" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.034"/>
+<entry duration="0.624" basefreq="0" beatfreq="0" volume_left="0.07" volume_right="0.197"/>
+</entries>
+</voice>
+<voice>
+<description>10Nature.wav</description>
+<id>11</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>16</entrycount>
+<entries>
+<entry duration="105.937" basefreq="0" beatfreq="0" volume_left="0.085" volume_right="0.188"/>
+<entry duration="65.324" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.012"/>
+<entry duration="52.669" basefreq="0" beatfreq="0" volume_left="0.177" volume_right="0.246"/>
+<entry duration="57.282" basefreq="0" beatfreq="0" volume_left="0.047" volume_right="0.021"/>
+<entry duration="187.182" basefreq="0" beatfreq="0" volume_left="0.156" volume_right="0.25"/>
+<entry duration="67.271" basefreq="0" beatfreq="0" volume_left="0.261" volume_right="0.218"/>
+<entry duration="177.854" basefreq="0" beatfreq="0" volume_left="0.005" volume_right="0.004"/>
+<entry duration="143.828" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.054"/>
+<entry duration="65.324" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.002"/>
+<entry duration="52.669" basefreq="0" beatfreq="0" volume_left="0.188" volume_right="0.246"/>
+<entry duration="57.282" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.047"/>
+<entry duration="187.182" basefreq="0" beatfreq="0" volume_left="0.25" volume_right="0.076"/>
+<entry duration="67.271" basefreq="0" beatfreq="0" volume_left="0.261" volume_right="0.096"/>
+<entry duration="125.659" basefreq="0" beatfreq="0" volume_left="0.005" volume_right="0"/>
+<entry duration="52.195" basefreq="0" beatfreq="0" volume_left="0.054" volume_right="0.175"/>
+<entry duration="35.071" basefreq="0" beatfreq="0" volume_left="0.054" volume_right="0.044"/>
+</entries>
+</voice>
+<voice>
+<description>11Nature.wav</description>
+<id>12</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>23</entrycount>
+<entries>
+<entry duration="27.407" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.253"/>
+<entry duration="47.948" basefreq="0" beatfreq="0" volume_left="0.035" volume_right="0.28"/>
+<entry duration="145.174" basefreq="0" beatfreq="0" volume_left="0.17" volume_right="0.273"/>
+<entry duration="47.744" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.007"/>
+<entry duration="47.268" basefreq="0" beatfreq="0" volume_left="0.031" volume_right="0.043"/>
+<entry duration="65.359" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.193"/>
+<entry duration="54.666" basefreq="0" beatfreq="0" volume_left="0.238" volume_right="0.081"/>
+<entry duration="62.337" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.003"/>
+<entry duration="72.333" basefreq="0" beatfreq="0" volume_left="0.198" volume_right="0.231"/>
+<entry duration="56.081" basefreq="0" beatfreq="0" volume_left="0.206" volume_right="0.22"/>
+<entry duration="65.448" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.001"/>
+<entry duration="87.053" basefreq="0" beatfreq="0" volume_left="0.023" volume_right="0.28"/>
+<entry duration="47.948" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.017"/>
+<entry duration="145.174" basefreq="0" beatfreq="0" volume_left="0.1" volume_right="0.273"/>
+<entry duration="47.743" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.012"/>
+<entry duration="47.269" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.043"/>
+<entry duration="65.358" basefreq="0" beatfreq="0" volume_left="0.225" volume_right="0.28"/>
+<entry duration="54.666" basefreq="0" beatfreq="0" volume_left="0.199" volume_right="0.238"/>
+<entry duration="62.337" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.001"/>
+<entry duration="72.334" basefreq="0" beatfreq="0" volume_left="0.032" volume_right="0.231"/>
+<entry duration="56.081" basefreq="0" beatfreq="0" volume_left="0.22" volume_right="0.089"/>
+<entry duration="65.448" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.003"/>
+<entry duration="56.824" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.25"/>
+</entries>
+</voice>
+<voice>
+<description>12Nature.wav</description>
+<id>13</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>20</entrycount>
+<entries>
+<entry duration="23.125" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.256"/>
+<entry duration="46.953" basefreq="0" beatfreq="0" volume_left="0" volume_right="0.002"/>
+<entry duration="65.278" basefreq="0" beatfreq="0" volume_left="0.261" volume_right="0.116"/>
+<entry duration="54.067" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.28"/>
+<entry duration="51.771" basefreq="0" beatfreq="0" volume_left="0.038" volume_right="0.28"/>
+<entry duration="108.006" basefreq="0" beatfreq="0" volume_left="0.046" volume_right="0.034"/>
+<entry duration="62.413" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.018"/>
+<entry duration="68.121" basefreq="0" beatfreq="0" volume_left="0.035" volume_right="0.014"/>
+<entry duration="61.452" basefreq="0" beatfreq="0" volume_left="0.008" volume_right="0.011"/>
+<entry duration="114.501" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.024"/>
+<entry duration="165.803" basefreq="0" beatfreq="0" volume_left="0.214" volume_right="0.188"/>
+<entry duration="65.278" basefreq="0" beatfreq="0" volume_left="0.025" volume_right="0.261"/>
+<entry duration="54.066" basefreq="0" beatfreq="0" volume_left="0.26" volume_right="0.28"/>
+<entry duration="51.771" basefreq="0" beatfreq="0" volume_left="0.188" volume_right="0.28"/>
+<entry duration="108.006" basefreq="0" beatfreq="0" volume_left="0.046" volume_right="0.033"/>
+<entry duration="62.413" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.018"/>
+<entry duration="68.121" basefreq="0" beatfreq="0" volume_left="0.035" volume_right="0.018"/>
+<entry duration="61.453" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.011"/>
+<entry duration="114.5" basefreq="0" beatfreq="0" volume_left="0.004" volume_right="0.024"/>
+<entry duration="92.902" basefreq="0" beatfreq="0" volume_left="0.214" volume_right="0.04"/>
+</entries>
+</voice>
+<voice>
+<description>13Nature.wav</description>
+<id>14</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>19</entrycount>
+<entries>
+<entry duration="41.56" basefreq="0" beatfreq="0" volume_left="0.09" volume_right="0.182"/>
+<entry duration="70.854" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="171.554" basefreq="0" beatfreq="0" volume_left="0.047" volume_right="0.28"/>
+<entry duration="74.986" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.011"/>
+<entry duration="74.833" basefreq="0" beatfreq="0" volume_left="0.108" volume_right="0.202"/>
+<entry duration="75.198" basefreq="0" beatfreq="0" volume_left="0.203" volume_right="0.155"/>
+<entry duration="66.286" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.01"/>
+<entry duration="63.495" basefreq="0" beatfreq="0" volume_left="0.028" volume_right="0.007"/>
+<entry duration="57.427" basefreq="0" beatfreq="0" volume_left="0.017" volume_right="0.018"/>
+<entry duration="96.778" basefreq="0" beatfreq="0" volume_left="0.008" volume_right="0.012"/>
+<entry duration="70.853" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="171.554" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.013"/>
+<entry duration="74.987" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.004"/>
+<entry duration="74.832" basefreq="0" beatfreq="0" volume_left="0.078" volume_right="0.202"/>
+<entry duration="75.198" basefreq="0" beatfreq="0" volume_left="0.112" volume_right="0.203"/>
+<entry duration="66.286" basefreq="0" beatfreq="0" volume_left="0.24" volume_right="0.28"/>
+<entry duration="63.495" basefreq="0" beatfreq="0" volume_left="0.028" volume_right="0.014"/>
+<entry duration="57.427" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.007"/>
+<entry duration="52.397" basefreq="0" beatfreq="0" volume_left="0.012" volume_right="0.006"/>
+</entries>
+</voice>
+<voice>
+<description>14Nature.wav</description>
+<id>15</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>19</entrycount>
+<entries>
+<entry duration="74.294" basefreq="0" beatfreq="0" volume_left="0.061" volume_right="0.153"/>
+<entry duration="115.886" basefreq="0" beatfreq="0" volume_left="0.271" volume_right="0.214"/>
+<entry duration="64.238" basefreq="0" beatfreq="0" volume_left="0.227" volume_right="0.143"/>
+<entry duration="74.22" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.035"/>
+<entry duration="60.543" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.017"/>
+<entry duration="54.556" basefreq="0" beatfreq="0" volume_left="0.022" volume_right="0.004"/>
+<entry duration="61.213" basefreq="0" beatfreq="0" volume_left="0.211" volume_right="0.24"/>
+<entry duration="123.28" basefreq="0" beatfreq="0" volume_left="0.002" volume_right="0.014"/>
+<entry duration="67.714" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.018"/>
+<entry duration="129.76" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.049"/>
+<entry duration="115.886" basefreq="0" beatfreq="0" volume_left="0.271" volume_right="0.096"/>
+<entry duration="64.238" basefreq="0" beatfreq="0" volume_left="0.227" volume_right="0.15"/>
+<entry duration="74.22" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.003"/>
+<entry duration="60.543" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.017"/>
+<entry duration="54.556" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.022"/>
+<entry duration="61.213" basefreq="0" beatfreq="0" volume_left="0.24" volume_right="0.127"/>
+<entry duration="123.28" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.012"/>
+<entry duration="67.714" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.023"/>
+<entry duration="52.646" basefreq="0" beatfreq="0" volume_left="0.049" volume_right="0.035"/>
+</entries>
+</voice>
+<voice>
+<description>15Nature.wav</description>
+<id>16</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>20</entrycount>
+<entries>
+<entry duration="3.69" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.182"/>
+<entry duration="49.312" basefreq="0" beatfreq="0" volume_left="0.237" volume_right="0.28"/>
+<entry duration="64.679" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.021"/>
+<entry duration="69.864" basefreq="0" beatfreq="0" volume_left="0.096" volume_right="0.219"/>
+<entry duration="169.27" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="55.602" basefreq="0" beatfreq="0" volume_left="0.216" volume_right="0.054"/>
+<entry duration="71.797" basefreq="0" beatfreq="0" volume_left="0.216" volume_right="0.231"/>
+<entry duration="119.364" basefreq="0" beatfreq="0" volume_left="0.095" volume_right="0.207"/>
+<entry duration="62.936" basefreq="0" beatfreq="0" volume_left="0.216" volume_right="0.236"/>
+<entry duration="55.634" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.024"/>
+<entry duration="82.265" basefreq="0" beatfreq="0" volume_left="0.219" volume_right="0.104"/>
+<entry duration="64.678" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.029"/>
+<entry duration="69.864" basefreq="0" beatfreq="0" volume_left="0.151" volume_right="0.219"/>
+<entry duration="169.27" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="55.602" basefreq="0" beatfreq="0" volume_left="0.216" volume_right="0.17"/>
+<entry duration="71.797" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.231"/>
+<entry duration="119.364" basefreq="0" beatfreq="0" volume_left="0.128" volume_right="0.207"/>
+<entry duration="62.936" basefreq="0" beatfreq="0" volume_left="0.091" volume_right="0.236"/>
+<entry duration="55.635" basefreq="0" beatfreq="0" volume_left="0.024" volume_right="0.004"/>
+<entry duration="26.441" basefreq="0" beatfreq="0" volume_left="0.065" volume_right="0.219"/>
+</entries>
+</voice>
+<voice>
+<description>16Nature.wav</description>
+<id>17</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>21</entrycount>
+<entries>
+<entry duration="24.756" basefreq="0" beatfreq="0" volume_left="0.046" volume_right="0.28"/>
+<entry duration="77.747" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="101.079" basefreq="0" beatfreq="0" volume_left="0.108" volume_right="0.278"/>
+<entry duration="56.375" basefreq="0" beatfreq="0" volume_left="0.206" volume_right="0.096"/>
+<entry duration="57.582" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="47.856" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.013"/>
+<entry duration="148.028" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.215"/>
+<entry duration="45.626" basefreq="0" beatfreq="0" volume_left="0.221" volume_right="0.277"/>
+<entry duration="56.524" basefreq="0" beatfreq="0" volume_left="0.279" volume_right="0.28"/>
+<entry duration="58.98" basefreq="0" beatfreq="0" volume_left="0.01" volume_right="0.02"/>
+<entry duration="179.36" basefreq="0" beatfreq="0" volume_left="0.275" volume_right="0.23"/>
+<entry duration="101.079" basefreq="0" beatfreq="0" volume_left="0.139" volume_right="0.278"/>
+<entry duration="56.375" basefreq="0" beatfreq="0" volume_left="0.184" volume_right="0.206"/>
+<entry duration="57.583" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="47.855" basefreq="0" beatfreq="0" volume_left="0.014" volume_right="0.013"/>
+<entry duration="148.028" basefreq="0" beatfreq="0" volume_left="0.136" volume_right="0.215"/>
+<entry duration="45.626" basefreq="0" beatfreq="0" volume_left="0.277" volume_right="0.198"/>
+<entry duration="56.524" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.053"/>
+<entry duration="58.98" basefreq="0" beatfreq="0" volume_left="0.005" volume_right="0.02"/>
+<entry duration="73.29" basefreq="0" beatfreq="0" volume_left="0.045" volume_right="0.275"/>
+<entry duration="0.747" basefreq="0" beatfreq="0" volume_left="0.045" volume_right="0.28"/>
+</entries>
+</voice>
+<voice>
+<description>17Nature.wav</description>
+<id>18</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>19</entrycount>
+<entries>
+<entry duration="30.786" basefreq="0" beatfreq="0" volume_left="0.01" volume_right="0.024"/>
+<entry duration="42.879" basefreq="0" beatfreq="0" volume_left="0.046" volume_right="0.035"/>
+<entry duration="124.088" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.053"/>
+<entry duration="65.505" basefreq="0" beatfreq="0" volume_left="0.022" volume_right="0.024"/>
+<entry duration="59.235" basefreq="0" beatfreq="0" volume_left="0.27" volume_right="0.079"/>
+<entry duration="180.046" basefreq="0" beatfreq="0" volume_left="0.208" volume_right="0.052"/>
+<entry duration="121.058" basefreq="0" beatfreq="0" volume_left="0.249" volume_right="0.02"/>
+<entry duration="58.432" basefreq="0" beatfreq="0" volume_left="0.052" volume_right="0.034"/>
+<entry duration="100.166" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.28"/>
+<entry duration="42.879" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.046"/>
+<entry duration="124.088" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.033"/>
+<entry duration="65.506" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.024"/>
+<entry duration="59.235" basefreq="0" beatfreq="0" volume_left="0.27" volume_right="0.094"/>
+<entry duration="66.883" basefreq="0" beatfreq="0" volume_left="0.202" volume_right="0.208"/>
+<entry duration="113.163" basefreq="0" beatfreq="0" volume_left="0.164" volume_right="0.18"/>
+<entry duration="121.058" basefreq="0" beatfreq="0" volume_left="0.249" volume_right="0.19"/>
+<entry duration="58.432" basefreq="0" beatfreq="0" volume_left="0.052" volume_right="0.007"/>
+<entry duration="62.83" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.2"/>
+<entry duration="3.731" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.042"/>
+</entries>
+</voice>
+<voice>
+<description>18Nature.wav</description>
+<id>19</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>22</entrycount>
+<entries>
+<entry duration="1.148" basefreq="0" beatfreq="0" volume_left="0.033" volume_right="0.257"/>
+<entry duration="72.741" basefreq="0" beatfreq="0" volume_left="0.061" volume_right="0.052"/>
+<entry duration="51.717" basefreq="0" beatfreq="0" volume_left="0.031" volume_right="0.004"/>
+<entry duration="56.645" basefreq="0" beatfreq="0" volume_left="0.028" volume_right="0.053"/>
+<entry duration="115.467" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.005"/>
+<entry duration="119.526" basefreq="0" beatfreq="0" volume_left="0.033" volume_right="0.039"/>
+<entry duration="54.931" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.023"/>
+<entry duration="102.439" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="55.255" basefreq="0" beatfreq="0" volume_left="0.017" volume_right="0.26"/>
+<entry duration="63.506" basefreq="0" beatfreq="0" volume_left="0.262" volume_right="0.121"/>
+<entry duration="131.924" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.251"/>
+<entry duration="51.717" basefreq="0" beatfreq="0" volume_left="0.013" volume_right="0.031"/>
+<entry duration="56.646" basefreq="0" beatfreq="0" volume_left="0.047" volume_right="0.053"/>
+<entry duration="115.467" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.011"/>
+<entry duration="59.086" basefreq="0" beatfreq="0" volume_left="0.036" volume_right="0.039"/>
+<entry duration="60.439" basefreq="0" beatfreq="0" volume_left="0.188" volume_right="0.012"/>
+<entry duration="54.931" basefreq="0" beatfreq="0" volume_left="0.011" volume_right="0.023"/>
+<entry duration="55.835" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="46.604" basefreq="0" beatfreq="0" volume_left="0.181" volume_right="0.012"/>
+<entry duration="55.256" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.26"/>
+<entry duration="63.506" basefreq="0" beatfreq="0" volume_left="0.13" volume_right="0.262"/>
+<entry duration="55.214" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.266"/>
+</entries>
+</voice>
+<voice>
+<description>19Nature.wav</description>
+<id>20</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>18</entrycount>
+<entries>
+<entry duration="97.808" basefreq="0" beatfreq="0" volume_left="0.206" volume_right="0.072"/>
+<entry duration="58.91" basefreq="0" beatfreq="0" volume_left="0.277" volume_right="0.024"/>
+<entry duration="61.806" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.184"/>
+<entry duration="98.553" basefreq="0" beatfreq="0" volume_left="0.025" volume_right="0.002"/>
+<entry duration="66.598" basefreq="0" beatfreq="0" volume_left="0.154" volume_right="0.217"/>
+<entry duration="67.458" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="65.424" basefreq="0" beatfreq="0" volume_left="0.271" volume_right="0.28"/>
+<entry duration="185.899" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.019"/>
+<entry duration="146.762" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="58.91" basefreq="0" beatfreq="0" volume_left="0.277" volume_right="0.2"/>
+<entry duration="61.806" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.275"/>
+<entry duration="98.554" basefreq="0" beatfreq="0" volume_left="0.023" volume_right="0.025"/>
+<entry duration="66.597" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.217"/>
+<entry duration="67.459" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="65.424" basefreq="0" beatfreq="0" volume_left="0.112" volume_right="0.28"/>
+<entry duration="115.534" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.053"/>
+<entry duration="70.364" basefreq="0" beatfreq="0" volume_left="0.181" volume_right="0.132"/>
+<entry duration="46.134" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+</entries>
+</voice>
+<voice>
+<description>20Nature.wav</description>
+<id>21</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>17</entrycount>
+<entries>
+<entry duration="22.516" basefreq="0" beatfreq="0" volume_left="0.142" volume_right="0.048"/>
+<entry duration="190.095" basefreq="0" beatfreq="0" volume_left="0.038" volume_right="0.039"/>
+<entry duration="50.206" basefreq="0" beatfreq="0" volume_left="0.259" volume_right="0.273"/>
+<entry duration="140.956" basefreq="0" beatfreq="0" volume_left="0.039" volume_right="0.026"/>
+<entry duration="54.277" basefreq="0" beatfreq="0" volume_left="0.071" volume_right="0.233"/>
+<entry duration="140.65" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.025"/>
+<entry duration="110.896" basefreq="0" beatfreq="0" volume_left="0.249" volume_right="0.024"/>
+<entry duration="131.422" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.028"/>
+<entry duration="62.129" basefreq="0" beatfreq="0" volume_left="0.055" volume_right="0.184"/>
+<entry duration="60.875" basefreq="0" beatfreq="0" volume_left="0.017" volume_right="0.176"/>
+<entry duration="50.205" basefreq="0" beatfreq="0" volume_left="0.035" volume_right="0.273"/>
+<entry duration="140.956" basefreq="0" beatfreq="0" volume_left="0.005" volume_right="0.039"/>
+<entry duration="54.278" basefreq="0" beatfreq="0" volume_left="0.233" volume_right="0.232"/>
+<entry duration="140.65" basefreq="0" beatfreq="0" volume_left="0.025" volume_right="0.003"/>
+<entry duration="49.16" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.249"/>
+<entry duration="61.736" basefreq="0" beatfreq="0" volume_left="0.182" volume_right="0.088"/>
+<entry duration="38.993" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.04"/>
+</entries>
+</voice>
+<voice>
+<description>21Nature.wav</description>
+<id>22</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>17</entrycount>
+<entries>
+<entry duration="104.892" basefreq="0" beatfreq="0" volume_left="0.073" volume_right="0.088"/>
+<entry duration="46.085" basefreq="0" beatfreq="0" volume_left="0.082" volume_right="0.261"/>
+<entry duration="48.986" basefreq="0" beatfreq="0" volume_left="0.012" volume_right="0.046"/>
+<entry duration="75.309" basefreq="0" beatfreq="0" volume_left="0.107" volume_right="0.28"/>
+<entry duration="163.223" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="66.061" basefreq="0" beatfreq="0" volume_left="0.036" volume_right="0.012"/>
+<entry duration="46.932" basefreq="0" beatfreq="0" volume_left="0.027" volume_right="0.041"/>
+<entry duration="304.815" basefreq="0" beatfreq="0" volume_left="0.057" volume_right="0.239"/>
+<entry duration="46.086" basefreq="0" beatfreq="0" volume_left="0.261" volume_right="0.231"/>
+<entry duration="48.985" basefreq="0" beatfreq="0" volume_left="0.046" volume_right="0.016"/>
+<entry duration="75.309" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.233"/>
+<entry duration="50.777" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="112.446" basefreq="0" beatfreq="0" volume_left="0.103" volume_right="0.192"/>
+<entry duration="66.06" basefreq="0" beatfreq="0" volume_left="0.036" volume_right="0.021"/>
+<entry duration="46.933" basefreq="0" beatfreq="0" volume_left="0.041" volume_right="0.03"/>
+<entry duration="132.563" basefreq="0" beatfreq="0" volume_left="0.239" volume_right="0.098"/>
+<entry duration="64.538" basefreq="0" beatfreq="0" volume_left="0.195" volume_right="0.053"/>
+</entries>
+</voice>
+<voice>
+<description>22Nature.wav</description>
+<id>23</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>18</entrycount>
+<entries>
+<entry duration="7.457" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="120.594" basefreq="0" beatfreq="0" volume_left="0.042" volume_right="0.032"/>
+<entry duration="54.591" basefreq="0" beatfreq="0" volume_left="0.047" volume_right="0.013"/>
+<entry duration="55.296" basefreq="0" beatfreq="0" volume_left="0.223" volume_right="0.268"/>
+<entry duration="62.478" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0"/>
+<entry duration="152.507" basefreq="0" beatfreq="0" volume_left="0.028" volume_right="0.01"/>
+<entry duration="48.697" basefreq="0" beatfreq="0" volume_left="0.232" volume_right="0.019"/>
+<entry duration="61.799" basefreq="0" beatfreq="0" volume_left="0.021" volume_right="0.038"/>
+<entry duration="62.289" basefreq="0" beatfreq="0" volume_left="0.204" volume_right="0.027"/>
+<entry duration="253.753" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.231"/>
+<entry duration="54.591" basefreq="0" beatfreq="0" volume_left="0.031" volume_right="0.047"/>
+<entry duration="55.296" basefreq="0" beatfreq="0" volume_left="0.268" volume_right="0.255"/>
+<entry duration="62.478" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.001"/>
+<entry duration="152.507" basefreq="0" beatfreq="0" volume_left="0.028" volume_right="0.023"/>
+<entry duration="48.697" basefreq="0" beatfreq="0" volume_left="0.232" volume_right="0.23"/>
+<entry duration="61.799" basefreq="0" beatfreq="0" volume_left="0.006" volume_right="0.038"/>
+<entry duration="62.289" basefreq="0" beatfreq="0" volume_left="0.147" volume_right="0.204"/>
+<entry duration="122.882" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.274"/>
+</entries>
+</voice>
+<voice>
+<description>23Nature.wav</description>
+<id>24</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>18</entrycount>
+<entries>
+<entry duration="30.448" basefreq="0" beatfreq="0" volume_left="0.022" volume_right="0.049"/>
+<entry duration="170.735" basefreq="0" beatfreq="0" volume_left="0.077" volume_right="0.269"/>
+<entry duration="58.39" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.124"/>
+<entry duration="50.958" basefreq="0" beatfreq="0" volume_left="0.205" volume_right="0.081"/>
+<entry duration="60.403" basefreq="0" beatfreq="0" volume_left="0.127" volume_right="0.28"/>
+<entry duration="64.275" basefreq="0" beatfreq="0" volume_left="0.045" volume_right="0.033"/>
+<entry duration="126.735" basefreq="0" beatfreq="0" volume_left="0.212" volume_right="0.034"/>
+<entry duration="68.501" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="151.413" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.034"/>
+<entry duration="170.735" basefreq="0" beatfreq="0" volume_left="0.24" volume_right="0.269"/>
+<entry duration="58.39" basefreq="0" beatfreq="0" volume_left="0.12" volume_right="0.217"/>
+<entry duration="50.958" basefreq="0" beatfreq="0" volume_left="0.205" volume_right="0.03"/>
+<entry duration="60.403" basefreq="0" beatfreq="0" volume_left="0.201" volume_right="0.28"/>
+<entry duration="64.275" basefreq="0" beatfreq="0" volume_left="0.045" volume_right="0.022"/>
+<entry duration="126.735" basefreq="0" beatfreq="0" volume_left="0.212" volume_right="0.064"/>
+<entry duration="68.501" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="68.827" basefreq="0" beatfreq="0" volume_left="0.019" volume_right="0.034"/>
+<entry duration="49.318" basefreq="0" beatfreq="0" volume_left="0.147" volume_right="0.197"/>
+</entries>
+</voice>
+<voice>
+<description>24Nature.wav</description>
+<id>25</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>16</entrycount>
+<entries>
+<entry duration="9.628" basefreq="0" beatfreq="0" volume_left="0.01" volume_right="0.064"/>
+<entry duration="60.244" basefreq="0" beatfreq="0" volume_left="0.207" volume_right="0.029"/>
+<entry duration="69.651" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.25"/>
+<entry duration="58.562" basefreq="0" beatfreq="0" volume_left="0.008" volume_right="0.015"/>
+<entry duration="72.674" basefreq="0" beatfreq="0" volume_left="0.219" volume_right="0.103"/>
+<entry duration="46.595" basefreq="0" beatfreq="0" volume_left="0.212" volume_right="0.154"/>
+<entry duration="132.43" basefreq="0" beatfreq="0" volume_left="0.217" volume_right="0.28"/>
+<entry duration="237.938" basefreq="0" beatfreq="0" volume_left="0.04" volume_right="0.022"/>
+<entry duration="133.561" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="69.651" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.207"/>
+<entry duration="58.563" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.004"/>
+<entry duration="72.673" basefreq="0" beatfreq="0" volume_left="0.219" volume_right="0.197"/>
+<entry duration="46.595" basefreq="0" beatfreq="0" volume_left="0.172" volume_right="0.212"/>
+<entry duration="132.43" basefreq="0" beatfreq="0" volume_left="0.234" volume_right="0.28"/>
+<entry duration="237.938" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.04"/>
+<entry duration="60.867" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+</entries>
+</voice>
+<voice>
+<description>25Nature.wav</description>
+<id>26</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>15</entrycount>
+<entries>
+<entry duration="13.48" basefreq="0" beatfreq="0" volume_left="0.007" volume_right="0.157"/>
+<entry duration="59.484" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="126.597" basefreq="0" beatfreq="0" volume_left="0.058" volume_right="0.045"/>
+<entry duration="186.046" basefreq="0" beatfreq="0" volume_left="0.199" volume_right="0.012"/>
+<entry duration="67.143" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.047"/>
+<entry duration="48.754" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.09"/>
+<entry duration="179.189" basefreq="0" beatfreq="0" volume_left="0.017" volume_right="0.03"/>
+<entry duration="270.278" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.011"/>
+<entry duration="126.303" basefreq="0" beatfreq="0" volume_left="0.199" volume_right="0.077"/>
+<entry duration="59.743" basefreq="0" beatfreq="0" volume_left="0.192" volume_right="0.057"/>
+<entry duration="67.143" basefreq="0" beatfreq="0" volume_left="0.143" volume_right="0.28"/>
+<entry duration="48.755" basefreq="0" beatfreq="0" volume_left="0.057" volume_right="0.28"/>
+<entry duration="64.163" basefreq="0" beatfreq="0" volume_left="0.03" volume_right="0.016"/>
+<entry duration="115.026" basefreq="0" beatfreq="0" volume_left="0.192" volume_right="0.007"/>
+<entry duration="67.896" basefreq="0" beatfreq="0" volume_left="0.02" volume_right="0.018"/>
+</entries>
+</voice>
+<voice>
+<description>26Nature.wav</description>
+<id>27</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>16</entrycount>
+<entries>
+<entry duration="10.776" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.011"/>
+<entry duration="54.855" basefreq="0" beatfreq="0" volume_left="0.234" volume_right="0.28"/>
+<entry duration="58.337" basefreq="0" beatfreq="0" volume_left="0.231" volume_right="0.28"/>
+<entry duration="67.37" basefreq="0" beatfreq="0" volume_left="0.263" volume_right="0.228"/>
+<entry duration="58.077" basefreq="0" beatfreq="0" volume_left="0.03" volume_right="0.203"/>
+<entry duration="128.731" basefreq="0" beatfreq="0" volume_left="0.201" volume_right="0.23"/>
+<entry duration="219.576" basefreq="0" beatfreq="0" volume_left="0.105" volume_right="0.249"/>
+<entry duration="49.151" basefreq="0" beatfreq="0" volume_left="0.135" volume_right="0.28"/>
+<entry duration="170.169" basefreq="0" beatfreq="0" volume_left="0.026" volume_right="0.052"/>
+<entry duration="58.337" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.167"/>
+<entry duration="67.37" basefreq="0" beatfreq="0" volume_left="0.009" volume_right="0.263"/>
+<entry duration="58.077" basefreq="0" beatfreq="0" volume_left="0.203" volume_right="0.193"/>
+<entry duration="128.731" basefreq="0" beatfreq="0" volume_left="0.23" volume_right="0.073"/>
+<entry duration="219.576" basefreq="0" beatfreq="0" volume_left="0.11" volume_right="0.249"/>
+<entry duration="49.151" basefreq="0" beatfreq="0" volume_left="0.268" volume_right="0.28"/>
+<entry duration="101.716" basefreq="0" beatfreq="0" volume_left="0.049" volume_right="0.052"/>
+</entries>
+</voice>
+<voice>
+<description>27Nature.wav</description>
+<id>28</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>22</entrycount>
+<entries>
+<entry duration="12.668" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="54.79" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.017"/>
+<entry duration="50.441" basefreq="0" beatfreq="0" volume_left="0.236" volume_right="0.161"/>
+<entry duration="168.559" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="52.466" basefreq="0" beatfreq="0" volume_left="0" volume_right="0.002"/>
+<entry duration="64.389" basefreq="0" beatfreq="0" volume_left="0.031" volume_right="0.013"/>
+<entry duration="61.309" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="60.772" basefreq="0" beatfreq="0" volume_left="0.158" volume_right="0.26"/>
+<entry duration="72.045" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="67.454" basefreq="0" beatfreq="0" volume_left="0.047" volume_right="0.005"/>
+<entry duration="65.846" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.032"/>
+<entry duration="88.13" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.056"/>
+<entry duration="50.44" basefreq="0" beatfreq="0" volume_left="0.236" volume_right="0.08"/>
+<entry duration="168.559" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="52.466" basefreq="0" beatfreq="0" volume_left="0.001" volume_right="0.002"/>
+<entry duration="64.389" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.031"/>
+<entry duration="61.309" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="60.773" basefreq="0" beatfreq="0" volume_left="0.26" volume_right="0.193"/>
+<entry duration="72.045" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="67.454" basefreq="0" beatfreq="0" volume_left="0.037" volume_right="0.047"/>
+<entry duration="65.845" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.037"/>
+<entry duration="17.851" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.056"/>
+</entries>
+</voice>
+<voice>
+<description>28Nature.wav</description>
+<id>29</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>20</entrycount>
+<entries>
+<entry duration="38.503" basefreq="0" beatfreq="0" volume_left="0.152" volume_right="0.109"/>
+<entry duration="58.597" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.006"/>
+<entry duration="136.106" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.195"/>
+<entry duration="170.12" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="58.265" basefreq="0" beatfreq="0" volume_left="0.205" volume_right="0.136"/>
+<entry duration="105.781" basefreq="0" beatfreq="0" volume_left="0.033" volume_right="0.039"/>
+<entry duration="52.872" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.009"/>
+<entry duration="51.616" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="51.522" basefreq="0" beatfreq="0" volume_left="0.029" volume_right="0.259"/>
+<entry duration="66.532" basefreq="0" beatfreq="0" volume_left="0.046" volume_right="0.026"/>
+<entry duration="58.596" basefreq="0" beatfreq="0" volume_left="0.016" volume_right="0.016"/>
+<entry duration="136.107" basefreq="0" beatfreq="0" volume_left="0.268" volume_right="0.28"/>
+<entry duration="62.284" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="107.836" basefreq="0" beatfreq="0" volume_left="0.197" volume_right="0.107"/>
+<entry duration="58.265" basefreq="0" beatfreq="0" volume_left="0.172" volume_right="0.205"/>
+<entry duration="105.781" basefreq="0" beatfreq="0" volume_left="0.039" volume_right="0.015"/>
+<entry duration="52.871" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.011"/>
+<entry duration="51.617" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="51.522" basefreq="0" beatfreq="0" volume_left="0.259" volume_right="0.172"/>
+<entry duration="25.207" basefreq="0" beatfreq="0" volume_left="0.045" volume_right="0.046"/>
+</entries>
+</voice>
+<voice>
+<description>29Nature.wav</description>
+<id>30</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>17</entrycount>
+<entries>
+<entry duration="19.81" basefreq="0" beatfreq="0" volume_left="0.236" volume_right="0.03"/>
+<entry duration="66.756" basefreq="0" beatfreq="0" volume_left="0.034" volume_right="0.049"/>
+<entry duration="127.139" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="122.303" basefreq="0" beatfreq="0" volume_left="0.28" volume_right="0.153"/>
+<entry duration="61.844" basefreq="0" beatfreq="0" volume_left="0.015" volume_right="0.019"/>
+<entry duration="57.787" basefreq="0" beatfreq="0" volume_left="0.039" volume_right="0.032"/>
+<entry duration="55.224" basefreq="0" beatfreq="0" volume_left="0.004" volume_right="0.007"/>
+<entry duration="166.528" basefreq="0" beatfreq="0" volume_left="0.118" volume_right="0.236"/>
+<entry duration="160.586" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.018"/>
+<entry duration="58.709" basefreq="0" beatfreq="0" volume_left="0" volume_right="0"/>
+<entry duration="68.43" basefreq="0" beatfreq="0" volume_left="0.192" volume_right="0.149"/>
+<entry duration="122.303" basefreq="0" beatfreq="0" volume_left="0.221" volume_right="0.28"/>
+<entry duration="61.843" basefreq="0" beatfreq="0" volume_left="0.003" volume_right="0.019"/>
+<entry duration="57.787" basefreq="0" beatfreq="0" volume_left="0.032" volume_right="0.039"/>
+<entry duration="55.224" basefreq="0" beatfreq="0" volume_left="0.007" volume_right="0.002"/>
+<entry duration="166.528" basefreq="0" beatfreq="0" volume_left="0.236" volume_right="0.069"/>
+<entry duration="71.199" basefreq="0" beatfreq="0" volume_left="0.018" volume_right="0.004"/>
+</entries>
+</voice>
+</schedule>
