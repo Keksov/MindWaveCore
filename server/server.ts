@@ -1275,7 +1275,9 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // ON again 2026-08-05 (QA finding F-0003): a voice was written to disk holding TWO concatenated
 // states of itself. The client half names the gesture; this half says which of those writes actually
 // reached the file and what the undo-log served back when the journal was rewound.
-const JOURNAL_SRV_DIAG_ENABLED = true
+// OFF again 2026-08-05 (JPI5.1) вместе с клиентской половиной — правило «инструментовку не оставлять
+// включённой» (AGENTS.md). Обратный флип — одна строка здесь и одна в journal-diag.ts.
+const JOURNAL_SRV_DIAG_ENABLED = false
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return

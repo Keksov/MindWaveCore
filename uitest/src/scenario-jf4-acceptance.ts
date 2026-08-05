@@ -15,6 +15,7 @@ import { join } from "node:path"
 import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -320,6 +321,9 @@ try {
   await page.screenshot({ path: join(artifactsDir, "06-final.png") })
   await writeFile(join(artifactsDir, "file-final.gnaural"), await readFile(fixture, "utf8"))
   console.log(`\nартефакты: ${artifactsDir}`)
+  // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились. Стоит в КАЖДОМ
+  // сценарии, а не только в своём: порча модели молчалива, и ловить её должен любой прогон.
+  await checkInvariantIn(sandbox.fixturePaths[0], check)
 } finally {
   await browser.close().catch(() => {})
   await sandbox.stop()

@@ -173,65 +173,99 @@
       "id": "JPI3.1",
       "phase": "3. Оракул и сценарий",
       "title": "QA-I14 оракулом во всех сценариях харнесса и в фаззе (JPI-D4)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JPI2.1",
         "JPI2.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/schedule-invariant.ts",
+        "MindWaveCore/uitest/src/fuzz.ts",
+        "MindWaveCore/uitest/src/scenario-group-step.ts",
+        "MindWaveCore/uitest/src/scenario-jf4-acceptance.ts",
+        "MindWaveCore/uitest/src/scenario-point-edit-commit.ts",
+        "MindWaveCore/uitest/src/scenario-restart-journal.ts",
+        "MindWaveCore/uitest/src/scenario-schedule-props.ts"
+      ],
       "verify": "Намеренно испорченный файл uitest/evidence/f0003-...-corrupt.gnaural роняет прогон; здоровые прогоны зелёные.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Общий оракул QA-I14 (schedule-invariant.ts) читает ФАЙЛ: отрицательная длительность = пара точек, идущая назад во времени; плюс сверка числа записей с исходным снимком и с <entrycount> в шапке.",
+        "Самопроверка оракула: на настоящем испорченном файле владельца — 1 нарушение («время идёт назад на записи 37, длительность -1500»), на эталоне и на фикстуре — ноль.",
+        "Подключён в фазз (после каждого куска, с обрывом прогона при нарушении) и во ВСЕ пять сценариев. Фазз seed=4242 60с и seed=990011 90с — 0 находок, ложных срабатываний нет."
+      ]
     },
     {
       "id": "JPI3.2",
       "phase": "3. Оракул и сценарий",
       "title": "Сценарий-замок: драг через соседей + откат + возврат + перезагрузка",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JPI2.1",
         "JPI2.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-point-drag-journal.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
       "verify": "node src/scenario-point-drag-journal.ts зелёный; регистрация в tests.json со стережением QA-I14.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-11: шесть блоков ровно по цепочке владельца — драг через соседа, драг обратно, откат по записи журнала, возврат вперёд, перезагрузка с отменой после неё, брошенная ветка (путь checkout).",
+        "Зелёный целиком, 20/20; после каждого блока сверка по файлу.",
+        "Зарегистрирован в tests.json, стережёт QA-I14 и QA-I02, включён в профиль fast."
+      ]
     },
     {
       "id": "JPI4.1",
       "phase": "4. Второй симптом",
       "title": "«Откат не сработал с первого раза»: измерить, оставляет ли потерянный захват транзакцию открытой",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JPI2.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue",
+        "MindWaveCore/uitest/src/scenario-interrupted-drag.ts"
+      ],
       "verify": "По следу: парные drag BEGIN/END и строки rollback REFUSED. При подтверждении — pointercancel/lostpointercapture в GTrackView.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ГИПОТЕЗА ПОДТВЕРЖДЕНА, но не тем путём, каким я её ставил. Синтетический pointercancel реального захвата не отбирает — опыт вышел пустым. Осиротить транзакцию удалось иначе: дорожка размонтируется во время жеста (уход с маршрута). Измерено: drag BEGIN = 1, drag END/CANCEL = 0, транзакция осталась открытой, и последующая отмена НЕ изменила состояние.",
+        "Это и есть второй симптом владельца: у undo, redo и rollbackToCursor первой строкой стоит if (m.inTransaction) return — все трое отказывают молча. Со второго раза срабатывало потому, что следующий жест закрывал осиротевшую транзакцию собой.",
+        "Починка: finishInterruptedDrag на pointercancel, lostpointercapture и onBeforeUnmount. Уже сделанное движение ФИКСИРУЕТСЯ, а не отменяется — молчаливый откат видимого изменения был бы тем же классом потерь.",
+        "После починки: BEGIN=1, END/CANCEL=1, отмена работает. Замок T-12 (scenario-interrupted-drag) зелёный и НЕ зависит от трассировки — сверка пар пропускается, когда след выключен."
+      ]
     },
     {
       "id": "JPI5.1",
       "phase": "5. Приёмка",
       "title": "Полный verify и выключение трассировки",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JPI3.1",
         "JPI3.2",
         "JPI4.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/journal-diag.ts",
+        "MindWaveCore/server/server.ts"
+      ],
       "verify": "bun test ui server; vue-tsc + build; server tsc; профиль fast; validate-qa.js; JOURNAL_DIAG_ENABLED и JOURNAL_SRV_DIAG_ENABLED = false.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-05",
+      "finishedAt": "2026-08-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Трассировка выключена обеими половинами (JOURNAL_DIAG_ENABLED и JOURNAL_SRV_DIAG_ENABLED) — правило AGENTS.md соблюдено; замки следа не требуют.",
+        "bun test ui server 689/0; vue-tsc чист; quasar build ок; серверный tsc 5.7.3 по throwaway-конфигу — 0 ошибок.",
+        "Профиль fast целиком на боевой сборке: T-01 фазз seed=990011 90с — 0 находок; T-03 17/17; T-04 14/14; T-08 14/14; T-10 8/8; T-11 20/20. Дополнительно T-09 и T-12 зелёные."
+      ]
     },
     {
       "id": "JPI6.1",

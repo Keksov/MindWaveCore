@@ -6,6 +6,7 @@
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -97,6 +98,9 @@ try {
   { const v = await description.inputValue(); check("описание сохранилось в модели", v === "проверка свойств расписания", JSON.stringify(v)) }
 
   check("нет ошибок страницы", pageErrors.length === 0, pageErrors.join(" | "))
+  // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились. Стоит в КАЖДОМ
+  // сценарии, а не только в своём: порча модели молчалива, и ловить её должен любой прогон.
+  await checkInvariantIn(sandbox.fixturePaths[0], check)
 } finally {
   await browser.close()
   await sandbox.stop()

@@ -8,6 +8,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { checkScheduleInvariant, countsOf } from "./schedule-invariant.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const gremlinsDistPath = join(uitestDir, "node_modules", "gremlins.js", "dist", "gremlins.min.js")
@@ -16,7 +17,7 @@ const gremlinsDistPath = join(uitestDir, "node_modules", "gremlins.js", "dist", 
 const CONSOLE_ALLOWLIST: RegExp[] = []
 
 interface Finding {
-  readonly type: "pageerror" | "console.error" | "dialog" | "http" | "crash" | "hang" | "page-closed"
+  readonly type: "pageerror" | "console.error" | "dialog" | "http" | "crash" | "hang" | "page-closed" | "invariant"
   readonly message: string
   readonly at: string
   readonly screenshot?: string
@@ -42,6 +43,9 @@ await mkdir(runDir, { recursive: true })
 
 const findings: Finding[] = []
 let screenshotCount = 0
+/** JPI3.1: файл, по которому проверяется QA-I14, и его исходные размеры голосов. */
+let fixturePath: string | null = null
+let baselineCounts: Map<number, number> | null = null
 
 async function record(aPage: Page | null, aType: Finding["type"], aMessage: string): Promise<void> {
   let screenshot: string | undefined
@@ -115,6 +119,11 @@ try {
     }
     await preloadFixture(page, fixture)
     console.log(`[fuzz] фикстура открыта: ${fixture}`)
+    fixturePath = fixture
+    // JPI3.1: сколько точек у каждого голоса ДО жестов. Гремлины вставлять и удалять точки не умеют
+    // (для этого нужен Ctrl-клик по кривой и Delete по выбранной вершине), поэтому любое изменение
+    // числа записей в этом слое — уже нарушение.
+    baselineCounts = await countsOf(fixture)
     await page.waitForTimeout(2000)
     await page.screenshot({ path: join(runDir, "initial-state.png"), timeout: 5000 }).catch(() => {})
   }
@@ -184,6 +193,16 @@ try {
     if (!page.url().includes(args.route)) {
       await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
       await page.waitForTimeout(500)
+    }
+    // JPI3.1 (JPI-D4): оракул QA-I14 после каждого куска. До F-0003 этот слой умел находить только
+    // ошибки страницы, а порча модели молчалива — гремлины её порождали, но никто не смотрел.
+    // Проверяем по ФАЙЛУ: write-through уже донёс туда всё, что натворили жесты.
+    if (fixturePath !== null) {
+      const violations = await checkScheduleInvariant(fixturePath, baselineCounts ?? undefined)
+      for (const v of violations) {
+        await record(page, "invariant", `QA-I14 нарушен (кусок ${chunkIndex}, seed ${chunkSeed}): ${v.message}`)
+      }
+      if (violations.length > 0) break // дальше фаззить бессмысленно — состояние уже испорчено
     }
   }
 
