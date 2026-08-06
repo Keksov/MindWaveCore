@@ -66,10 +66,13 @@ try {
       const lines = raw.split("\n").filter((aL) => aL.trim() !== "")
       console.log(`    шагов в журнале: ${lines.length}`)
       for (const [i, l] of lines.entries()) {
-        const c = JSON.parse(l) as { type: string; payload?: { step?: { kind?: string; voices?: { points?: unknown[] }[] } } }
-        const st = c.payload?.step
-        const pts = st?.voices?.reduce((n, v) => n + (v.points?.length ?? 0), 0) ?? 0
-        console.log(`      ${i}: ${c.type} kind=${st?.kind ?? "-"} точек в дельте=${pts}`)
+        // Вид и дельта лежат либо в payload.step, либо прямо в payload — читаем оба. На этом же
+        // месте я уже ошибся дважды: парсер молча показывал нули там, где данные есть.
+        const c = JSON.parse(l) as { type: string; payload?: Record<string, unknown> }
+        const st = (c.payload?.step ?? c.payload) as
+          { kind?: string; voices?: { voiceId?: number; points?: { id?: string }[] }[] } | undefined
+        const perVoice = (st?.voices ?? []).map((v) => `голос ${v.voiceId}: ${v.points?.length ?? 0} т.`).join("; ")
+        console.log(`      ${i}: ${c.type} kind=${st?.kind ?? "-"} ${perVoice === "" ? "(без точечной дельты)" : perVoice}`)
       }
     }
   }
@@ -197,6 +200,11 @@ try {
   // Урок ретракции: закрытие контекста обрывает незавершённый write-through. Даём ему покой.
   await page.waitForTimeout(4000)
   console.log(`  файл в покое: ${(await fileFreqs()).join(", ")}`)
+  // F-0004, шаг 2: что записали ЧЕТЫРЕ КЛИКА — журнал append-only, отмены его не стирают, поэтому
+  // читать можно в самом конце. Гипотеза: шаг ▼ покрывает не обе отмеченные строки, а одну.
+  // Читаем ЗДЕСЬ, а не перед отменами: пауза перед ними гасит сам дефект (проверено — 3 из 3 зелёные).
+  console.log("  --- что записали клики ---")
+  await journalCommits()
   // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились. Стоит в КАЖДОМ
   // сценарии, а не только в своём: порча модели молчалива, и ловить её должен любой прогон.
   await checkInvariantIn(sandbox.fixturePaths[0], check)
