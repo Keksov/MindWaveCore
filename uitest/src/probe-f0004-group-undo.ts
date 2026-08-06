@@ -136,6 +136,19 @@ const runOnce = async (aRun: number): Promise<void> => {
         + `файл${okFileLater ? " сошёлся" : " НЕ сошёлся"}`)
     }
   }
+  // Дать следу долететь: journalDiag копит строки и шлёт их с дебаунсом 250 мс, а в --fast контекст
+  // закрывается сразу после последней отмены. Без этой паузы хвост трассировки теряется — и
+  // «строк нет» читается как «вызовов не было». Темп самих отмен пауза не меняет.
+  await page.waitForTimeout(4000)
+  const settled = await fileFreqs()
+  info(`файл через 4 с после последней отмены: ${settled.slice(0, 2).join(", ")}`)
+
+  // Один из выходов runAutoWrite молчит в следе: приостановка из-за конфликта файла (JF1.2).
+  // Если он поднят, write-through стоит до решения владельца — и это ровно наблюдаемая картина
+  // «таблица верна, файл заморожен». Смотрим, есть ли диалог.
+  const conflict = page.locator('text=Файл изменён снаружи')
+  const hasConflict = await conflict.count() > 0
+  info(`диалог «Файл изменён снаружи»: ${hasConflict ? "ПОДНЯТ" : "нет"}`)
   if (pageErrors.length > 0) info(`ошибки страницы: ${pageErrors.join(" | ")}`)
   await context.close()
 }
