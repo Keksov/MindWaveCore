@@ -27,9 +27,10 @@ import { createLogReplayManager } from "./log-replay"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
 import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
+import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
 import { uiDiagAppend, uiDiagReset } from "./ui-diag-log"
 import { createPublishCallbacks } from "./publish"
-import type { AudioFileKind, AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "./protocol"
+import type { AudioFileKind, AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectShadowPutResponse, ProjectShadowResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "./protocol"
 import { isRecord, toJson } from "./protocol"
 import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData } from "./ui-ws-handler"
 import { createScheduleWatcher } from "../../GnauralCore/server/schedule-watcher"
@@ -1596,6 +1597,61 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         }
 
         return jsonResponse(await projectStore.putSection(body.id, body.name, body.value ?? null))
+      } catch (error) {
+        return mapProjectStoreError(error)
+      }
+    }
+
+    return errorResponse(405, "Method not allowed")
+  }
+
+  // shadow-model SM2.1 (SM-D1/SM-D6): the schedule shadow. Thin mapping onto schedule-shadow.ts —
+  // the route resolves the project and hands over its dir and source path, nothing else. The hash
+  // is computed server-side on both read and write, so «is this the same file» has exactly one
+  // definition (SM-D3).
+  if (segments.length === 3 && segments[1] === "projects" && segments[2] === "shadow") {
+    const resolveShadowTarget = async (aId: string): Promise<{ dir: string; source: string } | null> => {
+      const info = await projectStore.getProject(aId)
+      return info === null ? null : { dir: info.dir, source: info.source.path }
+    }
+
+    if (aRequest.method === "GET") {
+      try {
+        const id = url.searchParams.get("id") ?? ""
+        const target = await resolveShadowTarget(id)
+        if (target === null) return errorResponse(404, "Unknown project")
+        const state = await readScheduleShadow(target.dir, target.source)
+        const payload: ProjectShadowResponse = {
+          id,
+          shadow: state.shadow === null
+            ? null
+            : { sourceHash: state.shadow.sourceHash, savedAtMs: state.shadow.savedAtMs, schedule: state.shadow.schedule },
+          currentHash: state.currentHash,
+          currentBytes: state.currentBytes,
+          matchesSource: state.matchesSource,
+        }
+        return jsonResponse(payload)
+      } catch (error) {
+        return mapProjectStoreError(error)
+      }
+    }
+
+    if (aRequest.method === "POST") {
+      try {
+        const body = await parseJsonBody(aRequest)
+        if (!isRecord(body) || typeof body.id !== "string") {
+          return errorResponse(400, "id must be provided as a string")
+        }
+        const target = await resolveShadowTarget(body.id)
+        if (target === null) return errorResponse(404, "Unknown project")
+        if (body.schedule === null || body.schedule === undefined) {
+          await clearScheduleShadow(target.dir)
+          const cleared: ProjectShadowPutResponse = { id: body.id, sourceHash: null }
+          return jsonResponse(cleared)
+        }
+        const written = await writeScheduleShadow(target.dir, target.source, body.schedule)
+        const payload: ProjectShadowPutResponse = { id: body.id, sourceHash: written.sourceHash }
+        return jsonResponse(payload)
       } catch (error) {
         return mapProjectStoreError(error)
       }

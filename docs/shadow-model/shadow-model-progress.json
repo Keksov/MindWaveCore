@@ -94,16 +94,30 @@
       "id": "SM2.1",
       "phase": "2. Запись",
       "title": "Запись тени на дебаунсе write-through; обновление хеша своей записью",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SM1.1"
       ],
-      "artifacts": [],
-      "verify": "",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "MindWaveCore/server/schedule-shadow.ts",
+        "MindWaveCore/server/server.ts",
+        "SharedPasCore/ts/protocol.ts",
+        "GnauralCore/ui/project-api.ts",
+        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "MindWaveCore/uitest/src/probe-sm2-shadow-write.ts"
+      ],
+      "verify": "probe-sm2-shadow-write: тень появляется после первой правки, её sourceHash совпадает с хешем файла на диске, каждая запись несёт pointId, последняя — endPointId, идентификаторы не перечеканиваются между правками.",
+      "startedAt": "2026-08-06",
+      "finishedAt": "2026-08-06",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Хеш считается НА СЕРВЕРЕ и на чтении, и на записи — одно место, где определено, что значит «файл тот же самый» (SM-D3). Клиенту остаётся сравнить две строки.",
+        "Тень пишется СРАЗУ ПОСЛЕ записи .gnaural и БЕЗ дебаунса. Порядок здесь содержательный: сервер штампует тень хешем файла в момент записи, поэтому запись раньше сохранения дала бы хеш прошлого содержимого и тень молча сошла бы за устаревшую.",
+        "Без дебаунса — по уроку JPI7.1: отдельная отложенная очередь для сопутствующей записи теряется в окне перед закрытием окна, и это стоило дня.",
+        "Ошибка записи тени НЕ срывает сохранение: без тени всё работает как раньше, просто идентификаторы перечеканятся (SM-D1).",
+        "Замер: 12/12 проверок зелёные; bun test 689/0, vue-tsc чист, build ок."
+      ]
     },
     {
       "id": "SM3.1",
