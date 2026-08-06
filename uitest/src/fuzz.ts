@@ -45,7 +45,7 @@ const findings: Finding[] = []
 let screenshotCount = 0
 /** JPI3.1: файл, по которому проверяется QA-I14, и его исходные размеры голосов. */
 let fixturePath: string | null = null
-let baselineCounts: Map<number, number> | null = null
+let baselineCounts: Awaited<ReturnType<typeof countsOf>> | null = null
 
 async function record(aPage: Page | null, aType: Finding["type"], aMessage: string): Promise<void> {
   let screenshot: string | undefined
@@ -120,9 +120,9 @@ try {
     await preloadFixture(page, fixture)
     console.log(`[fuzz] фикстура открыта: ${fixture}`)
     fixturePath = fixture
-    // JPI3.1: сколько точек у каждого голоса ДО жестов. Гремлины вставлять и удалять точки не умеют
-    // (для этого нужен Ctrl-клик по кривой и Delete по выбранной вершине), поэтому любое изменение
-    // числа записей в этом слое — уже нарушение.
+    // JPI3.1: сколько точек у каждого голоса ДО жестов — вместе с цикличностью. Без неё сравнение
+    // врёт: снятый флаг цикла добавляет по записи в КАЖДЫЙ голос (JF-D16), и безобидный клик по
+    // флажку выглядит как размножение точек. Именно так этот оракул дал ложную находку на seed 55501.
     baselineCounts = await countsOf(fixture)
     await page.waitForTimeout(2000)
     await page.screenshot({ path: join(runDir, "initial-state.png"), timeout: 5000 }).catch(() => {})

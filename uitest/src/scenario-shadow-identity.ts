@@ -12,7 +12,7 @@
 //
 // Идентификаторы наблюдаются через тень на диске: в самом .gnaural их нет и быть не может.
 //
-// Запуск: node src/probe-sm3-shadow-read.ts [--headed]
+// Запуск: node src/scenario-shadow-identity.ts [--headed]
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -164,5 +164,5 @@ try {
   await sandbox.stop()
 }
 
-console.log(failures === 0 ? "\nprobe-sm3-shadow-read: OK" : `\nprobe-sm3-shadow-read: ${failures} FAIL`)
+console.log(failures === 0 ? "\nscenario-shadow-identity: OK" : `\nscenario-shadow-identity: ${failures} FAIL`)
 process.exit(failures === 0 ? 0 : 1)

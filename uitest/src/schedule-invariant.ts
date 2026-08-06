@@ -31,10 +31,28 @@ const attrNumber = (aTag: string, aName: string): number | null => {
   return m === null ? null : Number(m[1])
 }
 
+export interface ScheduleShape {
+  readonly voices: readonly VoiceShape[]
+  /**
+   * Циклическое ли расписание. Ловушка JF-D16: со снятым циклом писатель выдаёт на ОДНУ запись
+   * больше в КАЖДОМ голосе (последняя точка получает собственный терминальный entry). Поэтому
+   * сравнивать число записей с прежним замером можно только с поправкой на этот флаг — иначе
+   * безобидное переключение флажка выглядит как размножение точек. Поймано фаззом (seed 55501):
+   * оба голоса выросли ровно на единицу, что вставкой точки быть не может.
+   */
+  readonly cyclic: boolean
+}
+
 /** Разбор `.gnaural` по голосам. Порядок атрибутов у разных писателей разный — читаем по имени. */
 export async function readSchedule(aPath: string): Promise<VoiceShape[]> {
+  return (await readScheduleShape(aPath)).voices
+}
+
+export async function readScheduleShape(aPath: string): Promise<ScheduleShape> {
   const xml = await readFile(aPath, "utf8")
   const out: VoiceShape[] = []
+  // Тег наш и появляется только когда цикл СНЯТ (gtrack-xml.applyCyclicTag).
+  const cyclic = !/<mindwave_cyclic>\s*0\s*<\/mindwave_cyclic>/.test(xml)
   const blocks = xml.split("<voice>").slice(1)
   for (const [index, raw] of blocks.entries()) {
     const block = raw.slice(0, raw.indexOf("</voice>"))
@@ -48,19 +66,25 @@ export async function readSchedule(aPath: string): Promise<VoiceShape[]> {
       durations: tags.map((aTag) => attrNumber(aTag, "duration") ?? 0),
     })
   }
-  return out
+  return { voices: out, cyclic }
 }
 
 /**
- * Проверить QA-I14 для файла. `aExpectedCounts` — число записей по голосам, каким оно было раньше в
- * этом же прогоне (передавайте снимок, снятый до жестов): расхождение поймает и рост, и потерю.
+ * Проверить QA-I14 для файла. `aBaseline` — снимок countsOf(), снятый до жестов: он несёт и числа
+ * записей, и цикличность, без которой сравнение врёт (JF-D16). Расхождение ловит и рост, и потерю.
  * Пусто — проверяется только порядок, и это уже ловит склейку двух состояний.
  */
 export async function checkScheduleInvariant(
   aPath: string,
-  aExpectedCounts?: ReadonlyMap<number, number>,
+  aBaseline?: ScheduleCounts,
 ): Promise<InvariantViolation[]> {
-  const voices = await readSchedule(aPath)
+  const shape = await readScheduleShape(aPath)
+  const voices = shape.voices
+  // Поправка JF-D16: снятый цикл добавляет по одной записи в каждый голос, поставленный обратно —
+  // убирает. Это законная смена ФОРМЫ, а не числа точек, и путать их нельзя.
+  const cyclicShift = aBaseline === undefined || aBaseline.cyclic === shape.cyclic
+    ? 0
+    : (aBaseline.cyclic ? 1 : -1)
   const violations: InvariantViolation[] = []
   for (const v of voices) {
     // Писатель выдаёт длительность как `next.timeSec - this.timeSec`, поэтому отрицательная —
@@ -80,22 +104,30 @@ export async function checkScheduleInvariant(
         message: `голос ${v.voiceId}: в шапке <entrycount>${v.declaredCount}</entrycount>, а записей ${v.entryCount}`,
       })
     }
-    const expected = aExpectedCounts?.get(v.voiceId)
+    const stored = aBaseline?.counts.get(v.voiceId)
+    const expected = stored === undefined ? undefined : stored + cyclicShift
     if (expected !== undefined && expected !== v.entryCount) {
       violations.push({
         kind: "count",
         voiceId: v.voiceId,
-        message: `голос ${v.voiceId}: число записей ${expected} -> ${v.entryCount} без вставки или удаления точки`,
+        message: `голос ${v.voiceId}: число записей ${stored} -> ${v.entryCount} без вставки или удаления точки`
+          + (cyclicShift === 0 ? "" : ` (с поправкой на смену цикличности ожидалось ${expected})`),
       })
     }
   }
   return violations
 }
 
+export interface ScheduleCounts {
+  readonly counts: ReadonlyMap<number, number>
+  /** Цикличность на момент снимка — без неё сравнение чисел записей врёт (JF-D16). */
+  readonly cyclic: boolean
+}
+
 /** Снимок «сколько записей у каждого голоса» — передайте его потом в checkScheduleInvariant. */
-export async function countsOf(aPath: string): Promise<Map<number, number>> {
-  const voices = await readSchedule(aPath)
-  return new Map(voices.map((v) => [v.voiceId, v.entryCount]))
+export async function countsOf(aPath: string): Promise<ScheduleCounts> {
+  const shape = await readScheduleShape(aPath)
+  return { counts: new Map(shape.voices.map((v) => [v.voiceId, v.entryCount])), cyclic: shape.cyclic }
 }
 
 /**
@@ -105,10 +137,10 @@ export async function countsOf(aPath: string): Promise<Map<number, number>> {
 export async function checkInvariantIn(
   aPath: string,
   aCheck: (aName: string, aOk: boolean, aDetail?: string) => void,
-  aExpectedCounts?: ReadonlyMap<number, number>,
+  aBaseline?: ScheduleCounts,
   aLabel = "точки упорядочены и не размножились (QA-I14)",
 ): Promise<number> {
-  const violations = await checkScheduleInvariant(aPath, aExpectedCounts)
+  const violations = await checkScheduleInvariant(aPath, aBaseline)
   aCheck(aLabel, violations.length === 0, violations.map((v) => v.message).join("; "))
   return violations.length
 }
