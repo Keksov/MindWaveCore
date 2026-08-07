@@ -58,6 +58,31 @@ async function sweepModelFuzzCopies(): Promise<number> {
   return swept
 }
 
+/**
+ * Прюн audio-render кэша корпуса. У тайлов и чанков в сервере свои бюджеты (512МБ/1ГБ), а рендеры
+ * микса управляются вручную по дизайну (WC3.1) — но в корпусе каждый тест с правками рождает
+ * новые отпечатки, и без прюна кэш растёт на ~8 ГБ за день прогонов (замерено FR4.2). Держим
+ * бюджет, снося старейшие по mtime; выселенный рендер посева восстанавливается прогревом.
+ */
+const RENDER_CACHE_BUDGET = 2 * 1024 * 1024 * 1024
+async function pruneRenderCache(): Promise<number> {
+  const dir = join(corpusDir, "localappdata", "KKSoundCore", "cache", "audio-render")
+  const entries: { path: string; size: number; mtime: number }[] = []
+  for (const name of await readdir(dir).catch(() => [] as string[])) {
+    const s = await stat(join(dir, name)).catch(() => null)
+    if (s !== null && s.isFile()) entries.push({ path: join(dir, name), size: s.size, mtime: s.mtimeMs })
+  }
+  let total = entries.reduce((aSum, aE) => aSum + aE.size, 0)
+  let removed = 0
+  for (const entry of entries.sort((aA, aB) => aA.mtime - aB.mtime)) {
+    if (total <= RENDER_CACHE_BUDGET) break
+    await rm(entry.path, { force: true })
+    total -= entry.size
+    removed += 1
+  }
+  return removed
+}
+
 /** Метрики журнала корпуса: размер сегментов, число строк, число проектов. */
 async function journalMetrics(): Promise<{ segBytes: number; segLines: number; shadowBytes: number; projects: number }> {
   let segBytes = 0
@@ -80,6 +105,7 @@ async function journalMetrics(): Promise<{ segBytes: number; segLines: number; s
 
 const startedAt = Date.now()
 const swept = await sweepModelFuzzCopies()
+const prunedRenders = await pruneRenderCache()
 
 const shaBefore = sha256(await readFile(gnauralPath))
 let presses = 0
@@ -159,6 +185,7 @@ const line = {
   ok,
   presses,
   sweptModelFuzz: swept,
+  prunedRenders,
   shaBefore: shaBefore.slice(0, 12),
   shaAfter: shaAfter.slice(0, 12),
   shaSeed: meta.gnauralSha256.slice(0, 12),

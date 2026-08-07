@@ -55,6 +55,13 @@
       "decidedAt": "2026-08-07",
       "by": "claude",
       "rationale": "QA-контур: находка не закрывается без регрессионного замка, починка дефекта — после вердикта владельца."
+    },
+    {
+      "id": "FR-D8",
+      "title": "MW_SANDBOX_DIR побеждает даже явный sandboxDir сценария",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Первый прогон: T-10–T-14 передают свой именованный каталог для стабильности между фазами рестарта — при выставленном окружении они падали на пустом каталоге, а с приоритетом опций ушли бы на синтетику вопреки «все тесты на реальном ForestMeditation». Свой каталог им нужен был только как стабильное имя; корпус стабилен по определению — рестарты идут над корпусом, фаза 2 (copyFixtures:false) ложится на тот же каталог."
     }
   ],
   "steps": [
@@ -161,14 +168,19 @@
       "id": "FR3.1",
       "phase": "C. Прогон и анализ",
       "title": "Прогон профиля full на корпусе + bun test ui server",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR2.2"],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/forest-2026-08-07-19-03-48/",
+        "MindWaveCore/uitest/artifacts/forest-2026-08-07-19-17-07/"
+      ],
       "verify": "полные логи в артефактах; сводка раннера",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server: 701/0. Первый заход профиля: 9/15 OK; T-10–T-14 упали хором на пустом каталоге (свой sandboxDir рестарт-класса против окружения — решение FR-D8: env побеждает), T-08 — два допущения синтетики. Второй заход шестёрки: T-11/T-12/T-13 зелёные на корпусе (T-12 322с, T-13 438с — плотные данные втрое медленнее бюджета, вывод буферизуется pipe и приходит на выходе); T-08/T-10/T-14 — оставшиеся допущения разобраны в FR3.2. Полные логи и срезы ui-diag на каждый тест в артефактах."
+      ]
     },
     {
       "id": "FR3.2",
@@ -187,27 +199,35 @@
       "id": "FR4.1",
       "phase": "C. Прогон и анализ",
       "title": "Анализ протокола: классификация open-строк, охота на ложный полный пересчёт",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR3.1"],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-spectrum-metadata-edit.ts",
+        "MindWaveCore/docs/qa/findings.json"
+      ],
       "verify": "классификация в run-записи; кандидаты с уликами",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Классы серверных вердиктов по срезам: warm-open (analysis=warm total=0) — большинство; localized=1 (patch tiles kept); ranged-патчи ranges=0+66150400 на групповом степпере — ЗАКОННЫЙ полный (частотная правка с первой точки, фазовый перенос IR-D14, chunk render 8–20с); разовый сбой T-03 «ranged render failed: Unable to create file …Temp\\ir82-patch-…» (одиночный, фолбэк сработал).",
+        "ЛОЖНЫЙ ПОЛНЫЙ подтверждён детерминированно (probe-spectrum-metadata-edit): правка ОДНОГО описания -> patch declined «schedule-level tags changed» + source acquire с НОВЫМ fp=3a795bd47d + полный рендер; клиент: voicesChanged=none, edit hint windows=0, но structural-ключ прыгнул и meta пере-открылся. Класс: title/author/description/loopCount (рендер один-луповый) + имя/цвет голоса (shell). Зарегистрирован F-0009 (triage, чинить после вердикта — FR-D7)."
+      ]
     },
     {
       "id": "FR4.2",
       "phase": "C. Прогон и анализ",
       "title": "Итог отката: sha256 после каждого теста, метрики роста журнала",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR3.1"],
-      "artifacts": [],
+      "artifacts": ["MindWaveCore/uitest/corpus/forest/metrics.jsonl"],
       "verify": "metrics.jsonl: строка на тест; расхождений нет либо находка",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Все откаты ok:true — файл после КАЖДОГО теста байт-в-байт равен посеву (sha 306b1112e17e…), head возвращается на smsjb5qb0-base; отмены записей не плодят (segLines растёт только правками). Журнал корпуса за сессию: 3 -> 60+ строк (снимок базы + дельты-вилки), segBytes 224103 -> ~265К, тень стабильна 161636. Попутно: audio-render кэш корпуса вырос до 7.9 ГБ (36 полных рендеров по 264 МБ — у тайлов/чанков бюджеты есть, у рендеров по дизайну WC ручное управление) — в откат добавлен прюн по mtime до 2 ГБ (prunedRenders в метриках)."
+      ]
     },
     {
       "id": "FR5.1",
