@@ -59,7 +59,7 @@
       "id": "PS1.1",
       "phase": "1. Модель и провод",
       "title": "serial + счётчики + нормализация + протокол + перенос; юниты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PS0.1"
       ],
@@ -70,16 +70,19 @@
         "SharedPasCore/ts/protocol.ts"
       ],
       "verify": "Юниты: уникальность; «3 -> 4» (no-reuse); отмена восстанавливает серийник; round-trip через структуру тени; подписи не сдвинулись; fromIndex у перемещения. bun test ui server.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "9 юнитов point-serial.test.ts зелёные: чистый разбор 1..N; «3 -> 4» (отставка держится в сессии, через снимок тени и через adoptPointIdsFrom со счётчиками); отмена возвращает прежний серийник; replaceVoicePoints чеканит недостающие, сохраняя принесённые; подпись равна подписи чистого дампа; fromIndex только у переезда.",
+        "P5-тест расширен: id-форма минус {pointId,endPointId,pointSerial,endPointSerial,nextPointSerial} байт-в-байт равна чистой форме — серийники не утекают в файл. bun test ui server 701/0."
+      ]
     },
     {
       "id": "PS2.1",
       "phase": "2. Отображения",
       "title": "Подсказка вершины, подсказки журнала (старый → новый), форма",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PS1.1"
       ],
@@ -94,25 +97,31 @@
         "GnauralCore/ui/i18n/en.json"
       ],
       "verify": "bun test ui server; vue-tsc; build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Одна форма имени на всех поверхностях: канва-тултип (строка идентичности первой в сетке), заголовок и подсказка строки журнала («Точка #7 31», у перемещений «31 → 35»), форма («Точка #7 31/36», data-point-serial для будущих сценариев). Легаси без серийника опускает «#S»; внутренний q-id не показывается нигде.",
+        "vue-tsc чист; quasar build ок."
+      ]
     },
     {
       "id": "PS3.1",
       "phase": "3. Прогоны",
       "title": "T-11/T-12 (харнесс подсказки), T-14, T-03, T-08, T-17; QA-I17",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PS2.1"
       ],
       "artifacts": [],
       "verify": "Сценарии зелёные; validate-qa.js OK.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-11 и T-12 зелёные — драг-харнесс пережил строку идентичности в канва-тултипе (ищет по образцам, как и предполагал план R2). T-14 зелёный — тень с серийниками принимается, id живы. T-03, T-08 зелёные; T-17 и 9 юнитов point-serial в составе bun test ui server 701/0.",
+        "QA-I17 заведён в qa-knowledge (стерегут юниты point-serial.test.ts); прогон R-2026-08-07-04; вывод каждого сценария записан в файл целиком."
+      ]
     },
     {
       "id": "PS4.1",
