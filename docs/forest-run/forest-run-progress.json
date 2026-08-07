@@ -80,14 +80,19 @@
       "id": "FR1.1",
       "phase": "A. Корпус и инструменты",
       "title": "Посев корпуса: corpus-seed.ts, initial-meta.json (sha256), инвариант на посеве, gitignore += corpus/",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR0.1"],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/corpus-seed.ts",
+        "MindWaveCore/uitest/.gitignore"
+      ],
       "verify": "sha256 записан; checkScheduleInvariant на посеве — 0 нарушений",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Посеяно 32 файла (ForestMeditation.gnaural 63745 байт + 31 wav), временные .solo-*/.tmp-* отфильтрованы; sha256 начальной точки 306b1112e17e0713a7954f73159fb7d8a3f4ff23897fd307f05ea1f04330448d; QA-I14 на посеве чисто. Повторный посев без --reseed отвергается (защита накопленного журнала)."
+      ]
     },
     {
       "id": "FR1.2",
