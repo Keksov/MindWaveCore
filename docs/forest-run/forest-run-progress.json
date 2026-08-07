@@ -98,53 +98,64 @@
       "id": "FR1.2",
       "phase": "A. Корпус и инструменты",
       "title": "sandbox.ts: MW_SANDBOX_DIR (готовая песочница, фикстуры не перекладывать); явные опции побеждают",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR1.1"],
-      "artifacts": [],
+      "artifacts": ["MindWaveCore/uitest/src/sandbox.ts"],
       "verify": "T-07 в обычном режиме зелёный; корпусный запуск видит Forest как fixturePaths[0]",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-07 в обычном режиме: sandbox-check OK (fence 403 вне, 200 внутри, 4 фикстуры). Корпусный запуск T-04: сервер поднялся поверх corpus/forest, Forest увиден фикстурой, все 14 PASS. Пустая песочница при переиспользовании отвергается с подсказкой посеять корпус."
+      ]
     },
     {
       "id": "FR1.3",
       "phase": "A. Корпус и инструменты",
       "title": "corpus-rollback.ts: Ctrl+Z до базы, сверка sha256 с посевом, счистка копий model-fuzz, строка metrics.jsonl",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR1.2"],
-      "artifacts": [],
+      "artifacts": ["MindWaveCore/uitest/src/corpus-rollback.ts"],
       "verify": "пробный цикл правка→откат: sha256 сошёлся, метрика записана",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Пробный цикл T-04→откат: 30 нажатий Ctrl+Z, файл вернулся к посевному sha (306b1112…), head дошёл до smsjb5qb0-base; metrics.jsonl записан (segBytes=224103, segLines=3 — снимок базы + 2 дельты). Отмотка идёт всегда (файл может совпасть с посевом при курсоре выше базы — мир F-0005); после отката head==курсор==база, перемотка SHR-D1 не сработает (ей нужен head выше курсора)."
+      ]
     },
     {
       "id": "FR2.1",
       "phase": "B. Протокол спектрограммы",
       "title": "RESYNTH_DIAG_ENABLED=true (GnauralCore) + пересборка UI",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR0.1"],
-      "artifacts": [],
+      "artifacts": ["GnauralCore/ui/composables/resynth-diag.ts"],
       "verify": "строки [resynth] в ui-diag.log при открытии фикстуры",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "4-й раунд флага (IR6, IR9, JF8, FR) с датой и причиной в комментарии; UI пересобран. Срез T-04 содержит клиентские строки: store reload (src=post-save/ws-watcher), reload keys, edit hint windows, meta open. Уже видно: правка описания дала voicesChanged=none, но meta open -> всё равно ушёл — кандидат в ложные пересчёты, вердикт сервера смотрим в полном прогоне."
+      ]
     },
     {
       "id": "FR2.2",
       "phase": "B. Протокол спектрограммы",
       "title": "corpus-runner.ts: серийный раннер профиля, полные логи, срезы ui-diag, откат после каждого теста",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["FR1.3", "FR2.1"],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/corpus-runner.ts",
+        "MindWaveCore/uitest/src/corpus-warmup.ts"
+      ],
       "verify": "пробный запуск на одном тесте: артефакты на месте, откат сошёлся",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Пробный --only=T-04: T-04.log (полный), T-04.ui-diag.log (срез), T-04.server.log, T-04.rollback.log на месте; сводка 1/1 OK. Дополнен corpus-warmup.ts: первый рендер Forest (31 голос, 30 wav) длиннее жизни сценария — без прогрева ни один open не завершается и протокол остаётся без серверных вердиктов; прогрев ждёт серверную строку open…total= до 10 мин. Профиль читается из docs/qa/tests.json (kind unit отфильтрован — юниты в bun test); смоки T-06/T-07 идут в обычном режиме."
+      ]
     },
     {
       "id": "FR3.1",

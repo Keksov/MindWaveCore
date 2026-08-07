@@ -1,0 +1,175 @@
+// FR1.3 (forest-run): откат корпуса к начальной точке ПОСЛЕ теста — требование владельца 3:
+// «После окончания тестирования откатывай журнал в состояние начальной точки, это позволит нам в
+// дальнейшем протестировать работоспособность журнала на долгой дистанции».
+//
+// Откат — не усечение (FR-D3): Ctrl+Z настоящим клиентом до базы, записи журнала ОСТАЮТСЯ и
+// копятся от прогона к прогону; следующий тест начинает новую ветку от базы. После отката
+// head==курсор==база, поэтому перемотка SHR-D1 при следующем открытии не сработает (ей нужен head
+// ВЫШЕ курсора) — откат и перемотка не конфликтуют.
+//
+// Верификация отката строгая: sha256 файла обязан совпасть с sha256 посева (initial-meta.json).
+// Расхождение — находка (дефект журнала или недетерминизм сериализации), exit 1, артефакты не
+// подчищаются.
+//
+// Попутно: счистка копий model-fuzz (points-run*.gnaural и их проектов) и строка метрик роста
+// журнала в corpus/forest/metrics.jsonl — измерительная база долгой дистанции.
+//
+// Запуск: node src/corpus-rollback.ts [--label=T-xx] [--headed]
+import { createHash } from "node:crypto"
+import { appendFile, readdir, readFile, rm, stat } from "node:fs/promises"
+import { basename, join } from "node:path"
+
+import { chromium } from "playwright"
+
+import { preloadFixture } from "./app-driver.ts"
+import { corpusDir, corpusGnauralPath, readCorpusMeta } from "./corpus-seed.ts"
+import { startSandboxServer } from "./sandbox.ts"
+
+const headed = process.argv.includes("--headed")
+const label = process.argv.find((aArg) => aArg.startsWith("--label="))?.slice("--label=".length) ?? null
+
+const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
+const sha256 = (aBuf: Uint8Array): string => createHash("sha256").update(aBuf).digest("hex")
+
+const meta = await readCorpusMeta()
+const gnauralPath = await corpusGnauralPath()
+const projectsDir = join(corpusDir, "localappdata", "KKSoundCore", "projects")
+
+/** Копии model-fuzz — отдельные проекты; в корпусе они мусор и сносятся вместе со своими журналами. */
+async function sweepModelFuzzCopies(): Promise<number> {
+  let swept = 0
+  const filesProjectDir = join(corpusDir, "files", basename(meta.source))
+  for (const entry of await readdir(filesProjectDir).catch(() => [] as string[])) {
+    if (/^points-run\d+\.gnaural$/i.test(entry)) {
+      await rm(join(filesProjectDir, entry), { force: true })
+      swept += 1
+    }
+  }
+  for (const entry of await readdir(projectsDir).catch(() => [] as string[])) {
+    const scp = join(projectsDir, entry, "project.scp.json")
+    const raw = await readFile(scp, "utf8").catch(() => null)
+    if (raw === null) continue
+    const source = (JSON.parse(raw) as { source?: { path?: string } }).source?.path ?? ""
+    if (/points-run\d+\.gnaural$/i.test(source)) {
+      await rm(join(projectsDir, entry), { recursive: true, force: true })
+      swept += 1
+    }
+  }
+  return swept
+}
+
+/** Метрики журнала корпуса: размер сегментов, число строк, число проектов. */
+async function journalMetrics(): Promise<{ segBytes: number; segLines: number; shadowBytes: number; projects: number }> {
+  let segBytes = 0
+  let segLines = 0
+  let shadowBytes = 0
+  let projects = 0
+  for (const entry of await readdir(projectsDir).catch(() => [] as string[])) {
+    projects += 1
+    const undoDir = join(projectsDir, entry, "undo-log")
+    for (const file of await readdir(undoDir).catch(() => [] as string[])) {
+      if (!file.endsWith(".jsonl")) continue
+      const buf = await readFile(join(undoDir, file))
+      segBytes += buf.byteLength
+      segLines += buf.toString("utf8").split("\n").filter((aLine) => aLine.trim() !== "").length
+    }
+    shadowBytes += await stat(join(projectsDir, entry, "schedule-shadow.json")).then((aS) => aS.size, () => 0)
+  }
+  return { segBytes, segLines, shadowBytes, projects }
+}
+
+const startedAt = Date.now()
+const swept = await sweepModelFuzzCopies()
+
+const shaBefore = sha256(await readFile(gnauralPath))
+let presses = 0
+let shaAfter = shaBefore
+let headBefore: string | null = null
+let headAfter: string | null = null
+
+// Отмотка идёт ВСЕГДА, даже если файл уже совпадает с посевом: требование владельца — откатить
+// ЖУРНАЛ (курсор к базе), а файл может совпасть при курсоре выше базы (обратные правки, F-0005).
+// Если курсор уже на базе, Ctrl+Z уходит в пустоту и цикл завершается за два опроса.
+{
+  const sandbox = await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: false })
+  const browser = await chromium.launch({ headless: !headed })
+  try {
+    const refs = async (): Promise<{ head: string | null; main: string | null }> => {
+      const open = await fetch(`${sandbox.baseUrl}/api/projects/open`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: gnauralPath }),
+      })
+      if (!open.ok) return { head: null, main: null }
+      const id = ((await open.json()) as { id: string }).id
+      const res = await fetch(`${sandbox.baseUrl}/api/projects/undo-log?id=${encodeURIComponent(id)}&from=main`)
+      if (!res.ok) return { head: null, main: null }
+      return ((await res.json()) as { refs: { head: string | null; main: string | null } }).refs
+    }
+
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+    page.on("pageerror", (aError) => console.log(`[rollback][pageerror] ${String(aError)}`))
+    await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+    await page.waitForTimeout(1000)
+    await preloadFixture(page, gnauralPath)
+    await page.waitForTimeout(1500)
+
+    headBefore = (await refs()).head
+    // Отмотка пачками: жмём Ctrl+Z, опрашиваем head (дебаунс PUT 250 мс — опрос после паузы).
+    // Стоп — когда head не сдвинулся два опроса подряд.
+    let stableAt: string | null = null
+    let stableCount = 0
+    while (stableCount < 2 && presses < 3000) {
+      for (let i = 0; i < 10; i += 1) {
+        await page.keyboard.press("Control+z")
+        presses += 1
+        await page.waitForTimeout(40)
+      }
+      await page.waitForTimeout(700)
+      const now = (await refs()).head
+      if (now !== null && now === stableAt) {
+        stableCount += 1
+      } else {
+        stableAt = now
+        stableCount = 0
+      }
+    }
+    headAfter = stableAt
+
+    // Write-through дожимает файл после последней отмены; ждём совпадения с посевом.
+    const deadline = Date.now() + 30_000
+    while (Date.now() < deadline) {
+      shaAfter = sha256(await readFile(gnauralPath))
+      if (shaAfter === meta.gnauralSha256) break
+      await sleep(500)
+    }
+    // Дать долететь хвостовым PUT/теневым записям, чтобы следующий прогон стартовал с покоя.
+    await page.waitForTimeout(1200)
+  } finally {
+    await browser.close().catch(() => undefined)
+    await sandbox.stop()
+  }
+}
+
+const ok = shaAfter === meta.gnauralSha256
+const metrics = await journalMetrics()
+const line = {
+  at: new Date().toISOString(),
+  label,
+  ok,
+  presses,
+  sweptModelFuzz: swept,
+  shaBefore: shaBefore.slice(0, 12),
+  shaAfter: shaAfter.slice(0, 12),
+  shaSeed: meta.gnauralSha256.slice(0, 12),
+  headBefore,
+  headAfter,
+  durationMs: Date.now() - startedAt,
+  ...metrics,
+}
+await appendFile(join(corpusDir, "metrics.jsonl"), `${JSON.stringify(line)}\n`)
+console.log(`[rollback] ${JSON.stringify(line)}`)
+if (!ok) {
+  console.error(`[rollback] ОТКАТ НЕ СОШЁЛСЯ: файл ${shaAfter.slice(0, 12)}… != посев ${meta.gnauralSha256.slice(0, 12)}… — это находка, разбирать, не подчищать`)
+  process.exit(1)
+}

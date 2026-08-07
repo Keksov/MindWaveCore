@@ -114,16 +114,27 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
     throw new Error(`порт ${port} уже занят — останови процесс или задай MW_UITEST_PORT`)
   }
 
-  const sandboxDir = aOptions.sandboxDir ?? join(tmpdir(), "mindwave-uitest", `sbx-${Date.now()}-${process.pid}`)
+  // FR1.2 (forest-run): MW_SANDBOX_DIR указывает на ГОТОВУЮ песочницу (персистентный корпус) —
+  // фикстуры не перекладываются, журнал/тень/кэши в localappdata переживают прогоны. Явные опции
+  // сценария побеждают окружение (рестарт-сценарии передают sandboxDir своей первой фазы — при
+  // корпусном запуске это тот же каталог).
+  const envSandboxDir = process.env.MW_SANDBOX_DIR
+  const sandboxDir = aOptions.sandboxDir ?? envSandboxDir ??
+    join(tmpdir(), "mindwave-uitest", `sbx-${Date.now()}-${process.pid}`)
   const runtimeDir = join(sandboxDir, "runtime")
   const localAppDataDir = join(sandboxDir, "localappdata")
   const filesDir = join(sandboxDir, "files")
   for (const dir of [runtimeDir, localAppDataDir, filesDir]) {
     await mkdir(dir, { recursive: true })
   }
-  const fixturePaths = aOptions.copyFixtures === false
+  const reuseFixtures = aOptions.copyFixtures === false ||
+    (aOptions.copyFixtures === undefined && envSandboxDir !== undefined)
+  const fixturePaths = reuseFixtures
     ? await listFixtures(filesDir)
     : await copyFixtures(filesDir)
+  if (reuseFixtures && fixturePaths.length === 0) {
+    throw new Error(`песочница ${sandboxDir} пуста (нет .gnaural) — посейте корпус: node src/corpus-seed.ts`)
+  }
 
   const serverLogPath = join(sandboxDir, "server.log")
   const serverLog = createWriteStream(serverLogPath)

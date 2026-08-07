@@ -1,0 +1,147 @@
+// FR2.2 (forest-run): серийный раннер профиля full на персистентном корпусе Forest.
+//
+// Для каждого теста: офсет ui-diag.log → запуск команды теста с MW_SANDBOX_DIR=corpus и ПОЛНЫМ
+// логом в артефакты (правило T-15: вывод целиком в файл, обрезанный хвост уже стоил неопознанного
+// падения) → срез ui-diag по офсету → копия server.log корпуса → откат корпуса к начальной точке
+// (corpus-rollback, FR-D3). Падение теста серию НЕ прерывает — сводка в конце, exit 1 при любом
+// красном.
+//
+// Серийность обязательна (FR-D5): общий корпус и общий порт. Смоки харнеса T-06/T-07 идут в
+// ОБЫЧНОМ режиме (без корпуса): они проверяют сам харнес, а пробная запись T-07 в корпусе прошла
+// бы мимо журнала.
+//
+// Запуск: node src/corpus-runner.ts [--only=T-03,T-04] [--skip=T-15]
+import { spawn } from "node:child_process"
+import { createWriteStream, existsSync } from "node:fs"
+import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
+import { corpusDir } from "./corpus-seed.ts"
+import { serverDir } from "./sandbox.ts"
+
+const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const testsJsonPath = resolve(uitestDir, "..", "docs", "qa", "tests.json")
+const uiDiagPath = join(serverDir, "var", "ui-diag.log")
+
+const arg = (aName: string): string | undefined =>
+  process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
+const only = arg("only")?.split(",").map((aS) => aS.trim()).filter((aS) => aS !== "")
+const skip = new Set(arg("skip")?.split(",").map((aS) => aS.trim()) ?? [])
+
+/** Смоки харнеса: без корпуса (T-07 делает пробную запись мимо журнала — в корпусе ей не место). */
+const HARNESS_SMOKES = new Set(["T-06", "T-07"])
+
+interface TestEntry {
+  readonly id: string
+  readonly title: string
+  readonly cmd: string
+  readonly kind: string
+  readonly costSec: number
+}
+interface TestsJson {
+  readonly profiles: Record<string, readonly string[]>
+  readonly tests: readonly TestEntry[]
+}
+
+const testsJson = JSON.parse(await readFile(testsJsonPath, "utf8")) as TestsJson
+const byId = new Map(testsJson.tests.map((aT) => [aT.id, aT]))
+const profileIds = only ?? testsJson.profiles["full"] ?? []
+const plan = profileIds
+  .filter((aId) => !skip.has(aId))
+  .map((aId) => {
+    const t = byId.get(aId)
+    if (t === undefined) throw new Error(`неизвестный тест в профиле: ${aId}`)
+    return t
+  })
+  .filter((aT) => aT.kind !== "unit") // юниты идут через bun test отдельно (FR3.1)
+
+const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
+const runDir = join(uitestDir, "artifacts", `forest-${stamp}`)
+await mkdir(runDir, { recursive: true })
+
+const fileSize = async (aPath: string): Promise<number> => stat(aPath).then((aS) => aS.size, () => 0)
+
+/** Запуск команды с ПОЛНЫМ захватом вывода в файл; хвост дублируется в консоль раннера. */
+function run(aCmd: string, aLogPath: string, aEnv: NodeJS.ProcessEnv): Promise<number> {
+  return new Promise((aResolve) => {
+    const [exe, ...rest] = aCmd.split(" ")
+    const child = spawn(exe!, rest, { cwd: uitestDir, env: aEnv, stdio: ["ignore", "pipe", "pipe"] })
+    const log = createWriteStream(aLogPath)
+    const tail: string[] = []
+    const onChunk = (aBuf: Buffer): void => {
+      log.write(aBuf)
+      const text = aBuf.toString("utf8")
+      tail.push(text)
+      while (tail.length > 40) tail.shift()
+    }
+    child.stdout.on("data", onChunk)
+    child.stderr.on("data", onChunk)
+    child.on("exit", (aCode) => {
+      log.end(() => {
+        const lines = tail.join("").split("\n").slice(-12)
+        for (const line of lines) if (line.trim() !== "") console.log(`    | ${line}`)
+        aResolve(aCode ?? 1)
+      })
+    })
+  })
+}
+
+/** Срез ui-diag.log от офсета — протокол пересчётов этого теста (FR-D5). */
+async function sliceUiDiag(aFromOffset: number, aTargetPath: string): Promise<void> {
+  if (!existsSync(uiDiagPath)) return
+  const buf = await readFile(uiDiagPath)
+  // Клиентский reset (первая пачка сессии) усекает файл: офсет мог стать больше размера.
+  const from = aFromOffset <= buf.byteLength ? aFromOffset : 0
+  const slice = buf.subarray(from)
+  if (slice.byteLength > 0) {
+    await writeFile(aTargetPath, slice)
+  }
+}
+
+interface Row {
+  readonly id: string
+  readonly exit: number
+  readonly rollbackExit: number
+  readonly seconds: number
+}
+const rows: Row[] = []
+
+console.log(`[runner] профиль: ${plan.map((aT) => aT.id).join(", ")}`)
+console.log(`[runner] корпус: ${corpusDir}`)
+console.log(`[runner] артефакты: ${runDir}`)
+
+for (const test of plan) {
+  const corpusMode = !HARNESS_SMOKES.has(test.id)
+  console.log(`\n[runner] ${test.id} (${test.kind}${corpusMode ? ", корпус" : ", обычный режим"}): ${test.cmd}`)
+  const t0 = Date.now()
+  const uiDiagOffset = await fileSize(uiDiagPath)
+  const env: NodeJS.ProcessEnv = { ...process.env }
+  if (corpusMode) env["MW_SANDBOX_DIR"] = corpusDir
+  else delete env["MW_SANDBOX_DIR"]
+
+  const exit = await run(test.cmd, join(runDir, `${test.id}.log`), env)
+  await sliceUiDiag(uiDiagOffset, join(runDir, `${test.id}.ui-diag.log`))
+  await copyFile(join(corpusDir, "server.log"), join(runDir, `${test.id}.server.log`)).catch(() => undefined)
+
+  let rollbackExit = 0
+  if (corpusMode) {
+    rollbackExit = await run(
+      `node src/corpus-rollback.ts --label=${test.id}`,
+      join(runDir, `${test.id}.rollback.log`),
+      { ...process.env },
+    )
+  }
+  const seconds = Math.round((Date.now() - t0) / 1000)
+  rows.push({ id: test.id, exit, rollbackExit, seconds })
+  console.log(`[runner] ${test.id}: exit=${exit} rollback=${rollbackExit} за ${seconds}с`)
+}
+
+console.log(`\n[runner] ===== СВОДКА (${runDir}) =====`)
+for (const row of rows) {
+  const verdict = row.exit === 0 && row.rollbackExit === 0 ? "OK" : "FAIL"
+  console.log(`  ${row.id}: тест=${row.exit} откат=${row.rollbackExit} ${row.seconds}с ${verdict}`)
+}
+const failed = rows.filter((aRow) => aRow.exit !== 0 || aRow.rollbackExit !== 0)
+console.log(`[runner] итог: ${rows.length - failed.length}/${rows.length} OK`)
+process.exit(failed.length > 0 ? 1 : 0)
