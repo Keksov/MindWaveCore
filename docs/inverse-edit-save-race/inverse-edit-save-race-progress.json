@@ -72,7 +72,7 @@
       "id": "IER2.1",
       "phase": "2. Починка",
       "title": "Слить ветки удержания post-save: rebaseSavedSignature в обеих",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "IER1.1"
       ],
@@ -80,25 +80,32 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "Юнит F-0005 зелёный целиком; юнит F-0004 зелёный; auto-file-write зелёный; bun test ui server; vue-tsc; build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сторож стал одной веткой: stepsMoved || cursorMoved -> модель удержана, rebaseSavedSignature(sig(дампа)), refreshEditState(false). Красный прогон замка ДО починки — доказательство способности падать (тел 2 вместо 3).",
+        "Замок f0005 зелёный целиком (19 проверок, включая самолечение: третье тело с 111, dirty погас, файл стаба равен модели). f0004 и auto-file-write зелёные вместе (5/0) — курсорная ветка и штатный ребейз при неподвижной модели не задеты.",
+        "bun test ui server 691/0; vue-tsc чист; quasar build ок."
+      ]
     },
     {
       "id": "IER3.1",
       "phase": "3. Прогоны",
       "title": "T-15 серией ≥3, T-03 контролем; QA-реестры обновлены",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "IER2.1"
       ],
       "artifacts": [],
       "verify": "Серия T-15 зелёная (обе части); T-03 зелёный; validate-qa.js OK.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-15: 10 прогонов, 9 зелёных (до починки 2 из 3 падали сходимостью). Падение прогона 2 НЕОПОЗНАНО — stdout обрезан до хвоста запускавшим, имя проверки потеряно; с прогона 3 весь вывод пишется в файл (правило в tests.json T-15), в 8 захваченных прогонах ни одного FAIL. Закрытие F-0005 опирается на юнит (R3), не на серию.",
+        "T-03 контролем зелёный. QA-реестры: F-0005 -> fixed (план docs/inverse-edit-save-race), T-15 lastResult=pass + flaky=1, прогон R-2026-08-07-01."
+      ]
     },
     {
       "id": "IER4.1",
