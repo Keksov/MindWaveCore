@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "plan": "forest-run",
+  "planDoc": "docs/forest-run/forest-run-plan.md",
+  "title": "Прогон всех тестов на реальном ForestMeditation, протокол пересчётов спектрограммы, откат журнала к начальной точке",
+  "status": "active",
+  "createdAt": "2026-08-07",
+  "updatedAt": "2026-08-07",
+  "decisions": [
+    {
+      "id": "FR-D1",
+      "title": "«Реальный ForestMeditation» = реальные данные в корпусе, не живой файл владельца",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Точная копия d:\\bin\\Presets\\Mindstates\\ForestMeditation (.gnaural 63745 байт + 30 wav; временные .solo-*/.tmp-* не копируются). Живой файл и журнал forestmeditation-7550d1c2 не трогаются: write-through пишет каждый жест в исходник (дисциплина MW_WRITE_FENCE родилась из реальной порчи), владелец работает с файлом параллельно."
+    },
+    {
+      "id": "FR-D2",
+      "title": "Корпус персистентный — песочница, которую не выбрасывают",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "uitest/corpus/forest (gitignored): files/ с фикстурой, localappdata/ с журналом/тенью/кэшами, runtime/. Прогоны поднимаются поверх (MW_SANDBOX_DIR + copyFixtures:false) — журнал и кэши переживают прогоны; только так журнал «разрастётся» (требование 3, долгая дистанция)."
+    },
+    {
+      "id": "FR-D3",
+      "title": "Откат журнала = отмотка отменами до базы, записи не удаляются",
+      "decidedAt": "2026-08-07",
+      "by": "owner",
+      "rationale": "Владелец прямо ожидает роста журнала («возникнут проблемы, когда журнал разрастётся») — откат не усечение: Ctrl+Z настоящим клиентом до нулевого курсора + write-through. Верификация: sha256 файла == sha256 посева; расхождение = находка. Следующий прогон стартует новой веткой от базы — журнал растёт вширь."
+    },
+    {
+      "id": "FR-D4",
+      "title": "Протокол пересчётов: серверный след всегда + клиентский RESYNTH_DIAG на раунд",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Серверная половина (open localized=0|1, chunk, source acquire) уже пишется в server/var/ui-diag.log. Клиентская (триггеры, MOUNT/UNMOUNT, opened FULL/LOCALIZED, refetch-планы) включается флагом по его же дисциплине — 4-й раунд (IR6, IR9, JF8, FR); остаётся включённой до закрытия подозрения владельца: ложный полный может случаться именно в живых сессиях. Продолжение JF8.1 (2026-08-04)."
+    },
+    {
+      "id": "FR-D5",
+      "title": "Прогоны серийные; полные логи; срез ui-diag по офсету",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Общий корпус и порт исключают параллель. Полный вывод каждого прогона в файл (правило T-15 из R-2026-08-07-01). ui-diag.log живёт в реальном server/var (import.meta.dir) — срез по офсету после каждого теста; у рестарт-сценариев клиентская половина фазы 1 теряется при reset второй загрузки — принято."
+    },
+    {
+      "id": "FR-D6",
+      "title": "«Все тесты» = профиль full + bun test ui server; soak — следующая итерация",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Full: T-06/07/01/02/03/04/08/09/10/11/12/13/14/15/16 на корпусе + юниты (T-17 внутри). Часовой soak T-05 не смешивается с первой корпусной сессией — станет следующей итерацией долгой дистанции на зелёной базе."
+    },
+    {
+      "id": "FR-D7",
+      "title": "Ложный полный пересчёт — находка с уликами; починка после вердикта",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "QA-контур: находка не закрывается без регрессионного замка, починка дефекта — после вердикта владельца."
+    }
+  ],
+  "steps": [
+    {
+      "id": "FR0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/forest-run/forest-run-plan.md",
+        "MindWaveCore/docs/forest-run/forest-run-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
+      "blockedReason": null,
+      "evidence": [
+        "Проверено: на ForestMeditation прогонов не было (16 прогонов контура — синтетика). Разведка: спектрограмма на /ws/ui (spectrogram:*), серверный след всегда включён, клиентский RESYNTH_DIAG выключен с JF8.4, подозрение владельца уже звучало в JF8.1. Программа владельца не запущена (последняя запись 16:29)."
+      ]
+    },
+    {
+      "id": "FR1.1",
+      "phase": "A. Корпус и инструменты",
+      "title": "Посев корпуса: corpus-seed.ts, initial-meta.json (sha256), инвариант на посеве, gitignore += corpus/",
+      "status": "pending",
+      "dependsOn": ["FR0.1"],
+      "artifacts": [],
+      "verify": "sha256 записан; checkScheduleInvariant на посеве — 0 нарушений",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR1.2",
+      "phase": "A. Корпус и инструменты",
+      "title": "sandbox.ts: MW_SANDBOX_DIR (готовая песочница, фикстуры не перекладывать); явные опции побеждают",
+      "status": "pending",
+      "dependsOn": ["FR1.1"],
+      "artifacts": [],
+      "verify": "T-07 в обычном режиме зелёный; корпусный запуск видит Forest как fixturePaths[0]",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR1.3",
+      "phase": "A. Корпус и инструменты",
+      "title": "corpus-rollback.ts: Ctrl+Z до базы, сверка sha256 с посевом, счистка копий model-fuzz, строка metrics.jsonl",
+      "status": "pending",
+      "dependsOn": ["FR1.2"],
+      "artifacts": [],
+      "verify": "пробный цикл правка→откат: sha256 сошёлся, метрика записана",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR2.1",
+      "phase": "B. Протокол спектрограммы",
+      "title": "RESYNTH_DIAG_ENABLED=true (GnauralCore) + пересборка UI",
+      "status": "pending",
+      "dependsOn": ["FR0.1"],
+      "artifacts": [],
+      "verify": "строки [resynth] в ui-diag.log при открытии фикстуры",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR2.2",
+      "phase": "B. Протокол спектрограммы",
+      "title": "corpus-runner.ts: серийный раннер профиля, полные логи, срезы ui-diag, откат после каждого теста",
+      "status": "pending",
+      "dependsOn": ["FR1.3", "FR2.1"],
+      "artifacts": [],
+      "verify": "пробный запуск на одном тесте: артефакты на месте, откат сошёлся",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR3.1",
+      "phase": "C. Прогон и анализ",
+      "title": "Прогон профиля full на корпусе + bun test ui server",
+      "status": "pending",
+      "dependsOn": ["FR2.2"],
+      "artifacts": [],
+      "verify": "полные логи в артефактах; сводка раннера",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR3.2",
+      "phase": "C. Прогон и анализ",
+      "title": "Разбор падений: допущение сценария чинится, дефект программы — находка",
+      "status": "pending",
+      "dependsOn": ["FR3.1"],
+      "artifacts": [],
+      "verify": "каждое падение классифицировано",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR4.1",
+      "phase": "C. Прогон и анализ",
+      "title": "Анализ протокола: классификация open-строк, охота на ложный полный пересчёт",
+      "status": "pending",
+      "dependsOn": ["FR3.1"],
+      "artifacts": [],
+      "verify": "классификация в run-записи; кандидаты с уликами",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR4.2",
+      "phase": "C. Прогон и анализ",
+      "title": "Итог отката: sha256 после каждого теста, метрики роста журнала",
+      "status": "pending",
+      "dependsOn": ["FR3.1"],
+      "artifacts": [],
+      "verify": "metrics.jsonl: строка на тест; расхождений нет либо находка",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR5.1",
+      "phase": "D. Контур и сдача",
+      "title": "docs/qa: run R-2026-08-07-06, tests.json, находки, qa-knowledge (корпус)",
+      "status": "pending",
+      "dependsOn": ["FR3.2", "FR4.1", "FR4.2"],
+      "artifacts": [],
+      "verify": "validate-qa зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR5.2",
+      "phase": "D. Контур и сдача",
+      "title": "Валидаторы + коммиты per-repo",
+      "status": "pending",
+      "dependsOn": ["FR5.1"],
+      "artifacts": [],
+      "verify": "validate-ledger + validate-qa зелёные; коммиты с префиксами шагов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FR6.1",
+      "phase": "D. Контур и сдача",
+      "title": "PAUSE: отчёт владельцу (тесты, вердикт по ощущению, корпус/журнал, план долгой дистанции)",
+      "status": "pending",
+      "dependsOn": ["FR5.2"],
+      "artifacts": [],
+      "verify": "владелец ответил",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-07",
+      "step": "FR0.1",
+      "note": "Проверено: на ForestMeditation прогонов не было. Разведка: спектрограмма на /ws/ui; серверный след ui-diag всегда включён (open localized=0|1, chunk, source acquire); клиентский RESYNTH_DIAG выключен с JF8.4; подозрение владельца — продолжение JF8.1. Реальная папка: .gnaural 63745 байт + 30 wav (~140 МБ) + временный мусор. Программа владельца не запущена."
+    }
+  ]
+}
