@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "plan": "shadow-head-replay",
+  "planDoc": "docs/shadow-head-replay/shadow-head-replay-plan.md",
+  "title": "Перемотка к head при открытии — под воротами тени: быстрое закрытие не оставляет жест серым",
+  "status": "active",
+  "createdAt": "2026-08-07",
+  "updatedAt": "2026-08-07",
+  "decisions": [
+    {
+      "id": "SHR-D1",
+      "title": "Перемотка к refs.head возвращается только при shadow.matchesSource",
+      "decidedAt": "2026-08-07",
+      "by": "owner",
+      "rationale": "Тень (SM3.1) появилась позже решения JF7.10 и даёт ровно недостающий рубеж: хеш байтов доказывает, что файл — наша же последняя запись, снаружи не тронут; тогда перемотка доигрывает недописанный хвост. Чужой файл (хеш не совпал) — истина, перемотки нет: мотивирующий случай JF7.10 сохранён. Принято владельцем: «чинить»."
+    },
+    {
+      "id": "SHR-D2",
+      "title": "Перемотка = m.redo() под сторожами применимости, затем refreshEditState(false)",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Существующий redo несёт сторож JPI2.1 — отказ шага останавливает перемотку без полуприменения. refreshEditState(false) пересчитывает dirty относительно файла и планирует лечащую запись (QA-I03). Журнал не переотправляется: меняется только курсор, head на сервере уже равен цели."
+    },
+    {
+      "id": "SHR-D3",
+      "title": "Замок — детерминированный UI-сценарий T-16 с отрубленной записью, красный до починки",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Окно «журнал долетел, файл нет» создаётся конструкцией (page.route abort на /api/audio/editor/save), а не гонкой. Настоящий перезапуск клиента — новый контекст браузера. Премисы проверяются явно: коммит в цепочке, файл не сдвинулся, matchesSource=true."
+    },
+    {
+      "id": "SHR-D4",
+      "title": "Устаревший комментарий у pagehide-флаша saveEdits — часть починки",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Текст обещает поведение до JF7.10 («the journal replays to head at the next open») — противоречие, зафиксированное в F-0006, снимается тем же коммитом, что и код."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SHR0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json по находке F-0006",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/shadow-head-replay/shadow-head-replay-plan.md",
+        "MindWaveCore/docs/shadow-head-replay/shadow-head-replay-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
+      "blockedReason": null,
+      "evidence": [
+        "Механизм установлен в триаже F-0006 и предсказан существующим комментарием кода дословно; решение владельца «чинить» получено на явное предложение с воротами тени."
+      ]
+    },
+    {
+      "id": "SHR1.1",
+      "phase": "1. Замок",
+      "title": "Красный сценарий T-16: журнал долетел, файл нет, перезапуск клиента",
+      "status": "pending",
+      "dependsOn": [
+        "SHR0.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-quick-close.ts"
+      ],
+      "verify": "На текущем коде падают ровно «точка на новом месте» и «файл сошёлся»; премисы (коммит долетел, файл стоит, matchesSource) зелёные.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SHR2.1",
+      "phase": "2. Починка",
+      "title": "Перемотка к head под воротами тени + комментарий pagehide",
+      "status": "pending",
+      "dependsOn": [
+        "SHR1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "T-16 зелёный ×3; bun test ui server; vue-tsc; build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SHR3.1",
+      "phase": "3. Прогоны",
+      "title": "T-10/T-13/T-14/T-03; QA-реестры и qa-knowledge (QA-I06 уточнён)",
+      "status": "pending",
+      "dependsOn": [
+        "SHR2.1"
+      ],
+      "artifacts": [],
+      "verify": "Семейство перезапуска зелёное; validate-qa.js OK.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SHR4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: живой повтор владельцем + вердикт по F-0006",
+      "status": "pending",
+      "dependsOn": [
+        "SHR3.1"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-07",
+      "step": "SHR0.1",
+      "note": "Фича заведена по F-0006 (сообщение владельца о серой записи после быстрого закрытия). Диагноз получен чтением в триаже — поведение оказалось задокументированным решением JF7.10, а не сбоем; починка не отменяет то решение, а уточняет его рубежом, которого тогда не существовало (тень SM3.1)."
+    }
+  ]
+}
