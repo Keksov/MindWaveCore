@@ -8,7 +8,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
-import { checkScheduleInvariant, countsOf } from "./schedule-invariant.ts"
+import { checkScheduleInvariant } from "./schedule-invariant.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const gremlinsDistPath = join(uitestDir, "node_modules", "gremlins.js", "dist", "gremlins.min.js")
@@ -43,9 +43,8 @@ await mkdir(runDir, { recursive: true })
 
 const findings: Finding[] = []
 let screenshotCount = 0
-/** JPI3.1: файл, по которому проверяется QA-I14, и его исходные размеры голосов. */
+/** JPI3.1: файл, по которому проверяется QA-I14 (внутренняя целостность — см. F-0008 ниже). */
 let fixturePath: string | null = null
-let baselineCounts: Awaited<ReturnType<typeof countsOf>> | null = null
 
 async function record(aPage: Page | null, aType: Finding["type"], aMessage: string): Promise<void> {
   let screenshot: string | undefined
@@ -123,7 +122,15 @@ try {
     // JPI3.1: сколько точек у каждого голоса ДО жестов — вместе с цикличностью. Без неё сравнение
     // врёт: снятый флаг цикла добавляет по записи в КАЖДЫЙ голос (JF-D16), и безобидный клик по
     // флажку выглядит как размножение точек. Именно так этот оракул дал ложную находку на seed 55501.
-    baselineCounts = await countsOf(fixture)
+    //
+    // F-0008 (2026-08-07, seed 1912291156): сравнение с базой в ОБЕЗЬЯНЬЕМ слое несостоятельно
+    // целиком — гремлины дотягиваются до легальных жестов, меняющих число точек (обычный клик по
+    // вершине открывает диалог точки GT10.25, а там «Удалить узел» и «Добавить узел»). Файл после
+    // такого удаления аккуратен: порядок цел, шапка сходится — испорченным его считала только база.
+    // Поэтому обезьяний слой проверяет ВНУТРЕННЮЮ целостность файла (порядок времени, счётчик
+    // шапки, неотрицательные длительности) — подпись F-0003 ловится порядком (отрицательная
+    // длительность на шве склейки). Сравнение с базой остаётся сценарному слою, где жесты
+    // управляемы и точки покоя известны (T-03/T-11/T-15/T-16 передают countsOf-базу).
     await page.waitForTimeout(2000)
     await page.screenshot({ path: join(runDir, "initial-state.png"), timeout: 5000 }).catch(() => {})
   }
@@ -198,7 +205,7 @@ try {
     // ошибки страницы, а порча модели молчалива — гремлины её порождали, но никто не смотрел.
     // Проверяем по ФАЙЛУ: write-through уже донёс туда всё, что натворили жесты.
     if (fixturePath !== null) {
-      const violations = await checkScheduleInvariant(fixturePath, baselineCounts ?? undefined)
+      const violations = await checkScheduleInvariant(fixturePath)
       for (const v of violations) {
         await record(page, "invariant", `QA-I14 нарушен (кусок ${chunkIndex}, seed ${chunkSeed}): ${v.message}`)
       }
