@@ -61,7 +61,7 @@
       "id": "PTI1.1",
       "phase": "1. Замок",
       "title": "Красный юнит: вставка, цель на вставленной, внешняя отмена",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PTI0.1"
       ],
@@ -69,16 +69,18 @@
         "GnauralCore/ui/composables/f0007-point-target-identity.test.ts"
       ],
       "verify": "На текущем коде падает: цель называет соседнюю точку, снимок формы показывает её значения.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Красный ровно в замке: expect(tgt === null || under?.id === inserted.id) — false, цель молча называла бывшую points[3]. Премисы (вставка 3->4 точки, форма показала бит вставленной, после отмены её id исчез из голоса) зелёные."
+      ]
     },
     {
       "id": "PTI2.1",
       "phase": "2. Починка",
       "title": "pointId в цели + сверка личности в watch + переезд/закрытие",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PTI1.1"
       ],
@@ -86,25 +88,31 @@
         "GnauralCore/ui/composables/use-point-inspector.ts"
       ],
       "verify": "Юнит зелёный; bun test ui server; vue-tsc; build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "targetFor — единственный конструктор цели (штампует id); resolveTargetIdentity вместо closeIfPointGone (переезд за точкой / закрытие + снятие селекции; GT10.33 сохранён); PTI-D2 — пере-подтверждённая селекция (sel !== oldSel) побеждает сверку.",
+        "Юнит 12/12 зелёный; bun test ui server 692/0; vue-tsc чист; quasar build ок."
+      ]
     },
     {
       "id": "PTI3.1",
       "phase": "3. Прогоны",
       "title": "T-03, T-11, T-16 контролем; QA-реестры",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PTI2.1"
       ],
       "artifacts": [],
       "verify": "Сценарии зелёные; validate-qa.js OK.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-03 (селекция/группы), T-11 (crossover-драги двигают индексы под целью), T-16 (watch на перезапуске) — зелёные, вывод в файлах.",
+        "QA-реестры: F-0007 -> fixed (вердикт «go», замок T-17); T-17 заведён (kind=unit, вне uitest-профилей — гоняется каждым bun test ui server); QA-I16 стережётся T-17; прогон R-2026-08-07-03."
+      ]
     },
     {
       "id": "PTI4.1",
