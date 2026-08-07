@@ -3,7 +3,7 @@
   "plan": "point-serial",
   "planDoc": "docs/point-serial/point-serial-plan.md",
   "title": "Серийный номер точки: уникален в голосе, не переиспользуется, показывается человеку",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-07",
   "updatedAt": "2026-08-07",
   "decisions": [
@@ -127,16 +127,19 @@
       "id": "PS4.1",
       "phase": "4. Приёмка",
       "title": "PAUSE: приёмка владельцем (три места показа, «3 → 4», старый → новый у драга)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "PS3.1"
       ],
       "artifacts": [],
       "verify": "Слово владельца.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-08-07: «Принято» — ответ на отчёт PS2.1/PS3.1 с чек-листом приёмки. Фича закрыта.",
+        "Остальные открытые паузы (PTI4.1, SHR4.1, IER4.1, USR4.1) этим словом НЕ закрываются — оно отвечало отчёту о серийниках; их приёмки ждут отдельного слова."
+      ]
     }
   ],
   "log": [
