@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "plan": "point-target-identity",
+  "planDoc": "docs/point-target-identity/point-target-identity-plan.md",
+  "title": "Цель формы точки несёт личность (pointId), а не только позицию",
+  "status": "active",
+  "createdAt": "2026-08-07",
+  "updatedAt": "2026-08-07",
+  "decisions": [
+    {
+      "id": "PTI-D1",
+      "title": "Цель инспектора несёт pointId; позиция — производная от личности",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "BM-D2 давно дал точкам стабильные id — цель их не несла. Сверка на каждом изменении набора точек: тот же id под индексом — позиция честная; id на другом индексе — цель и селекция переезжают; id исчез — форма закрывается, протухшая селекция снимается. GT10.33 (голос опустел — заморозка ради Undo) сохраняется."
+    },
+    {
+      "id": "PTI-D2",
+      "title": "Явное действие пользователя побеждает сверку по id",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Селекция, пере-подтверждённая тем же тиком (новая ссылка объекта — клик, вставка с автоселекцией, crossover), — воля пользователя: цель принимает её точку. Сверка по id работает только при нетронутой селекции — иначе переезд цели перебивал бы намеренный выбор."
+    },
+    {
+      "id": "PTI-D3",
+      "title": "Замок — детерминированный юнит на настоящих синглтонах",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Дефект целиком в композаблах; юнит гоняет те же экземпляры, что и продакшен (харнесс f0005). Вставка -> цель на вставленной -> внешняя отмена: цель не вправе называть чужую точку. Красный до починки."
+    },
+    {
+      "id": "PTI-D4",
+      "title": "Номер точки в шапке формы — предложение владельцу, не часть починки",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Шапка формы не печатает номера, журнал печатает 1-based — сверить глазами нельзя. Но вид формы — активная фича владельца (point-inspector-panel); без его слова не трогаем. Решение на приёмке PTI4.1."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PTI0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json + находка F-0007 + инвариант QA-I16",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/point-target-identity/point-target-identity-plan.md",
+        "MindWaveCore/docs/point-target-identity/point-target-identity-progress.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "validate-ledger.js OK; validate-qa.js OK",
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
+      "blockedReason": null,
+      "evidence": [
+        "Диагноз поставлен по живым уликам с диска (журнал проекта, тень, файл) без вмешательства в запущенную программу владельца: модель/журнал/файл здоровы, 3.87 — бит соседней точки qmsgiff8r-z под скользнувшей позицией 35."
+      ]
+    },
+    {
+      "id": "PTI1.1",
+      "phase": "1. Замок",
+      "title": "Красный юнит: вставка, цель на вставленной, внешняя отмена",
+      "status": "pending",
+      "dependsOn": [
+        "PTI0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/f0007-point-target-identity.test.ts"
+      ],
+      "verify": "На текущем коде падает: цель называет соседнюю точку, снимок формы показывает её значения.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTI2.1",
+      "phase": "2. Починка",
+      "title": "pointId в цели + сверка личности в watch + переезд/закрытие",
+      "status": "pending",
+      "dependsOn": [
+        "PTI1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-point-inspector.ts"
+      ],
+      "verify": "Юнит зелёный; bun test ui server; vue-tsc; build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTI3.1",
+      "phase": "3. Прогоны",
+      "title": "T-03, T-11, T-16 контролем; QA-реестры",
+      "status": "pending",
+      "dependsOn": [
+        "PTI2.1"
+      ],
+      "artifacts": [],
+      "verify": "Сценарии зелёные; validate-qa.js OK.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTI4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: живой повтор владельцем + вердикт по F-0007 + решение PTI-D4",
+      "status": "pending",
+      "dependsOn": [
+        "PTI3.1"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-07",
+      "step": "PTI0.1",
+      "note": "Находка из живой сессии владельца. Порядок разбора: улики с диска ДО чтения кода (файл здоров -> подозрение сместилось с журнала на показ), затем тень назвала соседнюю точку с битом ровно 3.87, затем код подтвердил позиционную адресацию цели. Ложный след «протухший буфер записи» снят полем parent: форки от базы — это отмены владельца, история честная."
+    }
+  ]
+}
