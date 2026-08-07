@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "plan": "point-serial",
+  "planDoc": "docs/point-serial/point-serial-plan.md",
+  "title": "Серийный номер точки: уникален в голосе, не переиспользуется, показывается человеку",
+  "status": "active",
+  "createdAt": "2026-08-07",
+  "updatedAt": "2026-08-07",
+  "decisions": [
+    {
+      "id": "PS-D1",
+      "title": "Серийник — служебное поле точки; счётчик — на модели, не в голосе",
+      "decidedAt": "2026-08-07",
+      "by": "owner",
+      "rationale": "Владелец: «уникальный в рамках одного голоса … это не порядковый номер». Монотонный Map<voiceId,next> на модели: спред голоса входит в подпись, а точки проецируются явно — подписи не двигаются. В сессии серийник не переиспользуется (сценарий «добавил #3, удалил, добавил» даёт 4). В .gnaural не пишется; в тень/снимки — как pointId (pointSerial/endPointSerial/nextPointSerial). Внутренний q-id не показывается нигде (req 5)."
+    },
+    {
+      "id": "PS-D2",
+      "title": "Чеканка на границах модели; дельты несут серийники сами",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Конструктор (перенять/донумеровать 1..N), insertPoint (counter++), replaceVoicePoints (нормализация: уникальные сохранить, недостающие/дубликаты чеканить). adoptPointIdsFrom получает счётчики прежней модели; rebasePointIds читает nextPointSerial тени. Точки в дельтах целиком -> отмена/повтор/checkout восстанавливают серийники; легаси без серийников деградирует честно."
+    },
+    {
+      "id": "PS-D3",
+      "title": "Одна форма показа: #<серийник> <номер>/<всего>; у перемещений — старый → новый",
+      "decidedAt": "2026-08-07",
+      "by": "owner",
+      "rationale": "Подсказка вершины — первой строкой сетки (драг-харнесс ищет по образцам времени и Hz — не задет); форма — «Точка #7 31/36»; подсказка журнала — «Точка #7 31 · t …», при beforeIndex != afterIndex — «31 → 35» (req 3). Групповые/версионные строки без изменений; без серийника «#S» опускается."
+    },
+    {
+      "id": "PS-D4",
+      "title": "Инвариант QA-I17: уникальность, no-reuse в сессии, переживание перезапуска с тенью",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Проверяемое обещание фичи; стерегут юниты point-serial.test.ts (в bun test ui server)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PS0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/point-serial/point-serial-plan.md",
+        "MindWaveCore/docs/point-serial/point-serial-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
+      "blockedReason": null,
+      "evidence": [
+        "Дизайн-входы собраны чтением: подпись проецирует точки пятью полями (serial не входит), счётчик вне схемы голоса; canvas-drag.ts ищет по образцам — строка идентичности безопасна; протокол уже несёт опциональные pointId/endPointId — серийники идут тем же путём."
+      ]
+    },
+    {
+      "id": "PS1.1",
+      "phase": "1. Модель и провод",
+      "title": "serial + счётчики + нормализация + протокол + перенос; юниты",
+      "status": "pending",
+      "dependsOn": [
+        "PS0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/point-serial.test.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "SharedPasCore/ts/protocol.ts"
+      ],
+      "verify": "Юниты: уникальность; «3 -> 4» (no-reuse); отмена восстанавливает серийник; round-trip через структуру тени; подписи не сдвинулись; fromIndex у перемещения. bun test ui server.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PS2.1",
+      "phase": "2. Отображения",
+      "title": "Подсказка вершины, подсказки журнала (старый → новый), форма",
+      "status": "pending",
+      "dependsOn": [
+        "PS1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/UndoJournalPanel.vue",
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/components/PointInspectorRemote.vue",
+        "GnauralCore/ui/composables/point-inspector-model.ts",
+        "GnauralCore/ui/composables/use-point-inspector-snapshot.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "bun test ui server; vue-tsc; build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PS3.1",
+      "phase": "3. Прогоны",
+      "title": "T-11/T-12 (харнесс подсказки), T-14, T-03, T-08, T-17; QA-I17",
+      "status": "pending",
+      "dependsOn": [
+        "PS2.1"
+      ],
+      "artifacts": [],
+      "verify": "Сценарии зелёные; validate-qa.js OK.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PS4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: приёмка владельцем (три места показа, «3 → 4», старый → новый у драга)",
+      "status": "pending",
+      "dependsOn": [
+        "PS3.1"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-07",
+      "step": "PS0.1",
+      "note": "Фича по прямому требованию владельца после F-0007: позиционный номер и внутренний id не годятся человеку — нужен читаемый, стабильный в перестановках серийник. Ключевое проектное ограничение найдено чтением до кода: счётчик нельзя класть в голос (спред голоса входит в подпись содержимого) — живёт на модели и ездит в тени полем voice.nextPointSerial только в снимках с id."
+    }
+  ]
+}
