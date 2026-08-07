@@ -59,7 +59,7 @@
       "id": "SHR1.1",
       "phase": "1. Замок",
       "title": "Красный сценарий T-16: журнал долетел, файл нет, перезапуск клиента",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SHR0.1"
       ],
@@ -67,16 +67,19 @@
         "MindWaveCore/uitest/src/scenario-quick-close.ts"
       ],
       "verify": "На текущем коде падают ровно «точка на новом месте» и «файл сошёлся»; премисы (коммит долетел, файл стоит, matchesSource) зелёные.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Красный ровно по предсказанию: 6 премис зелёные (коммит deltas 1->2, файл стоит на 140.1, тень matchesSource=true), падают две проверки замка — точка 140.1 вместо 140.2, файл не сходится. Плюс контроль «дельты не переотправлены» и QA-I14 зелёные и на дефектном коде.",
+        "Полный вывод прогона записан в файл (правило R-2026-08-07-01)."
+      ]
     },
     {
       "id": "SHR2.1",
       "phase": "2. Починка",
       "title": "Перемотка к head под воротами тени + комментарий pagehide",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SHR1.1"
       ],
@@ -84,25 +87,31 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "T-16 зелёный ×3; bun test ui server; vue-tsc; build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Перемотка вставлена в ветку адопции restoreFromProject: ворота shadow.matchesSource + head в positionCids выше курсора; m.redo() в цикле (сторож JPI2.1 может остановить честно), syncSchedule + refreshEditState(false) планирует лечащую запись. Комментарий pagehide переписан (SHR-D4).",
+        "T-16 зелёный целиком, серия 3/3 (точка 140.2, файл сходится, дельты 2->2). bun test ui server 691/0; vue-tsc чист; quasar build ок."
+      ]
     },
     {
       "id": "SHR3.1",
       "phase": "3. Прогоны",
       "title": "T-10/T-13/T-14/T-03; QA-реестры и qa-knowledge (QA-I06 уточнён)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SHR2.1"
       ],
       "artifacts": [],
       "verify": "Семейство перезапуска зелёное; validate-qa.js OK.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-10, T-13, T-14 (семейство перезапуска) и T-03 контролем — все зелёные, вывод каждого записан в файл.",
+        "QA-реестры: F-0006 -> fixed (план docs/shadow-head-replay, замок T-16, вердикт владельца «чинить»); T-16 заведён в tests.json (профили fast и full); прогон R-2026-08-07-02; QA-I06 в qa-knowledge уточнён формулировкой SHR-D1 и получил замок T-16."
+      ]
     },
     {
       "id": "SHR4.1",
