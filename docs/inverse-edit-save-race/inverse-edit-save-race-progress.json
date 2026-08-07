@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "plan": "inverse-edit-save-race",
+  "planDoc": "docs/inverse-edit-save-race/inverse-edit-save-race-plan.md",
+  "title": "Обратная правка во время полёта сохранения оставляет файл в покинутом состоянии навсегда",
+  "status": "active",
+  "createdAt": "2026-08-07",
+  "updatedAt": "2026-08-07",
+  "decisions": [
+    {
+      "id": "IER-D1",
+      "title": "Обе ветки удержания post-save пересаживают базу на подпись дампа",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "«Модель удержана» всегда означает «файл держит дамп» (перезагрузка идёт внутри saveEdits при saving=true, других писателей нет). Инвариант один: после любой post-save перезагрузки savedSignature == sig(дампа). Шаговая ветка JF7.4 и курсорная F-0004 сливаются: rebaseSavedSignature + refreshEditState(false)."
+    },
+    {
+      "id": "IER-D2",
+      "title": "Штатный случай JF7.4 не деградирует от ребейза",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Необратная правка в полёте грязна и относительно старой базы, и относительно дампа — её запись едет как раньше. Случай «правка совпала с дампом» становится честнее: файл уже верен, лишняя запись не пишется. Стерегут f0004-юнит и auto-file-write."
+    },
+    {
+      "id": "IER-D3",
+      "title": "Замок — детерминированный юнит с обратной правкой, написан до починки",
+      "decidedAt": "2026-08-07",
+      "by": "claude",
+      "rationale": "Частота в UI плавает (2 из 3), зелёная серия не доказательство. Парковка holdSave детерминирует гонку; замок проверяет и самолечение (третье тело, dirty гаснет, файл стаба равен модели)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "IER0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json по находке F-0005",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/inverse-edit-save-race/inverse-edit-save-race-plan.md",
+        "MindWaveCore/docs/inverse-edit-save-race/inverse-edit-save-race-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
+      "blockedReason": null,
+      "evidence": [
+        "Первопричина названа строкой кода ДО починки: шаговая ветка сторожа JF7.4 держит модель, не пересаживая базу и ничего не планируя; допущение «правка в полёте сама оставила модель грязной» ложно для обратной правки."
+      ]
+    },
+    {
+      "id": "IER1.1",
+      "phase": "1. Замок",
+      "title": "Красный юнит-репро: сохранение припарковано, обратная правка посреди полёта",
+      "status": "done",
+      "dependsOn": [
+        "IER0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/f0005-inverse-edit-save-race.test.ts"
+      ],
+      "verify": "Тест ПАДАЕТ на текущем коде: лечащей записи нет, файл держит покинутое состояние.",
+      "startedAt": "2026-08-07",
+      "finishedAt": "2026-08-07",
+      "blockedReason": null,
+      "evidence": [
+        "Красный ровно в предсказанном месте: savedBodies.length 2 вместо 3; файл стаба 222, модель 111, dirty=false. Предпосылка дефекта измерена отдельной проверкой: после обратной правки dirty=false при файле, уже державшем 222.",
+        "Харнесс — прямое зеркало f0004-undo-save-race: та же пиния-переиспользование, фильтр чужих сохранений по path, дренаж соседних таймеров, ожидания по условию, бюджет 20 с."
+      ]
+    },
+    {
+      "id": "IER2.1",
+      "phase": "2. Починка",
+      "title": "Слить ветки удержания post-save: rebaseSavedSignature в обеих",
+      "status": "pending",
+      "dependsOn": [
+        "IER1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "Юнит F-0005 зелёный целиком; юнит F-0004 зелёный; auto-file-write зелёный; bun test ui server; vue-tsc; build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IER3.1",
+      "phase": "3. Прогоны",
+      "title": "T-15 серией ≥3, T-03 контролем; QA-реестры обновлены",
+      "status": "pending",
+      "dependsOn": [
+        "IER2.1"
+      ],
+      "artifacts": [],
+      "verify": "Серия T-15 зелёная (обе части); T-03 зелёный; validate-qa.js OK.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IER4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: приёмка владельцем + вердикт по F-0005",
+      "status": "pending",
+      "dependsOn": [
+        "IER3.1"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-07",
+      "step": "IER0.1",
+      "note": "Фича заведена по F-0005 (находка фазза T-15, часть B, первый же прогон). Диагноз получен связкой «подпись находки -> чтение сторожей buildModel -> детерминированное репро»: искали состояние, при котором dirty=false при разошедшемся файле, и нашли его в шаговой ветке JF7.4 — единственной ветке удержания, не пересаживающей базу."
+    }
+  ]
+}
