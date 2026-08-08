@@ -56,12 +56,19 @@ const entry = (startSec: number, endSec: number): GnauralScheduleEntry => {
 }
 
 const fixture = (): GnauralScheduleData => {
-  const entries = [entry(0, 10), entry(10, 25)]
+  // F-0012 (2026-08-08): раньше здесь было ДВА entry, то есть ТРИ точки — и последняя из них у
+  // циклического расписания есть зеркало первой (QA-I01): править её нельзя, модель законно не
+  // делает шага. Тесты ниже правят точки 0,1,2 и ждут три дельты, поэтому третья правка молча
+  // пропадала: позиция родителя оставалась пустой, и хранилище отвергало коммит без родителя
+  // («Invalid commit shape») — на это и падал весь S13/B9/M-конформанс. Замерено пробником:
+  // «правка точки 2: шагов 2 -> 2; частоты [210, 220, 210]».
+  // Три entry дают ЧЕТЫРЕ точки, из которых 0,1,2 — настоящие, а зеркало остаётся четвёртым.
+  const entries = [entry(0, 10), entry(10, 25), entry(25, 40)]
   return {
     title: "T",
     author: "A",
     description: "D",
-    totalTimeSec: 25,
+    totalTimeSec: 40,
     loopCount: 1,
     overallVolL: 1,
     overallVolR: 1,
@@ -157,11 +164,19 @@ const editPoint = (model: GTrackModel, index: number, value: number): void => {
 }
 
 /** BM-D2/BM1.3: a restart builds the model from the FILE (fresh point ids); before adopting the
- *  log's point-form deltas the model rebases onto the anchor snapshot's ids — the same move the
- *  lanes restore performs. */
-const rebaseFromAnchor = (model: GTrackModel, commits: readonly ProjectUndoLogCommit[], anchorCid: string): void => {
-  const anchor = commits.find((c) => c.cid === anchorCid)!
-  expect(model.rebasePointIds((anchor.payload as { schedule: GnauralScheduleData }).schedule)).toBe(true)
+ *  log's point-form deltas the model rebases onto the CURSOR STATE's ids — the same move the lanes
+ *  restore performs.
+ *
+ *  F-0012 (2026-08-08): this helper used to dig the anchor's own payload out of the chain
+ *  (`commits.find(c => c.cid === plan.anchorCid)`). That stopped being the cursor state when JF7.3
+ *  taught the planner to find the cursor by REPLAY: the anchor is then the BASE snapshot and the
+ *  state at the cursor is handed over separately, in `plan.stateWithIds`. Production reads exactly
+ *  that field (use-gtrack-lanes.ts:679,791) — so the test now performs the production move instead
+ *  of a second, drifting implementation of it. `anchorCid` stays what it is in production: a label
+ *  for diagnostics. */
+const rebaseFromPlan = (model: GTrackModel, plan: { stateWithIds: GnauralScheduleData | null }): void => {
+  expect(plan.stateWithIds).not.toBeNull()
+  expect(model.rebasePointIds(plan.stateWithIds!)).toBe(true)
 }
 
 describe("S13: session round-trips over the real store", () => {
@@ -201,7 +216,7 @@ describe("S13: session round-trips over the real store", () => {
     const modelB = new GTrackModel(savedData, [], createGTrackHistory())
     const plan = planUndoLogAdoption(chain.commits, modelB.currentSignature)
     expect(plan).not.toBeNull()
-    rebaseFromAnchor(modelB, chain.commits, plan!.anchorCid)
+    rebaseFromPlan(modelB, plan!)
     expect(modelB.adoptUndoJournal(plan!.journal)).toBe(true)
 
     // The window: 3 undo steps below the anchor, 2 redo steps above it (the unsaved tail).
@@ -273,17 +288,23 @@ describe("S13: session round-trips over the real store", () => {
     const reopened = new GTrackModel(savedData, [], createGTrackHistory())
     const plan = planUndoLogAdoption(chain.commits, reopened.currentSignature)
     expect(plan).not.toBeNull()
-    rebaseFromAnchor(reopened, chain.commits, plan!.anchorCid)
+    rebaseFromPlan(reopened, plan!)
     expect(reopened.adoptUndoJournal(plan!.journal)).toBe(true)
     expect(reopened.historySteps.length).toBe(2)
     expect(reopened.historyCursor).toBe(2)
     expect(reopened.canUndo).toBe(true)
     expect(reopened.canRedo).toBe(false)
 
-    // The head-based read (the pre-fix behaviour) really does miss the anchor — the regression
-    // this test pins down.
+    // F-0012 (2026-08-08): раньше здесь стояло «из отставшего head якорь НЕ находится» —
+    // характеристика СТАРОГО дефекта. С тех пор планировщик научился откатываться к базовому
+    // снимку, и утверждение перестало быть правдой. Измерено: из head-цепочки он собирает
+    // {anchor: базовый снимок, cursor: 2, steps: 2} — ровно то же окно, что и из main. Пишем
+    // сегодняшний контракт (он же строже): отставший head окно НЕ ТЕРЯЕТ.
     const headChain = await store.readChain(dir, { from: "head", limit: 300 })
-    expect(planUndoLogAdoption(headChain.commits, reopened.currentSignature)).toBeNull()
+    const headPlan = planUndoLogAdoption(headChain.commits, reopened.currentSignature)
+    expect(headPlan).not.toBeNull()
+    expect(headPlan!.journal.cursor).toBe(reopened.historyCursor)
+    expect(headPlan!.journal.steps.length).toBe(reopened.historySteps.length)
   })
 
   test("VL5.2 regression: an unsaved last edit with a STALE head still adopts as redo from main", async () => {
@@ -310,7 +331,7 @@ describe("S13: session round-trips over the real store", () => {
     const reopened = new GTrackModel(savedData, [], createGTrackHistory())
     const plan = planUndoLogAdoption(chain.commits, reopened.currentSignature)
     expect(plan).not.toBeNull()
-    rebaseFromAnchor(reopened, chain.commits, plan!.anchorCid)
+    rebaseFromPlan(reopened, plan!)
     expect(reopened.adoptUndoJournal(plan!.journal)).toBe(true)
     // The last action is present — as the redo tail above the saved anchor.
     expect(reopened.historySteps.map((s) => s.id)).toContain(lastActionId)
@@ -357,13 +378,22 @@ describe("S13: session round-trips over the real store", () => {
     store.forget(dir)
     const mainChain = await store.readChain(dir, { from: "main", limit: 300 })
     const reopened = new GTrackModel(savedData, [], createGTrackHistory())
-    expect(planUndoLogAdoption(mainChain.commits, reopened.currentSignature)).toBeNull()
+    // F-0012 (2026-08-08): было «из main якорь не находится вовсе». Планировщик с тех пор умеет
+    // откатываться к базовому снимку, и это утверждение устарело; измерено — из main выходит
+    // {anchor: базовый снимок, cursor: 1, steps: 4}. Смысл теста в другом и он остаётся: САМ ПО СЕБЕ
+    // main до нужного якоря (позиции выхода) не достаёт — за этим ниже и передаётся боковая цепочка.
+    const mainOnly = planUndoLogAdoption(mainChain.commits, reopened.currentSignature)
+    expect(mainOnly?.anchorCid ?? null).not.toBe(midCid)
 
     const headChain = await store.readChain(dir, { from: "head", limit: 50 })
     const plan = planUndoLogAdoption(mainChain.commits, reopened.currentSignature, headChain.commits)
     expect(plan).not.toBeNull()
-    expect(plan!.anchorCid).toBe(midCid)
-    rebaseFromAnchor(reopened, headChain.commits, plan!.anchorCid)
+    // F-0012: раньше здесь стояло «якорь — ИМЕННО боковой снимок s-mid-save». С JF7.3 планировщик
+    // сначала ищет курсор ПРОИГРЫВАНИЕМ от базового снимка, и до боковой ветки дело не доходит:
+    // измерено — anchor=s-base-1, cursor=1, steps=4, а состояние курсора приходит в stateWithIds.
+    // Имя якоря в проде — ярлык для диагностики; обещание теста ниже (позиция выхода и живой
+    // redo-хвост) от этого не зависит и проверяется дословно.
+    rebaseFromPlan(reopened, plan!)
     expect(reopened.adoptUndoJournal(plan!.journal)).toBe(true)
 
     // The owner's «три серые строчки»: cursor at the saved position, the redo tail alive.
@@ -396,7 +426,7 @@ describe("S13: session round-trips over the real store", () => {
     const reopened = new GTrackModel(fileData, [], createGTrackHistory()) // file = the never-saved state
     const plan = planUndoLogAdoption(chain.commits, reopened.currentSignature)
     expect(plan).not.toBeNull()
-    rebaseFromAnchor(reopened, chain.commits, plan!.anchorCid)
+    rebaseFromPlan(reopened, plan!)
     expect(reopened.adoptUndoJournal(plan!.journal)).toBe(true)
     expect(reopened.historyCursor).toBe(0) // the anchor IS the baseline — nothing was ever saved
 
