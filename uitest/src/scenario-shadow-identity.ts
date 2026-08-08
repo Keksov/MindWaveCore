@@ -40,7 +40,10 @@ const sandboxDir = join(tmpdir(), "mindwave-uitest", `sm3-${Date.now()}-${proces
 let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
-const projectsRoot = join(sandboxDir, "localappdata", "KKSoundCore", "projects")
+// FR3.2: корень проектов — от РЕАЛЬНОЙ песочницы (sandbox.sandboxDir), а не от своей константы:
+// в корпусном режиме MW_SANDBOX_DIR побеждает переданный sandboxDir (FR-D8), и чтение тени из
+// собственного (пустого) каталога давало «0 идентификаторов из 0».
+const projectsRoot = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
 
 interface Shadow {
   sourceHash: string
@@ -53,11 +56,22 @@ const readShadow = async (): Promise<Shadow | null> => {
   }
   return null
 }
-/** Идентификаторы точек первого голоса — из тени, потому что в файле их нет. */
+/**
+ * Идентификаторы точек ПЕРВОГО ГОЛОСА ФАЙЛА — из тени, потому что в файле их нет. Голос ищем по
+ * id, а не по индексу voices[0]: на реальных раскладках (корпус Forest, 31 голос) порядок голосов
+ * тени не обязан совпадать с файлом, а wav-голоса без gtrack-линии могут не нести pointId.
+ */
+const fileFirstVoiceId = async (): Promise<number> => {
+  const xml = await readFile(fixture, "utf8")
+  const block = xml.slice(xml.indexOf("<voice>"), xml.indexOf("</voice>"))
+  return Number(/<id>\s*(-?\d+)\s*<\/id>/.exec(block)?.[1] ?? 0)
+}
 const pointIds = async (): Promise<string[]> => {
   const s = await readShadow()
   if (s === null) return []
-  const v = s.schedule.voices[0]!
+  const wanted = await fileFirstVoiceId()
+  const v = s.schedule.voices.find((aV) => aV.id === wanted) ?? s.schedule.voices[0]
+  if (v === undefined || v.entries.length === 0) return []
   return [...v.entries.map((aE) => aE.pointId ?? ""), v.entries[v.entries.length - 1]!.endPointId ?? ""]
 }
 const freqs = async (): Promise<string[]> => {
@@ -139,15 +153,18 @@ try {
   await browser.contexts().at(-1)?.close().catch(() => undefined)
   await sandbox.stop()
   await new Promise((aResolve) => setTimeout(aResolve, 1200))
+  // FR3.2 (корпус Forest): якорь внешней правки — ПЕРВОЕ встретившееся значение basefreq, а не
+  // синтетическое 140: на реальном файле replace по литералу уходил в пустоту, и все проверки
+  // блока мерили несуществующую правку.
   const xml = await readFile(fixture, "utf8")
-  await writeFile(fixture, xml.replace(/basefreq="140"/, 'basefreq="777"'))
+  await writeFile(fixture, xml.replace(/basefreq="[\d.]+"/, 'basefreq="777.5"'))
   sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures: false })
   page = await openApp()
 
   const shownAfterExternal = await freqs()
   info(`файл после внешней правки и открытия: ${shownAfterExternal.join(", ")}`)
   check("внешняя правка не затёрта тенью — содержимое берётся из файла (SM-D1)",
-    shownAfterExternal[0] === "777", `первая точка ${shownAfterExternal[0]}`)
+    shownAfterExternal[0] === "777.5", `первая точка ${shownAfterExternal[0]}`)
   check("порядок точек цел и после внешней правки", (await checkScheduleInvariant(fixture)).length === 0)
 
   // Тень перезапишется при первой же правке — тогда и увидим новые идентификаторы.

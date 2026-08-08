@@ -94,8 +94,30 @@ try {
 
   const toolbarButton = (aIcon: string): Locator =>
     page.locator(`button[aria-expanded]:has(i:text-is("${aIcon}"))`).first()
+  // FR3.2 (корпус Forest): панель журнала В DOM НЕ ОДНА — «История трека» редактора оборачивает ту
+  // же UndoJournalPanel, и нескоупленные .undo-journal-panel__list ловили строки обеих (удвоенные
+  // счётчики; «Применить» уходил в строку чужой панели и молча не менял файл). Скоуп — плавающий
+  // «Журнал операций» по заголовку его PanelWindow.
+  const journalPanel = page.locator('.panel-window:has(.panel-window__title:text("Журнал операций"))')
   const journalRows = async (): Promise<number> =>
-    page.locator(".undo-journal-panel__list .q-item").count()
+    journalPanel.locator(".undo-journal-panel__list .q-item").count()
+  // «Запись появилась» — по СЕРВЕРНОМУ журналу (тот же API, что у клиента): пиксельный счёт строк
+  // не переживает корпус (вилка сворачивает прежнюю ветку, заголовки групп сами содержат
+  // «Правка…»), а ДЛИНА main тоже не годится — правка от базы ПЕРЕКЛЮЧАЕТ main на новую ветку, и
+  // число дельт может упасть (3 -> 1). Вилко-стойкий признак: head сдвинулся + в линии есть дельта.
+  const journalTip = async (): Promise<{ head: string | null; deltas: number }> => {
+    const open = await fetch(`${sandbox.baseUrl}/api/projects/open`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path: fixture }),
+    })
+    if (!open.ok) return { head: null, deltas: -1 }
+    const id = ((await open.json()) as { id: string }).id
+    const res = await fetch(`${sandbox.baseUrl}/api/projects/undo-log?id=${encodeURIComponent(id)}&from=main`)
+    if (!res.ok) return { head: null, deltas: -1 }
+    const data = (await res.json()) as { commits: { type: string }[]; refs: { head: string | null } }
+    return { head: data.refs.head, deltas: data.commits.filter((aC) => aC.type === "delta").length }
+  }
   const blurActive = () => page.evaluate(() => {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
@@ -126,19 +148,19 @@ try {
 
   const beforeEdit = await canvasPrints()
   const freqsBefore = await fileFreqs()
-  const rowsBefore = await journalRows()
+  const tipBefore = await journalTip()
   await cell("0:0").fill("333")
   await cell("0:0").press("Enter")
   await blurActive()                                   // F-0002: без ухода фокуса жест может зависнуть
   const freqsAfter = await waitFile(0, "333")
   await page.waitForTimeout(2500)
   const afterEdit = await canvasPrints()
-  const rowsAfter = await journalRows()
+  const tipAfter = await journalTip()
   const changed = changedCanvases(beforeEdit, afterEdit)
   await page.screenshot({ path: join(artifactsDir, "02-after-table-edit.png") })
 
   check("таблица редактора трека: правка дошла до файла", freqsAfter[0] === "333", `в файле ${freqsAfter.join(", ")} (было ${freqsBefore.join(", ")})`)
-  check("таблица редактора трека: в журнале появилась запись", rowsAfter > rowsBefore, `было ${rowsBefore}, стало ${rowsAfter}`)
+  check("таблица редактора трека: в журнале появилась запись-правка", tipAfter.head !== tipBefore.head && tipAfter.deltas >= 1, `head ${String(tipBefore.head).slice(0, 12)} -> ${String(tipAfter.head).slice(0, 12)}, дельт в линии ${tipAfter.deltas}; строк панели ${await journalRows()}`)
   check("таблица редактора трека: графики перерисовались", changed.length > 0, `изменившихся канвасов: ${changed.length} из ${Object.keys(afterEdit).length} (${changed.join("; ") || "нет"})`)
   info(`канвасы: ${Object.keys(afterEdit).join(", ")}`)
 
@@ -176,33 +198,45 @@ try {
 
   // Перемотка: клик по строке открывает меню действий, откат делает пункт «Применить —
   // откатить состояние к этой записи» (rowActionsApply).
-  const rowsForRewind = page.locator(".undo-journal-panel__list .q-item")
+  //
+  // FR3.2 (корпус Forest): «самая ранняя запись» адресуется ПОДПИСЬЮ «Исходное состояние», а не
+  // последней позицией списка — на персистентном корпусе внизу панели лежат заголовки отменённых
+  // веток прошлых прогонов, и nth(count-1) кликал по ним (жест уходил в никуда). Семантика
+  // прежняя: на свежей песочнице последняя строка и есть «Исходное состояние».
+  const rowsForRewind = journalPanel.locator(".undo-journal-panel__list .q-item")
+  const baseRow = journalPanel.locator('.undo-journal-panel__list .q-item:has-text("Исходное состояние")').first()
   const applyItem = page.locator('.q-item:has-text("откатить состояние к этой записи")').first()
   const closePopup = async (): Promise<void> => {
     await page.keyboard.press("Escape")
     await page.waitForTimeout(500)
   }
-  const rewindCount = await rowsForRewind.count()
+  const rewindCount = await baseRow.count() > 0 ? await rowsForRewind.count() : 0
   if (rewindCount > 1) {
-    await rowsForRewind.nth(rewindCount - 1).click()
+    await baseRow.click()
     await page.waitForTimeout(800)
     const menuShown = (await applyItem.count()) > 0
     check("клик по записи журнала открывает меню действий строки", menuShown)
     if (menuShown && !(await applyItem.isDisabled().catch(() => true))) {
       await applyItem.click()
-      await page.waitForTimeout(3000)
-      const rewound = await fileFreqs()
+      // FR3.2: НЕ фиксированная пауза, а ожидание условия (урок F-0001, как в T-03): на 31-голосном
+      // Forest чекаут+write-through после «Применить» бывает дольше 3с, и чтение файла по таймеру
+      // ловило состояние ДО записи — жест выглядел молча не сработавшим, хотя работал всегда
+      // (пробники probe-journal-apply-base: 5 вариантов зелёные).
+      const rewound = await waitFile(0, freqsBefore[0])
+      const toasts = (await page.locator(".q-notification").allInnerTexts().catch(() => [] as string[]))
+        .map((aT) => aT.replace(/\s+/g, " "))
       info(`после отката к самой ранней записи файл: ${rewound.join(", ")}`)
+      info(`тосты: ${toasts.length === 0 ? "нет" : toasts.join(" | ")}`)
       check("откат по записи журнала меняет состояние и файл",
         rewound.join(",") !== redoneFreqs.join(","),
-        `до ${redoneFreqs.join(", ")}, после ${rewound.join(", ")}`)
+        `до ${redoneFreqs.join(", ")}, после ${rewound.join(", ")}; тосты: ${toasts.join(" | ") || "нет"}`)
       // Возвращаемся на вершину тем же способом — верхняя запись.
       await closePopup()
       await rowsForRewind.nth(0).click()
       await page.waitForTimeout(800)
       if ((await applyItem.count()) > 0 && !(await applyItem.isDisabled().catch(() => true))) {
         await applyItem.click()
-        await page.waitForTimeout(3000)
+        await waitFile(0, "333")
       }
       await closePopup()
       info(`после возврата на вершину файл: ${(await fileFreqs()).join(", ")}`)
@@ -303,16 +337,31 @@ try {
   const trackCount = await editButtons.count()
   info(`дорожек с кнопкой «Редактор трека»: ${trackCount}`)
   if (trackCount > 1) {
+    const firstTableSnapshot = await tableFreqs()
     await editButtons.nth(1).click()
     await page.waitForTimeout(2500)
     const secondTable = await tableFreqs()
-    const xml = await readFile(fixture, "utf8")
-    const secondVoice = xml.slice(xml.lastIndexOf("<voice>"), xml.lastIndexOf("</voice>"))
-    const secondFile = [...secondVoice.matchAll(/<entry\b[^>]*\bbasefreq="([\d.]+)"/g)].map((aMatch) => aMatch[1])
     await page.screenshot({ path: join(artifactsDir, "05-second-track.png") })
-    check("после переключения редактор показывает точки ВТОРОГО голоса",
-      secondTable.slice(0, secondFile.length).join(",") === secondFile.join(","),
-      `таблица ${secondTable.join(", ")}; файл ${secondFile.join(", ")}`)
+    if (secondTable.length === 0) {
+      // FR3.2 (корпус Forest): вторая линия может не держать ни одного голоса (у Forest это
+      // «Базовая частота — нет голосов») — редактор честно пуст, и это КОРРЕКТНОЕ переключение:
+      // содержимое сменилось с непустой таблицы первого голоса на пустую.
+      check("после переключения редактор показывает ДРУГУЮ линию (пустую — у линии нет голосов)",
+        firstTableSnapshot.length > 0, `первая таблица: ${firstTableSnapshot.length} значений`)
+    } else {
+      // Голос второй линии берём из data-step-row ЕЁ таблицы, а не «последний в файле»: на
+      // реальных раскладках порядок линий не совпадает с порядком голосов файла.
+      const rowKey = await page.locator('td[data-step-field="baseFreq"][data-step-row]').first()
+        .getAttribute("data-step-row")
+      const vid = rowKey?.split(":")[0] ?? "?"
+      const xml = await readFile(fixture, "utf8")
+      const voiceBlock = xml.split("<voice>").slice(1).map((aB) => aB.slice(0, aB.indexOf("</voice>")))
+        .find((aB) => new RegExp(`<id>\\s*${vid}\\s*</id>`).test(aB)) ?? ""
+      const secondFile = [...voiceBlock.matchAll(/<entry\b[^>]*\bbasefreq="([\d.]+)"/g)].map((aMatch) => aMatch[1])
+      check("после переключения редактор показывает точки СВОЕГО голоса",
+        secondFile.length > 0 && secondTable.slice(0, secondFile.length).join(",") === secondFile.join(","),
+        `голос ${vid}; таблица ${secondTable.join(", ")}; файл ${secondFile.join(", ")}`)
+    }
   } else {
     check("во второй дорожке тоже есть «Редактор трека»", false, `кнопок: ${trackCount}`)
   }
