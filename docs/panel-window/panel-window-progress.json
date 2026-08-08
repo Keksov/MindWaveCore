@@ -3,9 +3,9 @@
   "plan": "panel-window",
   "planDoc": "docs/panel-window/panel-window-plan.md",
   "title": "panel-window: universal panel control (floating / docked / detached OS window); first consumer = file-open panel",
-  "status": "in-progress",
+  "status": "done",
   "createdAt": "2026-07-13T00:00:00Z",
-  "updatedAt": "2026-07-15T01:00:00Z",
+  "updatedAt": "2026-07-16T00:00:00Z",
   "decisions": [
     {
       "id": "PW-D1",
@@ -353,8 +353,8 @@
     {
       "id": "PW5.5",
       "phase": 5,
-      "title": "Detached mode for «Список треков» — DISABLED (unsound as a separate app instance, PW-D11); a true version needs a remote-control redesign. OWNER CHECKPOINT",
-      "status": "blocked",
+      "title": "Detached mode for «Список треков» — DISABLED (unsound as a separate app instance, PW-D11); a true version needs a remote-control redesign. SUPERSEDED by PW5.7 (done, owner-confirmed 2026-07-15)",
+      "status": "deferred",
       "dependsOn": [
         "PW5.6c"
       ],

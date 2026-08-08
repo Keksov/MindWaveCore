@@ -109,6 +109,12 @@ let page = await openApp()
 const pageErrors: string[] = []
 page.on("pageerror", (aError) => pageErrors.push(String(aError)))
 
+// FR3.2 (корпус): «записей kind=external не появилось» — про ЭТОТ прогон, а не про всю историю.
+// Журнал корпуса персистентный и копится месяцами: две записи, оставшиеся от прогона накануне
+// (msjd3mci — 2026-08-07T19:52:56Z, msjdd0y4 — 20:00:15Z), роняли бы проверку вечно, хотя к
+// текущему коду отношения не имеют. Сравниваем с базой, снятой до жестов.
+const externalsAtStart = (await readCommits()).filter((aC) => aC.kind === "external").length
+
 try {
   const original = await filePoints()
   info(`исходное состояние файла: ${show(original)}`)
@@ -176,9 +182,10 @@ try {
 
   const commits = await readCommits()
   const externals = commits.filter((aC) => aC.kind === "external")
-  info(`коммитов в журнале: ${commits.length}; из них kind=external: ${externals.length}`)
-  check("перезапуск НЕ породил запись «Правка вне программы»", externals.length === 0,
-    externals.length === 0 ? "" : `появилось ${externals.length}: ${externals.map((aC) => aC.cid).join(", ")} — значит состояние файла не совпало с тем, что журнал считал текущим`)
+  const appeared = externals.length - externalsAtStart
+  info(`коммитов в журнале: ${commits.length}; из них kind=external: ${externals.length} (было до прогона ${externalsAtStart})`)
+  check("перезапуск НЕ породил запись «Правка вне программы»", appeared <= 0,
+    appeared <= 0 ? "" : `появилось ${appeared} (всего ${externals.map((aC) => aC.cid).join(", ")}) — значит состояние файла не совпало с тем, что журнал считал текущим`)
 
   const undone = await undoneRows(page)
   const total = await journalRows(page).count()

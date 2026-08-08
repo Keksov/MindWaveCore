@@ -35,6 +35,7 @@ import { isRecord, toJson } from "./protocol"
 import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData } from "./ui-ws-handler"
 import { createScheduleWatcher } from "../../GnauralCore/server/schedule-watcher"
 import { applyVoiceMuteMap } from "../../GnauralCore/server/gnaural-solo-render"
+import { sweepStaleRenderTemps } from "../../GnauralCore/server/stale-render-temps"
 import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogram-bridge"
 
 // Never route same-machine loopback fetches through a local HTTP proxy (owner: "bun must not use a
@@ -1558,7 +1559,22 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         return errorResponse(400, "path must be provided as a string")
       }
 
-      return jsonResponse(await projectStore.openProject(body.path))
+      const opened = await projectStore.openProject(body.path)
+      // F-0011: opening a schedule is also the moment to collect the render pipeline's own
+      // leftovers next to it. Its working copies must live in the source directory (Gnaural
+      // resolves generators and PCM relative to the schedule), and the `finally` that deletes them
+      // does not run when the app is killed mid-render — the owner's folder had ~14 of them.
+      // Fire-and-forget and deliberately narrow (see sweepStaleRenderTemps): only our own
+      // `<prefix>-<pid>-<uuid>.gnaural` shape, only older than the grace period, never the editor's
+      // atomic-save temp.
+      void sweepStaleRenderTemps(body.path, Date.now())
+        .then((aSwept) => {
+          if (aSwept.removed > 0) {
+            console.log(`[render-temps] collected ${aSwept.removed} stale working cop(ies), freed ${Math.round(aSwept.freedBytes / 1024)} KiB`)
+          }
+        })
+        .catch(() => undefined)
+      return jsonResponse(opened)
     } catch (error) {
       return mapProjectStoreError(error)
     }

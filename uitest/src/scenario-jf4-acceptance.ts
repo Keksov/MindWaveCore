@@ -334,6 +334,16 @@ try {
     `таблица ${voice0Table.join(", ")}; файл ${voice0File.join(", ")}`)
 
   const editButtons = page.locator('button:has(i:text-is("edit_note"))')
+  // FR3.2 (корпус): раскладка дорожек — НАКОПЛЕННОЕ состояние проекта, а не константа. На
+  // персистентном корпусе её меняют предыдущие прогоны (обезьяний фазз умеет удалить дорожку), и
+  // проверка «переключение трека» падала на отсутствии второй. Премису строим сами: если дорожек
+  // меньше двух, добавляем свою кнопкой «gtrack-дорожка» — так проверка меряет переключение, а не
+  // историю корпуса.
+  if ((await editButtons.count()) < 2) {
+    info("дорожек меньше двух — добавляю gtrack-дорожку, чтобы проверить переключение")
+    await page.locator('button[aria-label="gtrack-дорожка"]').first().click().catch(() => undefined)
+    await page.waitForTimeout(2500)
+  }
   const trackCount = await editButtons.count()
   info(`дорожек с кнопкой «Редактор трека»: ${trackCount}`)
   if (trackCount > 1) {

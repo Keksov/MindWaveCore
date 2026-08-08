@@ -500,3 +500,47 @@ describe("project log dir routing", () => {
     expect(resolveProjectLogDir(dir)).toBe(join(dir, UNDO_LOG_DIR_NAME))
   })
 })
+
+// F-0011 (2026-08-08, владелец: «Почини F-0011»): конвейер рендера пишет временный вход рядом с
+// исходником (`.solo-<pid>-<uuid>.gnaural`, `.sl-…`, `.pm-…` — иначе Gnaural не найдёт preparse-
+// генераторы и PCM-файлы), и для этого файла заводился НАСТОЯЩИЙ проект: каталог, журнал и тень на
+// 161 КБ. Файл живёт секунду, проект остаётся сиротой. Замечено метрикой корпуса: projects 1 -> 2,
+// segBytes и shadowBytes ровно удвоились.
+describe("временные входы рендера не становятся проектами (F-0011)", () => {
+  const makeFixture = async (): Promise<{ root: string; sourceDir: string; store: ReturnType<typeof createProjectStore> }> => {
+    const root = await makeFixtureDir()
+    const sourceDir = await makeFixtureDir()
+    return { root, sourceDir, store: createProjectStore({ resolveUserDataRoot: () => root }) }
+  }
+  const write = async (aDir: string, aName: string): Promise<string> => {
+    const path = join(aDir, aName)
+    await writeFile(path, "<gnaural/>")
+    return path
+  }
+
+  test("openProject отказывает для файла, имя которого начинается с точки, и НИЧЕГО не создаёт", async () => {
+    const { root, sourceDir, store } = await makeFixture()
+    for (const name of [
+      ".solo-664-f6caf737.gnaural",   // spectrogram-audio-source: withRenderInputFile("solo")
+      ".solor-39716-51420fec.gnaural", // он же для ranged-рендера
+      ".sl-1192-4b14cde0.gnaural",     // server.ts: однолуповая копия
+      ".pm-14880-2906d606.gnaural",    // server.ts: копия с project mute
+      ".ForestMeditation.gnaural.tmp-2d4f14d3.gnaural", // атомарная запись редактора
+    ]) {
+      await expectStoreError(store.openProject(await write(sourceDir, name)), 400)
+    }
+    // Ни одного каталога проекта: временный файл не оставляет следа в хранилище.
+    const projectsRoot = join(root, PROJECTS_DIR_NAME)
+    const created = existsSync(projectsRoot) ? await readdir(projectsRoot) : []
+    expect(created).toEqual([])
+  })
+
+  test("НЕГАТИВНЫЙ: обычный файл открывается как раньше — точка внутри имени не мешает", async () => {
+    const { store, sourceDir } = await makeFixture()
+    const normal = await store.openProject(await write(sourceDir, "ForestMeditation.gnaural"))
+    expect(normal.id.length).toBeGreaterThan(0)
+    const dotted = await store.openProject(await write(sourceDir, "v1.2 mix.gnaural"))
+    expect(dotted.id.length).toBeGreaterThan(0)
+    expect(dotted.id).not.toBe(normal.id)
+  })
+})

@@ -379,6 +379,21 @@ class ProjectStoreImpl implements ProjectStore {
   public constructor(private readonly options: ProjectStoreOptions) {}
 
   public async openProject(aSourcePath: string): Promise<ProjectInfo> {
+    // F-0011: a temp render input is never a project. The render pipeline writes its working copy
+    // NEXT TO the source (`.solo-…`, `.solor-…`, `.sl-…`, `.pm-…` — Gnaural resolves preparse
+    // generators and PCM files relative to the schedule's own directory, so it cannot live in TEMP),
+    // and the editor's atomic save goes through `.<name>.gnaural.tmp-…`. Each of those lives for one
+    // render and disappears; a project for it means a directory, a journal and a ~161 KB shadow left
+    // behind as an orphan — measured on the corpus, where `projects` went 1 -> 2 and the journal
+    // metric silently doubled.
+    //
+    // The gate lives HERE, in the one place a project is created on disk, rather than in a caller:
+    // there are two callers today (the voice-mute lookup and POST /api/projects/open) and the next
+    // one would reopen the same hole. A hidden file is not a schedule a person edits, so refusing is
+    // safe in both directions — the unit lock checks the negative side too.
+    if (basename(aSourcePath).startsWith(".")) {
+      throw new ProjectStoreError(400, `Temporary or hidden files cannot be opened as a project: ${basename(aSourcePath)}`)
+    }
     const normalizedPath = normalizeSourcePath(aSourcePath)
     const fingerprint = await fingerprintSource(normalizedPath)
     const projectsRoot = await this.projectsRoot()

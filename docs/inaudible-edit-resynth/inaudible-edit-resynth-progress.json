@@ -73,47 +73,72 @@
       "id": "IE1.1",
       "phase": "1. Сервер",
       "title": "canonicalizeInaudible() в gnaural-audible-scope + применение в отпечатке; позитивные и негативные юниты",
-      "status": "pending",
-      "dependsOn": ["IE0.1"],
-      "artifacts": [],
+      "status": "done",
+      "dependsOn": [
+        "IE0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/gnaural-audible-scope.ts",
+        "GnauralCore/server/gnaural-audible-scope.test.ts"
+      ],
       "verify": "юниты красные до правки, зелёные после; bun test ui server",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Красный до правки: 5 из 5 новых позитивных проверок падали (название/описание/автор, loops, производная бухгалтерия, имя не-PCM голоса, цвет/скрытость), негативные при этом были зелёными. После канонизации 18/18. Отпечаток = sha1(canonicalizeInaudible(audibleScopeXml(xml))) — две независимые редукции, контракт audibleScopeXml (заглушённые голоса) остался проверяемым отдельно."
+      ]
     },
     {
       "id": "IE1.2",
       "phase": "1. Сервер",
       "title": "computeChangedRange сравнивает globals/shell через ту же канонизацию; юниты",
-      "status": "pending",
-      "dependsOn": ["IE1.1"],
-      "artifacts": [],
+      "status": "done",
+      "dependsOn": [
+        "IE1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/gnaural-changed-range.ts",
+        "GnauralCore/server/gnaural-changed-range.test.ts"
+      ],
       "verify": "правка описания/loops -> none; громкость/цикл/PCM-имя -> full",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Планировщик сравнивает globals и shell после той же canonicalizeInaudible; ручное исключение <entrycount> (JF8.1) заменено общим списком. Старый тест «a schedule-level tag changed» стерёг ИМЕННО loops — перенаправлен на общую громкость с пояснением, почему loops больше не полный пересчёт. Побочно: spectrogram-audio-source.test.ts дублировал формулу хэша (sha1(xml)) вместо вызова продакшн-функции — заменено на gnauralAudibleFingerprint. bun test server: 128/0."
+      ]
     },
     {
       "id": "IE2.1",
       "phase": "2. Клиент",
       "title": "schedule-audible-parts.ts + юниты; TracksPanel: structural без неслышимых полей и гейт мета-переоткрытия",
-      "status": "pending",
-      "dependsOn": ["IE0.1"],
-      "artifacts": [],
+      "status": "done",
+      "dependsOn": [
+        "IE0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/schedule-audible-parts.ts",
+        "GnauralCore/ui/composables/schedule-audible-parts.test.ts",
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
       "verify": "юниты; typecheck+build UI",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Проекция вынесена в модуль (SFC юнитами не покрывается): 7 тестов, включая негативные (громкость, стереосвоп, цикличность, состав голосов, имя голоса — двигают) и адресность (правка голоса 1 не трогает подпись голоса 0). TracksPanel: structural из модуля + ранний выход по !audiblyChanged со строкой следа. bun test ui server 719/0, vue-tsc чист, quasar build прошёл."
+      ]
     },
     {
       "id": "IE3.1",
       "phase": "3. Проверка",
       "title": "bun test, сборка UI, пробник на корпусе, выборка сценариев + откат",
       "status": "pending",
-      "dependsOn": ["IE1.2", "IE2.1"],
+      "dependsOn": [
+        "IE1.2",
+        "IE2.1"
+      ],
       "artifacts": [],
       "verify": "пробник: нет declined по метаданным и нового acquire; сценарии зелёные; откат сошёлся",
       "startedAt": null,
@@ -126,7 +151,9 @@
       "phase": "4. Приёмка",
       "title": "PAUSE: живая приёмка владельцем (правка описания/повторов не гасит график)",
       "status": "pending",
-      "dependsOn": ["IE3.1"],
+      "dependsOn": [
+        "IE3.1"
+      ],
       "artifacts": [],
       "verify": "владелец ответил",
       "startedAt": null,
