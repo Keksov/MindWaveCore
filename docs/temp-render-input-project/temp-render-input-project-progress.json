@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "plan": "temp-render-input-project",
+  "planDoc": "docs/temp-render-input-project/temp-render-input-project-plan.md",
+  "title": "Временный вход рендера не становится проектом (починка F-0011)",
+  "status": "active",
+  "createdAt": "2026-08-08",
+  "updatedAt": "2026-08-08",
+  "decisions": [
+    {
+      "id": "TP-D1",
+      "title": "Сначала стек, потом правка",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Создание проекта возможно ровно в двух местах (projectVoiceMuteMap и POST /api/projects/open), но какое сработало на временном пути — чтением не установлено. Версия «наверное, mute-map» правдоподобна, а правдоподобие уже один раз оказалось не тем (F-0010, где причину назвал только след)."
+    },
+    {
+      "id": "TP-D2",
+      "title": "Чтение не создаёт состояние",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "projectVoiceMuteMap — операция чтения секции voiceState. Нет проекта — нет переопределений, правильный ответ пустая карта; заводить ради этого каталог, журнал и тень нельзя. Это чинит класс, а не симптом."
+    },
+    {
+      "id": "TP-D3",
+      "title": "Ворота по имени в единственном месте создания",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Ни один путь с basename, начинающимся с точки, не становится проектом: это наши временные входы (.solo-, .solor-, .sl-, .pm-, .<имя>.tmp-…) и скрытые файлы. Ворота ставятся в openProject — единственном месте, где проект появляется на диске, — чтобы будущий вызывающий не открыл ту же дыру."
+    },
+    {
+      "id": "TP-D4",
+      "title": "Осиротевшие .solo-* в папке владельца не удаляем",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Автоматическое удаление файлов в данных владельца необратимо и в задачу «не заводить проект» не входит. Предлагается отдельным вопросом на приёмке."
+    },
+    {
+      "id": "TP-D5",
+      "title": "Замок — юнит на project-store в обе стороны",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "openProject на точечном basename обязан отказывать, на обычном — работать как раньше. Односторонний тест пропустил бы поломку открытия обычных проектов."
+    }
+  ],
+  "steps": [
+    {
+      "id": "TP0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/temp-render-input-project/temp-render-input-project-plan.md",
+        "MindWaveCore/docs/temp-render-input-project/temp-render-input-project-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
+      "blockedReason": null,
+      "evidence": [
+        "Чтением установлено: проект создаёт только ProjectStoreImpl.openProject (project-store.ts:385-392); его вызывающих ровно два (server.ts:275 projectVoiceMuteMap и server.ts:1561 POST /api/projects/open); наблюдатель расписания следит за конкретным файлом и временный путь породить не может; .solo-* пишет withRenderInputFile в GnauralCore и удаляет в finally."
+      ]
+    },
+    {
+      "id": "TP1.1",
+      "phase": "1. Измерение",
+      "title": "Временный лог стека в openProject, короткий прогон, снятие инструментации",
+      "status": "pending",
+      "dependsOn": ["TP0.1"],
+      "artifacts": [],
+      "verify": "в server.log корпуса есть строка с путём .solo-* и стеком вызывающего",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TP2.1",
+      "phase": "2. Починка",
+      "title": "Починка по измеренному + ворота по имени; юнит-замок",
+      "status": "pending",
+      "dependsOn": ["TP1.1"],
+      "artifacts": [],
+      "verify": "юнит красный до правки, зелёный после",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TP3.1",
+      "phase": "3. Проверка",
+      "title": "bun test обоих репозиториев + прогон на корпусе, projects остаётся 1",
+      "status": "pending",
+      "dependsOn": ["TP2.1"],
+      "artifacts": [],
+      "verify": "метрика projects=1 после прогона со спектрограммой и solo",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TP4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: приёмка владельцем + вопрос про счистку осиротевших .solo-*",
+      "status": "pending",
+      "dependsOn": ["TP3.1"],
+      "artifacts": [],
+      "verify": "владелец ответил",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-08",
+      "step": "TP0.1",
+      "note": "Инструментацию openProject пришлось откатить через минуту после установки: в это время шёл фоновый прогон профиля, и каждый следующий сценарий поднимает СВОЙ сервер — он подхватил бы изменённый файл. Проверено, что в server.log корпуса ни одной строки пробника не попало. Измерение отложено до конца прогона."
+    }
+  ]
+}
