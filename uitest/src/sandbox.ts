@@ -115,11 +115,13 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   }
 
   // FR1.2 (forest-run): MW_SANDBOX_DIR указывает на ГОТОВУЮ песочницу (персистентный корпус) —
-  // фикстуры не перекладываются, журнал/тень/кэши в localappdata переживают прогоны. Явные опции
-  // сценария побеждают окружение (рестарт-сценарии передают sandboxDir своей первой фазы — при
-  // корпусном запуске это тот же каталог).
+  // фикстуры не перекладываются, журнал/тень/кэши в localappdata переживают прогоны. Окружение
+  // побеждает ДАЖЕ явный sandboxDir сценария (FR-D8): свой каталог рестарт-сценариям нужен был
+  // только как стабильное имя между фазами, а корпус стабилен по определению — так рестарты и
+  // правки идут над корпусом (все тесты на реальных данных), фаза 2 с явным copyFixtures:false
+  // ложится на тот же каталог без изменений.
   const envSandboxDir = process.env.MW_SANDBOX_DIR
-  const sandboxDir = aOptions.sandboxDir ?? envSandboxDir ??
+  const sandboxDir = envSandboxDir ?? aOptions.sandboxDir ??
     join(tmpdir(), "mindwave-uitest", `sbx-${Date.now()}-${process.pid}`)
   const runtimeDir = join(sandboxDir, "runtime")
   const localAppDataDir = join(sandboxDir, "localappdata")
@@ -127,8 +129,9 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   for (const dir of [runtimeDir, localAppDataDir, filesDir]) {
     await mkdir(dir, { recursive: true })
   }
-  const reuseFixtures = aOptions.copyFixtures === false ||
-    (aOptions.copyFixtures === undefined && envSandboxDir !== undefined)
+  const reuseFixtures = envSandboxDir !== undefined
+    ? aOptions.copyFixtures !== true
+    : aOptions.copyFixtures === false
   const fixturePaths = reuseFixtures
     ? await listFixtures(filesDir)
     : await copyFixtures(filesDir)
