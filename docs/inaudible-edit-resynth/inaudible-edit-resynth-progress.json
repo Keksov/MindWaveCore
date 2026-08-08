@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "plan": "inaudible-edit-resynth",
+  "planDoc": "docs/inaudible-edit-resynth/inaudible-edit-resynth-plan.md",
+  "title": "Правка, не меняющая звук, не пересчитывает спектрограмму (починка F-0009)",
+  "status": "active",
+  "createdAt": "2026-08-08",
+  "updatedAt": "2026-08-08",
+  "decisions": [
+    {
+      "id": "IE-D1",
+      "title": "Одно определение канонизации на обе половины",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Канонизация неслышимых полей живёт в gnaural-audible-scope.ts рядом с редукцией заглушённых голосов; её вызывают и отпечаток (gnauralAudibleFingerprint), и планировщик (computeChangedRange). Две реализации одного правила уже названы опасными в комментарии отпечатка — они молча расходятся."
+    },
+    {
+      "id": "IE-D2",
+      "title": "Канонизируем только измеренное по парсеру",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "GnauralSchedule.pas: расписание читает title/author/schedule_description (уходят только в JSON-дамп), loops, overallvolume_*, stereoswap, mindwave_cyclic; date/graphview/totaltime/voicecount/totalentrycount/версии/voice_state/voice_hide не читаются вовсе. Голос: mindwave_color и mindwave_hidden — только в JSON. Обнуляем тела: title, author, schedule_description, loops, date, graphview, totaltime, voicecount, totalentrycount, mindwave_color, mindwave_hidden, entrycount."
+    },
+    {
+      "id": "IE-D3",
+      "title": "PCM-имя НЕ канонизируется: <description> у type=2 — это путь к wav",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "GnauralSchedule.pas:790-802 — у vtPCM (=2) voice.Description и есть AudioFilePath; на ForestMeditation так живут 30 голосов из 31. Обнуление имени голоса огулом отдавало бы чужой звук из кэша. Канонизируем <description> только у голосов с type != 2."
+    },
+    {
+      "id": "IE-D4",
+      "title": "<loops> безопасен: оба потребителя отпечатка рендерят один луп",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Проверено на обоих call site: WS-путь графиков (spectrogram-audio-source.ts:139,186 и renderRangeToWav) и HTTP-путь плеера/экспорта (MindWaveCore/server/server.ts:329) переписывают <loops>1</loops> ДО рендера, дискриминатор кэша буквально single-loop. Отпечаток же считался по исходному XML — двигался от тега, которого в рендере уже нет."
+    },
+    {
+      "id": "IE-D5",
+      "title": "Негативные замки обязательны",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Канонизация не имеет права съесть слышимое: громкость, стереосвоп, цикличность, mute, тип голоса и имя PCM-голоса обязаны двигать и отпечаток, и вердикт планировщика. Без этих тестов ошибка правки проявилась бы как отдача чужого звука — тише и дороже, чем лишний пересчёт."
+    },
+    {
+      "id": "IE-D6",
+      "title": "Клиент лечится симметрично, чистая часть — в отдельном модуле",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "TracksPanel бампает ключи и переоткрывает мета-анализ по любому изменению содержимого (замер: voicesChanged=none, но meta open ушёл). Structural-подпись строится без неслышимых полей, переоткрытие — только при слышимом изменении; чистая часть вынесена в ui/composables/schedule-audible-parts.ts, потому что SFC юнитами не покрывается."
+    }
+  ],
+  "steps": [
+    {
+      "id": "IE0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/inaudible-edit-resynth/inaudible-edit-resynth-plan.md",
+        "MindWaveCore/docs/inaudible-edit-resynth/inaudible-edit-resynth-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
+      "blockedReason": null,
+      "evidence": [
+        "Премисы измерены по GnauralSchedule.pas, а не выведены: список читаемых тегов, метаданные не идут в синтез, PCM-имя = путь к wav (ловушка), loops безопасен на обоих call site рендера."
+      ]
+    },
+    {
+      "id": "IE1.1",
+      "phase": "1. Сервер",
+      "title": "canonicalizeInaudible() в gnaural-audible-scope + применение в отпечатке; позитивные и негативные юниты",
+      "status": "pending",
+      "dependsOn": ["IE0.1"],
+      "artifacts": [],
+      "verify": "юниты красные до правки, зелёные после; bun test ui server",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IE1.2",
+      "phase": "1. Сервер",
+      "title": "computeChangedRange сравнивает globals/shell через ту же канонизацию; юниты",
+      "status": "pending",
+      "dependsOn": ["IE1.1"],
+      "artifacts": [],
+      "verify": "правка описания/loops -> none; громкость/цикл/PCM-имя -> full",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IE2.1",
+      "phase": "2. Клиент",
+      "title": "schedule-audible-parts.ts + юниты; TracksPanel: structural без неслышимых полей и гейт мета-переоткрытия",
+      "status": "pending",
+      "dependsOn": ["IE0.1"],
+      "artifacts": [],
+      "verify": "юниты; typecheck+build UI",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IE3.1",
+      "phase": "3. Проверка",
+      "title": "bun test, сборка UI, пробник на корпусе, выборка сценариев + откат",
+      "status": "pending",
+      "dependsOn": ["IE1.2", "IE2.1"],
+      "artifacts": [],
+      "verify": "пробник: нет declined по метаданным и нового acquire; сценарии зелёные; откат сошёлся",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "IE4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: живая приёмка владельцем (правка описания/повторов не гасит график)",
+      "status": "pending",
+      "dependsOn": ["IE3.1"],
+      "artifacts": [],
+      "verify": "владелец ответил",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-08",
+      "step": "IE0.1",
+      "note": "Владелец: «чини оба». Ловушка найдена ДО правки: у PCM-голоса <description> — путь к wav (GnauralSchedule.pas:790), а таких голосов в ForestMeditation 30 из 31; канонизация имени голоса огулом отдавала бы чужой звук из кэша."
+    }
+  ]
+}
