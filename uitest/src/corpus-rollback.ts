@@ -35,12 +35,19 @@ const meta = await readCorpusMeta()
 const gnauralPath = await corpusGnauralPath()
 const projectsDir = join(corpusDir, "localappdata", "KKSoundCore", "projects")
 
-/** Копии model-fuzz — отдельные проекты; в корпусе они мусор и сносятся вместе со своими журналами. */
-async function sweepModelFuzzCopies(): Promise<number> {
+/**
+ * Мусорные проекты и файлы корпуса. Два вида:
+ *  - копии model-fuzz (`points-runN.gnaural`) — свои проекты со своими журналами;
+ *  - ВРЕМЕННЫЕ входы рендера (`.solo-*`, `.tmp-*` рядом с исходником): конвейер пишет их на время
+ *    одного рендера и удаляет, но проект для них успевает завестись — с журналом и тенью на 161 КБ
+ *    (замерено 2026-08-08, F-0011). Для метрики долгой дистанции это двойной счёт, поэтому корпус
+ *    их не копит; сама находка про сервер записана в docs/qa.
+ */
+async function sweepJunk(): Promise<number> {
   let swept = 0
   const filesProjectDir = join(corpusDir, "files", basename(meta.source))
   for (const entry of await readdir(filesProjectDir).catch(() => [] as string[])) {
-    if (/^points-run\d+\.gnaural$/i.test(entry)) {
+    if (/^points-run\d+\.gnaural$/i.test(entry) || entry.startsWith(".")) {
       await rm(join(filesProjectDir, entry), { force: true })
       swept += 1
     }
@@ -50,7 +57,8 @@ async function sweepModelFuzzCopies(): Promise<number> {
     const raw = await readFile(scp, "utf8").catch(() => null)
     if (raw === null) continue
     const source = (JSON.parse(raw) as { source?: { path?: string } }).source?.path ?? ""
-    if (/points-run\d+\.gnaural$/i.test(source)) {
+    const name = source.split(/[\\/]/).pop() ?? ""
+    if (/points-run\d+\.gnaural$/i.test(source) || name.startsWith(".")) {
       await rm(join(projectsDir, entry), { recursive: true, force: true })
       swept += 1
     }
@@ -104,7 +112,7 @@ async function journalMetrics(): Promise<{ segBytes: number; segLines: number; s
 }
 
 const startedAt = Date.now()
-const swept = await sweepModelFuzzCopies()
+const swept = await sweepJunk()
 const prunedRenders = await pruneRenderCache()
 
 const shaBefore = sha256(await readFile(gnauralPath))
