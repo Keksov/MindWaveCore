@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "plan": "journal-apply-target",
+  "planDoc": "docs/journal-apply-target/journal-apply-target-plan.md",
+  "title": "«Применить» из меню строки журнала не теряет цель молча (починка F-0010)",
+  "status": "active",
+  "createdAt": "2026-08-08",
+  "updatedAt": "2026-08-08",
+  "decisions": [
+    {
+      "id": "JA-D1",
+      "title": "Сбрасывать выбор только при смене ФОРМЫ журнала",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Сторож сравнивал идентичность массива undoSteps; на корпусе список пересобирается пачками с тем же составом (измерено: idsSame=true), и выбор пользователя исчезал между кликом по строке и кликом по пункту. Сравнение подписи из идентификаторов шагов сохраняет исходный смысл сброса (новая правка обрезала хвост redo, сменился файл) и снимает ложные срабатывания."
+    },
+    {
+      "id": "JA-D2",
+      "title": "Молчаливого отказа быть не может",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "applyRollback при target===null просто выходил: ни отката, ни сообщения — это и есть симптом «откат восстановил не всё» (владелец, 2026-08-05). Теперь отсутствие цели говорит тостом и просит выбрать запись заново."
+    },
+    {
+      "id": "JA-D3",
+      "title": "Сначала измерение, потом починка",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "Шесть вариантов пробника в изоляции жест не ломали, поэтому причина взята из следа JOURNAL_DIAG на корпусе, а не из чтения кода: три строки подряд (row selected cursor=0 / RESET was=0 idsSame=true / applyRollback target=null silentNoOp=true) называют механизм целиком."
+    },
+    {
+      "id": "JA-D4",
+      "title": "Замок — сценарий плюс юнит",
+      "decidedAt": "2026-08-08",
+      "by": "claude",
+      "rationale": "T-08 на корпусе был красным 3/3 ровно на этой проверке — он и есть настоящий замок; юнит на подпись формы дёшево фиксирует правило в обе стороны (та же форма — выбор жив; другая форма — выбор сброшен)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "JA0.1",
+      "phase": "0. Планирование",
+      "title": "План + progress.json (измерение в руках)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/journal-apply-target/journal-apply-target-plan.md",
+        "MindWaveCore/docs/journal-apply-target/journal-apply-target-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
+      "blockedReason": null,
+      "evidence": [
+        "След JOURNAL_DIAG на корпусе (артефакт T-08.ui-diag.log): 13869ms row selected cursor=0 -> 14390ms RESET was=0 idsSame=true -> 14831ms applyRollback target=null silentNoOp=true. Пересборки идут парами (две панели журнала в DOM) и каждые несколько секунд."
+      ]
+    },
+    {
+      "id": "JA1.1",
+      "phase": "1. Починка",
+      "title": "Подпись формы в стороже + тост вместо тихого выхода + i18n",
+      "status": "done",
+      "dependsOn": [
+        "JA0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/UndoJournalPanel.vue",
+        "GnauralCore/ui/composables/undo-journal-selection.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "след показывает selection KEPT на пересборке той же формы",
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
+      "blockedReason": null,
+      "evidence": [
+        "Сторож сравнивает подпись формы (состав и порядок id шагов) вместо идентичности массива; applyRollback без цели больше не выходит молча — тост undoRowActionsApplyLost (ru/en). След после починки: «journal rebuilt, same shape — selection KEPT» там, где раньше был RESET."
+      ]
+    },
+    {
+      "id": "JA1.2",
+      "phase": "1. Починка",
+      "title": "Юнит на правило подписи формы (обе стороны)",
+      "status": "done",
+      "dependsOn": [
+        "JA1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/undo-journal-selection.test.ts"
+      ],
+      "verify": "bun test ui server",
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
+      "blockedReason": null,
+      "evidence": [
+        "5 тестов в обе стороны: та же форма — не сбрасывать; обрезанный хвост redo, добавленный/исчезнувший шаг, перестановка, переход к пустому журналу — сбрасывать. bun test ui server: 724/0."
+      ]
+    },
+    {
+      "id": "JA2.1",
+      "phase": "2. Проверка",
+      "title": "bun test, сборка, T-08 на корпусе ×3, откат",
+      "status": "done",
+      "dependsOn": [
+        "JA1.2"
+      ],
+      "artifacts": [],
+      "verify": "T-08 зелёный 3 из 3 (до починки 3 красных из 3)",
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
+      "blockedReason": null,
+      "evidence": [
+        "T-08 на корпусе: 3 прогона из 3 зелёные (до починки 3 красных из 3, та же машина и тот же корпус). vue-tsc чист, quasar build прошёл, откаты после каждого прогона сошлись с посевом."
+      ]
+    },
+    {
+      "id": "JA3.1",
+      "phase": "3. Приёмка",
+      "title": "PAUSE: живая приёмка владельцем (откат по записи журнала работает и не молчит)",
+      "status": "pending",
+      "dependsOn": [
+        "JA2.1"
+      ],
+      "artifacts": [],
+      "verify": "владелец ответил",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-08",
+      "step": "JA0.1",
+      "note": "Владелец: «чини оба». Причина не выведена из кода, а измерена следом: правдоподобная версия могла оказаться не той — в изоляции (шесть вариантов пробника) жест не ломался ни разу."
+    }
+  ]
+}
