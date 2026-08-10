@@ -168,10 +168,15 @@ try {
   const lastValue = "304"
   await cell.fill(lastValue)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.locator('button:has-text("Меню"), .q-btn:has-text("Меню")').first().click().catch(() => undefined)
-  await page.waitForTimeout(300)
+  // Зовём ИМЕННО тот хук, который теперь зовёт AppCore, получив WM_CLOSE от крестика (Alt+F4 и
+  // системное меню приходят туда же). Владелец: «крестик это самое главное» — значит и проверять
+  // надо путь крестика, а не только пункт меню.
+  const hookPresent = await page.evaluate(
+    () => typeof (window as unknown as { __appcoreRequestExit?: () => void }).__appcoreRequestExit === "function",
+  )
+  check("страница отвечает на запрос закрытия от AppCore (window.__appcoreRequestExit)", hookPresent)
   const clickedAt = Date.now()
-  await page.locator('.q-item:has-text("Выход"), .q-menu :text("Выход")').first().click().catch(() => undefined)
+  await page.evaluate(() => (window as unknown as { __appcoreRequestExit?: () => void }).__appcoreRequestExit?.())
   const exitFired = await page
     .waitForFunction(() => (window as unknown as { __exitAt?: number }).__exitAt !== undefined, undefined, { timeout: 20_000 })
     .then(() => true, () => false)

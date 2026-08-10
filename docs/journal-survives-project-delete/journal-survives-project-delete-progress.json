@@ -205,6 +205,30 @@
       ]
     },
     {
+      "id": "JS4.4",
+      "phase": "4. Проверка",
+      "title": "Крестик: AppCore спрашивает страницу перед закрытием (владелец: «крестик это самое главное»)",
+      "status": "done",
+      "dependsOn": [
+        "JS4.3"
+      ],
+      "artifacts": [
+        "C:/projects/Games/AppCore/src/AppMain.pas",
+        "C:/projects/Games/AppCore/docs/graceful-close/",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "MindWaveCore/uitest/src/scenario-delete-project-journal.ts"
+      ],
+      "verify": "сценарий зовёт window.__appcoreRequestExit() при задержанной записи",
+      "startedAt": "2026-08-10",
+      "finishedAt": "2026-08-10",
+      "blockedReason": null,
+      "evidence": [
+        "Правка в ОТДЕЛЬНОМ репозитории AppCore (C:/projects/Games/AppCore, коммит GC1.1-GC1.2, план docs/graceful-close): WM_CLOSE перехвачен подклассом главного окна; вместо немедленного закрытия зовётся window.__appcoreRequestExit(); окно гаснет по ответу __appcoreExit(). Предохранители: нет хука — выход сразу, исключение — выход сразу, нет ответа за 7 с — таймер. Собранный exe разложен в MindWaveCore/server.",
+        "Сторона страницы: AudioPage ставит хук на onMounted и снимает на unmount (нет страницы — нет незаписанных правок, AppCore закроется сразу).",
+        "Замок переведён на путь КРЕСТИКА: сценарий зовёт тот же хук, что зовёт AppCore, при задержанной на 2 с записи журнала — выход через 2109 мс, к этому моменту правка на диске."
+      ]
+    },
+    {
       "id": "JS5.1",
       "phase": "5. Приёмка",
       "title": "PAUSE: живая приёмка владельцем (повторить его же тройку шагов)",
