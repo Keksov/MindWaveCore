@@ -30,7 +30,8 @@ console.log("3) следующая правка: append дельты, родит
 const res = await store.append(dir, [commit("d-3", "d-2", "delta", 4)], { advanceMain: true })
 console.log("   rejectedFrom:", res.rejectedFrom, "| принято:", JSON.stringify(res).slice(0, 120))
 const files = await readdir(dir).catch(() => [] as string[])
-console.log("   файлы после append:", files.join(", "))
+console.log("   файлы после append:", files.join(", "));
+  if (files.length === 0) console.log("   (файла нет — append отвергнут: это и есть починка)")
 for (const f of files.filter((n) => n.endsWith(".jsonl"))) {
   const text = await readFile(join(dir, f), "utf8")
   const lines = text.split("\n").filter((l) => l.trim() !== "")
@@ -40,7 +41,7 @@ for (const f of files.filter((n) => n.endsWith(".jsonl"))) {
 console.log("4) перезапуск программы: свежее хранилище читает то, что лежит на диске")
 const fresh = createVersionLogStore()
 const chain = await fresh.readChain(dir, { from: "main", limit: 100 })
-const after = await readdir(dir)
+const after = await readdir(dir).catch(() => [] as string[])
 console.log("   коммитов в цепочке:", chain.commits.length, "| refs:", JSON.stringify(chain.refs))
 console.log("   файлы:", after.join(", "))
 console.log(

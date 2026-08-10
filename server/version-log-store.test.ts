@@ -685,3 +685,65 @@ describe("deleteBranch (undo-orphan-branches B5–B7)", () => {
     expect(reborn.rejectedFrom).toBeNull()
   })
 })
+
+// F-0013 (владелец, 2026-08-10): «через меню настройки удалить проект и кеш … подвинуть точку и
+// быстро выйти … открыть файл — точка передвинута правильно, но журнал пуст».
+//
+// Механизм с его машины: каталог лога исчез с диска, пока бэкенд был ЖИВ (Mode=dev, bun --watch
+// живёт сутками), состояние осталось в памяти — и следующий append проверил родителя ПО ПАМЯТИ,
+// принял коммит и создал файл заново из ОДНОЙ осиротевшей строки (parent от прошлой сессии,
+// seq=20). При следующем открытии загрузчик отрезал такой сегмент по байту 0 — журнал стал пуст.
+//
+// Замок держит ДВЕ стороны: (1) состояние не имеет права переживать исчезновение лога с диска;
+// (2) обычная работа при этом не должна дешеветь — кэш продолжает работать, пока файлы на месте.
+describe("состояние не переживает исчезновение лога с диска (F-0013)", () => {
+  test("после удаления каталога лога append НЕ пишет осиротевший коммит", async () => {
+    const { rm } = await import("node:fs/promises")
+    const store = createVersionLogStore()
+    const dir = await makeLogDir()
+    await seedThree(store, dir)
+
+    // Каталог проекта удалён снаружи (у владельца — пунктом меню «Удалить проект»).
+    await rm(dir, { recursive: true, force: true })
+
+    // Следующая правка: родитель есть только в памяти.
+    const result = await store.append(dir, [delta("c", "b")], { advanceMain: true })
+    expect(result.rejectedFrom).toBe("c") // отвергнут: на диске такого родителя нет
+
+    // Файл, если и создан, не должен начинаться с осиротевшего коммита: свежее хранилище
+    // (перезапуск программы) обязано прочитать журнал без карантина.
+    const fresh = createVersionLogStore()
+    const chain = await fresh.readChain(dir, { from: "main", limit: 100 })
+    expect(chain.commits.length).toBe(0)
+    const files = await readdir(dir).catch(() => [] as string[])
+    expect(files.filter((aName) => aName.includes(".broken"))).toEqual([])
+  })
+
+  test("после удаления лога клиент может начать заново — новая база принимается", async () => {
+    const { rm } = await import("node:fs/promises")
+    const store = createVersionLogStore()
+    const dir = await makeLogDir()
+    await seedThree(store, dir)
+    await rm(dir, { recursive: true, force: true })
+
+    // Клиент, получив отказ, переотправляет базовый снимок (parent = null) и дельты поверх него.
+    const rebuilt = await store.append(dir, [snapshot("base2", null), delta("c", "base2")], { advanceMain: true })
+    expect(rebuilt.rejectedFrom).toBeNull()
+    expect(rebuilt.appended).toBe(2)
+
+    const fresh = createVersionLogStore()
+    const chain = await fresh.readChain(dir, { from: "main", limit: 100 })
+    expect(chain.commits.map((aCommit) => aCommit.cid).sort()).toEqual(["base2", "c"])
+  })
+
+  test("НЕГАТИВНЫЙ: пока файлы на месте, кэш состояния работает как раньше", async () => {
+    const store = createVersionLogStore()
+    const dir = await makeLogDir()
+    await seedThree(store, dir)
+    // Ничего не удаляем: продолжение цепочки по памяти обязано проходить без перечитывания.
+    const result = await store.append(dir, [delta("c", "b")], { advanceMain: true })
+    expect(result.rejectedFrom).toBeNull()
+    expect(result.appended).toBe(1)
+    expect((await store.stats(dir)).commits).toBe(4)
+  })
+})

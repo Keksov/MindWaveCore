@@ -12,7 +12,7 @@
 
 import { randomUUID } from "node:crypto"
 import type { Dirent } from "node:fs"
-import { appendFile, mkdir, readFile, readdir, rename, rm, truncate, writeFile } from "node:fs/promises"
+import { appendFile, mkdir, readFile, readdir, rename, rm, stat, truncate, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
 import { SerialQueues } from "./project-store"
@@ -658,6 +658,18 @@ class VersionLogStoreImpl implements VersionLogStore {
       const queueMs = perfNow() - queueStart
       if (queueMs > 5) perfLog("withDir queue wait", queueStart, { dir: key })
       let state = this.states.get(key)
+      // F-0013 (владелец, 2026-08-10): состояние в памяти НЕ ИМЕЕТ ПРАВА переживать исчезновение
+      // лога с диска. У владельца каталог проекта удалили пунктом меню, пока бэкенд был жив
+      // (Mode=dev: bun --watch живёт сутками), и следующая правка проверила родителя по памяти,
+      // была принята и создала файл заново из ОДНОЙ осиротевшей строки. При открытии загрузчик
+      // отрезал такой сегмент по байту 0 — журнал стал пуст, молча. Одна проверка stat на сегмент
+      // (их единицы) возвращает нас к диску: дальше append честно отвергнет коммит без родителя, а
+      // клиент перешлёт базовый снимок.
+      if (state !== undefined && (await this.cachedStateIsStale(dir, state))) {
+        console.warn(`[version-log] log on disk changed under a live state — reloading: ${key}`)
+        this.states.delete(key)
+        state = undefined
+      }
       if (state === undefined) {
         const loadStart = perfNow()
         state = await this.loadState(dir)
@@ -671,6 +683,24 @@ class VersionLogStoreImpl implements VersionLogStore {
 
       return aAction(dir, state)
     })
+  }
+
+  /**
+   * F-0013: does the cached state still describe what lies on disk? A segment that vanished or got
+   * shorter than we wrote means the log was replaced or deleted behind our back (project deleted,
+   * folder cleaned, restored from a backup) — the cache must be dropped.
+   *
+   * A segment that grew is NOT treated as stale: only this process appends, and the growth would be
+   * our own write racing the check.
+   */
+  private async cachedStateIsStale(aDir: string, aState: LogState): Promise<boolean> {
+    for (const segment of aState.segments) {
+      const info = await stat(join(aDir, segment.name)).catch(() => null)
+      if (info === null || info.size < segment.bytes) {
+        return true
+      }
+    }
+    return false
   }
 
   private assertValidInput(aInput: VersionLogCommitInput): void {
