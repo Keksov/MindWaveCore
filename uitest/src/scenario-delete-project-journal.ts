@@ -18,6 +18,8 @@ import { checkInvariantIn, countsOf } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
+/** Пауза между правкой и закрытием окна. 0 = «быстро закрываю программу» из отчёта владельца. */
+const closeAfterMs = Number(process.argv.find((a) => a.startsWith("--close-after="))?.slice("--close-after=".length) ?? 2500)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -46,6 +48,25 @@ const chainOf = async (aId: string): Promise<{ commits: number; deltas: number; 
   const data = (await res.json()) as { commits: { type: string }[]; refs: { main: string | null } }
   return { commits: data.commits.length, deltas: data.commits.filter((c) => c.type === "delta").length, main: data.refs.main }
 }
+/** Журнал ГЛАЗАМИ ВЛАДЕЛЬЦА: что реально лежит на диске, без единого запроса к серверу. */
+const diskJournal = async (): Promise<{ projects: number; deltas: number; quarantined: string[] }> => {
+  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
+  const dirs = await readdir(root).catch(() => [] as string[])
+  let deltas = 0
+  const quarantined: string[] = []
+  for (const dir of dirs) {
+    for (const name of await readdir(join(root, dir, "undo-log")).catch(() => [] as string[])) {
+      if (name.includes(".broken")) quarantined.push(`${dir}/${name}`)
+      if (!name.endsWith(".jsonl")) continue
+      const text = await readFile(join(root, dir, "undo-log", name), "utf8").catch(() => "")
+      for (const line of text.split("\n")) {
+        if (line.trim() !== "" && (JSON.parse(line) as { type?: string }).type === "delta") deltas += 1
+      }
+    }
+  }
+  return { projects: dirs.length, deltas, quarantined }
+}
+
 const cellValue = async (aPage: import("playwright").Page): Promise<string> =>
   aPage.locator('td[data-step-field="baseFreq"][data-step-row="0:1"] input').first().inputValue()
 
@@ -121,14 +142,58 @@ try {
   const valueAfterDelete = "303"
   await cell.fill(valueAfterDelete)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.waitForTimeout(2500)
-  const written = id === null ? null : await chainOf(id)
-  info(`цепочка после правки: коммитов ${written?.commits}, дельт ${written?.deltas}, main=${String(written?.main).slice(0, 14)}`)
+  info(`пауза перед закрытием: ${closeAfterMs} мс`)
+  await page.waitForTimeout(closeAfterMs)
+
+  // ---------- 3-бис. Выход через меню ОБЯЗАН дождаться записи ----------
+  // Требование владельца (F-0014): «если в момент закрытия программы не закончилась запись журнала
+  // на диск, то надо дождаться окончания записи и только потом выйти». Проверяем это буквально:
+  // подменяем __appcoreExit (в проде его ставит AppCore) на отметку времени, жмём Меню → Выход и
+  // смотрим, что было на ДИСКЕ к моменту, когда программа собралась гаснуть.
+  console.log("\n[3-бис] Меню → Выход: к моменту выхода журнал уже на диске?")
+  // Окно ожидания создаётся КОНСТРУКЦИЕЙ, а не темпом (урок T-16): запись журнала намеренно
+  // задерживается на 2 секунды, и мы смотрим, ждал ли её выход. Без починки выход гасил окно
+  // мгновенно, и на диске не оставалось ничего — ровно то, что описал владелец.
+  const APPEND_STALL_MS = 2000
+  await page.route("**/api/projects/undo-log/append", async (aRoute) => {
+    await new Promise((aResolve) => setTimeout(aResolve, APPEND_STALL_MS))
+    await aRoute.continue()
+  })
+  await page.evaluate(() => {
+    ;(window as unknown as { __appcoreExit?: () => void; __exitAt?: number }).__appcoreExit = () => {
+      ;(window as unknown as { __exitAt?: number }).__exitAt = Date.now()
+    }
+  })
+  // Ещё одна правка — теперь её запись гарантированно «в полёте».
+  const lastValue = "304"
+  await cell.fill(lastValue)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.locator('button:has-text("Меню"), .q-btn:has-text("Меню")').first().click().catch(() => undefined)
+  await page.waitForTimeout(300)
+  const clickedAt = Date.now()
+  await page.locator('.q-item:has-text("Выход"), .q-menu :text("Выход")').first().click().catch(() => undefined)
+  const exitFired = await page
+    .waitForFunction(() => (window as unknown as { __exitAt?: number }).__exitAt !== undefined, undefined, { timeout: 20_000 })
+    .then(() => true, () => false)
+  const waitedMs = Date.now() - clickedAt
+  const atExit = await diskJournal()
+  info(`выход сработал через ${waitedMs} мс после клика; на диске: проектов ${atExit.projects}, дельт ${atExit.deltas}`)
+  check("выход ДОЖДАЛСЯ записи (не погасил окно мгновенно)", exitFired && waitedMs >= APPEND_STALL_MS - 300,
+    `ждал ${waitedMs} мс при задержке записи ${APPEND_STALL_MS} мс`)
+  check("к моменту выхода правка уже на диске", atExit.projects >= 1 && atExit.deltas >= 1,
+    `проектов ${atExit.projects}, дельт ${atExit.deltas}`)
+  await page.unroute("**/api/projects/undo-log/append")
 
   // ---------- 4. Быстрый выход и повторное открытие ----------
   console.log("\n[4] быстрый выход (контекст закрыт) и повторное открытие")
   await context.close()
   await sleep(1500)
+
+  // ВАЖНО: смотрим на ДИСК, а не через /api/projects/open — этот запрос сам создаёт проект и
+  // замаскировал бы ровно то, о чём сообщил владелец: «в папке проектов даже не появляется новой
+  // папки с текущим проектом». Поэтому измеряем то же, что видел он.
+  const written = await diskJournal()
+  info(`на диске после закрытия: проектов ${written.projects}, дельт в журнале ${written.deltas}`)
   const page2 = await (await browser.newContext({ viewport: { width: 1700, height: 1000 } })).newPage()
   await page2.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await page2.waitForTimeout(1000)
@@ -142,26 +207,19 @@ try {
 
   // ---------- Замки ----------
   console.log("\n[замки]")
-  check("правка ПОСЛЕ удаления проекта видна в файле", fileValue === valueAfterDelete, `в файле ${fileValue}, ожидалось ${valueAfterDelete}`)
+  check("правка ПОСЛЕ удаления проекта видна в файле", fileValue === lastValue, `в файле ${fileValue}, ожидалось ${lastValue} (последняя правка сессии)`)
 
   // F-0013, главное: сессия не остаётся БЕЗ журнала. История до удаления унесена сознательно (о
   // чём пользователя предупредили), но всё, что он делает ПОСЛЕ, обязано снова писаться: журнал
   // переукореняется базовым снимком, а не молча уходит в никуда и не пишет осиротевший коммит,
   // который при открытии утащит весь сегмент в карантин.
-  check("журнал переукоренился: на сервере снова есть база и правка, сделанная после удаления",
-    (written?.deltas ?? 0) >= 1 && (written?.commits ?? 0) >= 2,
-    `коммитов ${written?.commits}, дельт ${written?.deltas} (ожидалось >=2 и >=1: база + правка после удаления)`)
+  check("после закрытия на диске есть папка проекта и правка в журнале",
+    written.projects >= 1 && written.deltas >= 1,
+    `проектов ${written.projects}, дельт ${written.deltas} — владелец сообщил, что папка не появляется вовсе`)
   check("журнал после перезапуска показывает правку, сделанную после удаления", rowsAfterRestart >= 2, `строк ${rowsAfterRestart}`)
 
   // Ни одного карантинного файла: осиротевших коммитов быть не должно (подпись инцидента).
-  const logDir = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
-  const quarantined: string[] = []
-  for (const projectDir of await readdir(logDir).catch(() => [] as string[])) {
-    for (const name of await readdir(join(logDir, projectDir, "undo-log")).catch(() => [] as string[])) {
-      if (name.includes(".broken")) quarantined.push(`${projectDir}/${name}`)
-    }
-  }
-  check("ни один сегмент журнала не ушёл в карантин", quarantined.length === 0, quarantined.join(", "))
+  check("ни один сегмент журнала не ушёл в карантин", written.quarantined.length === 0, written.quarantined.join(", "))
   info(`ВСЕ предупреждения клиента (${warnings.length}): ${warnings.slice(-8).join(" || ").slice(0, 600)}`)
   info(`песочница: ${sandbox.sandboxDir}`)
   const orphanWarn = warnings.filter((w) => w.includes("graft boundary"))
