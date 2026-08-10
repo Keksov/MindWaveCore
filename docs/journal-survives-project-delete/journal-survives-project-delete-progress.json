@@ -41,6 +41,13 @@
       "decidedAt": "2026-08-10",
       "by": "claude",
       "rationale": "Прежний путь «позиции потеряны → warn в консоль → выход» оставлял сессию без журнала до перезагрузки. Теперь пустая карта позиций при непустой истории означает переукоренение; настоящая невозможность продолжать (дыра ниже шага) остаётся видимой и проверяется замком."
+    },
+    {
+      "id": "JS-D6",
+      "title": "Удаление проекта у ОТКРЫТОГО файла: предупредить прямо и унести историю из памяти и UI",
+      "decidedAt": "2026-08-10",
+      "by": "owner",
+      "rationale": "Владелец: «если мы удаляет проект у открытого файла, то нужно предупреждать пользователя, что вся текущая история будет удалена и, если он с этим согласен, то удалять текущий журнал из памяти и UI». Отдельный текст подтверждения для этого случая; после согласия clearHistory('all') плюс сброс синхронизации. Удаляется ИСТОРИЯ, а не правки: схема и файл не меняются, на графике ничего не дёргается — просто отменять больше нечего. Сетевых вызовов в очистке нет: серверный лог уже удалён вместе с проектом."
     }
   ],
   "steps": [
@@ -67,7 +74,9 @@
       "phase": "1. Хранилище",
       "title": "Сверка кэша состояния с диском + юниты",
       "status": "done",
-      "dependsOn": ["JS0.1"],
+      "dependsOn": [
+        "JS0.1"
+      ],
       "artifacts": [
         "MindWaveCore/server/version-log-store.ts",
         "MindWaveCore/server/version-log-store.test.ts",
@@ -86,7 +95,9 @@
       "phase": "2. Клиент",
       "title": "ProjectApiError в обоих местах, забывание кэша проекта, хук «проект исчез», переукоренение",
       "status": "done",
-      "dependsOn": ["JS1.1"],
+      "dependsOn": [
+        "JS1.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/project-api.ts",
         "GnauralCore/ui/composables/use-project.ts",
@@ -106,8 +117,12 @@
       "phase": "3. Замок",
       "title": "Сценарий: удаление проекта из настроек → правка → быстрый выход → открытие",
       "status": "done",
-      "dependsOn": ["JS2.1"],
-      "artifacts": ["MindWaveCore/uitest/src/scenario-delete-project-journal.ts"],
+      "dependsOn": [
+        "JS2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-delete-project-journal.ts"
+      ],
       "verify": "красный до починки, зелёный после",
       "startedAt": "2026-08-10",
       "finishedAt": "2026-08-10",
@@ -118,11 +133,36 @@
       ]
     },
     {
+      "id": "JS4.2",
+      "phase": "4. Проверка",
+      "title": "Предупреждение и очистка журнала из памяти и UI (требование владельца)",
+      "status": "done",
+      "dependsOn": [
+        "JS3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "сценарий T-22: панель пуста сразу после удаления, последующие правки снова пишутся",
+      "startedAt": "2026-08-10",
+      "finishedAt": "2026-08-10",
+      "blockedReason": null,
+      "evidence": [
+        "Отдельный текст projectsDeleteOpenConfirm для случая открытого файла (ru/en) — называет цену прямо: журнал проекта и текущая история сессии; файл и картинка не меняются. После согласия forgetJournalAfterProjectDelete(): clearHistory(all) + сброс синхронизации, без единого сетевого вызова.",
+        "Замок в T-22 усилен: строк-правок в панели после удаления 0 (было 6 до), а следующая правка снова даёт базу + дельту. bun test ui server 729/0, MindWaveCore/server 144/0, vue-tsc чист, сборка прошла."
+      ]
+    },
+    {
       "id": "JS4.1",
       "phase": "4. Проверка",
       "title": "Оба набора, typecheck, сборка, журнальные сценарии",
       "status": "done",
-      "dependsOn": ["JS3.1"],
+      "dependsOn": [
+        "JS3.1"
+      ],
       "artifacts": [],
       "verify": "всё зелёное",
       "startedAt": "2026-08-10",
@@ -137,7 +177,9 @@
       "phase": "5. Приёмка",
       "title": "PAUSE: живая приёмка владельцем (повторить его же тройку шагов)",
       "status": "pending",
-      "dependsOn": ["JS4.1"],
+      "dependsOn": [
+        "JS4.1"
+      ],
       "artifacts": [],
       "verify": "владелец ответил",
       "startedAt": null,
