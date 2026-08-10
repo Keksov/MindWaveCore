@@ -3,7 +3,7 @@
   "plan": "journal-survives-project-delete",
   "planDoc": "docs/journal-survives-project-delete/journal-survives-project-delete-plan.md",
   "title": "Журнал не теряется, если проект удалили под нами (починка F-0013)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-10",
   "updatedAt": "2026-08-10",
   "decisions": [
@@ -232,16 +232,18 @@
       "id": "JS5.1",
       "phase": "5. Приёмка",
       "title": "PAUSE: живая приёмка владельцем (повторить его же тройку шагов)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JS4.1"
       ],
       "artifacts": [],
       "verify": "владелец ответил",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-10",
+      "finishedAt": "2026-08-10",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец проверил живьём по сценарию П4-бис и принял (2026-08-10). Сценарий включал обе половины: удаление проекта у открытого файла (предупреждение, очистка журнала из памяти и UI, восстановление журнала следующей правкой) и ЗАКРЫТИЕ КРЕСТИКОМ (правка → сразу крестик → после открытия правка есть и в файле, и в журнале)."
+      ]
     }
   ],
   "log": [

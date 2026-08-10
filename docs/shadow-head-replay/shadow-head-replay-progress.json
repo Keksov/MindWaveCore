@@ -3,9 +3,9 @@
   "plan": "shadow-head-replay",
   "planDoc": "docs/shadow-head-replay/shadow-head-replay-plan.md",
   "title": "Перемотка к head при открытии — под воротами тени: быстрое закрытие не оставляет жест серым",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-07",
-  "updatedAt": "2026-08-07",
+  "updatedAt": "2026-08-10",
   "decisions": [
     {
       "id": "SHR-D1",
@@ -117,16 +117,18 @@
       "id": "SHR4.1",
       "phase": "4. Приёмка",
       "title": "PAUSE: живой повтор владельцем + вердикт по F-0006",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SHR3.1"
       ],
       "artifacts": [],
       "verify": "Слово владельца.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-10",
+      "finishedAt": "2026-08-10",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец проверил живьём по сценарию П4 и принял (2026-08-10): после перемещения точки и немедленного закрытия программа при повторном открытии показывает точку на новом месте, запись журнала обычная, файл сходится."
+      ]
     }
   ],
   "log": [
