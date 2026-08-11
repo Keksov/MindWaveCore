@@ -19,6 +19,8 @@ import type { VersionLogCommit, VersionLogRefs, VersionLogStore } from "./versio
 export type { ProjectInfo, ProjectSourceInfo } from "./protocol"
 
 export const PROJECTS_DIR_NAME = "projects"
+/** project-temp-files PTF-D1: рабочие копии расписания внутри папки проекта. */
+export const TEMP_DIR_NAME = "tmp"
 export const PROJECT_FILE_NAME = "project.scp.json"
 /** Legacy v3 journal file — dead since undo-legacy-removal; the name survives only for the
  *  import-time sweep of old project folders. */
@@ -430,6 +432,31 @@ class ProjectStoreImpl implements ProjectStore {
     })
   }
 
+  /**
+   * project-temp-files PTF1.2 (owner 2026-08-10: «нужно сделать так чтобы все временные файлы
+   * сохранялись в папке проекта и их размер учитывался при подсчёте места, занимаемого проектом»).
+   *
+   * Где держать рабочие копии расписания для этого исходника: `<папка проекта>/tmp`, созданная по
+   * требованию. Возвращает null, если проекта на диске ещё нет (файл открыт, но проект не заведён) —
+   * тогда вызывающий пишет копию рядом с исходником, как раньше (PTF-D1): учёт места не стоит того,
+   * чтобы из-за него падал рендер. Ничего не создаёт, кроме самой `tmp` уже существующего проекта, и
+   * НЕ заводит проект — иначе служебный файл сам стал бы проектом (F-0011).
+   */
+  public async resolveTempDir(aSourcePath: string): Promise<string | null> {
+    if (basename(aSourcePath).startsWith(".")) return null // рабочая копия не просит папку для себя
+    try {
+      const normalizedPath = normalizeSourcePath(aSourcePath)
+      const projectsRoot = await this.projectsRoot()
+      const located = await this.locateProject(projectsRoot, normalizedPath)
+      if ((await readProjectFile(located.dir, false)) === null) return null
+      const tempDir = join(located.dir, TEMP_DIR_NAME)
+      await mkdir(tempDir, { recursive: true })
+      return tempDir
+    } catch {
+      return null // недоступный корень данных не имеет права ронять рендер
+    }
+  }
+
   public async getProject(aProjectId: string): Promise<ProjectInfo | null> {
     assertSafeProjectId(aProjectId)
     const projectsRoot = await this.projectsRoot()
@@ -690,6 +717,20 @@ class ProjectStoreImpl implements ProjectStore {
     await addDirBytes(join(aDir, UNDO_LOG_DIR_NAME))
     const undoJournalBytes = undoLogBytes === 0 ? null : undoLogBytes
 
+    // PTF3.1: сколько проект занимает на диске ЦЕЛИКОМ — журнал, тень, секции и рабочие копии
+    // расписания, которые с PTF2.1 живут в его tmp/. Рекурсивно, потому что и журнал, и tmp — папки.
+    const dirBytes = async (aTarget: string): Promise<number> => {
+      let total = 0
+      for (const entry of await readdir(aTarget, { withFileTypes: true }).catch(() => [] as Dirent[])) {
+        const path = join(aTarget, entry.name)
+        total += entry.isDirectory()
+          ? await dirBytes(path)
+          : await stat(path).then((s) => s.size).catch(() => 0)
+      }
+      return total
+    }
+    const projectBytes = await dirBytes(aDir)
+
     return {
       id: aProjectId,
       dir: aDir,
@@ -699,6 +740,7 @@ class ProjectStoreImpl implements ProjectStore {
       updatedAt: aData.updatedAt,
       sections: Object.keys(aData.sections),
       undoJournalBytes,
+      projectBytes,
     }
   }
 }

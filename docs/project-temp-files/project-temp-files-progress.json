@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "plan": "project-temp-files",
+  "planDoc": "docs/project-temp-files/project-temp-files-plan.md",
+  "title": "project-temp-files: рабочие копии расписания живут в папке проекта, а её размер считает и кэши",
+  "status": "active",
+  "createdAt": "2026-08-10T21:00:00Z",
+  "updatedAt": "2026-08-10T21:40:00Z",
+  "decisions": [
+    {
+      "id": "PTF-D1",
+      "text": "Рабочие копии расписания пишутся в <projectDir>/tmp/. Если проекта для файла нет, копия пишется по-прежнему рядом с исходником — рендер не имеет права упасть из-за учёта места."
+    },
+    {
+      "id": "PTF-D2",
+      "text": "Относительные ссылки переписываются в абсолютные чистой строковой функцией в GnauralCore/server (как gnaural-solo-render.ts), с юнит-тестами: она стоит в горячем пути рендера, DOM там недопустим."
+    },
+    {
+      "id": "PTF-D3",
+      "text": "Переписываются ровно две ссылки — <description> PCM-голосов (type=2) и путь preparse-генератора. Список измерен по GnauralSchedule.pas (строки 337-343 и 790-806), а не выведен из общих соображений."
+    },
+    {
+      "id": "PTF-D4",
+      "text": "Уборка осиротевших копий подметает и папку исходника (наследие прошлых версий, F-0011), и <projectDir>/tmp/, с той же двухминутной границей."
+    },
+    {
+      "id": "PTF-D5",
+      "text": "«Занимает проект» = размер папки проекта (включая tmp/) плюс размер кэшей этого исходного файла. Раздел «Кеш» остаётся отдельно — он показывает, из чего складывается число."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PTF1.1",
+      "phase": 1,
+      "title": "Чистая функция absolutizeScheduleRefs + юниты (PCM description, preparse generator, идемпотентность)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/gnaural-schedule-refs.ts",
+        "GnauralCore/server/gnaural-schedule-refs.test.ts"
+      ],
+      "verify": "bun test ui server в GnauralCore",
+      "startedAt": "2026-08-10T21:05:00Z",
+      "finishedAt": "2026-08-10T21:40:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "absolutizeScheduleRefs + 10 юнитов (переписали/не тронули парами). Несущая посылка проверена ЗВУКОМ: probe-schedule-refs-render отрендерил копию рядом с исходником и копию в чужой папке с переписанными ссылками — sha256 совпал (01700271a9c3); без переписывания sha другой (79234e6c06a6), то есть сравнение не пустое."
+      ]
+    },
+    {
+      "id": "PTF1.2",
+      "phase": 1,
+      "title": "Резолвер папки проекта для исходного пути (project-store) + инъекция в GnauralCore/server",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/server.ts"
+      ],
+      "verify": "bun run test в MindWaveCore/server",
+      "startedAt": "2026-08-10T21:05:00Z",
+      "finishedAt": "2026-08-10T21:40:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "projectStore.resolveTempDir(sourcePath) -> <проект>/tmp, создаётся по требованию; null, если проекта ещё нет или имя начинается с точки (служебный файл не просит папку для себя, F-0011). Инъекция в GnauralCore по образцу projectMuteMap."
+      ]
+    },
+    {
+      "id": "PTF2.1",
+      "phase": 2,
+      "title": "Три писателя копий переезжают в <projectDir>/tmp/ с переписыванием ссылок",
+      "status": "done",
+      "dependsOn": [
+        "PTF1.1",
+        "PTF1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "MindWaveCore/server/server.ts"
+      ],
+      "verify": "пробник на корпусе: wav соло-голоса из копии в папке проекта совпадает байт-в-байт с рендером из копии рядом с исходником",
+      "startedAt": "2026-08-10T21:05:00Z",
+      "finishedAt": "2026-08-10T21:40:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "Все три писателя (spectrogram-audio-source sl/slr, server.ts sl/pm) переведены на ОДНУ функцию writeScheduleWorkCopy в gnaural-schedule-refs.ts — дубль, который я сначала развёл в двух репозиториях, убран. Замки: копия ложится в папку проекта со ссылками абсолютными, папка исходника остаётся пустой; без проекта — рядом с исходником и содержимое не тронуто; резолвер бросил — рендер не падает."
+      ]
+    },
+    {
+      "id": "PTF2.2",
+      "phase": 2,
+      "title": "Уборка подметает и <projectDir>/tmp/ (PTF-D4)",
+      "status": "done",
+      "dependsOn": [
+        "PTF2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/stale-render-temps.ts"
+      ],
+      "verify": "юниты stale-render-temps",
+      "startedAt": "2026-08-10T21:05:00Z",
+      "finishedAt": "2026-08-10T21:40:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "sweepStaleRenderTemps принимает вторую папку; вызов на открытии проекта подметает и <проект>/tmp, и папку исходника (наследие прошлых версий и запасной путь PTF-D1)."
+      ]
+    },
+    {
+      "id": "PTF3.1",
+      "phase": 3,
+      "title": "Размер проекта: папка проекта + кэши этого файла, эндпоинт и число в настройках",
+      "status": "done",
+      "dependsOn": [
+        "PTF2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/server.ts",
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue"
+      ],
+      "verify": "bun run test в MindWaveCore/server + typecheck/build UI",
+      "startedAt": "2026-08-10T21:05:00Z",
+      "finishedAt": "2026-08-10T21:40:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "ProjectInfo.projectBytes — папка проекта рекурсивно (журнал, тень, секции, tmp/). В настройках строка «Занимает: X (из них кеш Y)»: сложение живёт в UI, потому что сводку по кэшу вкладка уже загружает, а второй источник правды на сервере разошёлся бы с этим числом."
+      ]
+    },
+    {
+      "id": "PTF4.1",
+      "phase": 4,
+      "title": "PAUSE: живая приёмка владельцем (в папке с .gnaural не появляется служебных файлов; размер проекта виден и растёт вместе с кэшем)",
+      "status": "pending",
+      "dependsOn": [
+        "PTF2.2",
+        "PTF3.1"
+      ],
+      "artifacts": [],
+      "verify": "владелец ответил",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-10T21:00:00Z",
+      "step": null,
+      "note": "Требование пришло вместо приёмки П3. Развилка «что считать временными файлами» снята владельцем: копии переезжают в папку проекта, кэши остаются на месте, но их размер входит в число «занимает проект». Ключевая посылка проверена по исходникам Gnaural ДО планирования: и preparse-генератор, и PCM-голос принимают абсолютные пути, поэтому перенос делается переписыванием ссылок, без правки Gnaural.exe."
+    },
+    {
+      "at": "2026-08-10T21:40:00Z",
+      "step": "PTF2.1",
+      "note": "Пробник probe-temp-location показал, что на ForestMeditation рабочие копии не рождаются вовсе: у файла <loops>1</loops>, переписывать нечего. Отсюда вывод для проверки — размещение копии проверяется юнитами на самой функции, а не прогоном UI: на файле без петель прогон был бы зелёным при любой починке."
+    }
+  ]
+}

@@ -35,6 +35,7 @@ import { isRecord, toJson } from "./protocol"
 import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData } from "./ui-ws-handler"
 import { createScheduleWatcher } from "../../GnauralCore/server/schedule-watcher"
 import { applyVoiceMuteMap } from "../../GnauralCore/server/gnaural-solo-render"
+import { writeScheduleWorkCopy } from "../../GnauralCore/server/gnaural-schedule-refs"
 import { sweepStaleRenderTemps } from "../../GnauralCore/server/stale-render-temps"
 import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogram-bridge"
 
@@ -267,6 +268,12 @@ const getOutputAudioFileName = (
 }
 
 
+// project-temp-files PTF1.2 (владелец 2026-08-10): рабочие копии расписания живут в папке проекта.
+// Хост знает про проекты, GnauralCore — нет, поэтому резолвер инъектируется туда так же, как
+// projectVoiceMuteMap. null = проекта ещё нет: копия ляжет рядом с исходником, как раньше (PTF-D1).
+const projectTempDir = (aSourceFilePath: string): Promise<string | null> =>
+  projectStore.resolveTempDir(aSourceFilePath)
+
 // project-store PR2.4 (owner req 9): voice mute is project data. Renders must honour the
 // project's voiceState section — the file's own <voice_mute> tags are stale after migration.
 const projectVoiceMuteMap = async (aSourceFilePath: string): Promise<Map<number, boolean>> => {
@@ -328,12 +335,12 @@ const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<str
 
   await mkdir(audioRenderCacheDir, { recursive: true })
   const singleLoopContent = applyVoiceMuteMap(original.replace(GNAURAL_LOOPS_TAG, "<loops>1</loops>"), muteMap)
-  // GT10.11 (owner req. 59): the temp schedule copy MUST live next to the source file — Gnaural
-  // resolves preparse generators AND pcm audio files relative to the schedule's own directory, so
-  // a copy in tmp/audio-render broke both ("Preparse generator not found", silent pcm voices).
-  const tempGnauralPath = join(dirname(aSourceFilePath), `.sl-${process.pid}-${randomUUID()}.gnaural`)
+  // PTF2.1 (владелец 2026-08-10): копия уезжает в папку проекта, а ссылки в ней переписываются в
+  // абсолютные. Ограничение GT10.11 (требование № 59) при этом не нарушено: Gnaural резолвит
+  // preparse-генераторы и wav PCM-голосов относительно папки расписания, но абсолютный путь берёт
+  // как есть — измерено по GnauralSchedule.pas и подтверждено сравнением звука.
+  const tempGnauralPath = await writeScheduleWorkCopy(aSourceFilePath, singleLoopContent, "sl", projectTempDir)
   const tempWavPath = join(audioRenderCacheDir, `.sl-${process.pid}-${randomUUID()}.wav`)
-  await Bun.write(tempGnauralPath, singleLoopContent)
 
   let exitCode: number
   let stderrText: string
@@ -436,10 +443,7 @@ const createCachedAudioOutput = async (
   const stagedContent = aOptions?.stagedGnauralContent ?? null
   const stagedInputPath = stagedContent === null
     ? null
-    : join(dirname(aSourceFilePath), `.pm-${process.pid}-${randomUUID()}.gnaural`)
-  if (stagedInputPath !== null && stagedContent !== null) {
-    await Bun.write(stagedInputPath, stagedContent)
-  }
+    : await writeScheduleWorkCopy(aSourceFilePath, stagedContent, "pm", projectTempDir) // PTF2.1
   const effectiveArgs = stagedInputPath === null
     ? aCommandArgs
     : aCommandArgs.map((aArg) => (aArg === aSourceFilePath ? stagedInputPath : aArg))
@@ -1567,7 +1571,11 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       // Fire-and-forget and deliberately narrow (see sweepStaleRenderTemps): only our own
       // `<prefix>-<pid>-<uuid>.gnaural` shape, only older than the grace period, never the editor's
       // atomic-save temp.
-      void sweepStaleRenderTemps(body.path, Date.now())
+      // PTF2.2: с переездом копий подметается и <папка проекта>/tmp — а папка исходника продолжает
+      // подметаться всегда: там лежит наследие прошлых версий и запасной путь PTF-D1.
+      void projectStore.resolveTempDir(body.path)
+        .catch(() => null)
+        .then((aProjectTempDir) => sweepStaleRenderTemps(body.path, Date.now(), undefined, aProjectTempDir))
         .then((aSwept) => {
           if (aSwept.removed > 0) {
             console.log(`[render-temps] collected ${aSwept.removed} stale working cop(ies), freed ${Math.round(aSwept.freedBytes / 1024)} KiB`)
@@ -2587,6 +2595,7 @@ server = Bun.serve<SocketData>({
         spectrogramTileCacheDir,
         spectrogramChunkCacheDir,
         projectVoiceMuteMap,
+        projectTempDir,
       })
     },
     async message(aSocket, aMessage) {
@@ -2602,6 +2611,7 @@ server = Bun.serve<SocketData>({
         spectrogramTileCacheDir,
         spectrogramChunkCacheDir,
         projectVoiceMuteMap,
+        projectTempDir,
       })
     },
     close(aSocket) {
@@ -2616,6 +2626,7 @@ server = Bun.serve<SocketData>({
         spectrogramTileCacheDir,
         spectrogramChunkCacheDir,
         projectVoiceMuteMap,
+        projectTempDir,
       })
     }
   }

@@ -46,6 +46,8 @@ export interface UiWsContext {
   // voice-mute-graph-sync VM1.1: the project's voice mute state for a source (PR2.4 made mute project
   // data). Supplied by the host so GnauralCore stays unaware of projects.
   readonly projectVoiceMuteMap: (aFilePath: string) => Promise<ReadonlyMap<number, boolean>>
+  /** project-temp-files PTF1.2: папка проекта под рабочие копии расписания; null — проекта ещё нет. */
+  readonly projectTempDir: (aFilePath: string) => Promise<string | null>
 }
 
 const socketWatchedPath = new Map<ServerWebSocket<UiSocketData>, string>()
@@ -86,6 +88,9 @@ const getSpectrogramSession = (
       // mute is project data since PR2.4, so the file's own <voice_mute> tags are stale — and the
       // spectrogram path was the one place still trusting them.
       projectMuteMap: aContext.projectVoiceMuteMap,
+      // PTF2.1 (владелец 2026-08-10): рабочая копия расписания уезжает в папку проекта, ссылки в ней
+      // переписываются в абсолютные — в папке владельца рядом с .gnaural больше ничего не появляется.
+      projectTempDir: aContext.projectTempDir,
       // JF8.1: the same trail, one line per acquire — the file mtime and fingerprint a picture was
       // actually drawn from. The session's own lines say WHEN it rendered; this says FROM WHAT.
       diag,
