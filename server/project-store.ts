@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto"
 import type { Dirent } from "node:fs"
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from "node:fs/promises"
 import { homedir } from "node:os"
-import { basename, extname, join, resolve, sep } from "node:path"
+import { basename, dirname, extname, join, resolve, sep } from "node:path"
 import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
 // Type-only (no runtime cycle: version-log-store imports SerialQueues from this module).
 import type { VersionLogCommit, VersionLogRefs, VersionLogStore } from "./version-log-store"
@@ -443,6 +443,15 @@ class ProjectStoreImpl implements ProjectStore {
    * НЕ заводит проект — иначе служебный файл сам стал бы проектом (F-0011).
    */
   public async resolveTempDir(aSourcePath: string): Promise<string | null> {
+    // PTF2.1 раунд 2 (владелец: «.slr появились рядом с gnaural файлом»). Рендер бывает
+    // ДВУХСТУПЕНЧАТЫМ: сначала пишется копия с наложенным соло/мьютом, а диапазонный рендер пишет
+    // свою копию уже от НЕЁ. Спрашивать проект по имени копии нельзя — оно начинается с точки, и
+    // отказ ниже защищает от F-0011, — но папка у неё уже есть, ровно та же. Узнаём её по форме:
+    // родитель называется tmp и лежит внутри папки с project-файлом.
+    const parentDir = dirname(resolve(aSourcePath))
+    if (basename(parentDir) === TEMP_DIR_NAME && (await readProjectFile(dirname(parentDir), false)) !== null) {
+      return parentDir
+    }
     if (basename(aSourcePath).startsWith(".")) return null // рабочая копия не просит папку для себя
     try {
       const normalizedPath = normalizeSourcePath(aSourcePath)

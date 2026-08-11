@@ -544,3 +544,55 @@ describe("временные входы рендера не становятся
     expect(dotted.id).not.toBe(normal.id)
   })
 })
+
+// project-temp-files PTF1.2/PTF2.1 (владелец 2026-08-10: «временные файлы не должны появляться в
+// папке рядом с gnaural файлом»). Резолвер — единственное место, которое решает, куда лягут рабочие
+// копии, поэтому замок стоит здесь: прогон интерфейса на корпусе до этой ветки рендера не доходит и
+// был бы зелёным при любой починке.
+describe("resolveTempDir — куда ложатся рабочие копии расписания (PTF1.2)", () => {
+  const makeFixture = async (): Promise<{ store: ReturnType<typeof createProjectStore>; sourceDir: string; root: string }> => {
+    const root = await mkdtemp(join(tmpdir(), "ptf-root-"))
+    const sourceDir = await mkdtemp(join(tmpdir(), "ptf-src-"))
+    return { store: createProjectStore({ resolveUserDataRoot: () => root }), sourceDir, root }
+  }
+
+  test("у открытого проекта копии идут в его tmp", async () => {
+    const { store, sourceDir } = await makeFixture()
+    const source = join(sourceDir, "Schedule.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const info = await store.openProject(source)
+
+    expect(await store.resolveTempDir(source)).toBe(join(info.dir, "tmp"))
+  })
+
+  test("вход рендера — уже копия в tmp проекта: возвращается ТА ЖЕ папка, а не null", async () => {
+    const { store, sourceDir } = await makeFixture()
+    const source = join(sourceDir, "Schedule.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const info = await store.openProject(source)
+    const tempDir = (await store.resolveTempDir(source)) as string
+    // Двухступенчатый рендер: соло-копия, а от неё — диапазонная. Именно на втором шаге .slr уезжал
+    // обратно к исходнику, потому что имя копии начинается с точки.
+    const nested = join(tempDir, ".solor-123-11111111-2222-3333-4444-555555555555.gnaural")
+    await writeFile(nested, "<gnaural/>")
+
+    expect(await store.resolveTempDir(nested)).toBe(join(info.dir, "tmp"))
+  })
+
+  test("служебный файл рядом с исходником проектом не становится (F-0011) — null", async () => {
+    const { store, sourceDir } = await makeFixture()
+    const hidden = join(sourceDir, ".solor-123-11111111-2222-3333-4444-555555555555.gnaural")
+    await writeFile(hidden, "<gnaural/>")
+
+    expect(await store.resolveTempDir(hidden)).toBeNull()
+  })
+
+  test("проекта ещё нет — null, и папка проекта НЕ создаётся", async () => {
+    const { store, sourceDir, root } = await makeFixture()
+    const source = join(sourceDir, "Untouched.gnaural")
+    await writeFile(source, "<gnaural/>")
+
+    expect(await store.resolveTempDir(source)).toBeNull()
+    expect(await readdir(join(root, "projects")).catch(() => [])).toEqual([])
+  })
+})

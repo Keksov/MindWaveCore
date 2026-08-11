@@ -5,7 +5,6 @@
 // пробник СЛУШАЕТ обе папки во время настоящего прогона UI (открытие файла + правка = рендеры).
 //
 // Запуск: node src/probe-temp-location.ts
-import { watch } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
@@ -23,20 +22,21 @@ const sourceDir = dirname(fixture)
 const projectsRoot = join(corpusDir, "localappdata", "KKSoundCore", "projects")
 
 const seen = { source: new Set<string>(), project: new Set<string>() }
-const watchers: ReturnType<typeof watch>[] = []
-const watchDir = (aDir: string, aBucket: Set<string>): void => {
-  try {
-    watchers.push(watch(aDir, (unused, aName) => {
-      if (typeof aName === "string" && TEMP_SHAPE.test(aName)) aBucket.add(aName)
-    }))
-  } catch {
-    // папки может ещё не быть — она появится по ходу прогона, её мы дочитаем в конце
-  }
-}
-watchDir(sourceDir, seen.source)
-for (const entry of await readdir(projectsRoot).catch(() => [] as string[])) {
-  watchDir(join(projectsRoot, entry, "tmp"), seen.project)
-}
+// ОПРОС, а не fs.watch: копии живут доли секунды, и на Windows событийный наблюдатель их регулярно
+// пропускает — первый заход этого пробника показал ноль там, где владелец видит файлы глазами.
+const POLL_MS = 40
+const poll = setInterval(() => {
+  void (async () => {
+    for (const name of await readdir(sourceDir).catch(() => [] as string[])) {
+      if (TEMP_SHAPE.test(name)) seen.source.add(name)
+    }
+    for (const entry of await readdir(projectsRoot).catch(() => [] as string[])) {
+      for (const name of await readdir(join(projectsRoot, entry, "tmp")).catch(() => [] as string[])) {
+        if (TEMP_SHAPE.test(name)) seen.project.add(name)
+      }
+    }
+  })()
+}, POLL_MS)
 
 const browser = await chromium.launch({ headless: true })
 try {
@@ -46,11 +46,6 @@ try {
   await preloadFixture(page, fixture)
   await page.waitForTimeout(15_000)
 
-  // Папка проекта могла появиться только сейчас — досматриваем её.
-  for (const entry of await readdir(projectsRoot).catch(() => [] as string[])) {
-    watchDir(join(projectsRoot, entry, "tmp"), seen.project)
-  }
-
   await page.locator('button:has(i:text-is("edit_note"))').first().click()
   const cell = page.locator('td[data-step-field="baseFreq"][data-step-row="0:1"] input').first()
   await cell.waitFor({ timeout: 20_000 })
@@ -58,7 +53,7 @@ try {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.waitForTimeout(15_000)
 } finally {
-  for (const w of watchers) w.close()
+  clearInterval(poll)
   await browser.close().catch(() => undefined)
   await sandbox.stop()
 }
