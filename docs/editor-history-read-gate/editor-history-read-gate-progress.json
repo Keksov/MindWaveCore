@@ -3,9 +3,9 @@
   "plan": "editor-history-read-gate",
   "planDoc": "docs/editor-history-read-gate/editor-history-read-gate-plan.md",
   "title": "editor-history-read-gate: GET /api/audio/editor отдаёт 403 для пресетов вне «пишущих» корней, хотя это READ. Подтверждено curl: 403 = проверка размещения .history (gnaural-editor-store.ts:518-523), а файловая проверка корней проходит (schedule на тот же путь = 200). resolveEditorFile гоняет write-ориентированную .history-проверку на КАЖДОЙ операции, включая read-only loadDocument; ошибка глотается use-gtrack-lanes .catch → пометка generator-голосов молча теряется. Фикс: resolveEditorFile({requireHistoryWritable=false}) для reads (loadDocument/чтение истории), true для writes (save/autosave/commit/restore/снапшот). Корректность write-пути (ложный ли негатив realpath-асимметрии) — отдельный follow-up.",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-19",
-  "updatedAt": "2026-07-29",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "EH-D1",
@@ -77,7 +77,7 @@
       "verify": "НЕ ПРОВОДИЛАСЬ — владелец отказался от живой приёмки (квиз 2026-07-29: «Закоммитить без приёмки»).",
       "startedAt": null,
       "finishedAt": null,
-      "blockedReason": "Владелец решил закоммитить EH2.1 без живой приёмки (квиз 2026-07-29), чтобы не блокировать старт track-editor. Приёмка снята сознательно: track-editor TE1.2 удаляет подсистему .history целиком, вместе с самой .history-проверкой размещения — первопричина 403 исчезает по построению, а параметр aRequireHistoryWritable станет мёртвым кодом и уйдёт там же. Живьём фикс не наблюдался: единственное подтверждение — curl-пробы EH1.1 и bun test server 40/0.",
+      "blockedReason": "ЗАКРЫТ 2026-08-12 (владелец: «C2. Закрываем»): предмета приёмки в коде нет — поиск по GnauralCore не находит ни подсистемы .history (вырезана TE1.2), ни параметра aRequireHistoryWritable. ПРЕЖНЯЯ ФОРМУЛИРОВКА: Владелец решил закоммитить EH2.1 без живой приёмки (квиз 2026-07-29), чтобы не блокировать старт track-editor. Приёмка снята сознательно: track-editor TE1.2 удаляет подсистему .history целиком, вместе с самой .history-проверкой размещения — первопричина 403 исчезает по построению, а параметр aRequireHistoryWritable станет мёртвым кодом и уйдёт там же. Живьём фикс не наблюдался: единственное подтверждение — curl-пробы EH1.1 и bun test server 40/0.",
       "evidence": []
     }
   ],
@@ -91,6 +91,11 @@
       "at": "2026-07-19",
       "step": "EH2.1",
       "text": "[2026-07-29 дополнение] EH2.1 закоммичен без живой приёмки — владелец так решил в квизе ревизии track-editor: фикс лежал незакоммиченным в gnaural-editor-store.ts, а track-editor фаза A (TE1.2) вырезает из того же файла всю подсистему .history. EH3.1 переведён в deferred (приёмка снята сознательно, не выполнена). Фича фактически поглощается track-editor: после TE1.2 .history-проверки размещения не остаётся, и параметр aRequireHistoryWritable уходит вместе с ней. ОРИГИНАЛЬНАЯ ЗАПИСЬ: Реализовано (владелец: «чинить сейчас параллельно»). resolveEditorFile получил aRequireHistoryWritable=true (fail-safe default); .history-проверка размещения обёрнута в if(aRequireHistoryWritable), а historyDir/parentDir по-прежнему вычисляются всегда (нужны в return для чтения истории). 3 read-вызова (loadDocument/listHistory/loadHistoryContent) передают false → 403 на чтении пресета уходит, generator-голоса снова фиксируются; 4 write-вызова (save/autosave/restore/patchVoiceStates) сохраняют строгую проверку по умолчанию. Verify: bun test server 40/0; grep-развод вызовов. Тест не форсил (нужна непортируемая realpath-дивергенция; нет fs-харнесса — как в viewmode). graphs-render-placeholder уже закоммичен отдельно (GnauralCore 239f042 + MindWaveCore 80a0e15). EH2.1-код и этот леджер НЕ коммичу до EH3.1 (рестарт AppCore + приёмка владельцем)."
+    },
+    {
+      "at": "2026-08-12",
+      "step": "EH3.1",
+      "text": "Владелец по разбору пункта C бэклога: «C2. Закрываем». План → done, шаг EH3.1 остаётся deferred: живой приёмки не было и не будет, и запись об этом должна остаться честной. Проверено перед закрытием (2026-08-12, поиск по всему GnauralCore): подсистемы .history в коде нет — её вырезал track-editor TE1.2, — и параметра aRequireHistoryWritable нет ни в одном файле. То есть исчезли и первопричина 403, и сам фикс: принимать нечего по построению, ровно как предсказывал blockedReason шага."
     }
   ]
 }

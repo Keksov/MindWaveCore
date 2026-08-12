@@ -5,7 +5,7 @@
  "title": "Spectrogram fixes (loading indicator, only-last-frame render, settings overlay 'Параметры')",
  "status": "active",
  "createdAt": "2026-07-01",
- "updatedAt": "2026-07-08T01:45:00Z",
+ "updatedAt": "2026-08-12",
  "decisions": [
   {
    "id": "SF-D1",
@@ -1939,7 +1939,7 @@
    "id": "SF24.2",
    "phase": 24,
    "title": "Backend edit session: silence/amplify/fade/normalize + undo/redo",
-   "status": "not-started",
+   "status": "pending",
    "dependsOn": [
     "SF24.1"
    ],
@@ -1958,7 +1958,7 @@
    "id": "SF24.3",
    "phase": 24,
    "title": "Length-changing ops: cut/delete/trim + selection/playhead/duration adjust",
-   "status": "not-started",
+   "status": "pending",
    "dependsOn": [
     "SF24.2"
    ],
@@ -1976,7 +1976,7 @@
    "id": "SF24.4",
    "phase": 24,
    "title": "Automatic spectrogram re-sync after edits",
-   "status": "not-started",
+   "status": "pending",
    "dependsOn": [
     "SF24.2"
    ],
@@ -1995,7 +1995,7 @@
    "id": "SF24.5",
    "phase": 24,
    "title": "Backend audio playback (retire client Web-Audio)",
-   "status": "not-started",
+   "status": "pending",
    "dependsOn": [
     "SF24.3"
    ],
@@ -2014,7 +2014,7 @@
    "id": "SF24.6",
    "phase": 24,
    "title": "Editor UI: operations + undo/redo toolbar/menu (thin)",
-   "status": "not-started",
+   "status": "pending",
    "dependsOn": [
     "SF24.2",
     "SF24.3"
@@ -2032,7 +2032,7 @@
    "id": "SF24.7",
    "phase": 24,
    "title": "Microphone recording — realtime streaming into the track (reuse SoundCore)",
-   "status": "not-started",
+   "status": "pending",
    "dependsOn": [
     "SF24.5"
    ],
@@ -3007,6 +3007,12 @@
    "step": "SF28",
    "event": "done",
    "note": "Phase 28 complete (SF-D66). SF28.1 unified per-kind track order+hidden model. SF28.2 independent hide/show (eye) + hidden-tracks restore strip. SF28.3 drag-grip reorder/swap L<->R for waveform and spectrum. GnauralCore eb95d06/6c9302e/b89efc0; vue-tsc 0; bun 82/0; build ok."
+  },
+  {
+   "ts": "2026-08-12",
+   "step": "SF24.2",
+   "event": "note",
+   "note": "Леджер не проходил validate-ledger.js: шесть шагов фазы 24 (SF24.2 операции редактирования silence/amplify/fade/normalize с undo/redo, SF24.3 операции с изменением длины, SF24.4 ре-синк спектра после правок, SF24.5 серверное воспроизведение, SF24.6 UI редактора, SF24.7 запись с микрофона) стояли под статусом not-started, которого в схеме нет — из-за этого они не считались открытыми ни одной сводкой и работа была невидима. Статус заменён на pending, объём и тексты шагов не тронуты. План остаётся active — и теперь честно: это ЕДИНСТВЕННЫЙ план с невыполненными шагами, о которых не знал никто, кроме этого файла. Найдено сплошным проходом по леджерам 2026-08-12 (разбор пункта C бэклога)."
   }
  ]
 }

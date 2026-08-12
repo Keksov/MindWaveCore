@@ -3,9 +3,9 @@
   "plan": "appcore-launch",
   "planDoc": "docs/appcore-launch/appcore-launch-plan.md",
   "title": "Migrate MindWave launch to the AppCore WebView2 launcher",
-  "status": "complete",
+  "status": "done",
   "createdAt": "2026-07-01",
-  "updatedAt": "2026-07-01T15:05:00Z",
+  "updatedAt": "2026-08-12",
   "decisions": [
     { "id": "AP-D1", "text": "Config location: MindWaveCore/server/app.cfg (mirrors KKLeftRight); AppMain auto-loads it when placed next to the exe." },
     { "id": "AP-D2", "text": "BunExe = .\\bun.exe (pin the bundled bun; matches launcher.bat's local-first preference)." },

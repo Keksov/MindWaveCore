@@ -3,9 +3,9 @@
   "plan": "spectrum-settings-panel",
   "planDoc": "docs/spectrum-settings-panel/spectrum-settings-panel-plan.md",
   "title": "spectrum-settings-panel: the spectrogram «Параметры» panel moves onto the universal @panel control (dockable + detachable, like «Открытие файлов» / «Список треков»), and its parameter groups become blocks laid out as TILES when two fit side by side, or as a single-column ACCORDION when they do not",
-  "status": "complete",
+  "status": "done",
   "createdAt": "2026-07-16",
-  "updatedAt": "2026-07-16",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "SS-D1",

@@ -3,9 +3,9 @@
   "plan": "gtrack-editor",
   "planDoc": "docs/gtrack-editor/gtrack-editor-plan.md",
   "title": "gtrack editor: new gnaural-track editor on one form with wave + spectrum",
-  "status": "in-progress",
+  "status": "active",
   "createdAt": "2026-07-08T02:30:00Z",
-  "updatedAt": "2026-07-20",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "GT-D1",

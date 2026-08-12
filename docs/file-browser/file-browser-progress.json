@@ -3,9 +3,9 @@
   "plan": "file-browser",
   "planDoc": "docs/file-browser/file-browser-plan.md",
   "title": "file-browser: universal file-open dialog with source-provider adapters (open any file; localhost-only)",
-  "status": "complete",
+  "status": "done",
   "createdAt": "2026-07-12T00:00:00Z",
-  "updatedAt": "2026-07-15T02:00:00Z",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "FB-D1",
@@ -269,8 +269,8 @@
         "columns name/ext/size/date/attributes; click-to-sort, toggle direction; dirs-first default (FB-D4, FB-D6)"
       ],
       "verify": "each column sorts asc/desc; stable; dirs group first; vue-tsc+build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-12",
+      "finishedAt": "2026-07-12",
       "blockedReason": null,
       "evidence": []
     },
@@ -286,8 +286,8 @@
         "dense name-only list; icon grid with 3 sizes (FB-D4)"
       ],
       "verify": "both views render the same dir payload; icon size switches; vue-tsc+build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-12",
+      "finishedAt": "2026-07-12",
       "blockedReason": null,
       "evidence": []
     },
@@ -304,8 +304,8 @@
         "virtual scroll for large dirs (FB-D6)"
       ],
       "verify": "mode/sort survive reload; a large dir scrolls smoothly; vue-tsc+build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-12",
+      "finishedAt": "2026-07-12",
       "blockedReason": null,
       "evidence": []
     },
@@ -321,8 +321,8 @@
         "live filter box over the loaded payload; regexp default + literal fallback; Esc restores (FB-D5)"
       ],
       "verify": "typing narrows live; invalid regexp still filters as substring; Esc clears; vue-tsc+build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-12",
+      "finishedAt": "2026-07-12",
       "blockedReason": null,
       "evidence": []
     },
@@ -338,8 +338,8 @@
         "Enter opens dir / selects file; Backspace up; arrow keys move selection"
       ],
       "verify": "full keyboard traversal without the mouse; vue-tsc+build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-12",
+      "finishedAt": "2026-07-12",
       "blockedReason": null,
       "evidence": []
     },
@@ -356,8 +356,8 @@
         "distinct from the Ctrl-S quick regexp filter (FB2.5), which narrows within the current type set"
       ],
       "verify": "only supported files listed by default; navigation into any folder still works; vue-tsc+build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-12",
+      "finishedAt": "2026-07-12",
       "blockedReason": null,
       "evidence": []
     },
@@ -674,6 +674,13 @@
         "owner manual check recommended: narrow the docked/floating panel -> buttons shrink to sm, then split to two rows (Up+Refresh row 1, controls row 2); widen -> reverts; no horizontal scrollbar on the button row",
         "owner-confirmed in-app (2026-07-14): \"Fixed!\" — buttons shrink to sm then wrap to two rows on narrow, revert on widen"
       ]
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-12",
+      "step": "FB2.2",
+      "text": "Леджер приведён в порядок сплошным проходом по всем планам (разбор пункта C бэклога; владелец: «согласен с твоими предложениями»). Он не проходил validate-ledger.js: шаги FB2.2—FB2.7 стояли done с пустыми startedAt/finishedAt. Даты проставлены как ДАТА БЕЗ ВРЕМЕНИ (2026-07-12) и восстановлены по соседям, а не по записи: весь план прошёл за один день 12 июля (FB2.1 закончен 07:20, FB2.8 начат 07:20), точного времени этих шести шагов не записано нигде — выдумывать часы значило бы подделать журнал. Заодно статус плана complete → done (в схеме таких значений два: active и done) и заведён этот раздел log, которого у леджера не было."
     }
   ]
 }

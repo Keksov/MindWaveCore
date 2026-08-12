@@ -3,9 +3,9 @@
   "plan": "wave-settings-dialog",
   "planDoc": "docs/wave-settings-dialog/wave-settings-dialog-plan.md",
   "title": "wave-settings-dialog: the overall-wave gear moves from the track graphics area into the group's title bar (GT11.10 fold header); it opens a NEW two-pane dialog — narrow tab list left («Оба канала» / «Левый» / «Правый»), wide settings pane centre — settings apply per the active tab",
-  "status": "complete",
+  "status": "done",
   "createdAt": "2026-07-15",
-  "updatedAt": "2026-07-16",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "WS-D1",

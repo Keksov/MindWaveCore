@@ -3,9 +3,9 @@
   "plan": "project-store",
   "planDoc": "docs/project-store/project-store-plan.md",
   "title": "Project entity: per-file editor data (curve colours, waves, undo journal) in a per-project folder (.scp.json) -- service class + API first",
-  "status": "in-progress",
+  "status": "active",
   "createdAt": "2026-07-15",
-  "updatedAt": "2026-07-17",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "PR-D1",
