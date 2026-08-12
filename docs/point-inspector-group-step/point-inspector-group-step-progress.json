@@ -5,7 +5,7 @@
   "title": "point-inspector-group-step: групповой диалог редактирования точек (таблица инспектора при мультивыборе ≥2) получает стрелочки ▲/▼ в заголовках редактируемых столбцов (база, биения, L, R). Клик относительно меняет значение столбца во всех отмеченных строках на шаг поля (частоты 0.1, громкости 0.01); Alt делает шаг = 1 (та же конвенция, что GT10.22). Коммит — существующим экшеном apply-all-rows → setMultiplePointValues (GT3.16, один undo на клик); новой поверхности стора/моста нет.",
   "status": "active",
   "createdAt": "2026-07-24",
-  "updatedAt": "2026-07-24",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "PGS-D1",
@@ -88,7 +88,9 @@
       "phase": 1,
       "title": "gtrack-render.ts: чистая stepFieldValue(current, field, direction, big) (мелкий шаг по полю / 1 при big, клампинг по полю, округление до 3 знаков); ctrlStepValue делегирует в неё (big=true). Тест stepFieldValue в gtrack-render.test.ts.",
       "status": "done",
-      "dependsOn": ["PGS0.1"],
+      "dependsOn": [
+        "PGS0.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/gtrack-render.ts (FIELD_FINE_STEP; stepFieldValue; ctrlStepValue → делегат big=true) [LF]",
         "GnauralCore/ui/composables/gtrack-render.test.ts (тест stepFieldValue: мелкий/большой шаг, клампинг, non-finite, округление, unknown field) [LF]"
@@ -106,7 +108,9 @@
       "phase": 2,
       "title": "PointInspectorView.vue: valueColumns, anyChecked, stepColumn(field, dir, ev) — правит буфер отмеченных строк через stepFieldValue, при автосейве эмитит apply-all-rows подмножеством; стрелки ▲/▼ в заголовках 4 столбцов + стили. i18n ru/en (gtrackGroupStepUp/Down/Hint).",
       "status": "done",
-      "dependsOn": ["PGS1.1"],
+      "dependsOn": [
+        "PGS1.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/PointInspectorView.vue (import stepFieldValue; valueColumns; anyChecked; stepColumn(ev: Event, читает altKey + fallback altBigStep); заголовок-цикл по valueColumns со спиннером ▲/▼; стили col-head/stepper/step-btn) [CRLF сохранён 508/508]",
         "GnauralCore/ui/i18n/ru.json (gtrackGroupStepUp/Down/Hint) [LF]",
@@ -127,7 +131,9 @@
       "phase": 4,
       "title": "Уточнение с приёмки (PGS-D7): PointInspectorView.vue режим table — чекбокс «Автосохранение» перенесён из __body в футер __actions (крайним слева); кнопка «Удалить выбранные» перемещена в крайнее правое положение футера. Порядок футера: [Автосохранение] <q-space> [Применить?] [Удалить выбранные].",
       "status": "done",
-      "dependsOn": ["PGS2.1"],
+      "dependsOn": [
+        "PGS2.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/PointInspectorView.vue (режим table: q-checkbox Autosave вынесен из __body в __actions первым; порядок футера — Autosave · q-space · Apply(v-if !autosave) · Delete; кнопка удаления последним элементом) [CRLF сохранён 509/509]"
       ],
@@ -145,7 +151,9 @@
       "phase": 5,
       "title": "Второе уточнение с приёмки (PGS-D8/D9): абсолютный групповой SET + sticky-заголовок. gtrack-render.ts — чистая clampFieldValue(field, value) (+ тест; stepFieldValue переиспользует). PointInspectorView.vue (режим table) — sticky <thead> (таблица становится единственным скроллером, тело flex, фон ячеек шапки var(--q-dark)); вторая строка шапки «Задать всем» с q-input на каждый редактируемый столбец (не время/#); bulkInput/commitBulk — охват отмеченные, коммит apply-all-rows (один undo), триггеры blur/таймаут(700мс) при автосейве, Enter без него, очистка поля после записи. i18n ru/en gtrackGroupSetAll(+Hint).",
       "status": "done",
-      "dependsOn": ["PGS2.1"],
+      "dependsOn": [
+        "PGS2.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/gtrack-render.ts (clampFieldValue; stepFieldValue → делегирует клампинг в неё) [LF]",
         "GnauralCore/ui/composables/gtrack-render.test.ts (тест clampFieldValue: диапазон по полю, округление, non-finite) [LF]",
@@ -168,7 +176,9 @@
       "phase": 6,
       "title": "Третье уточнение приёмки, проблемы 1–2 (PGS-D12). PointInspectorView.vue: кнопка «Применить» перенесена влево вплотную к «Автосохранению» (перенос q-space после Применить); bulk-поле пишет значение в буфер отмеченных строк (+коммит при автосейве через blur/таймаут), applyAllRows сбрасывает недокоммиченные bulk-поля в буфер перед коммитом — «Применить» (а не только Enter) применяет значение.",
       "status": "done",
-      "dependsOn": ["PGS5.1"],
+      "dependsOn": [
+        "PGS5.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/PointInspectorView.vue (футер: q-space после «Применить»; writeBulkToBuffer/commitRows заменили commitBulk; onBulkInput/Blur — только автосейв, onBulkEnter стейджит без автосейва; applyAllRows сбрасывает bulk-поля) [CRLF сохранён]"
       ],
@@ -186,7 +196,9 @@
       "phase": 7,
       "title": "Третье уточнение приёмки, проблемы 3–4 (PGS-D10/D11). gtrack-model.ts: чистая describeUniformFieldChanges(step) + GTrackStepUniformFieldChange (+ тест). UndoJournalPanel.vue: kindLabel(kind, plural) (заголовок «Правка точек» при pointCount>1); JournalRow.uniformFields + uniformLine + rowActionsUniformFields; рендер «Поле: Было → Стало» во всех трёх местах журнала. i18n ru/en: undoKind_point-(edit|move|insert|remove)_plural.",
       "status": "done",
-      "dependsOn": ["PGS5.1"],
+      "dependsOn": [
+        "PGS5.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/gtrack-model.ts (describeUniformFieldChanges + GTrackStepUniformFieldChange) [CRLF сохранён]",
         "GnauralCore/ui/composables/gtrack-model.test.ts (тест describeUniformFieldChanges: uniform/mixed-before/non-uniform) [CRLF сохранён]",
@@ -208,7 +220,9 @@
       "phase": 8,
       "title": "Четвёртое уточнение приёмки (PGS-D13). PointInspectorView.vue: поля строки «Задать всем» → outlined type=text inputmode=decimal (видимая рамка, без спиннер-стрелочек и без плейсхолдера «—»); компактные стили поля (__bulk-input). Числовой ввод клампится на коммите как и раньше.",
       "status": "done",
-      "dependsOn": ["PGS6.1"],
+      "dependsOn": [
+        "PGS6.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/PointInspectorView.vue (bulk q-input: borderless type=number → outlined type=text inputmode=decimal; убраны :step/min/max/placeholder «—»; стили __bulk-input; padding строки bulk) [CRLF сохранён 636/636]"
       ],
@@ -226,7 +240,9 @@
       "phase": 9,
       "title": "Пятое уточнение приёмки (PGS-D14). PointInspectorView.vue: убран debounce-автосейв bulk-SET — значение применяется только по Enter или blur (единый onBulkCommit); удалены BULK_DEBOUNCE_MS/bulkTimers/clearBulkTimer/onBulkInput, @update:model-value и очистка таймеров. Лёг в один коммит с рефактором владельца reconcileTableRows (общий файл, «коммичу всё вместе»).",
       "status": "done",
-      "dependsOn": ["PGS6.1"],
+      "dependsOn": [
+        "PGS6.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/PointInspectorView.vue (bulk: @blur/@keyup.enter → onBulkCommit; удалён debounce; удалена очистка таймеров) [CRLF сохранён 602/602]",
         "GnauralCore/ui/composables/point-inspector-model.ts (рефактор ВЛАДЕЛЬЦА: TableRowBuf+seedSig, rowModelSig, reconcileTableRows — в одном коммите) [владелец]",
@@ -247,13 +263,22 @@
       "phase": 3,
       "title": "PAUSE: приёмка владельцем в реальном приложении — выбрать ≥2 точки; ▲/▼ в заголовке столбца меняет параметр во всех отмеченных строках на шаг поля; Alt → шаг 1; снятие галочки исключает строку; при выключенном автосохранении шаг копится и фиксируется «Применить»; один клик = один undo. Раскладка футера (PGS4.1/PGS6.1): «Автосохранение» + «Применить» рядом слева, «Удалить выбранные» крайним справа. Bulk-SET (PGS5.1/PGS6.1/PGS8.1/PGS9.1): sticky-шапка не скроллится; строка «Задать всем» — outlined-поля с рамкой без стрелок/тире; пишет абсолютное значение во все отмеченные ТОЛЬКО по Enter или blur (Autosave коммитит сразу, иначе «Применить»). Журнал (PGS7.1): групповые операции = «Правка точек» (мн.ч.); одинаковый групповой SET показывает «Поле: Было → Стало».",
       "status": "active",
-      "dependsOn": ["PGS2.1", "PGS4.1", "PGS5.1", "PGS6.1", "PGS7.1", "PGS8.1", "PGS9.1"],
+      "dependsOn": [
+        "PGS2.1",
+        "PGS4.1",
+        "PGS5.1",
+        "PGS6.1",
+        "PGS7.1",
+        "PGS8.1",
+        "PGS9.1"
+      ],
       "artifacts": [],
       "verify": "Ожидает приёмки владельцем в реальном приложении (typecheck + build + 374 теста зелёные).",
       "startedAt": "2026-07-24",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [],
+      "notes": "УСТАРЕЛО ЧАСТЬЮ (2026-08-12): пункты про чекбокс «Автосохранение» и парную кнопку «Применить» недействительны — journal-first (JF3.5, JF-D6) убрал оба органа, каждая ячейка фиксируется по Enter/blur сразу в журнал и файл. В футере таблицы осталась только «Удалить выбранные» справа. Актуальный сценарий приёмки — docs/qa/acceptance-backlog.md (A5); текст ниже сохранён как есть, потому что описывает состояние на момент постановки шага."
     }
   ],
   "log": [
@@ -291,6 +316,11 @@
       "at": "2026-07-24",
       "step": "PGS9.1",
       "text": "Пятое уточнение: убрать save по таймауту в bulk-SET — как во всех остальных полях, применять по Enter или потере фокуса. Удалён debounce (BULK_DEBOUNCE_MS/bulkTimers/onBulkInput/@update:model-value + очистка таймеров); @blur и @keyup.enter → единый onBulkCommit (пишет в буфер отмеченных строк + коммитит сразу при автосейве, иначе «Применить»). ВАЖНО по коммиту: PointInspectorView.vue параллельно правил владелец (рефактор reconcileTableRows: вынос буфера таблицы + seedSig/rowModelSig в point-inspector-model.ts, чтобы undo/redo при открытой форме обновлял таблицу; + point-inspector-model.test.ts, 5 кейсов). Моя правка и рефактор оказались в ОДНОМ файле; по правилу «стейджить только свои файлы» один .vue коммитить нельзя (он импортирует ещё не закоммиченный reconcileTableRows → сломанный HEAD). Спросил владельца — решение «коммичу всё вместе»: все три файла ушли ОДНИМ согласованным коммитом (сборка не ломается), автор — владелец, Claude как co-author. Проверено: typecheck чисто + build → server/public + bun test ui server 381 pass. Код: GnauralCore f50bb2c. Осталась PAUSE PGS3.1."
+    },
+    {
+      "at": "2026-08-12",
+      "step": "PGS3.1",
+      "text": "Владелец в ходе приёмки: «Где находится чекбокс \"Автосохранение\"?» — его нет с journal-first (JF-D6). Сценарий A5 в docs/qa/acceptance-backlog.md исправлен, у шага проставлена пометка об устаревшей части: он был написан до journal-first, и списывать приёмку с его текста без сверки с кодом нельзя."
     }
   ]
 }
