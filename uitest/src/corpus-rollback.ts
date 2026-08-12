@@ -35,16 +35,29 @@ const meta = await readCorpusMeta()
 const gnauralPath = await corpusGnauralPath()
 const projectsDir = join(corpusDir, "localappdata", "KKSoundCore", "projects")
 
+/** Рабочие копии сценариев, которым место в их собственной песочнице, а не в корне корпуса. */
+const SCENARIO_LITTER = new Set(["backup.gnaural", "staged.gnaural"])
+
 /**
- * Мусорные проекты и файлы корпуса. Два вида:
+ * Мусорные проекты и файлы корпуса. Три вида:
  *  - копии model-fuzz (`points-runN.gnaural`) — свои проекты со своими журналами;
  *  - ВРЕМЕННЫЕ входы рендера (`.solo-*`, `.tmp-*` рядом с исходником): конвейер пишет их на время
  *    одного рендера и удаляет, но проект для них успевает завестись — с журналом и тенью на 161 КБ
  *    (замерено 2026-08-08, F-0011). Для метрики долгой дистанции это двойной счёт, поэтому корпус
  *    их не копит; сама находка про сервер записана в docs/qa.
+ *  - рабочие копии сценариев в КОРНЕ корпуса (`backup.gnaural`, `staged.gnaural`): их кладёт туда
+ *    сценарий, поднявший песочницу над корпусом. С признаком `corpusSafe: false` (2026-08-12) такие
+ *    сценарии корпус больше не получают, но подметание оставлено сеткой: мусор в корне корпуса
+ *    неотличим от посевных файлов и однажды уже пережил целый ночной прогон незамеченным.
  */
 async function sweepJunk(): Promise<number> {
   let swept = 0
+  for (const entry of await readdir(corpusDir).catch(() => [] as string[])) {
+    if (!SCENARIO_LITTER.has(entry)) continue
+    console.log(`[rollback] мусор сценария в корне корпуса: ${entry} — сношу`)
+    await rm(join(corpusDir, entry), { force: true })
+    swept += 1
+  }
   const filesProjectDir = join(corpusDir, "files", basename(meta.source))
   for (const entry of await readdir(filesProjectDir).catch(() => [] as string[])) {
     if (/^points-run\d+\.gnaural$/i.test(entry) || entry.startsWith(".")) {
