@@ -3,9 +3,9 @@
   "plan": "wave-spectrum-cache",
   "planDoc": "docs/wave-spectrum-cache/wave-spectrum-cache-plan.md",
   "title": "wave-spectrum-cache: персистентный дисковый кэш (по хэшу содержимого .gnaural) WAV-рендера и overview-пирамиды, чтобы повторное открытие волны/спектра неизменённого расписания (эталон ForestMeditation) не рендерилось и не считало STFT заново",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-19",
-  "updatedAt": "2026-07-19",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "WC-D1",
@@ -58,7 +58,9 @@
       "phase": 1,
       "title": "Content-hash для .gnaural (sha1 содержимого) как ключ дискового кэша WAV-рендера; вынести ключ в тестируемый модуль",
       "status": "done",
-      "dependsOn": ["WC0.1"],
+      "dependsOn": [
+        "WC0.1"
+      ],
       "artifacts": [
         "server/audio-cache-key.ts",
         "server/audio-cache-key.test.ts",
@@ -80,7 +82,9 @@
       "phase": 1,
       "title": "MindWaveCore: acquire single-loop WAV по content-hash из tmp/audio-render; прокинуть колбэк в конструкцию SpectrogramSession",
       "status": "done",
-      "dependsOn": ["WC1.1"],
+      "dependsOn": [
+        "WC1.1"
+      ],
       "artifacts": [
         "server/ui-ws-handler.ts",
         "server/server.ts"
@@ -99,7 +103,9 @@
       "phase": 1,
       "title": "GnauralCore SpectrogramAudioSource: использовать инъектированный кэш-WAV вместо mkdtemp+spawn (read-only, не удалять общий файл)",
       "status": "done",
-      "dependsOn": ["WC1.2"],
+      "dependsOn": [
+        "WC1.2"
+      ],
       "artifacts": [
         "../GnauralCore/server/spectrogram-audio-source.ts",
         "../GnauralCore/server/spectrogram-audio-source.test.ts"
@@ -119,7 +125,9 @@
       "phase": 1,
       "title": "PAUSE: владелец гоняет реальное приложение — ForestMeditation open → reload → повторный open без Gnaural-spawn",
       "status": "done",
-      "dependsOn": ["WC1.3"],
+      "dependsOn": [
+        "WC1.3"
+      ],
       "artifacts": [],
       "verify": "Владелец подтверждает: второй open неизменённого расписания не запускает Gnaural.exe. Полный рестарт AppCore для кросс-репо серверных правок.",
       "startedAt": "2026-07-19",
@@ -134,7 +142,9 @@
       "phase": 1,
       "title": "Единый корень кэшей: перенести audio-render/audio-conversion/manifest под %LOCALAPPDATA%\\KKSoundCore\\cache (WC-D6)",
       "status": "done",
-      "dependsOn": ["WC1.2"],
+      "dependsOn": [
+        "WC1.2"
+      ],
       "artifacts": [
         "server/server.ts"
       ],
@@ -153,7 +163,9 @@
       "phase": 2,
       "title": "FPC-юнит формата дискового тайл-кэша: заголовок (magic/version/key/emitFrames/binCount) + float32 [frame][bin] блоб; write/read с валидацией ключа (WC-D5 REVISED)",
       "status": "done",
-      "dependsOn": ["WC1.1"],
+      "dependsOn": [
+        "WC1.1"
+      ],
       "artifacts": [
         "../SpectrumCore/src/core/SpectrumCoreTileDiskCache.pas",
         "../SpectrumCore/src/apps/SpectrumCoreTileDiskCacheProbe.pas",
@@ -174,7 +186,9 @@
       "phase": 2,
       "title": "Воркер WriteTileResponse: для грубых (display-res, zoom>0 lazy) тайлов сначала читать блоб с диска (hit → эмит без STFT), иначе считать и писать; open-analysis парсит tileCacheDir/tileContentHash, paramsHash считает сам; пересобрать exe",
       "status": "done",
-      "dependsOn": ["WC2.1"],
+      "dependsOn": [
+        "WC2.1"
+      ],
       "artifacts": [
         "../SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
         "../SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
@@ -195,7 +209,10 @@
       "phase": 2,
       "title": "TS-продюсеры: session отправляет tileCacheDir (cache/spectrogram-overview, WC-D6) + tileContentHash (identity аудио) в open-analysis воркера; server.ts предоставляет dir + прокидывает через ui-ws-handler. (paramsHash считает воркер — WC2.2)",
       "status": "done",
-      "dependsOn": ["WC2.2", "WC1.5"],
+      "dependsOn": [
+        "WC2.2",
+        "WC1.5"
+      ],
       "artifacts": [
         "../GnauralCore/server/spectrogram-audio-source.ts",
         "../GnauralCore/server/spectrogram-session.ts",
@@ -218,7 +235,9 @@
       "phase": 2,
       "title": "PAUSE: владелец гоняет реальное приложение — холодный (свежий сервер) повторный open ForestMeditation: грубый overview почти мгновенно, без полного STFT. Закрыть Q1 (worker-side vs TS-side)",
       "status": "done",
-      "dependsOn": ["WC2.3"],
+      "dependsOn": [
+        "WC2.3"
+      ],
       "artifacts": [],
       "verify": "Владелец подтвердил на реальном приложении (2026-07-19): «Всё работает!» — грубый overview ускорился на повторном open. Q1 закрыт (worker-side).",
       "startedAt": "2026-07-19",
@@ -233,7 +252,10 @@
       "phase": 3,
       "title": "Cap размера кэша тайл-блобов + подключить spectrogram-overview к audio-cache-manifest summary/delete в Settings",
       "status": "done",
-      "dependsOn": ["WC1.2", "WC2.3"],
+      "dependsOn": [
+        "WC1.2",
+        "WC2.3"
+      ],
       "artifacts": [
         "server/audio-cache-manifest.ts",
         "server/audio-cache-manifest.test.ts",
@@ -254,7 +276,9 @@
       "phase": 3,
       "title": "Корректность инвалидации: изменение содержимого → пересчёт; touch (mtime++) без изменения → кэш-хит",
       "status": "done",
-      "dependsOn": ["WC3.1"],
+      "dependsOn": [
+        "WC3.1"
+      ],
       "artifacts": [
         "../GnauralCore/server/spectrogram-audio-source.test.ts",
         "server/audio-cache-key.test.ts"
@@ -271,14 +295,19 @@
       "id": "WC3.3",
       "phase": 3,
       "title": "PAUSE: финальное подтверждение на реальном приложении (несколько больших расписаний, повторные open, правка, очистка кэша)",
-      "status": "pending",
-      "dependsOn": ["WC3.2"],
+      "status": "done",
+      "dependsOn": [
+        "WC3.2"
+      ],
       "artifacts": [],
       "verify": "Владелец подтверждает ускорение повторного open и корректность инвалидации на реальных данных.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-12",
+      "finishedAt": "2026-08-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Приёмка владельцем 2026-08-12 на реальных данных: «A3 Проверил. Принял.» Сценарий — docs/qa/acceptance-backlog.md (A3): несколько больших расписаний, повторные open (тёплый и холодный), правка точки, удаление кэша источника.",
+        "Та же приёмка вскрыла F-0020: чистка кэша БЕЗ перезапуска роняла общий спектр (живая запись рендера в памяти отдавала удалённый файл). Починено, замок T-29; владелец подтвердил отдельно: «Дефект с ошибкой общего спектра устранён»."
+      ]
     }
   ],
   "log": [
@@ -309,6 +338,11 @@
     {
       "at": "2026-07-19",
       "text": "WC1.2 + WC1.3 done (плюмбинг и потребление неразделимы; коммичены по репозиториям). GnauralCore (a8fb23b): SpectrogramAudioSource получил инъектируемый SpectrogramWavCacheFn — при наличии createEntry(gnaural) идёт через дисковый кэш (content-hash + solo-дискриминатор, cache-owned WAV не удаляется), трансформ вынесен в renderToWav; +3 теста (43 pass). MindWaveCore (c35ac65): server.ts spectrogramWavCache (render-through поверх tmp/audio-render + manifest), прокинут через UiWsContext в ui-ws-handler → каждый сокет строит audioSource с кэшем (45 pass). Пространство ключа single-loop совпало с HTTP → дедуп WAV между анализом и плеером. Реальный e2e — PAUSE WC1.4."
+    },
+    {
+      "at": "2026-08-12",
+      "step": "WC3.3",
+      "text": "Владелец принял A3 — фича wave-spectrum-cache закрыта целиком. Инвалидация проверена на реальных данных, включая удаление кэша источника; попутно найдена и закрыта F-0020 (QA-I30: кэш в памяти обязан проверять, что его файл ещё на диске)."
     }
   ]
 }
