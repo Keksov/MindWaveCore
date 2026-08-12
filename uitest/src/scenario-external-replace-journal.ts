@@ -34,6 +34,16 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
 }
 const info = (aLine: string): void => console.log(`  · ${aLine}`)
 
+// FR-D8 (изъятие, 2026-08-12): этот сценарий РАЗРУШИТЕЛЕН — он сносит журнал проекта и/или
+// перезаписывает исходный файл, чтобы воспроизвести условие находки. На корпусе это уничтожило бы
+// накопленную дистанцию, которую владелец решил копить (решение от 2026-08-11), поэтому
+// MW_SANDBOX_DIR здесь снимается СОЗНАТЕЛЬНО: сценарий всегда работает в своей одноразовой песочнице,
+// даже когда его запускает корпусный раннер.
+if (process.env.MW_SANDBOX_DIR !== undefined) {
+  console.log("[сценарий] снимаю MW_SANDBOX_DIR: нужна одноразовая песочница, корпус трогать нельзя")
+  delete process.env.MW_SANDBOX_DIR
+}
+
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `external-replace-${Date.now()}-${process.pid}`)
 let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir })
 let browser: Browser = await chromium.launch({ headless: !headed })

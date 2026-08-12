@@ -46,7 +46,15 @@ interface TestsJson {
 
 const testsJson = JSON.parse(await readFile(testsJsonPath, "utf8")) as TestsJson
 const byId = new Map(testsJson.tests.map((aT) => [aT.id, aT]))
-const profileIds = only ?? testsJson.profiles["full"] ?? []
+// FR3.4 (владелец 2026-08-12: «набор тестов, которые должны долго гоняться ночью или по запросу,
+// включая UI тесты»): профиль выбирается флагом, а не прибит к full. Неизвестное имя — ошибка сразу,
+// а не тихий пустой прогон.
+const profileName = arg("profile") ?? "full"
+const profileFromJson = testsJson.profiles[profileName]
+if (only === undefined && profileFromJson === undefined) {
+  throw new Error(`неизвестный профиль: ${profileName} (есть: ${Object.keys(testsJson.profiles).join(", ")})`)
+}
+const profileIds = only ?? profileFromJson ?? []
 const plan = profileIds
   .filter((aId) => !skip.has(aId))
   .map((aId) => {

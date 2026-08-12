@@ -38,7 +38,10 @@ const sandboxDir = join(tmpdir(), "mindwave-uitest", `live-external-${Date.now()
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
-const backupPath = join(sandboxDir, "backup.gnaural")
+// НЕ join(sandboxDir, …): на корпусе MW_SANDBOX_DIR побеждает (FR-D8), и наш временный каталог не
+// создаётся вовсе — первый же copyFile падал с ENOENT по назначению. Берём тот каталог, в котором
+// песочница реально поднялась.
+const backupPath = join(sandbox.sandboxDir, "backup.gnaural")
 
 const tableFreqs = async (aPage: import("playwright").Page): Promise<string[]> => {
   const inputs = aPage.locator('td[data-step-field="baseFreq"][data-step-row] input')
@@ -110,6 +113,9 @@ try {
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
+  // На корпусе файл — общее достояние прогонов, и сценарий обязан вернуть его как было: иначе
+  // следующий откат увидит чужой sha256 и объявит находку на пустом месте (FR-D6).
+  await copyFile(backupPath, fixture).catch(() => undefined)
 }
 
 console.log(failures === 0 ? "scenario-live-external-change: OK" : `scenario-live-external-change: ${failures} FAILURES`)
