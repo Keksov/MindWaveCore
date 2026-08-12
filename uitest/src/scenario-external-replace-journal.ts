@@ -136,6 +136,50 @@ try {
   check("отмена возвращает и свойство расписания", (await fileLoops()) === loopsBefore,
     `loops=${await fileLoops()}, ожидалось ${loopsBefore}`)
   check("ошибок страницы нет", errors2.length === 0, errors2.join(" | "))
+
+  // --- фаза 2 (F-0022): подмена копией, СОВПАДАЮЩЕЙ с записанным состоянием ---------------------
+  // Владелец, 2026-08-12: «Перемещения есть в журнале, но они серые, активно только "Исходное
+  // состояние"… хронологически undo должно отменить замену файла, а потом перемещение точки».
+  // Копия из архива равна состоянию, которое журнал уже знает (позиция 0), и раньше это читалось как
+  // «курсор стоит здесь»: правки уезжали в повтор. Для НАШЕЙ перемотки так и надо; для чужих байтов —
+  // нет, подмена случилась ПОСЛЕ правок.
+  console.log("\n[фаза 2] кладём точную копию из бэкапа — она совпадает с записанным состоянием")
+  const loopsBeforeRevert = await fileLoops()
+  const freqsBeforeRevert = await fileFreqs()
+  await restart()
+  await copyFile(backupPath, fixture)
+  const page3 = await openApp()
+  const errors3: string[] = []
+  page3.on("pageerror", (aError) => errors3.push(String(aError)))
+  await page3.waitForTimeout(SETTLE_MS)
+  await page3.locator('button[aria-expanded]:has(i:text-is("history"))').first().click()
+  await page3.waitForTimeout(1200)
+  const rowsAfterRevert = await page3.locator(".undo-journal-panel__list .q-item").count()
+  // Число записей тут НЕ показатель: подмена пишется шагом поверх head, а брошенный хвост повтора
+  // (внешний шаг прошлой фазы) уходит в ветку — итог тем же числом строк. Показатель — СЕРЫЕ строки:
+  // класс --undone носят записи ПОЗЖЕ курсора, и жалоба владельца была именно про них («перемещения
+  // серые, активно только "Исходное состояние"»). После подмены серых быть не должно: курсор наверху.
+  const undoneRows = await page3.locator(".undo-journal-panel__row--undone").count()
+  info(`записей в журнале: ${rowsAfterRevert}, из них серых (отменённых): ${undoneRows}`)
+  check("подмена записанным состоянием стала записью, а не перемоткой курсора в начало (F-0022)",
+    undoneRows === 0, `серых строк: ${undoneRows} — курсор уехал в прошлое вместо новой записи`)
+
+  await page3.evaluate(() => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
+  })
+  await page3.keyboard.press("Control+z")
+  await waitFileValue(0, freqsBeforeRevert[0]!)
+  check("первая отмена отменяет ЗАМЕНУ файла — возвращается состояние, которое было до неё",
+    (await fileFreqs())[0] === freqsBeforeRevert[0] && (await fileLoops()) === loopsBeforeRevert,
+    `первая точка ${(await fileFreqs())[0]} (ожидалось ${freqsBeforeRevert[0]}), loops=${await fileLoops()} (ожидалось ${loopsBeforeRevert})`)
+
+  await page3.keyboard.press("Control+z")
+  await waitFileValue(1, "654")
+  check("вторая отмена идёт дальше по хронологии — к правкам точек",
+    (await fileFreqs())[1] === "654",
+    `в файле ${(await fileFreqs()).slice(0, 2).join(", ")}`)
+  check("ошибок страницы во второй фазе нет", errors3.length === 0, errors3.join(" | "))
   await checkInvariantIn(sandbox.fixturePaths[0], check)
 } finally {
   await browser.close().catch(() => {})
