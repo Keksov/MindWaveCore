@@ -3,9 +3,9 @@
   "plan": "undo-command-log",
   "planDoc": "docs/undo-command-log/undo-command-log-plan.md",
   "title": "undo-command-log: переписать undo в GTrackModel со снапшотов всего расписания на лог действий — упорядоченный log шагов + курсор, где шаг = voice-дельта транзакции (before/after изменённых голосов, по идентичности ссылок). Журнал undo.json → компактный формат v2 {version,currentSig,cursor,steps}; keepalive-фикс (только на выгрузке) чинит putUndoJournal 'Failed to fetch' (64 КБ). Публичный API модели и мутации не меняются",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-18",
-  "updatedAt": "2026-07-20",
+  "updatedAt": "2026-08-12",
   "decisions": [
     {
       "id": "UC-D1",
@@ -139,16 +139,20 @@
       "id": "UC3.2",
       "phase": 3,
       "title": "PAUSE (финальная приёмка): владелец в приложении — правка точки → через 1.5с нет putUndoJournal 'Failed to fetch' в консоли; перезагрузка страницы → undo/redo восстановлены; глубокая история переживает reload; Save/mute не ломают.",
-      "status": "pending",
+      "status": "deferred",
       "dependsOn": [
         "UC3.1"
       ],
       "artifacts": [],
-      "verify": "Владелец подтвердил в приложении («ok») — фича COMPLETE.",
+      "verify": "Приёмка НЕ проводилась: сценарий шага нечего прогонять — предмета проверки в программе больше нет.",
       "startedAt": null,
-      "finishedAt": null,
+      "finishedAt": "2026-08-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Транспорта putUndoJournal и файла undo.json нет с undo-legacy-removal; журнал с тех пор пережил undo-global-journal (глобальный журнал + панель) и undo-versioned-log (версионный лог коммитов, ветки, слияние).",
+        "Предмет шага сегодня проверяется преемниками: сценарии T-08, T-10, T-13, T-15, T-16 и юнит-набор MindWaveCore/server (T-21)."
+      ],
+      "notes": "ВЫТЕСНЕН (superseded), закрыт 2026-08-12 решением владельца «B. закрывай» по разбору docs/qa/acceptance-backlog.md (B1). Статус deferred, а не done: живой приёмки этого объёма не было и уже не будет — её содержание перекрыто преемниками."
     }
   ],
   "log": [
@@ -186,6 +190,11 @@
       "at": "2026-07-20",
       "step": "UC3.2",
       "text": "Обещанный в UC-D3 «отдельный будущий план» СОЗДАН: docs/undo-global-journal/ (глобальный персистентный журнал Undo = BK7 из gtrack-editor; триггер — репро владельца: после закрытия формы свойств точки Ctrl-Z не срабатывает, после переоткрытия кнопки Undo недоступны). Дальнейшие работы по глобальному журналу/панели/версионности — там; текущий леджер по-прежнему ждёт только приёмку UC3.2 по своему объёму (компактный v2-лог + keepalive-фикс)."
+    },
+    {
+      "at": "2026-08-12",
+      "step": "UC3.2",
+      "text": "Владелец: «B. закрывай». Шаг закрыт как ВЫТЕСНЕННЫЙ (status deferred), план — done. Основание разобрано в docs/qa/acceptance-backlog.md (B1): сценарий шага проверял putUndoJournal 'Failed to fetch' и восстановление undo/redo из undo.json, а ни транспорта, ни файла в программе нет с undo-legacy-removal; журнал пережил после этого undo-global-journal и undo-versioned-log. Содержание приёмки перекрыто преемниками: T-08, T-10, T-13, T-15, T-16 и юнит-набор MindWaveCore/server (T-21). Изображать приёмку по мёртвому сценарию не стали — это была бы запись о проверке, которой не было."
     }
   ]
 }
