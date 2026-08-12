@@ -29,6 +29,16 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
 const info = (aLine: string): void => console.log(`  · ${aLine}`)
 const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
 
+// Этот сценарий УДАЛЯЕТ ПРОЕКТ — в этом его предмет (F-0013). На корпусе он уносит накопленную
+// дистанцию и оставляет файл вне посева, а откат корпуса, отматывающий файл по журналу, после этого
+// не сходится ни у него, ни у всех следующих тестов — так и случилось 2026-08-12. Основную защиту
+// держит раннер (`corpusSafe: false` в tests.json), здесь — вторая: запуск руками с выставленной
+// MW_SANDBOX_DIR не должен обходить её.
+if (process.env["MW_SANDBOX_DIR"] !== undefined) {
+  console.log("[сценарий] снимаю MW_SANDBOX_DIR: сценарий удаляет проект, корпус ему давать нельзя")
+  delete process.env["MW_SANDBOX_DIR"]
+}
+
 const sandbox = await startSandboxServer()
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!

@@ -34,13 +34,20 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
 }
 const info = (aLine: string): void => console.log(`  · ${aLine}`)
 
+// Сценарий ПЕРЕЗАПИСЫВАЕТ .gnaural снаружи — на корпусе это правка файла посева, а рядом остаётся
+// backup.gnaural (2026-08-12 он и обнаружился в корне корпуса). Основную защиту держит раннер
+// (`corpusSafe: false` в tests.json), здесь — вторая, на случай запуска руками.
+if (process.env["MW_SANDBOX_DIR"] !== undefined) {
+  console.log("[сценарий] снимаю MW_SANDBOX_DIR: сценарий перезаписывает файл снаружи, корпус ему давать нельзя")
+  delete process.env["MW_SANDBOX_DIR"]
+}
+
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `live-external-${Date.now()}-${process.pid}`)
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
-// НЕ join(sandboxDir, …): на корпусе MW_SANDBOX_DIR побеждает (FR-D8), и наш временный каталог не
-// создаётся вовсе — первый же copyFile падал с ENOENT по назначению. Берём тот каталог, в котором
-// песочница реально поднялась.
+// sandbox.sandboxDir, а не sandboxDir: песочница — единственный, кто знает, где реально поднялась
+// (см. FR-D8). Сейчас, со снятой переменной, это наш временный каталог.
 const backupPath = join(sandbox.sandboxDir, "backup.gnaural")
 
 const tableFreqs = async (aPage: import("playwright").Page): Promise<string[]> => {

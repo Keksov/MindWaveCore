@@ -206,6 +206,8 @@
       "cmd": "node src/smoke.ts",
       "kind": "smoke",
       "guards": [],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "смок харнеса, а не поведения программы: корпус ему не нужен и только копил бы в журнале мусор",
       "costSec": 10,
       "state": "enabled",
       "lastRun": "2026-08-07",
@@ -220,6 +222,8 @@
       "cmd": "node src/sandbox-check.ts",
       "kind": "smoke",
       "guards": [],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "проверяет забор записи пробной записью МИМО журнала — в корпусе она прошла бы мимо и испортила счёт (FR-D5)",
       "costSec": 25,
       "state": "enabled",
       "lastRun": "2026-08-07",
@@ -422,6 +426,8 @@
         "QA-I22",
         "QA-I23"
       ],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "по построению удаляет проект через UI (предмет F-0013). Вместе с проектом исчезает журнал, по которому откат отматывает корпус: 2026-08-12 это уничтожило накопленную дистанцию (233 строки) и оставило файл вне посева",
       "costSec": 110,
       "state": "enabled",
       "lastRun": "2026-08-10",
@@ -520,6 +526,8 @@
         "QA-I28",
         "QA-I29"
       ],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "сносит журнал проекта, оставляя тень, — так воспроизводится условие F-0019; на корпусе это уничтожило бы дистанцию",
       "costSec": 75,
       "state": "enabled",
       "lastRun": "2026-08-12",
@@ -553,6 +561,8 @@
         "QA-I07",
         "QA-I31"
       ],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "подменяет .gnaural копией из бэкапа между сессиями — на корпусе перезаписал бы файл посева",
       "costSec": 140,
       "state": "enabled",
       "lastRun": "2026-08-12",
@@ -570,6 +580,8 @@
         "QA-I32",
         "QA-I07"
       ],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "перезаписывает .gnaural снаружи при живой программе и кладёт рядом backup.gnaural — на корпусе это правка файла посева и мусор в его корне",
       "costSec": 30,
       "state": "enabled",
       "lastRun": "2026-08-12",

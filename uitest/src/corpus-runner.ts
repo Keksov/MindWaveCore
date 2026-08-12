@@ -6,9 +6,9 @@
 // (corpus-rollback, FR-D3). Падение теста серию НЕ прерывает — сводка в конце, exit 1 при любом
 // красном.
 //
-// Серийность обязательна (FR-D5): общий корпус и общий порт. Смоки харнеса T-06/T-07 идут в
-// ОБЫЧНОМ режиме (без корпуса): они проверяют сам харнес, а пробная запись T-07 в корпусе прошла
-// бы мимо журнала.
+// Серийность обязательна (FR-D5): общий корпус и общий порт. Тест с `corpusSafe: false` в tests.json
+// корпуса НЕ получает (без MW_SANDBOX_DIR, без отката) — смоки харнеса и всё, что сносит журнал или
+// подменяет файл посева; причина каждого записана там же, рядом с тестом.
 //
 // Запуск: node src/corpus-runner.ts [--only=T-03,T-04] [--skip=T-15]
 import { spawn } from "node:child_process"
@@ -29,15 +29,25 @@ const arg = (aName: string): string | undefined =>
 const only = arg("only")?.split(",").map((aS) => aS.trim()).filter((aS) => aS !== "")
 const skip = new Set(arg("skip")?.split(",").map((aS) => aS.trim()) ?? [])
 
-/** Смоки харнеса: без корпуса (T-07 делает пробную запись мимо журнала — в корпусе ей не место). */
-const HARNESS_SMOKES = new Set(["T-06", "T-07"])
-
 interface TestEntry {
   readonly id: string
   readonly title: string
   readonly cmd: string
   readonly kind: string
   readonly costSec: number
+  /**
+   * `false` — тесту НЕЛЬЗЯ давать корпус: он ломает то, на чём стоит откат (сносит журнал, подменяет
+   * файл посева) или пишет мимо журнала. Такой тест раннер запускает БЕЗ `MW_SANDBOX_DIR` — сценарий
+   * поднимает свою одноразовую песочницу — и не откатывает после него корпус: откатывать нечего.
+   *
+   * Признак живёт в tests.json, а не в коде раннера, потому что цену обратного мы уже заплатили
+   * (2026-08-12): T-22 удаляет проект через UI по построению — это предмет F-0013, — и, попав в
+   * профиль без изоляции, унёс накопленную дистанцию корпуса (233 строки журнала) и оставил файл вне
+   * посева, после чего откат не сходился у всех последующих тестов. Изоляция не может зависеть от
+   * того, вспомнил ли автор сценария снять переменную у себя: помнить обязан раннер.
+   */
+  readonly corpusSafe?: boolean
+  readonly corpusUnsafeReason?: string
 }
 interface TestsJson {
   readonly profiles: Record<string, readonly string[]>
@@ -120,8 +130,9 @@ console.log(`[runner] корпус: ${corpusDir}`)
 console.log(`[runner] артефакты: ${runDir}`)
 
 for (const test of plan) {
-  const corpusMode = !HARNESS_SMOKES.has(test.id)
-  console.log(`\n[runner] ${test.id} (${test.kind}${corpusMode ? ", корпус" : ", обычный режим"}): ${test.cmd}`)
+  const corpusMode = test.corpusSafe !== false
+  console.log(`\n[runner] ${test.id} (${test.kind}${corpusMode ? ", корпус" : ", своя песочница"}): ${test.cmd}`)
+  if (!corpusMode) console.log(`[runner] корпус этому тесту не даётся: ${test.corpusUnsafeReason ?? "причина не записана"}`)
   const t0 = Date.now()
   const uiDiagOffset = await fileSize(uiDiagPath)
   const env: NodeJS.ProcessEnv = { ...process.env }
