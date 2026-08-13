@@ -109,6 +109,20 @@ let page = await openApp()
 const pageErrors: string[] = []
 page.on("pageerror", (aError) => pageErrors.push(String(aError)))
 
+// F-0024 (ночной прогон 2026-08-12): сценарий увидел лишний «внешний» шаг после перезапуска и не мог
+// сказать, ПОЧЕМУ. По логу видно, что `main` не сдвинулся ни на одной фазе — журнал перестал
+// принимать записи, а файл продолжал писаться, — но причина (отказ сервера? упавший запрос?) осталась
+// невидимой: клиент жалуется на такое в console.warn, а сценарий консоль не слушал. Слушаем.
+const clientWarnings: string[] = []
+const watchConsole = (aPage: Page): void => {
+  aPage.on("console", (aMessage) => {
+    if (aMessage.type() !== "warning" && aMessage.type() !== "error") return
+    const text = aMessage.text()
+    if (text.includes("[use-project]") || text.includes("failed") || text.includes("Failed")) clientWarnings.push(text)
+  })
+}
+watchConsole(page)
+
 // FR3.2 (корпус): «записей kind=external не появилось» — про ЭТОТ прогон, а не про всю историю.
 // Журнал корпуса персистентный и копится месяцами: две записи, оставшиеся от прогона накануне
 // (msjd3mci — 2026-08-07T19:52:56Z, msjdd0y4 — 20:00:15Z), роняли бы проверку вечно, хотя к
@@ -118,6 +132,8 @@ const externalsAtStart = (await readCommits()).filter((aC) => aC.kind === "exter
 try {
   const original = await filePoints()
   info(`исходное состояние файла: ${show(original)}`)
+  const refs0 = await readRefs()
+  info(`refs до жестов: main=${refs0?.main} head=${refs0?.head}`)
 
   // --- серия правок ------------------------------------------------------------------------------
   console.log("\n[1] серия правок")
@@ -134,6 +150,12 @@ try {
   info(`refs: main=${refs1?.main} head=${refs1?.head}`)
   check("head не отстаёт от main после правок", refs1?.head === refs1?.main,
     `main=${refs1?.main}, head=${refs1?.head}`)
+  // F-0024: равенство head==main НИЧЕГО не говорит, если оба стоят там же, где до жестов, — в ночном
+  // прогоне 2026-08-12 журнал перестал принимать записи, и все три проверки равенства прошли на
+  // застывшем main. Правки были — значит вершина обязана сдвинуться (память: «проверка после
+  // действия ничего не значит, если ожидаемое состояние было истинным ДО него»).
+  check("правки дошли до журнала: вершина сдвинулась", refs1?.main !== refs0?.main,
+    `было main=${refs0?.main}, стало main=${refs1?.main}`)
 
   // --- откат к исходному состоянию ---------------------------------------------------------------
   console.log("\n[2] откат к САМОЙ РАННЕЙ записи журнала")
@@ -163,6 +185,10 @@ try {
   info(`refs: main=${refs3?.main} head=${refs3?.head}`)
   check("head догнал main после правки поверх отката", refs3?.head === refs3?.main,
     `main=${refs3?.main}, head=${refs3?.head}`)
+  // F-0024, вторая половина того же урока: правка поверх отката — новая запись, вершина обязана уйти
+  // и от той, что была после фазы 1.
+  check("правка поверх отката дошла до журнала: вершина сдвинулась", refs3?.main !== refs1?.main,
+    `после фазы 1 main=${refs1?.main}, сейчас main=${refs3?.main}`)
 
   // --- перезапуск ---------------------------------------------------------------------------------
   console.log("\n[4] перезапуск: гасим браузер и сервер, поднимаем поверх той же песочницы")
@@ -174,6 +200,7 @@ try {
   sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures: false })
   page = await openApp()
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
+  watchConsole(page)
 
   const afterRestart = await filePoints()
   info(`файл после перезапуска: ${show(afterRestart)}`)
@@ -198,6 +225,14 @@ try {
     `main=${refs4?.main}, head=${refs4?.head}`)
 
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.join(" | "))
+  // F-0024: жалобы клиента печатаются ВСЕГДА, даже когда всё зелёное — именно их отсутствие в логе
+  // ночного прогона не дало сказать, отказал ли сервер в записи или запрос не дошёл.
+  info(`жалоб клиента (warn/error): ${clientWarnings.length}`)
+  for (const line of clientWarnings.slice(0, 20)) info(`  ! ${line.slice(0, 200)}`)
+  // Клиент, который не смог записать шаг в журнал, обязан сказать об этом хотя бы в консоль. Если
+  // такие строки есть — журнал молча отстал от файла, и это находка независимо от прочих проверок.
+  const lostAppends = clientWarnings.filter((aLine) => aLine.includes("appendUndoLog") || aLine.includes("putUndoLogRefs"))
+  check("ни одна запись журнала не потерялась по дороге", lostAppends.length === 0, lostAppends.join(" | "))
 } finally {
   await browser.close().catch(() => {})
   await sandbox.stop()
