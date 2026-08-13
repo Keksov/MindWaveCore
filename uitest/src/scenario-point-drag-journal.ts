@@ -16,7 +16,7 @@
 // Блок F — тот самый, что в журнале владельца дал коммит с дельтой «удалить все 36, вставить 37».
 //
 // Запуск: node src/scenario-point-drag-journal.ts [--headed]
-import { readFile } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -85,6 +85,33 @@ const openApp = async (): Promise<Page> => {
 }
 
 /** Откат по строке журнала — два шага: выбрать строку, затем «Применить». */
+/**
+ * Ждать, пока файл ПЕРЕСТАНЕТ меняться.
+ *
+ * Ночной прогон 2026-08-13: сценарий закрыл окно через фиксированную паузу после возврата вперёд, а
+ * автозапись в этот момент ещё летела — на диске остался предыдущий кадр. При следующем открытии
+ * программа честно доиграла незаписанный хвост (F-0006: «переместил точку и быстро закрыл»), файл
+ * догнал журнал, и оракул «переоткрытие файл не тронуло» упал на РАЗНИЦЕ, которую сам и создал.
+ * Дефекта в программе нет; неверна была мера. Фиксированную паузу заменяет условие: файл считается
+ * осевшим, когда его mtime и размер не менялись aQuietMs подряд.
+ */
+const waitFileSettled = async (aQuietMs = 1800, aTimeoutMs = 25_000): Promise<void> => {
+  const deadline = Date.now() + aTimeoutMs
+  let last = ""
+  let stableSince = Date.now()
+  while (Date.now() < deadline) {
+    const s = await stat(fixture).catch(() => null)
+    const now = s === null ? "" : `${s.mtimeMs}:${s.size}`
+    if (now !== last) {
+      last = now
+      stableSince = Date.now()
+    } else if (Date.now() - stableSince >= aQuietMs) {
+      return
+    }
+    await new Promise((aResolve) => setTimeout(aResolve, 150))
+  }
+}
+
 const rollbackToRow = async (aPage: Page, aIndex: number): Promise<boolean> => {
   const rows = journalRows(aPage)
   if (aIndex < 0 || aIndex >= await rows.count()) return false
@@ -98,6 +125,7 @@ const rollbackToRow = async (aPage: Page, aIndex: number): Promise<boolean> => {
   }
   await aPage.keyboard.press("Escape")
   await aPage.waitForTimeout(SETTLE_MS)
+  await waitFileSettled()
   return applied
 }
 
