@@ -34,6 +34,14 @@ export interface CorpusMeta {
   readonly gnauralSha256: string
   readonly gnauralBytes: number
   readonly files: readonly { readonly name: string; readonly bytes: number }[]
+  /**
+   * Точка отсчёта перенесена на состояние, которое лежит в корпусе СЕЙЧАС (corpus-rebaseline.ts).
+   * Посев при этом не переснимается: файлы, журнал и кэши остаются на месте — меняется только то, с
+   * чем откат сверяет файл. Поле пишется только при переносе и объясняет, почему `gnauralSha256`
+   * больше не равен тому, что когда-то скопировали из `source`.
+   */
+  readonly rebaselinedAt?: string
+  readonly rebaselineReason?: string
 }
 
 const sha256 = (aBuf: Uint8Array): string => createHash("sha256").update(aBuf).digest("hex")
