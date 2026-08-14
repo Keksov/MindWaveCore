@@ -84,7 +84,7 @@
    "id": "PL1.1",
    "phase": "1. Модель дерева",
    "title": "layout-model.ts: типы (row|column-контейнеры, ячейки), мутации dockToEdge/dockToCell/removePanel/normalize, инварианты, сериализация v1",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL0.2"
    ],
@@ -92,10 +92,13 @@
     "MindWaveCore/ui/src/components/panel/layout-model.ts"
    ],
    "verify": "typecheck+build MindWaveCore/ui",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "bun run typecheck (vue-tsc) зелёный; bun run build (quasar) exit 0",
+    "модель иммутабельная, без Vue/DOM; инвариант «ровно один flex-ребёнок на split» держит normalize(); same-axis вложенность схлопывается в сиблингов"
+   ]
   },
   {
    "id": "PL1.2",
