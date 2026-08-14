@@ -3,7 +3,7 @@
  "plan": "panel-layout-tree",
  "planDoc": "docs/panel-layout-tree/panel-layout-tree-plan.md",
  "title": "panel-layout-tree: дерево раскладки панелей + кнопка-минимап вместо четырёх режимов прикрепления",
- "status": "active",
+ "status": "done",
  "createdAt": "2026-08-14T00:00:00Z",
  "updatedAt": "2026-08-14",
  "decisions": [
@@ -346,18 +346,23 @@
    "id": "PL6.1",
    "phase": "6. Раскладка в проекте",
    "title": "Дерево в view-state проекта (use-project-view-state): применение при открытии, запись правок в проект и глобально (PL-D6)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL4.2"
    ],
    "artifacts": [
-    "GnauralCore/ui/composables/use-project-view-state.ts"
+    "GnauralCore/ui/composables/use-project-panel-layout.ts",
+    "GnauralCore/ui/pages/AudioPage.vue",
+    "MindWaveCore/docs/project-store/project-store-api.md"
    ],
    "verify": "typecheck+build; bun test ui server; ручная проверка: два проекта с разными раскладками",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "PL-D6 подтверждён владельцем 2026-08-14: «Автоматически» (из трёх вариантов); реализовано новой секцией проекта 'panelLayout' (не внутри viewAudio: одна подсистема = одна секция, правило AGENTS.md), имя зарегистрировано в реестре project-store-api.md тем же коммитом; собственный композабл bindProjectPanelLayout зеркалит bindProjectViewState (guards applying/restorePending), валидация секции — тем же whitelist-парсером deserializeLayout",
+    "typecheck+build зелёные; bun test ui server 762/0; проба 35/35, шаг 10: правка при открытом A пишется в его секцию, B без секции наследует текущую, возврат в A/B применяет сохранённые раскладки (лево/низ)"
+   ]
   }
  ],
  "log": [
@@ -372,6 +377,10 @@
   {
    "at": "2026-08-14",
    "text": "Приёмка PL3.3, итерация 1 — два замечания владельца по минимапу: (1) горизонтальные краевые зоны рисовать полосой на всю ширину, как вертикальные на всю высоту (были с отступами кольца — выглядели блоком по центру); (2) зоны должны быть видны сразу, не только по hover: тонкая полоска с фейдом к центру, hover раскрывает широкую. Исправлено в стилях PanelMinimap (mixin zone-strip/zone-hover, углы отданы вертикальным зонам по z-index); проба 23/23, скриншоты base/hover сняты и осмотрены."
+  },
+  {
+   "at": "2026-08-14",
+   "text": "PL3.3 принят владельцем («Принимаю PL3.3»). Фазы 4–6 сделаны в тот же день: bring-to-front, edge-cases, drag-to-dock (dock-zones.ts + оверлей + tear-off), раскладка в проекте (PL-D6 подтверждён как «Автоматически», секция 'panelLayout'). Итоговая проба probe-panel-dock: 35/35. Фича закрыта."
   }
  ]
 }

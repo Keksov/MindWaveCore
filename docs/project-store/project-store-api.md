@@ -61,6 +61,7 @@ One subsystem = one section. **Add a row here in the same commit that first writ
 | `viewAudio`    | AudioPage spectrogram viewport                   | `{time: {startSec,endSec}\|null, freq: {lo,hi}\|null}`         | PR2.3 |
 | `viewTracks`   | Tracks tab spectrogram viewport                  | same as `viewAudio`                                            | PR2.3 |
 | `voiceState`   | voice colour/hidden/muted (`use-voice-state.ts`) | `Record<voiceId, {color?, hidden?, muted?}>`                   | PR2.4 |
+| `panelLayout`  | panel dock layout tree (`use-project-panel-layout.ts` → `@panel/use-panel-layout`) | `{v: 1, root: LayoutNode}` (см. `@panel/layout-model.ts`) | PL6.1 |
 
 (`undo.json` is not a section — use the undo transport.)
 

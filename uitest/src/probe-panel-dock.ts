@@ -14,6 +14,7 @@
 // Запуск: node src/probe-panel-dock.ts   (раннер node, не bun — chromium.launch под bun виснет)
 import { chromium, type Locator, type Page } from "playwright"
 
+import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 interface Rect {
@@ -309,6 +310,57 @@ try {
     jr.y > tracksR.y && Math.abs(jr.w - tracksR.w) <= 3,
     `y=${Math.round(jr.y)}>${Math.round(tracksR.y)}, w=${Math.round(jr.w)}≈${Math.round(tracksR.w)}`,
   )
+
+  // --- 10. Раскладка в проекте (PL6.1, PL-D6 «Автоматически») ----------------------------------
+  // Правка при открытом файле пишется в его секцию 'panelLayout'; файл без секции наследует
+  // текущую; возврат в файл применяет его сохранённую раскладку.
+  // Плавающая панель файлов закрывается: она перекрывает титлбар журнала (перехват кликов).
+  // dispatchEvent: её правый край (140+900) торчит за вьюпорт 1000px, «честный» клик не проходит.
+  await fileFloat.locator('button[aria-label="Закрыть"]').dispatchEvent("click")
+  await page.waitForTimeout(300)
+  const fixtureA = sandbox.fixturePaths[0]
+  const fixtureB = sandbox.fixturePaths[1]
+  if (fixtureA === undefined || fixtureB === undefined) {
+    check("фикстуры для per-file раскладки", false, "в песочнице меньше двух .gnaural")
+  } else {
+    await preloadFixture(page, fixtureA)
+    await page.waitForTimeout(1200)
+    await clickMinimapZone(page, journalCell.locator(".panel-window"), ".panel-minimap__edge--left")
+    await page.waitForTimeout(900)
+    check(
+      "проект A: журнал перевешен в левый край",
+      (await rectOf(journalCell)).x < (await rectOf(tracksCell)).x,
+    )
+
+    await preloadFixture(page, fixtureB)
+    await page.waitForTimeout(1500)
+    check(
+      "проект B без своей раскладки: унаследована текущая (журнал слева)",
+      (await rectOf(journalCell)).x < (await rectOf(tracksCell)).x,
+    )
+    await clickMinimapZone(page, journalCell.locator(".panel-window"), ".panel-minimap__edge--bottom")
+    await page.waitForTimeout(900)
+
+    await preloadFixture(page, fixtureA)
+    await page.waitForTimeout(1800)
+    const jrBackA = await rectOf(journalCell)
+    const trBackA = await rectOf(tracksCell)
+    check(
+      "возврат в A: его раскладка применена (журнал слева)",
+      jrBackA.x < trBackA.x && jrBackA.h > trBackA.h * 0.95,
+      `x=${Math.round(jrBackA.x)} < ${Math.round(trBackA.x)}`,
+    )
+
+    await preloadFixture(page, fixtureB)
+    await page.waitForTimeout(1800)
+    const jrBackB = await rectOf(journalCell)
+    const trBackB = await rectOf(tracksCell)
+    check(
+      "возврат в B: его раскладка применена (журнал снизу)",
+      jrBackB.y > trBackB.y && jrBackB.w > trBackB.w * 0.95,
+      `y=${Math.round(jrBackB.y)} > ${Math.round(trBackB.y)}`,
+    )
+  }
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
