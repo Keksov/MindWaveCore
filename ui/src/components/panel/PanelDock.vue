@@ -1,9 +1,12 @@
 <template>
   <!-- panel-layout-tree (PL2.1, PL-D5): recursive renderer of the layout tree. A split node is a
-       flex row/column of its VISIBLE children with drag-splitters between them; a cell node is
-       either the central tracks area (the #tracks slot, PL-D2) or an empty host element a docked
-       PanelWindow teleports itself into. Hidden panels (closed / detached) keep their cell in the
-       TREE but are simply not rendered — reopening restores the panel to its place. -->
+       flex row/column of its VISIBLE children with drag-splitters between them; a cell node is an
+       empty host element the panel's CONTENT teleports itself into — a docked PanelWindow, or the
+       host page's central tracks area (PL-D2, via cellHost(TRACKS_PANEL_ID)). Content is never
+       rendered through slots here: a structural tree change recreates these wrapper divs, and
+       teleported content survives that as a DOM move while slot content would remount. Hidden
+       panels (closed / detached) keep their cell in the TREE but are simply not rendered —
+       reopening restores the panel to its place. -->
   <div
     v-if="splitNode !== null"
     class="panel-dock__split"
@@ -21,15 +24,16 @@
         :path="child.path"
         :hidden-panel-ids="hiddenPanelIds"
         :style="childStyle(child)"
-      >
-        <template #tracks><slot name="tracks" /></template>
-      </PanelDock>
+      />
     </template>
   </div>
-  <div v-else-if="isTracksCell" class="panel-dock__cell panel-dock__cell--tracks">
-    <slot name="tracks" />
-  </div>
-  <div v-else :ref="onCellRef" class="panel-dock__cell" :data-panel-cell="cellPanelId ?? ''" />
+  <div
+    v-else
+    :ref="onCellRef"
+    class="panel-dock__cell"
+    :class="{ 'panel-dock__cell--tracks': isTracksCell }"
+    :data-panel-cell="cellPanelId ?? ''"
+  />
 </template>
 
 <script setup lang="ts">

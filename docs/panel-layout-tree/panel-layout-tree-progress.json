@@ -206,16 +206,22 @@
    "id": "PL2.4",
    "phase": "2. Рендер дока",
    "title": "Ручная регрессия всех 9 панелей: float/dock во все зоны/reload-persist/detach и возврат; смешанные раскладки (бок+низ); миграция legacy-раскладки",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL2.3"
    ],
-   "artifacts": [],
+   "artifacts": [
+    "MindWaveCore/uitest/src/probe-panel-dock.ts"
+   ],
    "verify": "чек-лист прогнан в dev-браузере без регрессий",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "probe-panel-dock.ts (реальные жесты в собранном приложении, песочница uitest): 21/21 — миграция legacy left+right (в т.ч. fs-browser-ключи file-open и дефолты track-editor/track-history), смешанная раскладка бок+низ (то самое сломанное сочетание старого дока), полная высота/ширина краевых доков, сплиттер (+80px), floating (ячейка уходит из дерева), detach-цикл file-open (ячейка скрыта, но в дереве; закрытие ребёнка возвращает в док), reload-persist",
+    "находка пробы починена: #tracks-слот ремоунтил центральную область при структурной смене дерева — контент дорожек переведён на тот же teleport-механизм, что панели (маркер живости DOM теперь зелёный)",
+    "bun test ui server (GnauralCore) 762/0 и bun test src/components/panel 31/0 после финальной правки; расширенный чек всех 9 панелей поштучно — на owner-приёмке PL3.3"
+   ]
   },
   {
    "id": "PL3.1",

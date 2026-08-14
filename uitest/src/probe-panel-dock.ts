@@ -1,0 +1,219 @@
+// panel-layout-tree PL2.4: приёмочная проба нового дока-дерева в собранном приложении.
+//
+// Что проверяется (реальными жестами, не вызовами модели):
+//   1. Миграция legacy-ключей: undo-journal-mode=left + fs-browser-win-mode=right (старая плоская
+//      схема) при первом старте превращаются в дерево — журнал слева от области дорожек, панель
+//      файлов справа, обе на всю высоту дока; в localStorage появляется mindwave-panel-layout v1.
+//   2. Док к нижнему краю через меню титлбара: журнал встаёт ПОД всем рядом на всю ширину дока.
+//   3. Центральная область НЕ ремоунтится при смене раскладки (маркер на .audio-page__inner жив);
+//      сам факт пересоздания владелец разрешил (PL0.2), маркер здесь — измерение, а не блокер.
+//   4. Сплиттер PanelDock реально меняет высоту нижней панели.
+//   5. «Плавающее окно»: ячейка исчезает из дерева, окно fixed поверх страницы.
+//   6. Перезагрузка: floating-журнал и правый док панели файлов переживают reload.
+//
+// Запуск: node src/probe-panel-dock.ts   (раннер node, не bun — chromium.launch под bun виснет)
+import { chromium, type Locator, type Page } from "playwright"
+
+import { startSandboxServer } from "./sandbox.ts"
+
+interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+const rectOf = async (aLocator: Locator): Promise<Rect> => {
+  const box = await aLocator.boundingBox()
+  if (box === null) {
+    throw new Error(`элемент не имеет boundingBox: ${String(aLocator)}`)
+  }
+  return { x: box.x, y: box.y, w: box.width, h: box.height }
+}
+
+const checks: Array<{ name: string; ok: boolean; detail: string }> = []
+const check = (aName: string, aOk: boolean, aDetail = ""): void => {
+  checks.push({ name: aName, ok: aOk, detail: aDetail })
+  console.log(`${aOk ? "ПРОШЛО " : "НЕ ПРОШЛО"}  ${aName}${aDetail !== "" ? ` — ${aDetail}` : ""}`)
+}
+
+// Пункты интеримного меню PanelWindow (PL2.2): 0=плавающее, 1..4=края, 5=detach (если разрешён).
+const MENU_FLOATING = 0
+const MENU_BOTTOM = 4
+const MENU_DETACH = 5
+
+const openPanelMenu = async (aPage: Page, aPanel: Locator, aItem: number): Promise<void> => {
+  await aPanel.locator(".panel-window__dock-menu-btn").click()
+  const item = aPage.locator(".q-menu .q-item").nth(aItem)
+  await item.waitFor({ timeout: 5_000 })
+  await item.click()
+  await aPage.waitForTimeout(400)
+}
+
+const readLayoutKey = async (aPage: Page): Promise<{ raw: string | null; ids: string[] }> =>
+  aPage.evaluate(() => {
+    const raw = localStorage.getItem("mindwave-panel-layout")
+    const ids: string[] = []
+    const walk = (aNode: { kind?: string; panelId?: string; children?: unknown[] } | null): void => {
+      if (aNode === null || typeof aNode !== "object") return
+      if (aNode.kind === "cell" && typeof aNode.panelId === "string") ids.push(aNode.panelId)
+      for (const child of aNode.children ?? []) walk(child as never)
+    }
+    try {
+      walk(raw === null ? null : (JSON.parse(raw) as { root?: never }).root ?? null)
+    } catch {
+      /* битый JSON отразится пустым ids */
+    }
+    return { raw, ids }
+  })
+
+const sandbox = await startSandboxServer({})
+const browser = await chromium.launch({ headless: true })
+try {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 900 } })
+
+  // Первый заход: чистый localStorage → сидируем ТОЛЬКО legacy-ключи плоской схемы, чтобы пройти
+  // путь миграции PL-D4. Гард — чтобы reload в шаге 6 не пересидировал и не стёр новое дерево.
+  await page.addInitScript(() => {
+    if (localStorage.getItem("mw-probe-seeded") === null) {
+      localStorage.setItem("mw-probe-seeded", "1")
+      localStorage.removeItem("mindwave-panel-layout")
+      localStorage.setItem("mindwave-panel-undo-journal-mode", "left")
+      localStorage.setItem("mindwave-panel-undo-journal-dock-size", "300")
+      localStorage.setItem("mindwave-panel-undo-journal-open", "1")
+      localStorage.setItem("mindwave-fs-browser-win-mode", "right")
+      localStorage.setItem("mindwave-fs-browser-dock-size", "380")
+      localStorage.setItem("mindwave-fs-browser-open", "1")
+    }
+  })
+
+  await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  const tracksCell = page.locator(".panel-dock__cell--tracks")
+  await tracksCell.waitFor({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+
+  // --- 1. Миграция legacy → дерево -------------------------------------------------------------
+  const journalCell = page.locator('[data-panel-cell="undo-journal"]')
+  const fileCell = page.locator('[data-panel-cell="file-open"]')
+  check("ячейка журнала в доке", (await journalCell.count()) === 1)
+  check("ячейка панели файлов в доке", (await fileCell.count()) === 1)
+  check("PanelWindow журнала телепортирован в ячейку", (await journalCell.locator(".panel-window").count()) === 1)
+  check("PanelWindow файлов телепортирован в ячейку", (await fileCell.locator(".panel-window").count()) === 1)
+
+  const dockRect = await rectOf(page.locator(".audio-page__dock-wrap"))
+  let journalRect = await rectOf(journalCell)
+  const fileRect = await rectOf(fileCell)
+  const tracksRect = await rectOf(tracksCell)
+  check(
+    "порядок: журнал | дорожки | файлы",
+    journalRect.x + journalRect.w <= tracksRect.x + 1 && tracksRect.x + tracksRect.w <= fileRect.x + 1,
+    `x: ${Math.round(journalRect.x)} < ${Math.round(tracksRect.x)} < ${Math.round(fileRect.x)}`,
+  )
+  check(
+    "боковые панели на всю высоту дока",
+    journalRect.h > dockRect.h * 0.95 && fileRect.h > dockRect.h * 0.95,
+    `журнал ${Math.round(journalRect.h)} / файлы ${Math.round(fileRect.h)} из ${Math.round(dockRect.h)}`,
+  )
+  check(
+    "ширины из legacy dock-size",
+    Math.abs(journalRect.w - 300) <= 2 && Math.abs(fileRect.w - 380) <= 2,
+    `журнал ${Math.round(journalRect.w)}≈300, файлы ${Math.round(fileRect.w)}≈380`,
+  )
+
+  const migrated = await readLayoutKey(page)
+  check(
+    "mindwave-panel-layout записан и содержит все ячейки",
+    migrated.raw !== null && ["undo-journal", "tracks", "file-open"].every((id) => migrated.ids.includes(id)),
+    `ids=[${migrated.ids.join(", ")}]`,
+  )
+
+  // Маркер живости центральной области (см. шапку: измерение, не блокер).
+  await page.evaluate(() => {
+    const inner = document.querySelector<HTMLElement>(".audio-page__inner")
+    if (inner !== null) inner.dataset["probeAlive"] = "1"
+  })
+
+  // --- 2. Док журнала к нижнему краю через меню титлбара ---------------------------------------
+  await openPanelMenu(page, journalCell.locator(".panel-window"), MENU_BOTTOM)
+  journalRect = await rectOf(journalCell)
+  check(
+    "журнал внизу на всю ширину дока",
+    journalRect.y > tracksRect.y && journalRect.w > dockRect.w * 0.95,
+    `y=${Math.round(journalRect.y)} (дорожки ${Math.round(tracksRect.y)}), ширина ${Math.round(journalRect.w)} из ${Math.round(dockRect.w)}`,
+  )
+
+  // --- 3. Центральная область не пересоздана ---------------------------------------------------
+  const innerAlive = await page.evaluate(
+    () => document.querySelector<HTMLElement>(".audio-page__inner")?.dataset["probeAlive"] === "1",
+  )
+  check("центральная область не ремоунтится при смене раскладки", innerAlive)
+
+  // --- 4. Сплиттер меняет высоту нижней панели -------------------------------------------------
+  const splitter = page.locator(".panel-dock__splitter--column").first()
+  await splitter.waitFor({ timeout: 5_000 })
+  const beforeH = (await rectOf(journalCell)).h
+  const splitterRect = await rectOf(splitter)
+  await page.mouse.move(splitterRect.x + splitterRect.w / 2, splitterRect.y + splitterRect.h / 2)
+  await page.mouse.down()
+  await page.mouse.move(splitterRect.x + splitterRect.w / 2, splitterRect.y + splitterRect.h / 2 - 80, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  const afterH = (await rectOf(journalCell)).h
+  check(
+    "сплиттер тянет высоту журнала (+80px)",
+    afterH - beforeH > 60 && afterH - beforeH < 100,
+    `${Math.round(beforeH)} -> ${Math.round(afterH)}`,
+  )
+
+  // --- 5. Плавающее окно -----------------------------------------------------------------------
+  await openPanelMenu(page, journalCell.locator(".panel-window"), MENU_FLOATING)
+  const floating = page.locator(".panel-window--floating")
+  check("floating-окно появилось", (await floating.count()) === 1)
+  check("ячейка журнала исчезла из дока", (await journalCell.count()) === 0)
+  const afterFloat = await readLayoutKey(page)
+  check(
+    "в дереве больше нет undo-journal, файлы остались",
+    !afterFloat.ids.includes("undo-journal") && afterFloat.ids.includes("file-open"),
+    `ids=[${afterFloat.ids.join(", ")}]`,
+  )
+
+  // --- 5б. Detach: ячейка прячется, но остаётся в дереве; закрытие ребёнка возвращает на место --
+  await fileCell.locator(".panel-window .panel-window__dock-menu-btn").click()
+  const detachItem = page.locator(".q-menu .q-item").nth(MENU_DETACH)
+  await detachItem.waitFor({ timeout: 5_000 })
+  const [childPage] = await Promise.all([page.context().waitForEvent("page"), detachItem.click()])
+  await childPage.waitForLoadState()
+  await page.waitForTimeout(600)
+  check("detach: дочернее окно открылось на /panel/file-open", childPage.url().includes("/panel/file-open"))
+  check("detach: ячейка файлов скрыта из дока", (await fileCell.count()) === 0)
+  const whileDetached = await readLayoutKey(page)
+  check("detach: ячейка ОСТАЛАСЬ в дереве (вернётся на место)", whileDetached.ids.includes("file-open"))
+  await childPage.close()
+  await page.waitForTimeout(2500) // дебаунс возврата 1000мс (PW-D6) + рендер
+  check(
+    "detach: после закрытия ребёнка панель вернулась в свой док",
+    (await fileCell.locator(".panel-window").count()) === 1,
+  )
+
+  // --- 6. Перезагрузка: раскладка переживает reload --------------------------------------------
+  await page.reload({ waitUntil: "load" })
+  await page.locator(".panel-dock__cell--tracks").waitFor({ timeout: 30_000 })
+  await page.waitForTimeout(1500)
+  check("после reload: floating-журнал вернулся", (await page.locator(".panel-window--floating").count()) === 1)
+  check("после reload: панель файлов снова в правом доке", (await fileCell.locator(".panel-window").count()) === 1)
+  const reloaded = await readLayoutKey(page)
+  check(
+    "после reload: дерево цело",
+    reloaded.ids.includes("file-open") && reloaded.ids.includes("tracks") && !reloaded.ids.includes("undo-journal"),
+    `ids=[${reloaded.ids.join(", ")}]`,
+  )
+} finally {
+  await browser.close().catch(() => undefined)
+  await sandbox.stop()
+}
+
+const failed = checks.filter((c) => !c.ok)
+console.log(`\nИтог: ${checks.length - failed.length}/${checks.length} проверок прошло`)
+if (failed.length > 0) {
+  process.exitCode = 1
+}
