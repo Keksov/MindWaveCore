@@ -1,0 +1,325 @@
+{
+ "schemaVersion": 1,
+ "plan": "panel-layout-tree",
+ "planDoc": "docs/panel-layout-tree/panel-layout-tree-plan.md",
+ "title": "panel-layout-tree: дерево раскладки панелей + кнопка-минимап вместо четырёх режимов прикрепления",
+ "status": "active",
+ "createdAt": "2026-08-14T00:00:00Z",
+ "updatedAt": "2026-08-14",
+ "decisions": [
+  {
+   "id": "PL-D1",
+   "text": "Модель = дерево раскладки (owner 2026-08-14, выбор из двух вариантов). Единый layout-tree на весь док: контейнеры row|column + листья-ячейки {panelId}. Док к краю окна = вставка на корневом уровне (панель занимает всю доступную ширину/высоту — треб. 2; если направление корня не совпадает, корень оборачивается контейнером нужного направления). Док к зоне ячейки = деление ячейки контейнером нужного направления — общая ширина/высота и одновременный ресайз (треб. 3) получаются из дерева структурно, отдельного механизма связывания размеров нет. Размеры: панельные ветви держат px вдоль оси родителя, ветвь с 'tracks' флексует; в split без 'tracks' флексует последний ребёнок; сплиттер между соседями меняет px соседа. Чистая модель (типы + мутации dockToEdge/dockToCell/removePanel/normalize + инварианты + сериализация v1) — отдельный файл MindWaveCore/ui/src/components/panel/layout-model.ts без Vue-зависимостей. Автоматически чинит два известных дефекта плоского dock-wrap: слом left/right при открытой top/bottom-панели и пропуск schedule-props в dockWrapClass."
+  },
+  {
+   "id": "PL-D2",
+   "text": "РЕШЕНИЕ ПОД СВЕРКУ НА PAUSE PL0.2. Центральная область (TracksPanel) оформляется как ячейка-панель 'tracks' дерева (owner 2026-08-14: «центральную область редактора нужно оформить в виде стандартной панели, тогда она сможет стать целью докинга») — становится целью докинга: «редактор точек горизонтально под панелью треков» = зона bottom у ячейки 'tracks', ширина редактора точек совпадает с шириной области дорожек (не всей страницы). ОГРАНИЧЕНИЯ на этом этапе: 'tracks' не закрывается, без floating/detached, всегда присутствует в дереве ровно один раз. Полная «панелизация» (свой титлбар/close/float) — не в этой фиче, отдельным решением при необходимости."
+  },
+  {
+   "id": "PL-D3",
+   "text": "Минимап-кнопка (треб. 1 + owner Q&A). Одна кнопка в титлбаре PanelWindow заменяет 4 пункта прикрепления: попап с пропорциональной миниатюрой текущего дерева. Активные зоны: 4 стороны окна (корневые вставки), зоны краёв каждой ячейки включая 'tracks' (деление ячейки), зона «плавающее окно» (owner: floating в минимапе). Hover = подсветка зоны, клик = мутация дерева. Сама панель как цель исключается (нельзя задочить в себя); текущее положение панели подсвечено. «Отдельное окно» (detach) — НЕ зона минимапа, остаётся отдельным пунктом рядом с кнопкой (owner: это про ОС, не про раскладку). В попапе также команда «Сбросить раскладку» (возврат к дефолтному дереву + чистка персиста)."
+  },
+  {
+   "id": "PL-D4",
+   "text": "Персист и миграция. Дерево — один localStorage-ключ 'mindwave-panel-layout' (JSON с полем v:1, whitelist-валидация при чтении, любая невалидность → дефолтное дерево). Legacy per-panel ключи -mode/-dock-size мигрируются в дерево один раз при первом старте без 'mindwave-panel-layout' (left/right/top/bottom → корневые вставки с px из -dock-size; floating/detached не трогаются). Per-panel ключи -open, -float, -prev-mode, -detached-rect и legacy-ключи file-open остаются как есть. PanelMode сжимается до floating|docked|detached ('docked' = панель присутствует в дереве); prevMode-механика detach сохраняется, возврат из detached = в последнее место в дереве (если ячейка исчезла — корневая вставка по умолчанию)."
+  },
+  {
+   "id": "PL-D5",
+   "text": "Рендер. Новый рекурсивный PanelDock.vue в @panel рендерит дерево: контейнеры = flex row|column, между соседями сплиттеры (pointer-drag, меняет px соседа — общий ресайз пары из треб. 3 бесплатно), каждая ячейка = teleport-таргет с якорем по panelId. PanelWindow в docked-режиме телепортируется в свою ячейку (Teleport с динамическим to; смена ячейки НЕ пересоздаёт экземпляр компонента — критично: unmount TracksPanel убивает кэши графиков, урок vif-gate-unmounts-graph-caches; перенос DOM канвасов проверяется явно). Из PanelWindow удаляются per-side классы --dock-left/right/top/bottom c order, кромочные dock-resizer'ы (их заменяют сплиттеры PanelDock); из AudioPage — dockWrapClass и вся column/row-логика. Хост PanelDock остаётся в AudioPage (док по-прежнему привязан к вкладке аудио)."
+  },
+  {
+   "id": "PL-D6",
+   "text": "РЕШЕНИЕ ПОД СВЕРКУ НА PAUSE PL0.2 — раскладка в проекте (owner 2026-08-14, из списка улучшений). Дерево дополнительно сохраняется в view-state проекта тем же каналом, что viewport спектрограммы (use-project-view-state). Семантика: при открытии проекта его раскладка (если есть) применяется поверх глобальной; последующие правки раскладки пишутся и в проект, и в глобальный localStorage (глобальная = дефолт для проектов без своей). Отдельная фаза 6 после приёмки основного функционала."
+  },
+  {
+   "id": "PL-D7",
+   "text": "Bring-to-front плавающих (owner 2026-08-14, из списка улучшений). Вместо жёсткого zIndex:3000 — инкрементальный z-счётчик в общем panel-состоянии: pointerdown по плавающей панели присваивает ей max+1 (в пределах диапазона ниже квазаровских 6000). Порядок НЕ персистится (после reload — порядок открытия)."
+  },
+  {
+   "id": "PL-D8",
+   "text": "Drag-to-dock (owner 2026-08-14, из списка улучшений) — отдельная фаза ПОСЛЕ минимапы. Перетаскивание титлбара floating-панели показывает зоны оверлеем поверх дока (та же зонная модель и той же функцией расчёта, что в минимапе — одна реализация на оба UI), drop в зоне = та же мутация дерева. Drag титлбара задоченной панели отрывает её во floating. Порог начала dock-оверлея и визуал зон — по образцу VS Code."
+  },
+  {
+   "id": "PL-D9",
+   "text": "Тесты модели. layout-model.ts — чистый TS без Vue → покрывается bun-тестами (мутации, инварианты: единственность 'tracks', отсутствие вырожденных контейнеров после normalize, сериализация/миграция legacy-ключей). Команда прогона вносится в verify-процедуру AGENTS.md + секцию Verify корневого CLAUDE.md в ТОМ ЖЕ шаге PL1.2 — тест вне процедуры не запускается никогда (урок F-0012: набор server незаметно накопил 11 красных). Многострочные правки — только Edit-тулом (CRLF-урок), не скриптами."
+  }
+ ],
+ "steps": [
+  {
+   "id": "PL0.1",
+   "phase": "0. Планирование",
+   "title": "Написать план + леджер (решения PL-D1..PL-D9, фазы, риски, verify)",
+   "status": "done",
+   "dependsOn": [],
+   "artifacts": [
+    "MindWaveCore/docs/panel-layout-tree/panel-layout-tree-plan.md",
+    "MindWaveCore/docs/panel-layout-tree/panel-layout-tree-progress.json"
+   ],
+   "verify": "validate-ledger.js зелёный",
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
+   "blockedReason": null,
+   "evidence": [
+    "validate-ledger.js: OK"
+   ]
+  },
+  {
+   "id": "PL0.2",
+   "phase": "0. Планирование",
+   "title": "PAUSE: owner подтверждает решения — особенно PL-D2 (ограничения ячейки 'tracks') и PL-D6 (семантика раскладки в проекте)",
+   "status": "pending",
+   "dependsOn": [
+    "PL0.1"
+   ],
+   "artifacts": [],
+   "verify": "явное согласие owner в чате",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL1.1",
+   "phase": "1. Модель дерева",
+   "title": "layout-model.ts: типы (row|column-контейнеры, ячейки), мутации dockToEdge/dockToCell/removePanel/normalize, инварианты, сериализация v1",
+   "status": "pending",
+   "dependsOn": [
+    "PL0.2"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/layout-model.ts"
+   ],
+   "verify": "typecheck+build MindWaveCore/ui",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL1.2",
+   "phase": "1. Модель дерева",
+   "title": "Bun-тесты модели (мутации, инварианты, миграция) + внесение команды прогона в verify-процедуру (AGENTS.md, CLAUDE.md)",
+   "status": "pending",
+   "dependsOn": [
+    "PL1.1"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/layout-model.test.ts",
+    "AGENTS.md"
+   ],
+   "verify": "тесты зелёные; команда воспроизводима из AGENTS.md",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL1.3",
+   "phase": "1. Модель дерева",
+   "title": "use-panel-layout.ts: singleton-состояние дерева, персист 'mindwave-panel-layout', одноразовая миграция legacy -mode/-dock-size",
+   "status": "pending",
+   "dependsOn": [
+    "PL1.2"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/use-panel-layout.ts"
+   ],
+   "verify": "typecheck+build; тесты модели зелёные",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL2.1",
+   "phase": "2. Рендер дока",
+   "title": "PanelDock.vue: рекурсивный рендер дерева, сплиттеры между соседями (общий ресайз), ячейки = teleport-таргеты",
+   "status": "pending",
+   "dependsOn": [
+    "PL1.3"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/PanelDock.vue"
+   ],
+   "verify": "typecheck+build",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL2.2",
+   "phase": "2. Рендер дока",
+   "title": "PanelWindow: docked через cell-teleport; удалить per-side order-классы и кромочные dock-resizer'ы; PanelMode → floating|docked|detached",
+   "status": "pending",
+   "dependsOn": [
+    "PL2.1"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/PanelWindow.vue",
+    "MindWaveCore/ui/src/components/panel/use-panel-window.ts"
+   ],
+   "verify": "typecheck+build; ручной smoke float/dock/detach",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL2.3",
+   "phase": "2. Рендер дока",
+   "title": "AudioPage: dock-wrap → PanelDock, центральная область → ячейка 'tracks' (без close/float/detach); TracksPanel не ремоунтится при смене раскладки",
+   "status": "pending",
+   "dependsOn": [
+    "PL2.2"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/pages/AudioPage.vue"
+   ],
+   "verify": "typecheck+build; bun test ui server (GnauralCore); ручная проверка: кэши графиков живы после смены раскладки (canvas не пустой)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL2.4",
+   "phase": "2. Рендер дока",
+   "title": "Ручная регрессия всех 9 панелей: float/dock во все зоны/reload-persist/detach и возврат; смешанные раскладки (бок+низ); миграция legacy-раскладки",
+   "status": "pending",
+   "dependsOn": [
+    "PL2.3"
+   ],
+   "artifacts": [],
+   "verify": "чек-лист прогнан в dev-браузере без регрессий",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL3.1",
+   "phase": "3. Минимап",
+   "title": "PanelMinimap.vue: пропорциональная миниатюра дерева, зоны (стороны окна, края ячеек, floating), hover-подсветка, клик = мутация",
+   "status": "pending",
+   "dependsOn": [
+    "PL2.4"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/PanelMinimap.vue"
+   ],
+   "verify": "typecheck+build; ручная проверка зон",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL3.2",
+   "phase": "3. Минимап",
+   "title": "Титлбар PanelWindow: кнопка-минимап вместо 4 пунктов прикрепления; detach отдельным пунктом; «Сбросить раскладку» в попапе; i18n",
+   "status": "pending",
+   "dependsOn": [
+    "PL3.1"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/PanelWindow.vue",
+    "MindWaveCore/ui/src/i18n/locales/ru.json",
+    "MindWaveCore/ui/src/i18n/locales/en.json"
+   ],
+   "verify": "typecheck+build; ручной прогон меню на нескольких панелях",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL3.3",
+   "phase": "3. Минимап",
+   "title": "PAUSE: приёмка владельцем — сценарий «редактор точек горизонтально под панелью треков» через минимап, общий ресайз",
+   "status": "pending",
+   "dependsOn": [
+    "PL3.2"
+   ],
+   "artifacts": [],
+   "verify": "owner прогнал сценарий в реальном приложении и принял",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL4.1",
+   "phase": "4. Полировка",
+   "title": "Bring-to-front плавающих: z-счётчик вместо жёсткого 3000, pointerdown поднимает панель",
+   "status": "pending",
+   "dependsOn": [
+    "PL3.3"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/PanelWindow.vue",
+    "MindWaveCore/ui/src/components/panel/use-panel-window.ts"
+   ],
+   "verify": "typecheck+build; ручная проверка перекрытий",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL4.2",
+   "phase": "4. Полировка",
+   "title": "Edge-cases: мин-размеры ячеек, схлопывание вырожденных split при закрытии панели, ресайз окна браузера, панель из исчезнувшей ячейки",
+   "status": "pending",
+   "dependsOn": [
+    "PL4.1"
+   ],
+   "artifacts": [],
+   "verify": "тесты модели на normalize; ручной прогон",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL5.1",
+   "phase": "5. Drag-to-dock",
+   "title": "Оверлей зон при drag титлбара (переиспользование зонной модели минимапы), drop = мутация; drag задоченной панели → floating",
+   "status": "pending",
+   "dependsOn": [
+    "PL4.2"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/PanelWindow.vue"
+   ],
+   "verify": "typecheck+build; ручной прогон drag-сценариев",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "PL6.1",
+   "phase": "6. Раскладка в проекте",
+   "title": "Дерево в view-state проекта (use-project-view-state): применение при открытии, запись правок в проект и глобально (PL-D6)",
+   "status": "pending",
+   "dependsOn": [
+    "PL4.2"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/composables/use-project-view-state.ts"
+   ],
+   "verify": "typecheck+build; bun test ui server; ручная проверка: два проекта с разными раскладками",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-08-14",
+   "text": "Фича заведена: изучена текущая реализация (@panel + плоский dock-wrap в AudioPage), проведён Q&A с владельцем (дерево раскладки; центр = панель; floating в минимапе, detach отдельно; улучшения: drag-to-dock, bring-to-front, сброс раскладки, раскладка в проекте). План + леджер написаны, ожидается PAUSE PL0.2."
+  }
+ ]
+}
