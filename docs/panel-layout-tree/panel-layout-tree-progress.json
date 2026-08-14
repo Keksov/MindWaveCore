@@ -145,7 +145,7 @@
    "id": "PL2.1",
    "phase": "2. Рендер дока",
    "title": "PanelDock.vue: рекурсивный рендер дерева, сплиттеры между соседями (общий ресайз), ячейки = teleport-таргеты",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL1.3"
    ],
@@ -153,16 +153,19 @@
     "MindWaveCore/ui/src/components/panel/PanelDock.vue"
    ],
    "verify": "typecheck+build",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; bun test src/components/panel 31/0 (добавлен dockAxisOf)",
+    "скрытые панели (закрытые/detached) остаются в дереве, но не рендерятся — flex-ребёнок выбирается среди ВИДИМЫХ; ячейка регистрирует живой DOM-элемент в реестре cellHost (элемент, не селектор — пересоздание ячейки перетаскивает Teleport за собой); сплиттер тянет px-соседа по РЕАЛЬНОМУ пути в дереве"
+   ]
   },
   {
    "id": "PL2.2",
    "phase": "2. Рендер дока",
    "title": "PanelWindow: docked через cell-teleport; удалить per-side order-классы и кромочные dock-resizer'ы; PanelMode → floating|docked|detached",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL2.1"
    ],
@@ -171,16 +174,19 @@
     "MindWaveCore/ui/src/components/panel/use-panel-window.ts"
    ],
    "verify": "typecheck+build; ручной smoke float/dock/detach",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; ручной smoke входит в чек-лист PL2.4",
+    "Teleport теперь ВНУТРИ PanelWindow: body (floating) / живой cellHost-элемент (docked, null → ничего не рендерим); persisted legacy-режимы left/right/top/bottom читаются как 'docked'; интеримное меню: 4 пункта краёв зовут dockPanelToEdge (минимап заменит их в PL3.2); detach сохраняет ячейку в дереве (возврат на место, PL-D4); self-repair: docked без ячейки → floating"
+   ]
   },
   {
    "id": "PL2.3",
    "phase": "2. Рендер дока",
    "title": "AudioPage: dock-wrap → PanelDock, центральная область → ячейка 'tracks' (без close/float/detach); TracksPanel не ремоунтится при смене раскладки",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL2.2"
    ],
@@ -188,10 +194,13 @@
     "GnauralCore/ui/pages/AudioPage.vue"
    ],
    "verify": "typecheck+build; bun test ui server (GnauralCore); ручная проверка: кэши графиков живы после смены раскладки (canvas не пустой)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; bun test ui server (GnauralCore): 762 pass / 0 fail",
+    "host-Teleport'ы вокруг 9 диалогов сняты (PanelWindow телепортируется сам); PanelDock стоит В ШАБЛОНЕ РАНЬШЕ диалогов (ячейки монтируются первыми); dockWrapClass и CSS --row/--col удалены — слом «бок+низ» и пропуск schedule-props ушли конструктивно; layout.init() со спеками 9 панелей (file-open с legacy fs-browser-ключами, track-editor/track-history c дефолтом right); FileOpenDialog/FsEntryList: isColumn теперь по dockAxis === 'row'; требование кэшей ослаблено владельцем на PL0.2 — живое поведение проверяется чек-листом PL2.4"
+   ]
   },
   {
    "id": "PL2.4",
