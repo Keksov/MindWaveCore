@@ -5,9 +5,14 @@
 // migration); new panels get 'mindwave-panel-<id>-*' keys.
 import { reactive, watch } from 'vue'
 
-export type PanelMode = 'floating' | 'left' | 'right' | 'top' | 'bottom' | 'detached'
+// PL2.2 (panel-layout-tree, PL-D4): the four edge modes collapsed into one 'docked' — WHERE a
+// docked panel sits now lives in the layout tree (use-panel-layout), not in the mode. Persisted
+// legacy edge values are read as 'docked' (the tree side is migrated by usePanelLayout().init).
+export type PanelMode = 'floating' | 'docked' | 'detached'
 
-const ALL_MODES: readonly PanelMode[] = ['floating', 'left', 'right', 'top', 'bottom', 'detached']
+const ALL_MODES: readonly PanelMode[] = ['floating', 'docked', 'detached']
+
+const LEGACY_EDGE_MODES: readonly string[] = ['left', 'right', 'top', 'bottom']
 
 export interface PanelRect {
   x: number
@@ -59,10 +64,16 @@ export interface PanelWindowState {
 const DEFAULT_FLOAT: PanelRect = { x: 140, y: 90, w: 900, h: 600 }
 const DEFAULT_DOCK_SIZE = 380
 
-const readString = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
+const readMode = (key: string, fallback: PanelMode): PanelMode => {
   try {
     const raw = localStorage.getItem(key)
-    return raw !== null && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback
+    if (raw === null) {
+      return fallback
+    }
+    if ((ALL_MODES as readonly string[]).includes(raw)) {
+      return raw as PanelMode
+    }
+    return LEGACY_EDGE_MODES.includes(raw) ? 'docked' : fallback
   } catch {
     return fallback
   }
@@ -138,13 +149,13 @@ export function usePanelWindowState(panelId: string, opts: PanelWindowOptions = 
   const minDock = opts.minDockSize ?? 240
   const maxDock = opts.maxDockSize ?? 900
 
-  const mode = readString<PanelMode>(keys.mode, ALL_MODES, defaultMode)
+  const mode = readMode(keys.mode, defaultMode)
   const state: PanelWindowState = reactive({
     panelId,
     open: readBool(keys.open, opts.defaultOpen ?? false),
     mode,
     // A persisted 'detached' mode must never leave prevMode detached too (PW-D6 fallback path).
-    prevMode: readString<PanelMode>(keys.prevMode, ALL_MODES, mode !== 'detached' ? mode : 'floating'),
+    prevMode: readMode(keys.prevMode, mode !== 'detached' ? mode : 'floating'),
     dockSize: readNumber(keys.dockSize, opts.defaultDockSize ?? DEFAULT_DOCK_SIZE),
     floatRect: readRect(keys.floatRect, defaultFloat),
     minFloatW: opts.minFloatW ?? 460,

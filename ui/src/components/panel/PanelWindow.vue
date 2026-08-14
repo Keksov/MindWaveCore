@@ -1,10 +1,12 @@
 <template>
-  <!-- panel-window (PW1.1, PW-D3): the universal panel chrome — floating (draggable) or
-       edge-docked — extracted from FileOpenDialog (FB4.2/FB4.3). The host page teleports it to
-       <body> when floating and hosts it as a flex child when docked; content comes in via slots.
-       In detached mode (PW3.x) the panel lives in a child OS window, so nothing renders here. -->
+  <!-- panel-window (PW1.1, PW-D3; reworked PL2.2, PL-D5): the universal panel chrome — floating
+       (draggable) or docked into a PanelDock cell. The panel now teleports ITSELF: to <body> when
+       floating, into its live cell element when docked (an element, not a selector — see
+       PanelLayoutState.cellHost). While docked and the cell is not rendered (hidden dock, page
+       without a PanelDock) nothing renders; in detached mode (PW3.x) the content lives in a child
+       OS window, so nothing renders here either. -->
+  <Teleport v-if="teleportTo !== null" :to="teleportTo">
   <div
-    v-if="state.open && state.mode !== 'detached'"
     class="panel-window"
     :class="modeClass"
     :style="rootStyle"
@@ -25,17 +27,19 @@
            presets button here. -->
       <slot name="titlebar-actions" />
 
-      <!-- FB4.3-refine 1: all window modes collapsed under one icon + menu to cut visual noise. -->
+      <!-- FB4.3-refine 1: all window modes collapsed under one icon + menu to cut visual noise.
+           PL2.2 interim: the four edge items now mutate the layout tree (root-level docks); the
+           PL3.2 minimap button replaces them. -->
       <q-btn flat dense round size="sm" :icon="modeIcon" class="panel-window__dock-menu-btn">
         <app-tooltip>{{ t('panel.dockMenu') }}</app-tooltip>
         <q-menu auto-close>
           <q-list dense style="min-width: 160px">
             <q-item
               v-for="opt in modeOptions"
-              :key="opt.mode"
+              :key="opt.key"
               clickable
-              :active="state.mode === opt.mode"
-              @click="onModeSelect(opt.mode)"
+              :active="opt.active"
+              @click="opt.run()"
             >
               <q-item-section avatar><q-icon :name="opt.icon" /></q-item-section>
               <q-item-section>{{ t(opt.label) }}</q-item-section>
@@ -51,15 +55,11 @@
     <slot />
     <slot name="footer" />
 
-    <!-- Resizers: a corner grip when floating, an edge grip when docked. -->
+    <!-- Resizer: a corner grip when floating. Docked panels are resized by the PanelDock
+         splitters between cells (PL2.1) — the per-panel edge grip is gone. -->
     <div v-if="isFloating" class="panel-window__float-resizer" @pointerdown="onFloatResizePointerDown" />
-    <div
-      v-else
-      class="panel-window__dock-resizer"
-      :class="`panel-window__dock-resizer--${state.mode}`"
-      @pointerdown="onDockResizePointerDown"
-    />
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -67,6 +67,8 @@ import { computed, onBeforeUnmount, onMounted, watch, type CSSProperties } from 
 import { useI18n } from 'vue-i18n'
 import { useQuasar } from 'quasar'
 import { detachedRectKey, readPanelScreenRect, type PanelMode, type PanelWindowState } from './use-panel-window'
+import { usePanelLayout } from './use-panel-layout'
+import { type LayoutEdge } from './layout-model'
 import { createPanelBridgeParent, type PanelBridgeParent, type PanelEventPayload } from './use-panel-bridge'
 import AppTooltip from '@tooltip/AppTooltip.vue'
 
@@ -95,39 +97,69 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const $q = useQuasar()
+const layout = usePanelLayout()
 
 const isFloating = computed<boolean>(() => props.state.mode === 'floating')
 const modeClass = computed<string>(() =>
-  isFloating.value ? 'panel-window--floating' : `panel-window--dock-${props.state.mode}`,
+  isFloating.value ? 'panel-window--floating' : 'panel-window--docked',
 )
+
+// PL2.2 (PL-D5): where this panel's content lives. Floating → <body>; docked → the LIVE cell
+// element registered by PanelDock (null while the cell is not rendered → render nothing, the
+// v-if above). Element identity is the re-anchoring signal after a tree change.
+const teleportTo = computed<HTMLElement | 'body' | null>(() => {
+  if (!props.state.open || props.state.mode === 'detached') {
+    return null
+  }
+  return isFloating.value ? 'body' : layout.cellHost(props.state.panelId)
+})
+
 const rootStyle = computed<CSSProperties>(() => {
   if (isFloating.value) {
     const r = props.state.floatRect
     return { position: 'fixed', left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, zIndex: 3000 }
   }
-  if (props.state.mode === 'left' || props.state.mode === 'right') {
-    return { width: `${props.state.dockSize}px` }
-  }
-  return { height: `${props.state.dockSize}px` }
+  return {}
 })
 
+// PL2.2 interim menu (replaced by the minimap in PL3.2): floating, the four ROOT-level edge
+// docks (same visual entries as the flat scheme had) and detach.
 interface ModeOption {
-  readonly mode: PanelMode
+  readonly key: string
   readonly icon: string
   readonly label: string
+  readonly active: boolean
+  readonly run: () => void
 }
-const ALL_MODE_OPTIONS: readonly ModeOption[] = [
-  { mode: 'floating', icon: 'picture_in_picture_alt', label: 'panel.dockFloat' },
-  { mode: 'left', icon: 'border_left', label: 'panel.dockLeft' },
-  { mode: 'right', icon: 'border_right', label: 'panel.dockRight' },
-  { mode: 'top', icon: 'border_top', label: 'panel.dockTop' },
-  { mode: 'bottom', icon: 'border_bottom', label: 'panel.dockBottom' },
-  { mode: 'detached', icon: 'open_in_new', label: 'panel.detach' },
-]
-const modeOptions = computed<readonly ModeOption[]>(() =>
-  props.allowDetach === false ? ALL_MODE_OPTIONS.filter((o) => o.mode !== 'detached') : ALL_MODE_OPTIONS,
-)
-const modeIcon = computed<string>(() => ALL_MODE_OPTIONS.find((o) => o.mode === props.state.mode)?.icon ?? 'picture_in_picture_alt')
+
+const dockEdge = (edge: LayoutEdge): void => {
+  layout.dockPanelToEdge(props.state.panelId, edge, props.state.dockSize)
+  props.state.setMode('docked')
+}
+
+const selectFloating = (): void => {
+  layout.undockPanel(props.state.panelId)
+  props.state.setMode('floating')
+}
+
+const modeOptions = computed<readonly ModeOption[]>(() => {
+  const opts: ModeOption[] = [
+    { key: 'floating', icon: 'picture_in_picture_alt', label: 'panel.dockFloat', active: props.state.mode === 'floating', run: selectFloating },
+    { key: 'left', icon: 'border_left', label: 'panel.dockLeft', active: false, run: () => dockEdge('left') },
+    { key: 'right', icon: 'border_right', label: 'panel.dockRight', active: false, run: () => dockEdge('right') },
+    { key: 'top', icon: 'border_top', label: 'panel.dockTop', active: false, run: () => dockEdge('top') },
+    { key: 'bottom', icon: 'border_bottom', label: 'panel.dockBottom', active: false, run: () => dockEdge('bottom') },
+  ]
+  if (props.allowDetach !== false) {
+    opts.push({ key: 'detached', icon: 'open_in_new', label: 'panel.detach', active: props.state.mode === 'detached', run: selectDetached })
+  }
+  return opts
+})
+
+const modeIcon = computed<string>(() => {
+  if (props.state.mode === 'floating') return 'picture_in_picture_alt'
+  return props.state.mode === 'detached' ? 'open_in_new' : 'space_dashboard'
+})
 
 const close = (): void => {
   props.state.open = false
@@ -227,13 +259,14 @@ const detachBlocked = (): void => {
   $q.notify({ type: 'warning', message: t('panel.detachBlocked') })
 }
 
-const onModeSelect = (mode: PanelMode): void => {
-  if (mode !== 'detached') {
-    props.state.setMode(mode)
+const selectDetached = (): void => {
+  // Open the child first (still inside the click's user activation); only then flip the mode —
+  // a blocked popup (PW-D1 fallback) leaves the panel exactly where it was. The panel KEEPS its
+  // cell in the layout tree (the host hides it while detached), so closing the child returns it
+  // to its former place (PL-D4).
+  if (props.state.mode === 'detached') {
     return
   }
-  // Open the child first (still inside the click's user activation); only then flip the mode —
-  // a blocked popup (PW-D1 fallback) leaves the panel exactly where it was.
   if (!openChildWindow()) {
     detachBlocked()
     return
@@ -242,9 +275,23 @@ const onModeSelect = (mode: PanelMode): void => {
   props.state.setMode('detached')
 }
 
+// PL2.2 self-repair: a panel whose persisted mode says 'docked' but whose cell is absent from
+// the tree (stale/corrupt storage, a layout reset from another window) falls back to floating —
+// otherwise it would silently render nowhere.
+const repairDockedWithoutCell = (): void => {
+  if (props.state.open && props.state.mode === 'docked' && !layout.isDocked(props.state.panelId)) {
+    props.state.setMode('floating')
+  }
+}
+watch(
+  () => [props.state.open, props.state.mode, layout.isDocked(props.state.panelId)],
+  () => repairDockedWithoutCell(),
+)
+
 // App start / returning to the hosting page with a persisted detached panel: one auto-reopen
 // attempt (PW-D6); without user activation a browser blocker may refuse -> fall back in-window.
 onMounted(() => {
+  repairDockedWithoutCell()
   if (props.state.open && props.state.mode === 'detached') {
     if (openChildWindow()) {
       ensureBridge()
@@ -322,23 +369,8 @@ const onFloatResizePointerDown = (event: PointerEvent): void => {
   })
 }
 
-// FB4.3: resize a docked panel by dragging its inner edge. The delta sign depends on the dock side.
-const onDockResizePointerDown = (event: PointerEvent): void => {
-  event.preventDefault()
-  event.stopPropagation()
-  const mode = props.state.mode
-  const startX = event.clientX
-  const startY = event.clientY
-  const startSize = props.state.dockSize
-  beginDrag((moveEvent) => {
-    let delta = 0
-    if (mode === 'left') delta = moveEvent.clientX - startX
-    else if (mode === 'right') delta = startX - moveEvent.clientX
-    else if (mode === 'top') delta = moveEvent.clientY - startY
-    else if (mode === 'bottom') delta = startY - moveEvent.clientY
-    props.state.setDockSize(startSize + delta)
-  })
-}
+// PL2.2: the docked edge-grip resizer is gone — docked panels are resized by the PanelDock
+// splitters (PL2.1). state.dockSize survives as the size HINT a panel brings to its next dock.
 </script>
 
 <style scoped lang="scss">
@@ -356,17 +388,16 @@ const onDockResizePointerDown = (event: PointerEvent): void => {
     overflow: hidden;
   }
 
-  &--dock-left,
-  &--dock-right,
-  &--dock-top,
-  &--dock-bottom {
-    height: 100%;
+  /* PL2.2: a docked panel simply fills its PanelDock cell — position/order/borders belong to
+     the dock renderer (PL2.1) now, not to the panel. */
+  &--docked {
     position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
   }
-  &--dock-left { order: 0; flex: 0 0 auto; border-right: 1px solid rgba(128, 128, 128, 0.35); }
-  &--dock-right { order: 2; flex: 0 0 auto; border-left: 1px solid rgba(128, 128, 128, 0.35); }
-  &--dock-top { order: 0; flex: 0 0 auto; width: 100%; border-bottom: 1px solid rgba(128, 128, 128, 0.35); }
-  &--dock-bottom { order: 2; flex: 0 0 auto; width: 100%; border-top: 1px solid rgba(128, 128, 128, 0.35); }
 
   &__titlebar {
     flex: 0 0 auto;
@@ -395,15 +426,6 @@ const onDockResizePointerDown = (event: PointerEvent): void => {
     width: 16px;
     height: 16px;
     cursor: nwse-resize;
-  }
-
-  &__dock-resizer {
-    position: absolute;
-    z-index: 5;
-    &--left { top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; }
-    &--right { top: 0; bottom: 0; left: 0; width: 6px; cursor: col-resize; }
-    &--top { left: 0; right: 0; bottom: 0; height: 6px; cursor: row-resize; }
-    &--bottom { left: 0; right: 0; top: 0; height: 6px; cursor: row-resize; }
   }
 }
 </style>
