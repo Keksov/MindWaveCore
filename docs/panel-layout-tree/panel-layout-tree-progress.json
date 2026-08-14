@@ -125,7 +125,7 @@
    "id": "PL1.3",
    "phase": "1. Модель дерева",
    "title": "use-panel-layout.ts: singleton-состояние дерева, персист 'mindwave-panel-layout', одноразовая миграция legacy -mode/-dock-size",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL1.2"
    ],
@@ -133,10 +133,13 @@
     "MindWaveCore/ui/src/components/panel/use-panel-layout.ts"
    ],
    "verify": "typecheck+build; тесты модели зелёные",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "bun run typecheck зелёный; bun run build exit 0; bun test src/components/panel: 30 pass / 0 fail",
+    "singleton по образцу usePanelWindowState; мутации замещают tree.value целиком (shallow watch на персист); init(specs) мигрирует legacy -mode/-dock-size один раз (учёт storageKeys file-open через modeKey/dockSizeKey) и фиксирует результат в 'mindwave-panel-layout'"
+   ]
   },
   {
    "id": "PL2.1",
