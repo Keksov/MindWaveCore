@@ -174,6 +174,22 @@ const onFloating = (): void => {
 </script>
 
 <style scoped lang="scss">
+// Owner-приёмка PL3.3 (2026-08-14): зоны видны СРАЗУ — тонкая полоска у кромки с фейдом к
+// центру; hover заливает всю зону. Горизонтальные зоны (top/bottom) — полосой на ВСЮ ширину,
+// как вертикальные на всю высоту; углы отдаются вертикальным (z-index выше).
+@mixin zone-strip($dir) {
+  background: linear-gradient(
+    $dir,
+    color-mix(in srgb, var(--q-primary, #1976d2) 60%, transparent) 0,
+    color-mix(in srgb, var(--q-primary, #1976d2) 28%, transparent) 3px,
+    transparent 9px
+  );
+}
+
+@mixin zone-hover {
+  &:hover { background: color-mix(in srgb, var(--q-primary, #1976d2) 50%, transparent); }
+}
+
 .panel-minimap {
   padding: 8px;
   user-select: none;
@@ -188,16 +204,14 @@ const onFloating = (): void => {
 
 .panel-minimap__edge {
   position: absolute;
-  z-index: 2;
-  background: rgba(128, 128, 128, 0.12);
   transition: background 0.12s;
   cursor: pointer;
 
-  &:hover { background: var(--q-primary, #1976d2); opacity: 0.55; }
-  &--left { left: 0; top: 0; bottom: 0; width: 16px; }
-  &--right { right: 0; top: 0; bottom: 0; width: 16px; }
-  &--top { top: 0; left: 16px; right: 16px; height: 16px; }
-  &--bottom { bottom: 0; left: 16px; right: 16px; height: 16px; }
+  @include zone-hover;
+  &--left { left: 0; top: 0; bottom: 0; width: 16px; z-index: 3; @include zone-strip(to right); }
+  &--right { right: 0; top: 0; bottom: 0; width: 16px; z-index: 3; @include zone-strip(to left); }
+  &--top { top: 0; left: 0; right: 0; height: 16px; z-index: 2; @include zone-strip(to bottom); }
+  &--bottom { bottom: 0; left: 0; right: 0; height: 16px; z-index: 2; @include zone-strip(to top); }
 }
 
 .panel-minimap__area {
@@ -236,15 +250,14 @@ const onFloating = (): void => {
 
 .panel-minimap__cell-zone {
   position: absolute;
-  z-index: 1;
   cursor: pointer;
   transition: background 0.12s;
 
-  &:hover { background: var(--q-primary, #1976d2); opacity: 0.45; }
-  &--left { left: 0; top: 0; bottom: 0; width: 30%; }
-  &--right { right: 0; top: 0; bottom: 0; width: 30%; }
-  &--top { top: 0; left: 30%; right: 30%; height: 35%; }
-  &--bottom { bottom: 0; left: 30%; right: 30%; height: 35%; }
+  @include zone-hover;
+  &--left { left: 0; top: 0; bottom: 0; width: 30%; z-index: 2; @include zone-strip(to right); }
+  &--right { right: 0; top: 0; bottom: 0; width: 30%; z-index: 2; @include zone-strip(to left); }
+  &--top { top: 0; left: 0; right: 0; height: 35%; z-index: 1; @include zone-strip(to bottom); }
+  &--bottom { bottom: 0; left: 0; right: 0; height: 35%; z-index: 1; @include zone-strip(to top); }
 }
 
 .panel-minimap__floating {
