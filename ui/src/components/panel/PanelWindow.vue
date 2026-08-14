@@ -34,7 +34,7 @@
       <q-btn flat dense round size="sm" :icon="modeIcon" class="panel-window__dock-menu-btn">
         <app-tooltip>{{ t('panel.dockMenu') }}</app-tooltip>
         <q-menu ref="dockMenuRef">
-          <panel-minimap :state="state" @done="hideDockMenu" />
+          <panel-minimap :state="state" :allow-float="allowFloat" @done="hideDockMenu" />
           <q-separator />
           <q-list dense style="min-width: 160px">
             <q-item
@@ -53,7 +53,7 @@
           </q-list>
         </q-menu>
       </q-btn>
-      <q-btn flat dense round size="sm" icon="close" :aria-label="t('panel.close')" @click="close" />
+      <q-btn v-if="allowClose" flat dense round size="sm" icon="close" :aria-label="t('panel.close')" @click="close" />
     </div>
 
     <q-separator />
@@ -112,8 +112,14 @@ const props = withDefaults(defineProps<{
   // PW5.7: remote-control panels push a serializable state snapshot to their detached child window
   // (which holds no state of its own). Ignored while in-window / for panels that don't set it.
   readonly bridgeState?: unknown
+  // PL7.1 (PL-D10): the tracks panel is a regular panel EXCEPT it cannot be closed or float —
+  // it can only MOVE within the tree. Both must default to true (absent Boolean prop → false).
+  readonly allowClose?: boolean
+  readonly allowFloat?: boolean
 }>(), {
   allowDetach: true,
+  allowClose: true,
+  allowFloat: true,
 })
 
 const emit = defineEmits<{
@@ -381,6 +387,9 @@ const onTitlePointerDown = (event: PointerEvent): void => {
     return
   }
   event.preventDefault()
+  // PL7.1 (PL-D10): a no-float panel (tracks) never tears off — its drag is a pure MOVE: the
+  // window stays docked in place, only the zone overlay runs, and the drop relocates the cell.
+  const moveOnly = !props.allowFloat
   let torn = isFloating.value // a floating panel is already "torn"; a docked one tears on threshold
   let anchorX = event.clientX
   let anchorY = event.clientY
@@ -403,8 +412,17 @@ const onTitlePointerDown = (event: PointerEvent): void => {
     (moveEvent) => {
       const dx = moveEvent.clientX - anchorX
       const dy = moveEvent.clientY - anchorY
+      const beyondThreshold = Math.abs(dx) + Math.abs(dy) >= DRAG_ZONES_THRESHOLD_PX
+      if (moveOnly) {
+        if (beyondThreshold) {
+          requestZones()
+        }
+        hoveredZone.value =
+          dragZones.value !== null ? hitTestZone(dragZones.value, moveEvent.clientX, moveEvent.clientY) : null
+        return
+      }
       if (!torn) {
-        if (Math.abs(dx) + Math.abs(dy) < DRAG_ZONES_THRESHOLD_PX) {
+        if (!beyondThreshold) {
           return
         }
         torn = true
@@ -420,7 +438,7 @@ const onTitlePointerDown = (event: PointerEvent): void => {
         requestZones()
         return
       }
-      if (Math.abs(dx) + Math.abs(dy) >= DRAG_ZONES_THRESHOLD_PX) {
+      if (beyondThreshold) {
         requestZones()
       }
       props.state.setFloatRect({

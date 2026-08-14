@@ -40,6 +40,7 @@
       </div>
     </div>
     <div
+      v-if="allowFloat"
       class="panel-minimap__floating"
       :class="{ 'panel-minimap__floating--active': state.mode === 'floating' }"
       @click="onFloating"
@@ -57,10 +58,15 @@ import { TRACKS_PANEL_ID, listPanelIds, type LayoutEdge } from './layout-model'
 import { usePanelLayout } from './use-panel-layout'
 import type { PanelWindowState } from './use-panel-window'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** The panel being positioned (its own cell is «current», not a target). */
   readonly state: PanelWindowState
-}>()
+  /** PL7.1: the tracks panel can only MOVE — no floating zone. MUST default to true explicitly:
+   *  an absent type-only Boolean prop is cast by Vue to false (the PW5.7c-fix trap). */
+  readonly allowFloat?: boolean
+}>(), {
+  allowFloat: true,
+})
 
 const emit = defineEmits<{
   /** An action was taken — the hosting menu closes itself. */

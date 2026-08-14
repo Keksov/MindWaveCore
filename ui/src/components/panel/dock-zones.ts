@@ -37,11 +37,10 @@ export function computeDockZones(layout: PanelLayoutState, excludePanelId: strin
     readonly panelId: string
     readonly rect: DOMRect
   }
-  const cells: MeasuredCell[] = []
+  // Bounds come from ALL rendered cells (the excluded panel's cell included, if any — a docked
+  // panel moved WITHOUT tear-off, PL-D10, still occupies its cell); target zones skip it.
+  const all: MeasuredCell[] = []
   for (const panelId of listPanelIds(layout.tree.value)) {
-    if (panelId === excludePanelId) {
-      continue
-    }
     const host = layout.cellHost(panelId)
     if (host === null) {
       continue
@@ -50,15 +49,16 @@ export function computeDockZones(layout: PanelLayoutState, excludePanelId: strin
     if (rect.width <= 0 || rect.height <= 0) {
       continue
     }
-    cells.push({ panelId, rect })
+    all.push({ panelId, rect })
   }
+  const cells = all.filter((cell) => cell.panelId !== excludePanelId)
   if (cells.length === 0) {
     return []
   }
-  const left = Math.min(...cells.map((c) => c.rect.left))
-  const top = Math.min(...cells.map((c) => c.rect.top))
-  const right = Math.max(...cells.map((c) => c.rect.right))
-  const bottom = Math.max(...cells.map((c) => c.rect.bottom))
+  const left = Math.min(...all.map((c) => c.rect.left))
+  const top = Math.min(...all.map((c) => c.rect.top))
+  const right = Math.max(...all.map((c) => c.rect.right))
+  const bottom = Math.max(...all.map((c) => c.rect.bottom))
 
   const zones: DockZone[] = [
     { kind: 'edge', edge: 'left', targetPanelId: null, rect: { x: left, y: top, w: EDGE_BAND_PX, h: bottom - top } },

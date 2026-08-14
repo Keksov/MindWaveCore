@@ -40,10 +40,30 @@ describe('defaults and invariants', () => {
     expect(validateLayout(tree)).toBe(true)
   })
 
-  test('tracks cell can be neither docked elsewhere nor removed', () => {
+  test('tracks cell cannot be removed', () => {
     const tree = dockToEdge(defaultLayout(), 'a', 'left', 300)
-    expect(dockToEdge(tree, TRACKS_PANEL_ID, 'right')).toBe(tree)
     expect(removePanel(tree, TRACKS_PANEL_ID)).toBe(tree)
+  })
+
+  test('tracks cell can be MOVED (PL-D10): to an edge and under another cell, staying flex', () => {
+    const base = dockToEdge(defaultLayout(), 'a', 'left', 300) // row [a, tracks]
+
+    const movedLeft = asSplit(dockToEdge(base, TRACKS_PANEL_ID, 'left'))
+    expect(listPanelIds(movedLeft)).toEqual([TRACKS_PANEL_ID, 'a'])
+    expect(movedLeft.children[0]?.sizePx).toBeNull() // tracks остаётся flex-ветвью
+    expect(movedLeft.children[1]?.sizePx).not.toBeNull()
+    expect(validateLayout(movedLeft)).toBe(true)
+
+    const movedUnder = asSplit(dockToCell(base, TRACKS_PANEL_ID, 'a', 'bottom'))
+    expect(movedUnder.axis).toBe('column')
+    expect(listPanelIds(movedUnder)).toEqual(['a', TRACKS_PANEL_ID])
+    expect(movedUnder.children[1]?.sizePx).toBeNull()
+    expect(validateLayout(movedUnder)).toBe(true)
+
+    // Единственная ячейка дерева — двигать не к чему, no-op.
+    expect(dockToEdge(defaultLayout(), TRACKS_PANEL_ID, 'left')).toEqual(defaultLayout())
+    // Исчезнувшая цель для tracks НЕ деградирует в краевой док — просто no-op.
+    expect(dockToCell(base, TRACKS_PANEL_ID, 'ghost', 'bottom')).toEqual(base)
   })
 })
 

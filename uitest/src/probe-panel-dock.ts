@@ -96,6 +96,12 @@ try {
   // --- 1. Миграция legacy → дерево -------------------------------------------------------------
   const journalCell = page.locator('[data-panel-cell="undo-journal"]')
   const fileCell = page.locator('[data-panel-cell="file-open"]')
+  // Регрессия PL7.1: биндинг tracksPanel в setup перехватывал резолв тега <tracks-panel> —
+  // контент дорожек молча исчезал (comment node), чанк TracksPanel выпадал из сборки.
+  check(
+    "контент дорожек смонтирован (TracksPanel жив, есть плейсхолдер без файла)",
+    (await page.getByText("Выберите аудиофайл").count()) === 1,
+  )
   check("ячейка журнала в доке", (await journalCell.count()) === 1)
   check("ячейка панели файлов в доке", (await fileCell.count()) === 1)
   check("PanelWindow журнала телепортирован в ячейку", (await journalCell.locator(".panel-window").count()) === 1)
@@ -361,6 +367,31 @@ try {
       `y=${Math.round(jrBackB.y)} > ${Math.round(trBackB.y)}`,
     )
   }
+
+  // --- 11. Титлбар области дорожек (PL7.1, PL-D10): регулярная панель, но только перемещение ---
+  const tracksPanelWin = page.locator(".panel-dock__cell--tracks .panel-window")
+  check("у области дорожек есть титлбар", (await tracksPanelWin.locator(".panel-window__titlebar").count()) === 1)
+  check(
+    "у области дорожек нет кнопки закрытия",
+    (await tracksPanelWin.locator('button[aria-label="Закрыть"]').count()) === 0,
+  )
+  await openDockMenu(page, tracksPanelWin)
+  check(
+    "в минимапе дорожек нет зоны «плавающее окно»",
+    (await page.locator(".q-menu .panel-minimap__floating").count()) === 0,
+  )
+  // Перемещение: клик в нижнюю зону ячейки журнала — дорожки встают ПОД журналом.
+  await page
+    .locator(".q-menu .panel-minimap__cell:not(.panel-minimap__cell--self) .panel-minimap__cell-zone--bottom")
+    .click()
+  await page.waitForTimeout(400)
+  const trMoved = await rectOf(tracksCell)
+  const jrMoved = await rectOf(journalCell)
+  check(
+    "минимап дорожек перемещает их под журнал",
+    trMoved.y > jrMoved.y,
+    `y=${Math.round(trMoved.y)} > ${Math.round(jrMoved.y)}`,
+  )
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()

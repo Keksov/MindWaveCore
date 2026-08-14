@@ -208,8 +208,21 @@ function stripPanel(node: LayoutNode, panelId: string): LayoutNode | null {
 }
 
 /**
+ * The tree minus the panel's cell, normalized WITHOUT the tracks-restoring fallback; null when
+ * nothing remains. Unlike removePanel this strips the tracks cell too — the dock operations use
+ * it to implement a MOVE of the tracks cell (PL7.1, PL-D10): strip + insert keeps the
+ * «tracks exactly once» invariant, while removePanel keeps refusing to DELETE it.
+ */
+function removedBase(root: LayoutNode, panelId: string): LayoutNode | null {
+  const stripped = stripPanel(root, panelId)
+  return stripped === null ? null : normalizeNode(stripped)
+}
+
+/**
  * Dock to a window side (req. 2): the panel spans the full available width/height because it is
- * inserted at the ROOT level — wrapping the root in a perpendicular split when needed.
+ * inserted at the ROOT level — wrapping the root in a perpendicular split when needed. For the
+ * tracks cell this is a MOVE (PL-D10): its cell stays flex, the rest of the dock becomes the px
+ * neighbor (normalize assigns the default px to a flex-less branch).
  */
 export function dockToEdge(
   root: LayoutNode,
@@ -217,11 +230,12 @@ export function dockToEdge(
   edge: LayoutEdge,
   sizePx: number = DEFAULT_CELL_SIZE_PX,
 ): LayoutNode {
-  if (panelId === TRACKS_PANEL_ID) {
-    return root
+  const isTracks = panelId === TRACKS_PANEL_ID
+  const base = removedBase(root, panelId)
+  if (base === null) {
+    return root // the panel WAS the whole tree — nothing to dock against
   }
-  const base = removePanel(root, panelId)
-  const added = layoutCell(panelId, clampSize(sizePx))
+  const added = layoutCell(panelId, isTracks ? null : clampSize(sizePx))
   const axis = axisOfEdge(edge)
   const leading = edgeIsLeading(edge)
   if (base.kind === 'split' && base.axis === axis) {
@@ -240,7 +254,9 @@ export function dockToEdge(
 /**
  * Dock to a side of an existing cell (req. 3): the target cell is replaced by a split of the two,
  * so both share the perpendicular dimension and resize together structurally. Docking a panel
- * onto itself is a no-op; a vanished target degrades to the corresponding window edge.
+ * onto itself is a no-op; a vanished target degrades to the corresponding window edge. For the
+ * tracks cell this is a MOVE (PL-D10): tracks joins the target as the flex child, the target
+ * keeps px.
  */
 export function dockToCell(
   root: LayoutNode,
@@ -249,21 +265,31 @@ export function dockToCell(
   edge: LayoutEdge,
   sizePx: number = DEFAULT_CELL_SIZE_PX,
 ): LayoutNode {
-  if (panelId === TRACKS_PANEL_ID || panelId === targetPanelId) {
+  if (panelId === targetPanelId) {
     return root
   }
-  const base = removePanel(root, panelId)
-  if (findPanelPath(base, targetPanelId) === null) {
-    return dockToEdge(base, panelId, edge, sizePx)
+  const isTracks = panelId === TRACKS_PANEL_ID
+  const base = removedBase(root, panelId)
+  if (base === null) {
+    return root
   }
-  const added = layoutCell(panelId, clampSize(sizePx))
+  if (findPanelPath(base, targetPanelId) === null) {
+    return isTracks ? root : dockToEdge(base, panelId, edge, sizePx)
+  }
+  const added = layoutCell(panelId, isTracks ? null : clampSize(sizePx))
   const axis = axisOfEdge(edge)
   const leading = edgeIsLeading(edge)
   const replaced = mapCell(base, targetPanelId, (target) => ({
     kind: 'split',
     axis,
     sizePx: target.sizePx,
-    children: leading ? [added, withSize(target, null)] : [withSize(target, null), added],
+    children: isTracks
+      ? leading
+        ? [added, target]
+        : [target, added]
+      : leading
+        ? [added, withSize(target, null)]
+        : [withSize(target, null), added],
   }))
   return normalize(replaced)
 }
