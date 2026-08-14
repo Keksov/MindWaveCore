@@ -220,6 +220,32 @@ try {
   )
   await page.screenshot({ path: join(artifactsDir, "04-docked-left.png") })
 
+  // --- E. узкий док: пара разъезжается в СТОЛБИК, поле не ужимается ниже минимума --------------
+  // Owner 2026-08-14: «если не хватает ширины формы, то поля должны выстраиваться в столбик, а не
+  // уменьшаться до полной непригодности. Минимальная ширина поля 105 px».
+  const vSplitter = page.locator(".panel-dock__splitter--row").first()
+  const vRect = await vSplitter.boundingBox()
+  if (vRect !== null) {
+    await page.mouse.move(vRect.x + vRect.width / 2, vRect.y + vRect.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(vRect.x + vRect.width / 2 - 120, vRect.y + vRect.height / 2, { steps: 10 })
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+  }
+  const narrow = await measure(page)
+  report("узкий док слева", narrow)
+  check(
+    "узкая панель: ни одно поле не ужато ниже 105px",
+    narrow.fieldWidths.every((aW) => aW >= 105),
+    `самое узкое ${Math.min(...narrow.fieldWidths)} при теле ${narrow.bodyW}`,
+  )
+  check(
+    "узкая панель: пары разъехались в столбик (каждое поле на своей строке)",
+    narrow.fieldRows === narrow.fieldWidths.length,
+    `строк ${narrow.fieldRows} на ${narrow.fieldWidths.length} полей`,
+  )
+  await page.screenshot({ path: join(artifactsDir, "05-docked-left-narrow.png") })
+
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.join(" | "))
 } finally {
   await browser.close()
