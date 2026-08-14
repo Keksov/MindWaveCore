@@ -492,7 +492,141 @@ try {
     Math.abs(w3.journal.w - w1.journal.w) <= 4 && Math.abs(w3.file.w - w1.file.w) <= 4,
     `журнал ${Math.round(w3.journal.w)}≈${Math.round(w1.journal.w)}, файлы ${Math.round(w3.file.w)}≈${Math.round(w1.file.w)}`,
   )
+
+  // --- 12г–12е. Минимум контента 155px при ресайзе (PL7.10, PL-D13) ---------------------------
+  // По горизонтали хром нулевой: минимальная ширина ячейки = ровно 155. Стартовое состояние —
+  // как после 12в: журнал 360, файлы 240, дорожки flex.
+  // 12г: drag сплиттера №2 влево на 400 — журнал упирается в 155, файлы забирают остаток.
+  await dragSplitter(1, -400, false)
+  const w4 = await widths()
+  check(
+    "мин. ширина: журнал остановился на 155",
+    Math.abs(w4.journal.w - 155) <= 4,
+    `w ${Math.round(w3.journal.w)}→${Math.round(w4.journal.w)}`,
+  )
+  check(
+    "мин. ширина: файлы забрали ровно отданное журналом, дорожки не тронуты",
+    Math.abs(w4.file.w - (w3.file.w + (w3.journal.w - w4.journal.w))) <= 4 &&
+      Math.abs(w4.tracks.w - w3.tracks.w) <= 3,
+    `файлы ${Math.round(w3.file.w)}→${Math.round(w4.file.w)}, дорожки ${Math.round(w4.tracks.w)}`,
+  )
+  // 12д: drag сплиттера №1 влево на 900 — теперь ужимается flex-ветка дорожек, и она тоже
+  // останавливается на 155 (раньше flex можно было смять до нуля).
+  await dragSplitter(0, -900, false)
+  const w5 = await widths()
+  check(
+    "мин. ширина: flex-дорожки остановились на 155",
+    Math.abs(w5.tracks.w - 155) <= 4,
+    `w ${Math.round(w4.tracks.w)}→${Math.round(w5.tracks.w)}`,
+  )
+  // 12е: Ctrl-drag сплиттера №1 вправо на 900 — дельты в группе равные, поэтому вся группа
+  // останавливается, когда её член с наименьшим запасом (файлы) упирается в 155; журнал к этому
+  // моменту ужался ровно на столько же.
+  await dragSplitter(0, 900, true)
+  const w6 = await widths()
+  const groupDelta = w5.file.w - 155
+  check(
+    "мин. ширина, Ctrl: группа стоит на минимуме члена с наименьшим запасом (равные дельты)",
+    Math.abs(w6.file.w - 155) <= 4 && Math.abs(w6.journal.w - (w5.journal.w - groupDelta)) <= 5,
+    `файлы ${Math.round(w5.file.w)}→${Math.round(w6.file.w)}, журнал ${Math.round(w5.journal.w)}→${Math.round(w6.journal.w)}`,
+  )
   await page2.close()
+
+  // --- 13. Минимум по ВЫСОТЕ: 155 контента + измеренный хром титлбара (PL7.10, PL-D13) --------
+  // Свежий контекст: справа колонка [файлы 300px | журнал flex] шириной 400 — единственный
+  // вертикальный сплиттер между двумя панелями с титлбарами.
+  const page3 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
+  await page3.addInitScript(() => {
+    localStorage.setItem(
+      "mindwave-panel-layout",
+      JSON.stringify({
+        v: 1,
+        root: {
+          kind: "split",
+          axis: "row",
+          sizePx: null,
+          children: [
+            { kind: "cell", panelId: "tracks", sizePx: null },
+            {
+              kind: "split",
+              axis: "column",
+              sizePx: 400,
+              children: [
+                { kind: "cell", panelId: "file-open", sizePx: 300 },
+                { kind: "cell", panelId: "undo-journal", sizePx: null },
+              ],
+            },
+          ],
+        },
+      }),
+    )
+    localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
+    localStorage.setItem("mindwave-panel-undo-journal-open", "1")
+    localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
+    localStorage.setItem("mindwave-fs-browser-open", "1")
+  })
+  await page3.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  const journalCell3 = page3.locator('[data-panel-cell="undo-journal"]')
+  const fileCell3 = page3.locator('[data-panel-cell="file-open"]')
+  await page3.locator(".panel-dock__cell--tracks").waitFor({ timeout: 30_000 })
+  await journalCell3.locator(".panel-window").waitFor({ timeout: 10_000 })
+  await fileCell3.locator(".panel-window").waitFor({ timeout: 10_000 })
+  await page3.waitForTimeout(800)
+  // Хром по вертикали, как его меряет продакшен-код: титлбар + сепаратор.
+  const chromeH = await journalCell3.evaluate((aCell) => {
+    const bar = aCell.querySelector<HTMLElement>(".panel-window__titlebar")
+    const sep = aCell.querySelector<HTMLElement>(".panel-window > .q-separator")
+    return (bar?.offsetHeight ?? 0) + (sep?.offsetHeight ?? 0)
+  })
+  const dragColumnSplitter = async (aDy: number): Promise<void> => {
+    const sp = page3.locator(".panel-dock__splitter--column").first()
+    const r = await rectOf(sp)
+    await page3.mouse.move(r.x + r.w / 2, r.y + r.h / 2)
+    await page3.mouse.down()
+    await page3.mouse.move(r.x + r.w / 2, r.y + r.h / 2 + aDy, { steps: 8 })
+    await page3.mouse.up()
+    await page3.waitForTimeout(300)
+  }
+  // 13а: сплиттер вниз на 600 — журнал (flex снизу) останавливается на 155 контента + хром.
+  await dragColumnSplitter(600)
+  const jr3 = await rectOf(journalCell3)
+  check(
+    "мин. высота: контент журнала остановился на 155 (+ хром титлбара)",
+    Math.abs(jr3.h - (155 + chromeH)) <= 4,
+    `h=${Math.round(jr3.h)} при хроме ${chromeH} (контент ${Math.round(jr3.h - chromeH)})`,
+  )
+  // 13б: сплиттер вверх на 600 — теперь в минимум упираются px-файлы сверху.
+  await dragColumnSplitter(-600)
+  const fr3 = await rectOf(fileCell3)
+  check(
+    "мин. высота: контент панели файлов остановился на 155 (+ хром)",
+    Math.abs(fr3.h - (155 + chromeH)) <= 4,
+    `h=${Math.round(fr3.h)} при хроме ${chromeH} (контент ${Math.round(fr3.h - chromeH)})`,
+  )
+  // 13в: плавающее окно — уголок ресайза не ужимает контент ниже 155×155.
+  await clickMinimapZone(page3, journalCell3.locator(".panel-window"), ".panel-minimap__floating")
+  const floating3 = page3.locator(".panel-window--floating")
+  await floating3.waitFor({ timeout: 5_000 })
+  const grip = floating3.locator(".panel-window__float-resizer")
+  const gripRect = await rectOf(grip)
+  await page3.mouse.move(gripRect.x + gripRect.w / 2, gripRect.y + gripRect.h / 2)
+  await page3.mouse.down()
+  await page3.mouse.move(gripRect.x - 900, gripRect.y - 900, { steps: 8 })
+  await page3.mouse.up()
+  await page3.waitForTimeout(300)
+  const floatRect3 = await rectOf(floating3)
+  const floatBorders = await floating3.evaluate((aEl) => ({
+    w: aEl.offsetWidth - aEl.clientWidth,
+    h: aEl.offsetHeight - aEl.clientHeight,
+  }))
+  // Кламп = max(панельный minFloat 460x320, 155 + хром): проверяем ИНВАРИАНТ владельца
+  // (контент ≥ 155 в обе стороны), а не конкретный источник минимума.
+  check(
+    "мин. размер плавающего окна: контент не меньше 155×155",
+    floatRect3.w - floatBorders.w >= 155 - 1 && floatRect3.h - floatBorders.h - chromeH >= 155 - 1,
+    `окно ${Math.round(floatRect3.w)}x${Math.round(floatRect3.h)}, рамки ${floatBorders.w}/${floatBorders.h}, хром ${chromeH}`,
+  )
+  await page3.close()
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()

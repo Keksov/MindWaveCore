@@ -9,6 +9,7 @@
        reopening restores the panel to its place. -->
   <div
     v-if="splitNode !== null"
+    ref="splitEl"
     class="panel-dock__split"
     :class="`panel-dock__split--${splitNode.axis}`"
   >
@@ -37,12 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   DEFAULT_CELL_SIZE_PX,
-  MIN_CELL_SIZE_PX,
+  MIN_PANEL_INNER_PX,
   TRACKS_PANEL_ID,
   containsPanel,
+  type LayoutAxis,
   type LayoutNode,
   type LayoutSplitNode,
   type SplitChildSize,
@@ -110,6 +112,43 @@ const childKey = (child: RenderChild): string =>
 const childStyle = (child: RenderChild): Record<string, string> =>
   child.px === null ? { flex: '1 1 auto' } : { flex: `0 0 ${child.px}px` }
 
+const splitEl = ref<HTMLElement | null>(null)
+
+// Keep in sync with .panel-dock__splitter { flex-basis } below.
+const SPLITTER_EXTENT_PX = 6
+
+// PL-D13: minimal extent of a rendered subtree along `axis` — every panel keeps at least
+// MIN_PANEL_INNER_PX of CONTENT in both dimensions. A cell adds its MEASURED chrome (titlebar +
+// separator matter only for the vertical extent; a docked panel has no horizontal chrome), a
+// same-axis split sums its visible children plus the splitters between them, a perpendicular
+// split needs its tallest/widest child.
+const cellChromePx = (panelId: string, axis: LayoutAxis): number => {
+  if (axis === 'row') {
+    return 0
+  }
+  const host = layout.cellHost(panelId)
+  const bar = host?.querySelector<HTMLElement>('.panel-window__titlebar') ?? null
+  const sep = host?.querySelector<HTMLElement>('.panel-window > .q-separator') ?? null
+  return (bar?.offsetHeight ?? 0) + (sep?.offsetHeight ?? 0)
+}
+
+const minExtentOf = (candidate: LayoutNode, axis: LayoutAxis): number => {
+  if (candidate.kind === 'cell') {
+    return MIN_PANEL_INNER_PX + cellChromePx(candidate.panelId, axis)
+  }
+  const visible = candidate.children.filter((child) => isVisible(child))
+  if (visible.length === 0) {
+    return 0
+  }
+  if (candidate.axis === axis) {
+    return (
+      visible.reduce((sum, child) => sum + minExtentOf(child, axis), 0) +
+      SPLITTER_EXTENT_PX * (visible.length - 1)
+    )
+  }
+  return Math.max(...visible.map((child) => minExtentOf(child, axis)))
+}
+
 // Generic pointer-drag (as in PanelWindow): window listeners until pointerup.
 const beginDrag = (onMove: (event: PointerEvent) => void): void => {
   const move = (event: PointerEvent): void => onMove(event)
@@ -141,17 +180,29 @@ const onSplitterPointerDown = (event: PointerEvent, pos: number): void => {
   const start = horizontal ? event.clientX : event.clientY
   const splitPath = path.value
 
+  // PL-D13: the flex branch is clamped too, so its rendered extent is measured once at drag
+  // start — container minus the px children minus the splitters (there is no single element to
+  // read when the flex child is a nested split).
+  const containerRect = splitEl.value?.getBoundingClientRect() ?? null
+  const containerExtent = containerRect === null ? 0 : horizontal ? containerRect.width : containerRect.height
+  const flexExtent = Math.max(
+    0,
+    containerExtent -
+      children.reduce((sum, child) => sum + (child.px ?? 0), 0) -
+      SPLITTER_EXTENT_PX * (children.length - 1),
+  )
+
   if (!event.ctrlKey) {
     const beforePx = before.px
     const afterPx = after.px
+    const minBefore = minExtentOf(before.node, split.axis)
+    const minAfter = minExtentOf(after.node, split.axis)
+    const beforeExtent = beforePx ?? flexExtent
+    const afterExtent = afterPx ?? flexExtent
     beginDrag((moveEvent) => {
       let delta = (horizontal ? moveEvent.clientX : moveEvent.clientY) - start
-      if (beforePx !== null) {
-        delta = Math.max(delta, MIN_CELL_SIZE_PX - beforePx)
-      }
-      if (afterPx !== null) {
-        delta = Math.min(delta, afterPx - MIN_CELL_SIZE_PX)
-      }
+      delta = Math.max(delta, minBefore - beforeExtent)
+      delta = Math.min(delta, afterExtent - minAfter)
       const updates: SplitChildSize[] = []
       if (beforePx !== null) {
         updates.push({ index: before.index, sizePx: beforePx + delta })
@@ -165,14 +216,21 @@ const onSplitterPointerDown = (event: PointerEvent, pos: number): void => {
   }
 
   const flexPos = children.findIndex((child) => child.px === null)
+  const flexChild = children[flexPos]
+  const minFlex = flexChild === undefined ? 0 : minExtentOf(flexChild.node, split.axis)
   const groupOnAfterSide = flexPos < pos
   const group = groupOnAfterSide ? children.slice(pos) : children.slice(0, pos)
   const startSizes = group.map((child) => child.px ?? DEFAULT_CELL_SIZE_PX)
-  const minStart = Math.min(...startSizes)
+  // Growth clamp: the group's total gain comes out of the flex branch, which keeps ITS minimum.
+  const maxPerChild = (flexExtent - minFlex) / group.length
+  // Shrink clamp: no group member's content goes below its own minimum.
+  const minPerChild = Math.max(
+    ...group.map((child, i) => minExtentOf(child.node, split.axis) - (startSizes[i] ?? DEFAULT_CELL_SIZE_PX)),
+  )
   const sign = groupOnAfterSide ? -1 : 1
   beginDrag((moveEvent) => {
     const delta = (horizontal ? moveEvent.clientX : moveEvent.clientY) - start
-    const perChild = Math.max(MIN_CELL_SIZE_PX - minStart, (sign * delta) / group.length)
+    const perChild = Math.min(maxPerChild, Math.max(minPerChild, (sign * delta) / group.length))
     layout.resizeChildrenAtPath(
       splitPath,
       group.map((child, i) => ({ index: child.index, sizePx: (startSizes[i] ?? DEFAULT_CELL_SIZE_PX) + perChild })),

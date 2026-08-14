@@ -37,6 +37,15 @@ export const DEFAULT_CELL_SIZE_PX = 380
 /** Hard floor so a mutation can never produce an invisible sliver (UX min sizes are PL4.2). */
 export const MIN_CELL_SIZE_PX = 48
 
+/**
+ * UX minimum for a panel's CONTENT box (PL-D13, owner 2026-08-14): no resize gesture may shrink
+ * the area inside the chrome below 155px in either dimension. The chrome (titlebar + separator
+ * along the vertical axis) is MEASURED by the view and added on top — this constant is about the
+ * inner part only. The model's MIN_CELL_SIZE_PX above stays a last-resort floor for mutations
+ * that don't go through a resize gesture (persisted trees, dockToCell splits).
+ */
+export const MIN_PANEL_INNER_PX = 155
+
 const MAX_TREE_DEPTH = 32
 
 export const axisOfEdge = (edge: LayoutEdge): LayoutAxis =>

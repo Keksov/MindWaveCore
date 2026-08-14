@@ -93,6 +93,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { useI18n } from 'vue-i18n'
 import { useQuasar, type QMenu } from 'quasar'
 import { detachedRectKey, readPanelScreenRect, type PanelMode, type PanelWindowState } from './use-panel-window'
+import { MIN_PANEL_INNER_PX } from './layout-model'
 import { usePanelLayout } from './use-panel-layout'
 import { computeDockZones, hitTestZone, type DockZone } from './dock-zones'
 import { createPanelBridgeParent, type PanelBridgeParent, type PanelEventPayload } from './use-panel-bridge'
@@ -460,16 +461,28 @@ const onTitlePointerDown = (event: PointerEvent): void => {
 }
 
 // FB4.2: resize the floating window from its bottom-right grip.
+// PL-D13: the CONTENT box keeps at least MIN_PANEL_INNER_PX in both dimensions here too — the
+// chrome (borders, titlebar + separator) is measured from the live window, not assumed.
 const onFloatResizePointerDown = (event: PointerEvent): void => {
   event.preventDefault()
   event.stopPropagation()
   const startX = event.clientX
   const startY = event.clientY
   const origin = { ...props.state.floatRect }
+  const root = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.panel-window') ?? null
+  const bar = root?.querySelector<HTMLElement>(':scope > .panel-window__titlebar') ?? null
+  const sep = root?.querySelector<HTMLElement>(':scope > .q-separator') ?? null
+  const borderW = root === null ? 0 : root.offsetWidth - root.clientWidth
+  const borderH = root === null ? 0 : root.offsetHeight - root.clientHeight
+  const minW = Math.max(props.state.minFloatW, MIN_PANEL_INNER_PX + borderW)
+  const minH = Math.max(
+    props.state.minFloatH,
+    MIN_PANEL_INNER_PX + borderH + (bar?.offsetHeight ?? 0) + (sep?.offsetHeight ?? 0),
+  )
   beginDrag((moveEvent) => {
     props.state.setFloatRect({
-      w: Math.max(props.state.minFloatW, origin.w + (moveEvent.clientX - startX)),
-      h: Math.max(props.state.minFloatH, origin.h + (moveEvent.clientY - startY)),
+      w: Math.max(minW, origin.w + (moveEvent.clientX - startX)),
+      h: Math.max(minH, origin.h + (moveEvent.clientY - startY)),
     })
   })
 }
