@@ -325,18 +325,22 @@
    "id": "PL5.1",
    "phase": "5. Drag-to-dock",
    "title": "Оверлей зон при drag титлбара (переиспользование зонной модели минимапы), drop = мутация; drag задоченной панели → floating",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL4.2"
    ],
    "artifacts": [
+    "MindWaveCore/ui/src/components/panel/dock-zones.ts",
     "MindWaveCore/ui/src/components/panel/PanelWindow.vue"
    ],
    "verify": "typecheck+build; ручной прогон drag-сценариев",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; проба 31/31: floating-журнал за титлбар в левую краевую полосу → док слева на всю высоту (h 613≈613); tear-off задоченного за титлбар (ячейка уходит из дерева) и в том же жесте дроп в нижнюю зону дорожек → под ними с совпадающей шириной; GnauralCore 762/0, модель 31/0",
+    "зонная модель вынесена в dock-zones.ts (те же доли, что в минимапе: краевые полосы, у ячеек стороны 30% / полосы 35%, приоритет hit-test = порядок массива: края → стороны → полосы); оверлей pointer-events:none, hit-test в самом драге; зоны появляются после порога 8px через nextTick (после tear-off меряется уже НОВАЯ геометрия дока); дроп мимо зон просто оставляет панель плавающей; визуал полосок дублирует миксин минимапа — синхронизировать при правках"
+   ]
   },
   {
    "id": "PL6.1",

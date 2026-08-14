@@ -261,6 +261,54 @@ try {
   const zJournal2 = await zOf(journalFloat)
   const zFile2 = await zOf(fileFloat)
   check("pointerdown поднимает журнал над панелью файлов", zJournal2 > zFile2, `${zJournal2} > ${zFile2}`)
+
+  // --- 9. Drag-to-dock (PL5.1) -----------------------------------------------------------------
+  // 9а: плавающий журнал тащим за титлбар в ЛЕВУЮ краевую полосу дока → док слева на всю высоту.
+  // После доводки до цели — пауза (зоны появляются через nextTick) и микродвижение, чтобы
+  // hit-test отработал по уже готовым зонам.
+  const journalDrag = journalFloat.locator(".panel-window__drag")
+  const dragRect = await rectOf(journalDrag)
+  let tracksR = await rectOf(tracksCell)
+  await page.mouse.move(dragRect.x + dragRect.w / 2, dragRect.y + dragRect.h / 2)
+  await page.mouse.down()
+  await page.mouse.move(tracksR.x + 10, tracksR.y + tracksR.h / 2, { steps: 12 })
+  await page.waitForTimeout(250)
+  await page.mouse.move(tracksR.x + 10, tracksR.y + tracksR.h / 2 + 1)
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  check("drag: журнал задочился из полёта в левый край", (await journalCell.count()) === 1)
+  let jr = await rectOf(journalCell)
+  tracksR = await rectOf(tracksCell)
+  check(
+    "drag: журнал слева на всю высоту",
+    jr.x < tracksR.x && jr.h > tracksR.h * 0.95,
+    `x=${Math.round(jr.x)} < ${Math.round(tracksR.x)}, h=${Math.round(jr.h)}≈${Math.round(tracksR.h)}`,
+  )
+
+  // 9б: tear-off — задоченный журнал отрываем за титлбар и в том же жесте кладём в нижнюю зону
+  // ячейки дорожек.
+  const journalTitle = journalCell.locator(".panel-window .panel-window__drag")
+  const jt = await rectOf(journalTitle)
+  await page.mouse.move(jt.x + jt.w / 2, jt.y + jt.h / 2)
+  await page.mouse.down()
+  await page.mouse.move(jt.x + jt.w / 2 + 40, jt.y + jt.h / 2 + 40, { steps: 5 })
+  await page.waitForTimeout(300) // отрыв: ячейка ушла из дерева, док перерендерился, зоны померялись
+  check("tear-off: журнал оторвался во floating", (await journalCell.count()) === 0)
+  tracksR = await rectOf(tracksCell)
+  const targetX = tracksR.x + tracksR.w / 2
+  const targetY = tracksR.y + tracksR.h - 40
+  await page.mouse.move(targetX, targetY, { steps: 12 })
+  await page.waitForTimeout(150)
+  await page.mouse.move(targetX, targetY + 1)
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  jr = await rectOf(journalCell)
+  tracksR = await rectOf(tracksCell)
+  check(
+    "tear-off → дроп в нижнюю зону дорожек: журнал под ними, ширины совпадают",
+    jr.y > tracksR.y && Math.abs(jr.w - tracksR.w) <= 3,
+    `y=${Math.round(jr.y)}>${Math.round(tracksR.y)}, w=${Math.round(jr.w)}≈${Math.round(tracksR.w)}`,
+  )
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()

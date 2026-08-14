@@ -16,7 +16,7 @@
     <div class="panel-window__titlebar row items-center no-wrap">
       <div
         class="panel-window__drag row items-center no-wrap col"
-        :class="{ 'panel-window__drag--active': isFloating }"
+        :class="{ 'panel-window__drag--active': isFloating, 'panel-window__drag--tear': state.mode === 'docked' }"
         @pointerdown="onTitlePointerDown"
       >
         <q-icon v-if="icon !== undefined" :name="icon" size="18px" class="q-mr-sm" />
@@ -64,16 +64,37 @@
     <!-- Resizer: a corner grip when floating. Docked panels are resized by the PanelDock
          splitters between cells (PL2.1) — the per-panel edge grip is gone. -->
     <div v-if="isFloating" class="panel-window__float-resizer" @pointerdown="onFloatResizePointerDown" />
+
+    <!-- PL5.1 (PL-D8): drag-to-dock overlay — the same zone model as the minimap, at live size.
+         pointer-events: none everywhere; hit-testing runs inside the drag handler, so the zone
+         divs are pure visuals (thin strips, the hovered one fills). -->
+    <Teleport to="body">
+      <div v-if="dragZones !== null" class="panel-window__drop-overlay">
+        <div
+          v-for="(zone, i) in dragZones"
+          :key="i"
+          class="panel-window__drop-zone"
+          :class="[`panel-window__drop-zone--${zone.edge}`, { 'panel-window__drop-zone--hovered': zone === hoveredZone }]"
+          :style="{
+            left: `${zone.rect.x}px`,
+            top: `${zone.rect.y}px`,
+            width: `${zone.rect.w}px`,
+            height: `${zone.rect.h}px`,
+          }"
+        />
+      </div>
+    </Teleport>
   </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuasar, type QMenu } from 'quasar'
 import { detachedRectKey, readPanelScreenRect, type PanelMode, type PanelWindowState } from './use-panel-window'
 import { usePanelLayout } from './use-panel-layout'
+import { computeDockZones, hitTestZone, type DockZone } from './dock-zones'
 import { createPanelBridgeParent, type PanelBridgeParent, type PanelEventPayload } from './use-panel-bridge'
 import PanelMinimap from './PanelMinimap.vue'
 import AppTooltip from '@tooltip/AppTooltip.vue'
@@ -323,31 +344,101 @@ onBeforeUnmount(() => {
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(value, max))
 
 // Generic pointer-drag: wire window listeners until pointerup.
-const beginDrag = (onMove: (event: PointerEvent) => void): void => {
+const beginDrag = (onMove: (event: PointerEvent) => void, onUp?: () => void): void => {
   const move = (event: PointerEvent): void => onMove(event)
   const up = (): void => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
+    onUp?.()
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
 }
 
-// FB4.2: drag the floating window by its title bar.
+// ---- Drag-to-dock (PL5.1, PL-D8) ---------------------------------------------------------------
+// Dragging the titlebar moves the floating window (FB4.2) and, past a small threshold, shows the
+// drop-zone overlay — the same zone model the minimap uses, at live size. Dragging a DOCKED
+// panel's titlebar first tears it off into floating (the cell leaves the tree) and continues as
+// the same gesture, so re-docking is one motion. A drop inside a zone applies the same tree
+// mutation the minimap click would; a drop outside leaves the panel floating where it is.
+
+const dragZones = shallowRef<readonly DockZone[] | null>(null)
+const hoveredZone = shallowRef<DockZone | null>(null)
+
+const DRAG_ZONES_THRESHOLD_PX = 8
+
+const applyDropZone = (zone: DockZone): void => {
+  if (zone.kind === 'edge') {
+    layout.dockPanelToEdge(props.state.panelId, zone.edge, props.state.dockSize)
+  } else if (zone.targetPanelId !== null) {
+    layout.dockPanelToCell(props.state.panelId, zone.targetPanelId, zone.edge, props.state.dockSize)
+  }
+  props.state.setMode('docked')
+}
+
 const onTitlePointerDown = (event: PointerEvent): void => {
-  if (!isFloating.value) {
+  if (props.state.mode === 'detached') {
     return
   }
   event.preventDefault()
-  const startX = event.clientX
-  const startY = event.clientY
-  const origin = { ...props.state.floatRect }
-  beginDrag((moveEvent) => {
-    props.state.setFloatRect({
-      x: clamp(origin.x + (moveEvent.clientX - startX), 0, window.innerWidth - 80),
-      y: clamp(origin.y + (moveEvent.clientY - startY), 0, window.innerHeight - 40),
+  let torn = isFloating.value // a floating panel is already "torn"; a docked one tears on threshold
+  let anchorX = event.clientX
+  let anchorY = event.clientY
+  let baseX = props.state.floatRect.x
+  let baseY = props.state.floatRect.y
+  let zonesRequested = false
+
+  const requestZones = (): void => {
+    if (zonesRequested) {
+      return
+    }
+    zonesRequested = true
+    // nextTick: after a tear-off the dock re-renders without our cell — measure the NEW geometry.
+    void nextTick(() => {
+      dragZones.value = computeDockZones(layout, props.state.panelId)
     })
-  })
+  }
+
+  beginDrag(
+    (moveEvent) => {
+      const dx = moveEvent.clientX - anchorX
+      const dy = moveEvent.clientY - anchorY
+      if (!torn) {
+        if (Math.abs(dx) + Math.abs(dy) < DRAG_ZONES_THRESHOLD_PX) {
+          return
+        }
+        torn = true
+        layout.undockPanel(props.state.panelId)
+        props.state.setMode('floating')
+        props.state.bringToFront()
+        // Re-base so the window appears under the cursor, titlebar at the pointer.
+        baseX = moveEvent.clientX - Math.min(props.state.floatRect.w / 2, 120)
+        baseY = moveEvent.clientY - 14
+        anchorX = moveEvent.clientX
+        anchorY = moveEvent.clientY
+        props.state.setFloatRect({ x: baseX, y: baseY })
+        requestZones()
+        return
+      }
+      if (Math.abs(dx) + Math.abs(dy) >= DRAG_ZONES_THRESHOLD_PX) {
+        requestZones()
+      }
+      props.state.setFloatRect({
+        x: clamp(baseX + dx, 0, window.innerWidth - 80),
+        y: clamp(baseY + dy, 0, window.innerHeight - 40),
+      })
+      hoveredZone.value =
+        dragZones.value !== null ? hitTestZone(dragZones.value, moveEvent.clientX, moveEvent.clientY) : null
+    },
+    () => {
+      const zone = hoveredZone.value
+      dragZones.value = null
+      hoveredZone.value = null
+      if (zone !== null) {
+        applyDropZone(zone)
+      }
+    },
+  )
 }
 
 // FB4.2: resize the floating window from its bottom-right grip.
@@ -406,6 +497,7 @@ const onFloatResizePointerDown = (event: PointerEvent): void => {
     min-width: 0;
     padding: 4px 0;
     &--active { cursor: move; }
+    &--tear { cursor: grab; }
   }
 
   &__title {
@@ -423,5 +515,34 @@ const onFloatResizePointerDown = (event: PointerEvent): void => {
     height: 16px;
     cursor: nwse-resize;
   }
+}
+
+// PL5.1 (PL-D8): drag-to-dock overlay. The strip-with-fade visuals mirror the minimap zones
+// (PanelMinimap.vue) — keep the two in sync when tuning.
+@mixin drop-zone-strip($dir) {
+  background: linear-gradient(
+    $dir,
+    color-mix(in srgb, var(--q-primary, #1976d2) 60%, transparent) 0,
+    color-mix(in srgb, var(--q-primary, #1976d2) 28%, transparent) 4px,
+    transparent 14px
+  );
+}
+
+.panel-window__drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5990; // above every floating panel (cap 5900), below Quasar dialogs (6000)
+  pointer-events: none;
+}
+
+.panel-window__drop-zone {
+  position: absolute;
+  transition: background 0.1s;
+
+  &--left { @include drop-zone-strip(to right); }
+  &--right { @include drop-zone-strip(to left); }
+  &--top { @include drop-zone-strip(to bottom); }
+  &--bottom { @include drop-zone-strip(to top); }
+  &--hovered { background: color-mix(in srgb, var(--q-primary, #1976d2) 40%, transparent); }
 }
 </style>
