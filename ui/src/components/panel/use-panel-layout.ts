@@ -4,11 +4,12 @@
 // key (the tree is one document, unlike the legacy per-panel '-mode'/'-dock-size' scheme, which
 // is migrated from once). All mutations go through the pure layout-model functions and replace
 // tree.value wholesale — watchers stay shallow, undo of a bad mutation is a value swap.
-import { ref, watch, type Ref } from 'vue'
+import { ref, shallowReactive, watch, type Ref } from 'vue'
 
 import {
   defaultLayout,
   deserializeLayout,
+  dockAxisOf,
   dockToCell,
   dockToEdge,
   isDockedInTree,
@@ -16,6 +17,7 @@ import {
   removePanel,
   serializeLayout,
   setSizeAtPath,
+  type LayoutAxis,
   type LayoutEdge,
   type LayoutNode,
   type LegacyPanelDock,
@@ -31,6 +33,10 @@ export interface LegacyPanelKeys {
   readonly panelId: string
   readonly modeKey?: string
   readonly dockSizeKey?: string
+  /** Pre-tree default mode/size (the store's old defaultMode: 'right' etc.) — applied when the
+   *  legacy keys are absent, so a FRESH install gets the same layout the flat scheme produced. */
+  readonly defaultMode?: string
+  readonly defaultDockSize?: number
 }
 
 export interface PanelLayoutState {
@@ -47,6 +53,20 @@ export interface PanelLayoutState {
   undockPanel: (panelId: string) => void
   resizeAtPath: (path: readonly number[], sizePx: number) => void
   isDocked: (panelId: string) => boolean
+  /** Axis of the split hosting the panel ('row' → vertical sidebar); null when not docked. */
+  dockAxis: (panelId: string) => LayoutAxis | null
+  /**
+   * Live DOM element of a panel's dock cell (PL-D5). PanelDock registers it on render;
+   * PanelWindow teleports into it. An ELEMENT (not a selector) on purpose: when a tree change
+   * recreates the cell div, the new element flows through this reactive registry and the
+   * Teleport re-targets — a selector string would never change and the content would stay
+   * attached to the dead node.
+   */
+  cellHost: (panelId: string) => HTMLElement | null
+  setCellHost: (panelId: string, el: HTMLElement) => void
+  /** Unregister only if `el` is still the current host (mount of the new cell may precede
+   *  unmount of the old one within a patch — a blind delete would clobber the fresh element). */
+  clearCellHost: (panelId: string, el: HTMLElement) => void
   /** «Сбросить раскладку» (PL-D3): back to the default tree; per-panel open/float keys untouched. */
   reset: () => void
 }
@@ -76,6 +96,7 @@ export function usePanelLayout(): PanelLayoutState {
 
   const tree = ref<LayoutNode>(deserializeLayout(readItem(LAYOUT_STORAGE_KEY)) ?? defaultLayout())
   let initialized = readItem(LAYOUT_STORAGE_KEY) !== null
+  const cellHosts = shallowReactive<Record<string, HTMLElement | null>>({})
 
   watch(tree, (value) => persist(LAYOUT_STORAGE_KEY, serializeLayout(value)))
 
@@ -89,10 +110,10 @@ export function usePanelLayout(): PanelLayoutState {
       const entries: LegacyPanelDock[] = legacyPanels.map((spec) => {
         const prefix = `mindwave-panel-${spec.panelId}-`
         const sizeRaw = readItem(spec.dockSizeKey ?? `${prefix}dock-size`)
-        const size = sizeRaw === null ? Number.NaN : Number(sizeRaw)
+        const size = sizeRaw === null ? spec.defaultDockSize ?? Number.NaN : Number(sizeRaw)
         return {
           panelId: spec.panelId,
-          mode: readItem(spec.modeKey ?? `${prefix}mode`) ?? '',
+          mode: readItem(spec.modeKey ?? `${prefix}mode`) ?? spec.defaultMode ?? '',
           dockSize: size,
         }
       })
@@ -113,6 +134,16 @@ export function usePanelLayout(): PanelLayoutState {
       tree.value = setSizeAtPath(tree.value, path, sizePx)
     },
     isDocked: (panelId): boolean => isDockedInTree(tree.value, panelId),
+    dockAxis: (panelId): LayoutAxis | null => dockAxisOf(tree.value, panelId),
+    cellHost: (panelId): HTMLElement | null => cellHosts[panelId] ?? null,
+    setCellHost: (panelId, el): void => {
+      cellHosts[panelId] = el
+    },
+    clearCellHost: (panelId, el): void => {
+      if (cellHosts[panelId] === el) {
+        cellHosts[panelId] = null
+      }
+    },
     reset: (): void => {
       tree.value = defaultLayout()
     },

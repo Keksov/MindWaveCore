@@ -106,6 +106,20 @@ export function nodeAtPath(root: LayoutNode, path: readonly number[]): LayoutNod
 }
 
 /**
+ * Axis of the split hosting the panel's cell: 'row' → the panel stands as a vertical sidebar
+ * (the legacy left/right docks), 'column' → a horizontal band (top/bottom). Null when the panel
+ * is not docked (content layouts like FileOpenPanel's accordion fall back to their wide form).
+ */
+export function dockAxisOf(root: LayoutNode, panelId: string): LayoutAxis | null {
+  const path = findPanelPath(root, panelId)
+  if (path === null || path.length === 0) {
+    return null
+  }
+  const parent = nodeAtPath(root, path.slice(0, -1))
+  return parent !== null && parent.kind === 'split' ? parent.axis : null
+}
+
+/**
  * The single flex child of a split: the branch holding the tracks cell, else the last child.
  * Its sizePx is null; every sibling holds px. The renderer and normalize() share this rule.
  */

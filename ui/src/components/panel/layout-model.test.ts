@@ -10,6 +10,7 @@ import {
   containsPanel,
   defaultLayout,
   deserializeLayout,
+  dockAxisOf,
   dockToCell,
   dockToEdge,
   findPanelPath,
@@ -184,6 +185,15 @@ describe('paths and sizes', () => {
     expect(node).toEqual({ kind: 'cell', panelId: 'a', sizePx: expect.any(Number) })
     expect(findPanelPath(tree, TRACKS_PANEL_ID)).toEqual([1])
     expect(findPanelPath(tree, 'ghost')).toBeNull()
+  })
+
+  test('dockAxisOf reports the hosting split axis (dock orientation)', () => {
+    let tree = dockToEdge(defaultLayout(), 'a', 'left', 300)
+    tree = dockToCell(tree, 'b', TRACKS_PANEL_ID, 'bottom', 200)
+    expect(dockAxisOf(tree, 'a')).toBe('row')
+    expect(dockAxisOf(tree, 'b')).toBe('column')
+    expect(dockAxisOf(tree, 'ghost')).toBeNull()
+    expect(dockAxisOf(defaultLayout(), TRACKS_PANEL_ID)).toBeNull()
   })
 
   test('setSizeAtPath updates one node immutably and clamps', () => {
