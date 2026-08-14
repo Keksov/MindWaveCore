@@ -122,10 +122,8 @@
   "panel": {
     "dockMenu": "Window position",
     "dockFloat": "Floating window",
-    "dockLeft": "Dock left",
-    "dockRight": "Dock right",
-    "dockTop": "Dock top",
-    "dockBottom": "Dock bottom",
+    "tracksArea": "Tracks",
+    "resetLayout": "Reset layout",
     "detach": "Separate window",
     "detachBlocked": "Couldn't open the separate window (blocked by the browser)",
     "close": "Close",

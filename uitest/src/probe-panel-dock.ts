@@ -37,16 +37,16 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
   console.log(`${aOk ? "ПРОШЛО " : "НЕ ПРОШЛО"}  ${aName}${aDetail !== "" ? ` — ${aDetail}` : ""}`)
 }
 
-// Пункты интеримного меню PanelWindow (PL2.2): 0=плавающее, 1..4=края, 5=detach (если разрешён).
-const MENU_FLOATING = 0
-const MENU_BOTTOM = 4
-const MENU_DETACH = 5
-
-const openPanelMenu = async (aPage: Page, aPanel: Locator, aItem: number): Promise<void> => {
+// PL3.2: меню = минимап (зоны докинга + «плавающее окно») + пункты detach / сброс раскладки.
+const openDockMenu = async (aPage: Page, aPanel: Locator): Promise<void> => {
   await aPanel.locator(".panel-window__dock-menu-btn").click()
-  const item = aPage.locator(".q-menu .q-item").nth(aItem)
-  await item.waitFor({ timeout: 5_000 })
-  await item.click()
+  await aPage.locator(".q-menu .panel-minimap").waitFor({ timeout: 5_000 })
+}
+
+/** Открыть меню панели и кликнуть зону минимапа (селектор внутри .q-menu). */
+const clickMinimapZone = async (aPage: Page, aPanel: Locator, aZoneSelector: string): Promise<void> => {
+  await openDockMenu(aPage, aPanel)
+  await aPage.locator(`.q-menu ${aZoneSelector}`).click()
   await aPage.waitForTimeout(400)
 }
 
@@ -133,13 +133,35 @@ try {
     if (inner !== null) inner.dataset["probeAlive"] = "1"
   })
 
-  // --- 2. Док журнала к нижнему краю через меню титлбара ---------------------------------------
-  await openPanelMenu(page, journalCell.locator(".panel-window"), MENU_BOTTOM)
+  // --- 2а. Сценарий владельца: док к НИЖНЕЙ ЗОНЕ ЯЧЕЙКИ ДОРОЖЕК через минимап ------------------
+  // Панель встаёт под областью дорожек и совпадает с ней по ширине (НЕ на всю ширину дока —
+  // правая панель файлов не задевается): требование 3 = структура дерева.
+  await clickMinimapZone(
+    page,
+    journalCell.locator(".panel-window"),
+    ".panel-minimap__cell--tracks .panel-minimap__cell-zone--bottom",
+  )
   journalRect = await rectOf(journalCell)
+  let tracksNow = await rectOf(tracksCell)
   check(
-    "журнал внизу на всю ширину дока",
-    journalRect.y > tracksRect.y && journalRect.w > dockRect.w * 0.95,
-    `y=${Math.round(journalRect.y)} (дорожки ${Math.round(tracksRect.y)}), ширина ${Math.round(journalRect.w)} из ${Math.round(dockRect.w)}`,
+    "минимап: журнал под дорожками, ширина совпадает с дорожками",
+    journalRect.y > tracksNow.y && Math.abs(journalRect.w - tracksNow.w) <= 3,
+    `y=${Math.round(journalRect.y)}>${Math.round(tracksNow.y)}, ширина ${Math.round(journalRect.w)}≈${Math.round(tracksNow.w)}`,
+  )
+  check(
+    "минимап: правая панель файлов не задета (журнал НЕ на всю ширину)",
+    journalRect.w < dockRect.w - 100,
+    `${Math.round(journalRect.w)} < ${Math.round(dockRect.w)} - 100`,
+  )
+
+  // --- 2б. Док к нижнему КРАЮ ОКНА через минимап: теперь на всю ширину дока --------------------
+  await clickMinimapZone(page, journalCell.locator(".panel-window"), ".panel-minimap__edge--bottom")
+  journalRect = await rectOf(journalCell)
+  tracksNow = await rectOf(tracksCell)
+  check(
+    "минимап: журнал внизу на всю ширину дока",
+    journalRect.y > tracksNow.y && journalRect.w > dockRect.w * 0.95,
+    `y=${Math.round(journalRect.y)} (дорожки ${Math.round(tracksNow.y)}), ширина ${Math.round(journalRect.w)} из ${Math.round(dockRect.w)}`,
   )
 
   // --- 3. Центральная область не пересоздана ---------------------------------------------------
@@ -165,8 +187,8 @@ try {
     `${Math.round(beforeH)} -> ${Math.round(afterH)}`,
   )
 
-  // --- 5. Плавающее окно -----------------------------------------------------------------------
-  await openPanelMenu(page, journalCell.locator(".panel-window"), MENU_FLOATING)
+  // --- 5. Плавающее окно (зона под минимапой) --------------------------------------------------
+  await clickMinimapZone(page, journalCell.locator(".panel-window"), ".panel-minimap__floating")
   const floating = page.locator(".panel-window--floating")
   check("floating-окно появилось", (await floating.count()) === 1)
   check("ячейка журнала исчезла из дока", (await journalCell.count()) === 0)
@@ -178,8 +200,9 @@ try {
   )
 
   // --- 5б. Detach: ячейка прячется, но остаётся в дереве; закрытие ребёнка возвращает на место --
-  await fileCell.locator(".panel-window .panel-window__dock-menu-btn").click()
-  const detachItem = page.locator(".q-menu .q-item").nth(MENU_DETACH)
+  // PL3.2: «Отдельное окно» — первый q-item под минимапой (у file-open detach разрешён).
+  await openDockMenu(page, fileCell.locator(".panel-window"))
+  const detachItem = page.locator(".q-menu .q-item").nth(0)
   await detachItem.waitFor({ timeout: 5_000 })
   const [childPage] = await Promise.all([page.context().waitForEvent("page"), detachItem.click()])
   await childPage.waitForLoadState()

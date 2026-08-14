@@ -227,7 +227,7 @@
    "id": "PL3.1",
    "phase": "3. Минимап",
    "title": "PanelMinimap.vue: пропорциональная миниатюра дерева, зоны (стороны окна, края ячеек, floating), hover-подсветка, клик = мутация",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL2.4"
    ],
@@ -235,16 +235,19 @@
     "MindWaveCore/ui/src/components/panel/PanelMinimap.vue"
    ],
    "verify": "typecheck+build; ручная проверка зон",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; зоны проверены пробой probe-panel-dock (23/23): док к нижней зоне ячейки «Дорожки» даёт совпадение ширин (1114≈1114, правая панель не задета), краевая зона — всю ширину дока; скриншот открытого минимапа снят и осмотрен",
+    "миниатюра и подписи меряются по ЖИВОМУ DOM ячеек на момент открытия меню (честные пропорции; подписи из настоящих титлбаров, «Дорожки» — i18n panel.tracksArea); внешнее кольцо = края окна, внутри — ячейки с 4 зонами (своя ячейка = «текущая», без зон); floating — зона под картой"
+   ]
   },
   {
    "id": "PL3.2",
    "phase": "3. Минимап",
    "title": "Титлбар PanelWindow: кнопка-минимап вместо 4 пунктов прикрепления; detach отдельным пунктом; «Сбросить раскладку» в попапе; i18n",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL3.1"
    ],
@@ -254,10 +257,13 @@
     "MindWaveCore/ui/src/i18n/locales/en.json"
    ],
    "verify": "typecheck+build; ручной прогон меню на нескольких панелях",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; проба гоняет меню на двух панелях (журнал: зоны+floating; файлы: detach) — 23/23; интеримные 4 пункта краёв удалены вместе с i18n-ключами dockLeft/Right/Top/Bottom (grep по workspace пуст), добавлены panel.resetLayout и panel.tracksArea",
+    "меню без auto-close (зонам нужен hover): минимап эмитит done → q-menu.hide(); сброс раскладки опирается на self-repair PanelWindow (панели исчезнувших ячеек уходят во floating)"
+   ]
   },
   {
    "id": "PL3.3",

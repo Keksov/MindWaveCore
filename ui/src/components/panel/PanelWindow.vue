@@ -27,22 +27,27 @@
            presets button here. -->
       <slot name="titlebar-actions" />
 
-      <!-- FB4.3-refine 1: all window modes collapsed under one icon + menu to cut visual noise.
-           PL2.2 interim: the four edge items now mutate the layout tree (root-level docks); the
-           PL3.2 minimap button replaces them. -->
+      <!-- PL3.2 (PL-D3): ONE minimap button replaces the four dock items (req. 1) — clickable
+           zones in the miniature do the docking, floating is the zone under the map. «Отдельное
+           окно» (an OS matter, not layout) and «Сбросить раскладку» remain list items below. -->
       <q-btn flat dense round size="sm" :icon="modeIcon" class="panel-window__dock-menu-btn">
         <app-tooltip>{{ t('panel.dockMenu') }}</app-tooltip>
-        <q-menu auto-close>
+        <q-menu ref="dockMenuRef">
+          <panel-minimap :state="state" @done="hideDockMenu" />
+          <q-separator />
           <q-list dense style="min-width: 160px">
             <q-item
-              v-for="opt in modeOptions"
-              :key="opt.key"
+              v-if="allowDetach !== false"
               clickable
-              :active="opt.active"
-              @click="opt.run()"
+              :active="state.mode === 'detached'"
+              @click="onDetachClick"
             >
-              <q-item-section avatar><q-icon :name="opt.icon" /></q-item-section>
-              <q-item-section>{{ t(opt.label) }}</q-item-section>
+              <q-item-section avatar><q-icon name="open_in_new" /></q-item-section>
+              <q-item-section>{{ t('panel.detach') }}</q-item-section>
+            </q-item>
+            <q-item clickable @click="onResetLayout">
+              <q-item-section avatar><q-icon name="restart_alt" /></q-item-section>
+              <q-item-section>{{ t('panel.resetLayout') }}</q-item-section>
             </q-item>
           </q-list>
         </q-menu>
@@ -63,13 +68,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch, type CSSProperties } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useQuasar } from 'quasar'
+import { useQuasar, type QMenu } from 'quasar'
 import { detachedRectKey, readPanelScreenRect, type PanelMode, type PanelWindowState } from './use-panel-window'
 import { usePanelLayout } from './use-panel-layout'
-import { type LayoutEdge } from './layout-model'
 import { createPanelBridgeParent, type PanelBridgeParent, type PanelEventPayload } from './use-panel-bridge'
+import PanelMinimap from './PanelMinimap.vue'
 import AppTooltip from '@tooltip/AppTooltip.vue'
 
 const props = withDefaults(defineProps<{
@@ -122,39 +127,22 @@ const rootStyle = computed<CSSProperties>(() => {
   return {}
 })
 
-// PL2.2 interim menu (replaced by the minimap in PL3.2): floating, the four ROOT-level edge
-// docks (same visual entries as the flat scheme had) and detach.
-interface ModeOption {
-  readonly key: string
-  readonly icon: string
-  readonly label: string
-  readonly active: boolean
-  readonly run: () => void
+// PL3.2 (PL-D3): the dock menu = the minimap (all placement) + detach + layout reset. The menu
+// must NOT auto-close (zone hovers live inside it) — the minimap emits 'done' after an action.
+const dockMenuRef = ref<QMenu | null>(null)
+const hideDockMenu = (): void => {
+  dockMenuRef.value?.hide()
 }
-
-const dockEdge = (edge: LayoutEdge): void => {
-  layout.dockPanelToEdge(props.state.panelId, edge, props.state.dockSize)
-  props.state.setMode('docked')
+const onDetachClick = (): void => {
+  hideDockMenu()
+  selectDetached()
 }
-
-const selectFloating = (): void => {
-  layout.undockPanel(props.state.panelId)
-  props.state.setMode('floating')
+// «Сбросить раскладку» (PL-D3): panels whose cells vanish self-repair to floating (see the
+// repairDockedWithoutCell watcher), so a reset never leaves a panel rendering nowhere.
+const onResetLayout = (): void => {
+  hideDockMenu()
+  layout.reset()
 }
-
-const modeOptions = computed<readonly ModeOption[]>(() => {
-  const opts: ModeOption[] = [
-    { key: 'floating', icon: 'picture_in_picture_alt', label: 'panel.dockFloat', active: props.state.mode === 'floating', run: selectFloating },
-    { key: 'left', icon: 'border_left', label: 'panel.dockLeft', active: false, run: () => dockEdge('left') },
-    { key: 'right', icon: 'border_right', label: 'panel.dockRight', active: false, run: () => dockEdge('right') },
-    { key: 'top', icon: 'border_top', label: 'panel.dockTop', active: false, run: () => dockEdge('top') },
-    { key: 'bottom', icon: 'border_bottom', label: 'panel.dockBottom', active: false, run: () => dockEdge('bottom') },
-  ]
-  if (props.allowDetach !== false) {
-    opts.push({ key: 'detached', icon: 'open_in_new', label: 'panel.detach', active: props.state.mode === 'detached', run: selectDetached })
-  }
-  return opts
-})
 
 const modeIcon = computed<string>(() => {
   if (props.state.mode === 'floating') return 'picture_in_picture_alt'
