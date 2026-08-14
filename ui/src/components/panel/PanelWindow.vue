@@ -504,10 +504,14 @@ const onFloatResizePointerDown = (event: PointerEvent): void => {
     min-height: 0;
   }
 
+  /* PL7.3 (owner 2026-08-14): titlebars must read as CHROME, not content — a solid contrasting
+     band + VS Code-style caption typography (smaller, uppercase, tracked, slightly dimmed). The
+     currentColor mix adapts to the theme: light text on dark theme → lighter band, and vice
+     versa. The q-separator below the titlebar doubles as its bottom border. */
   &__titlebar {
     flex: 0 0 auto;
     padding: 2px 4px 2px 8px;
-    background: rgba(128, 128, 128, 0.1);
+    background: color-mix(in srgb, currentColor 14%, transparent);
     user-select: none;
   }
 
@@ -519,7 +523,11 @@ const onFloatResizePointerDown = (event: PointerEvent): void => {
   }
 
   &__title {
+    font-size: 11px;
     font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.82;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
