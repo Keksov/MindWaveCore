@@ -286,7 +286,7 @@
    "id": "PL4.1",
    "phase": "4. Полировка",
    "title": "Bring-to-front плавающих: z-счётчик вместо жёсткого 3000, pointerdown поднимает панель",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL3.3"
    ],
@@ -295,25 +295,31 @@
     "MindWaveCore/ui/src/components/panel/use-panel-window.ts"
    ],
    "verify": "typecheck+build; ручная проверка перекрытий",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "typecheck+build зелёные; проба: pointerdown-подъёмы двух перекрывающихся плавающих панелей меряются по computed z-index (3010>3009, затем 3011>3010) — 27/27",
+    "общий инкрементальный счётчик floatZ в use-panel-window (база 3000, потолок 5900 — ниже квазаровских диалогов; при потолке ренормализация с сохранением порядка); НЕ персистится — после reload порядок создания"
+   ]
   },
   {
    "id": "PL4.2",
    "phase": "4. Полировка",
    "title": "Edge-cases: мин-размеры ячеек, схлопывание вырожденных split при закрытии панели, ресайз окна браузера, панель из исчезнувшей ячейки",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "PL4.1"
    ],
    "artifacts": [],
    "verify": "тесты модели на normalize; ручной прогон",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-14T00:00:00Z",
+   "finishedAt": "2026-08-14T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "мин-размер: clampSize(MIN_CELL_SIZE_PX=48) на каждой мутации и в сплиттере — тест «size is clamped to the hard floor» + сериализация клампит; схлопывание вырожденных split: normalize-тесты (removing last sibling / mid-tree / one-flex инвариант) 31/0; панель из исчезнувшей ячейки: self-repair PL2.2 (docked без ячейки → floating) + fallback dockToCell на исчезнувшую цель (тест «vanished target degrades»)",
+    "ресайз окна: проба сужает 1500→1000 — горизонтального переполнения нет, флекс-ветвь дорожек ужимается (27/27); известное остаточное поведение (как и до фичи): плавающее окно, оказавшееся за краем после сужения, само не возвращается"
+   ]
   },
   {
    "id": "PL5.1",

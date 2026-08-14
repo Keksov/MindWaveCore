@@ -54,11 +54,14 @@ export interface PanelWindowState {
   prevMode: PanelMode
   dockSize: number
   floatRect: PanelRect
+  /** z-index while floating (PL4.1, PL-D7): pointerdown raises the panel. Not persisted. */
+  floatZ: number
   readonly minFloatW: number
   readonly minFloatH: number
   setMode: (mode: PanelMode) => void
   setDockSize: (px: number) => void
   setFloatRect: (rect: Partial<PanelRect>) => void
+  bringToFront: () => void
 }
 
 const DEFAULT_FLOAT: PanelRect = { x: 140, y: 90, w: 900, h: 600 }
@@ -129,6 +132,14 @@ const persist = (key: string, value: string): void => {
 // instance with its own cache — it shares only the persisted localStorage, by design PW-D5.)
 const instances = new Map<string, PanelWindowState>()
 
+// PL4.1 (PL-D7): floating z-order — one incremental counter shared by every panel; a raise takes
+// max+1. Capped below Quasar's dialogs (6000) so modals always win; on hitting the cap the whole
+// range is renormalized preserving relative order. Deliberately NOT persisted: after a reload the
+// stacking is simply the creation order.
+const FLOAT_Z_BASE = 3000
+const FLOAT_Z_MAX = 5900
+let nextFloatZ = FLOAT_Z_BASE
+
 export function usePanelWindowState(panelId: string, opts: PanelWindowOptions = {}): PanelWindowState {
   const existing = instances.get(panelId)
   if (existing !== undefined) {
@@ -158,6 +169,7 @@ export function usePanelWindowState(panelId: string, opts: PanelWindowOptions = 
     prevMode: readMode(keys.prevMode, mode !== 'detached' ? mode : 'floating'),
     dockSize: readNumber(keys.dockSize, opts.defaultDockSize ?? DEFAULT_DOCK_SIZE),
     floatRect: readRect(keys.floatRect, defaultFloat),
+    floatZ: (nextFloatZ += 1),
     minFloatW: opts.minFloatW ?? 460,
     minFloatH: opts.minFloatH ?? 320,
     setMode: (next: PanelMode): void => {
@@ -171,6 +183,19 @@ export function usePanelWindowState(panelId: string, opts: PanelWindowOptions = 
     },
     setFloatRect: (rect: Partial<PanelRect>): void => {
       state.floatRect = { ...state.floatRect, ...rect }
+    },
+    bringToFront: (): void => {
+      if (state.floatZ === nextFloatZ) {
+        return // already on top
+      }
+      if (nextFloatZ >= FLOAT_Z_MAX) {
+        const ordered = [...instances.values()].sort((a, b) => a.floatZ - b.floatZ)
+        nextFloatZ = FLOAT_Z_BASE
+        for (const other of ordered) {
+          other.floatZ = (nextFloatZ += 1)
+        }
+      }
+      state.floatZ = (nextFloatZ += 1)
     },
   })
 

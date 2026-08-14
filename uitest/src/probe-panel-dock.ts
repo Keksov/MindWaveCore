@@ -230,6 +230,37 @@ try {
     reloaded.ids.includes("file-open") && reloaded.ids.includes("tracks") && !reloaded.ids.includes("undo-journal"),
     `ids=[${reloaded.ids.join(", ")}]`,
   )
+
+  // --- 7. Отпускаем панель файлов во floating (пока окно широкое и её меню не перекрыто
+  //        плавающим журналом), затем ресайз окна: флекс-ветвь ужимается, переполнения нет ------
+  await clickMinimapZone(page, fileCell.locator(".panel-window"), ".panel-minimap__floating")
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.waitForTimeout(500)
+  const noOverflow = await page.evaluate(() => document.body.scrollWidth <= window.innerWidth + 1)
+  const tracksSmall = await rectOf(tracksCell)
+  check("после сужения окна: без горизонтального переполнения", noOverflow)
+  check("после сужения окна: область дорожек ужалась, но жива", tracksSmall.w > 200, `${Math.round(tracksSmall.w)}px`)
+
+  // --- 8. Bring-to-front плавающих (PL4.1) -----------------------------------------------------
+  // Меряем computed z-index после подъёмов. pointerdown шлём dispatchEvent'ом: дефолтные
+  // floatRect обеих панелей совпадают, и «честный» клик по нижней перехватила бы верхняя
+  // (actionability), а нам нужен именно адресный подъём.
+  const journalFloat = page.locator(".panel-window--floating", { hasText: "Журнал" })
+  const fileFloat = page.locator(".panel-window--floating", { hasText: "Открыть файл" })
+  await journalFloat.waitFor({ timeout: 5_000 })
+  await fileFloat.waitFor({ timeout: 5_000 })
+  const zOf = (aLoc: Locator): Promise<number> =>
+    aLoc.evaluate((el) => Number(getComputedStyle(el).zIndex))
+  await fileFloat.dispatchEvent("pointerdown")
+  await page.waitForTimeout(150)
+  const zFile1 = await zOf(fileFloat)
+  const zJournal1 = await zOf(journalFloat)
+  check("pointerdown поднимает панель файлов над журналом", zFile1 > zJournal1, `${zFile1} > ${zJournal1}`)
+  await journalFloat.dispatchEvent("pointerdown")
+  await page.waitForTimeout(150)
+  const zJournal2 = await zOf(journalFloat)
+  const zFile2 = await zOf(fileFloat)
+  check("pointerdown поднимает журнал над панелью файлов", zJournal2 > zFile2, `${zJournal2} > ${zFile2}`)
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()

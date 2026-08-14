@@ -11,6 +11,7 @@
     :class="modeClass"
     :style="rootStyle"
     tabindex="0"
+    @pointerdown="onRootPointerDown"
   >
     <div class="panel-window__titlebar row items-center no-wrap">
       <div
@@ -122,10 +123,17 @@ const teleportTo = computed<HTMLElement | 'body' | null>(() => {
 const rootStyle = computed<CSSProperties>(() => {
   if (isFloating.value) {
     const r = props.state.floatRect
-    return { position: 'fixed', left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, zIndex: 3000 }
+    return { position: 'fixed', left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, zIndex: props.state.floatZ }
   }
   return {}
 })
+
+// PL4.1 (PL-D7): any pointerdown inside a floating panel raises it above its floating siblings.
+const onRootPointerDown = (): void => {
+  if (isFloating.value) {
+    props.state.bringToFront()
+  }
+}
 
 // PL3.2 (PL-D3): the dock menu = the minimap (all placement) + detach + layout reset. The menu
 // must NOT auto-close (zone hovers live inside it) — the minimap emits 'done' after an action.
