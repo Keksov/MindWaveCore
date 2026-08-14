@@ -392,6 +392,107 @@ try {
     trMoved.y > jrMoved.y,
     `y=${Math.round(trMoved.y)} > ${Math.round(jrMoved.y)}`,
   )
+
+  // --- 12. Ресайз сплиттером (PL7.9, PL-D12) ---------------------------------------------------
+  // Свежая страница (новый контекст) с ЗАСЕЯННОЙ раскладкой row [дорожки flex | журнал 300 |
+  // файлы 300] — багу владельца нужен сплиттер между ДВУМЯ px-панелями, а состояние в конце
+  // предыдущих шагов недетерминированно для такой геометрии.
+  const page2 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
+  await page2.addInitScript(() => {
+    localStorage.setItem(
+      "mindwave-panel-layout",
+      JSON.stringify({
+        v: 1,
+        root: {
+          kind: "split",
+          axis: "row",
+          sizePx: null,
+          children: [
+            { kind: "cell", panelId: "tracks", sizePx: null },
+            { kind: "cell", panelId: "undo-journal", sizePx: 300 },
+            { kind: "cell", panelId: "file-open", sizePx: 300 },
+          ],
+        },
+      }),
+    )
+    localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
+    localStorage.setItem("mindwave-panel-undo-journal-open", "1")
+    localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
+    localStorage.setItem("mindwave-fs-browser-open", "1")
+  })
+  await page2.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  const tracksCell2 = page2.locator(".panel-dock__cell--tracks")
+  const journalCell2 = page2.locator('[data-panel-cell="undo-journal"]')
+  const fileCell2 = page2.locator('[data-panel-cell="file-open"]')
+  await tracksCell2.waitFor({ timeout: 30_000 })
+  await journalCell2.locator(".panel-window").waitFor({ timeout: 10_000 })
+  await fileCell2.locator(".panel-window").waitFor({ timeout: 10_000 })
+  await page2.waitForTimeout(800)
+
+  const dragSplitter = async (aIndex: number, aDx: number, aCtrl: boolean): Promise<void> => {
+    const sp = page2.locator(".panel-dock__splitter--row").nth(aIndex)
+    const r = await rectOf(sp)
+    if (aCtrl) await page2.keyboard.down("Control")
+    await page2.mouse.move(r.x + r.w / 2, r.y + r.h / 2)
+    await page2.mouse.down()
+    await page2.mouse.move(r.x + r.w / 2 + aDx, r.y + r.h / 2, { steps: 8 })
+    await page2.mouse.up()
+    if (aCtrl) await page2.keyboard.up("Control")
+    await page2.waitForTimeout(300)
+  }
+  const widths = async (): Promise<{ tracks: Rect; journal: Rect; file: Rect }> => ({
+    tracks: await rectOf(tracksCell2),
+    journal: await rectOf(journalCell2),
+    file: await rectOf(fileCell2),
+  })
+
+  // 12а. Обычный drag сплиттера №2 (между журналом и файлами — оба px) вправо на 60: двигается
+  // ТОЛЬКО сплиттер — журнал растёт при неподвижной левой границе, файлы ужимаются при
+  // неподвижном правом крае, дорожки (flex) не тронуты. До правки дельту поглощал flex: у
+  // журнала уезжала ЛЕВАЯ граница, сам сплиттер стоял на месте.
+  const w0 = await widths()
+  await dragSplitter(1, 60, false)
+  const w1 = await widths()
+  check(
+    "сплиттер между двумя px-панелями: журнал растёт, левая граница на месте",
+    Math.abs(w1.journal.x - w0.journal.x) <= 3 && Math.abs(w1.journal.w - (w0.journal.w + 60)) <= 4,
+    `x ${Math.round(w0.journal.x)}→${Math.round(w1.journal.x)}, w ${Math.round(w0.journal.w)}→${Math.round(w1.journal.w)}`,
+  )
+  check(
+    "сплиттер между двумя px-панелями: файлы ужимаются, правый край на месте",
+    Math.abs(w1.file.x + w1.file.w - (w0.file.x + w0.file.w)) <= 3 && Math.abs(w1.file.w - (w0.file.w - 60)) <= 4,
+    `правый край ${Math.round(w0.file.x + w0.file.w)}→${Math.round(w1.file.x + w1.file.w)}, w ${Math.round(w0.file.w)}→${Math.round(w1.file.w)}`,
+  )
+  check(
+    "сплиттер между двумя px-панелями: flex-дорожки не тронуты",
+    Math.abs(w1.tracks.w - w0.tracks.w) <= 3,
+    `w ${Math.round(w0.tracks.w)}→${Math.round(w1.tracks.w)}`,
+  )
+
+  // 12б. Ctrl-drag сплиттера №1 (дорожки|журнал) вправо на 80: обе px-панели справа ужимаются
+  // ПОРОВНУ (по 40), дорожки забирают все 80.
+  await dragSplitter(0, 80, true)
+  const w2 = await widths()
+  check(
+    "Ctrl-drag вправо: журнал и файлы ужались поровну (по 40)",
+    Math.abs(w2.journal.w - (w1.journal.w - 40)) <= 4 && Math.abs(w2.file.w - (w1.file.w - 40)) <= 4,
+    `журнал ${Math.round(w1.journal.w)}→${Math.round(w2.journal.w)}, файлы ${Math.round(w1.file.w)}→${Math.round(w2.file.w)}`,
+  )
+  check(
+    "Ctrl-drag вправо: дорожки выросли на всю дельту (80)",
+    Math.abs(w2.tracks.w - (w1.tracks.w + 80)) <= 4,
+    `w ${Math.round(w1.tracks.w)}→${Math.round(w2.tracks.w)}`,
+  )
+
+  // 12в. Ctrl-drag сплиттера №1 обратно влево на 80: группа справа одинаково растёт назад.
+  await dragSplitter(0, -80, true)
+  const w3 = await widths()
+  check(
+    "Ctrl-drag влево: группа справа одинаково выросла обратно",
+    Math.abs(w3.journal.w - w1.journal.w) <= 4 && Math.abs(w3.file.w - w1.file.w) <= 4,
+    `журнал ${Math.round(w3.journal.w)}≈${Math.round(w1.journal.w)}, файлы ${Math.round(w3.file.w)}≈${Math.round(w1.file.w)}`,
+  )
+  await page2.close()
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()

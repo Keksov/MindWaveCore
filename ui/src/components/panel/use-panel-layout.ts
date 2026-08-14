@@ -16,11 +16,12 @@ import {
   migrateLegacyPanelModes,
   removePanel,
   serializeLayout,
-  setSizeAtPath,
+  setChildSizes,
   type LayoutAxis,
   type LayoutEdge,
   type LayoutNode,
   type LegacyPanelDock,
+  type SplitChildSize,
 } from './layout-model'
 
 export const LAYOUT_STORAGE_KEY = 'mindwave-panel-layout'
@@ -51,7 +52,9 @@ export interface PanelLayoutState {
   dockPanelToEdge: (panelId: string, edge: LayoutEdge, sizePx?: number) => void
   dockPanelToCell: (panelId: string, targetPanelId: string, edge: LayoutEdge, sizePx?: number) => void
   undockPanel: (panelId: string) => void
-  resizeAtPath: (path: readonly number[], sizePx: number) => void
+  /** Splitter drag (PL-D12): new px extents for children of the split at `splitPath` — one
+   *  atomic tree replacement per pointer event, whether it moves one neighbour or a group. */
+  resizeChildrenAtPath: (splitPath: readonly number[], updates: readonly SplitChildSize[]) => void
   isDocked: (panelId: string) => boolean
   /** Axis of the split hosting the panel ('row' → vertical sidebar); null when not docked. */
   dockAxis: (panelId: string) => LayoutAxis | null
@@ -130,8 +133,8 @@ export function usePanelLayout(): PanelLayoutState {
     undockPanel: (panelId): void => {
       tree.value = removePanel(tree.value, panelId)
     },
-    resizeAtPath: (path, sizePx): void => {
-      tree.value = setSizeAtPath(tree.value, path, sizePx)
+    resizeChildrenAtPath: (splitPath, updates): void => {
+      tree.value = setChildSizes(tree.value, splitPath, updates)
     },
     isDocked: (panelId): boolean => isDockedInTree(tree.value, panelId),
     dockAxis: (panelId): LayoutAxis | null => dockAxisOf(tree.value, panelId),

@@ -40,10 +40,12 @@
 import { computed } from 'vue'
 import {
   DEFAULT_CELL_SIZE_PX,
+  MIN_CELL_SIZE_PX,
   TRACKS_PANEL_ID,
   containsPanel,
   type LayoutNode,
   type LayoutSplitNode,
+  type SplitChildSize,
 } from './layout-model'
 import { usePanelLayout } from './use-panel-layout'
 
@@ -119,28 +121,62 @@ const beginDrag = (onMove: (event: PointerEvent) => void): void => {
   window.addEventListener('pointerup', up)
 }
 
-// Splitter between visible children pos-1 and pos: it drags the px-holding neighbor (there is
-// exactly one flex child per split, so at least one neighbor holds px). Adjusting a px child
-// shifts space to/from the flex branch — the shared-dimension resize of req. 3 comes for free.
+// Splitter between visible children pos-1 and pos (PL-D12). The plain drag moves ONLY the
+// splitter itself: the delta is transferred between its two neighbours (their px sum is
+// constant, so the flex branch — wherever it is — and every other border stay put). When one
+// neighbour IS the flex child it holds no px — the single px neighbour is adjusted and the flex
+// absorbs the delta, which pins the outer borders all the same. Ctrl-drag is a group resize:
+// the delta is split EQUALLY between all px children on the side OPPOSITE the flex branch
+// (dragging towards the group shrinks each of them, away — grows), the flex absorbs the sum.
 const onSplitterPointerDown = (event: PointerEvent, pos: number): void => {
   const split = splitNode.value
-  const before = visibleChildren.value[pos - 1]
-  const after = visibleChildren.value[pos]
+  const children = visibleChildren.value
+  const before = children[pos - 1]
+  const after = children[pos]
   if (split === null || before === undefined || after === undefined) {
     return
   }
-  const target = before.px !== null ? before : after
-  if (target.px === null) {
-    return
-  }
-  const sign = target === before ? 1 : -1
   const horizontal = split.axis === 'row'
   event.preventDefault()
   const start = horizontal ? event.clientX : event.clientY
-  const startSize = target.px
+  const splitPath = path.value
+
+  if (!event.ctrlKey) {
+    const beforePx = before.px
+    const afterPx = after.px
+    beginDrag((moveEvent) => {
+      let delta = (horizontal ? moveEvent.clientX : moveEvent.clientY) - start
+      if (beforePx !== null) {
+        delta = Math.max(delta, MIN_CELL_SIZE_PX - beforePx)
+      }
+      if (afterPx !== null) {
+        delta = Math.min(delta, afterPx - MIN_CELL_SIZE_PX)
+      }
+      const updates: SplitChildSize[] = []
+      if (beforePx !== null) {
+        updates.push({ index: before.index, sizePx: beforePx + delta })
+      }
+      if (afterPx !== null) {
+        updates.push({ index: after.index, sizePx: afterPx - delta })
+      }
+      layout.resizeChildrenAtPath(splitPath, updates)
+    })
+    return
+  }
+
+  const flexPos = children.findIndex((child) => child.px === null)
+  const groupOnAfterSide = flexPos < pos
+  const group = groupOnAfterSide ? children.slice(pos) : children.slice(0, pos)
+  const startSizes = group.map((child) => child.px ?? DEFAULT_CELL_SIZE_PX)
+  const minStart = Math.min(...startSizes)
+  const sign = groupOnAfterSide ? -1 : 1
   beginDrag((moveEvent) => {
     const delta = (horizontal ? moveEvent.clientX : moveEvent.clientY) - start
-    layout.resizeAtPath(target.path, startSize + sign * delta)
+    const perChild = Math.max(MIN_CELL_SIZE_PX - minStart, (sign * delta) / group.length)
+    layout.resizeChildrenAtPath(
+      splitPath,
+      group.map((child, i) => ({ index: child.index, sizePx: (startSizes[i] ?? DEFAULT_CELL_SIZE_PX) + perChild })),
+    )
   })
 }
 

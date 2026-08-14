@@ -305,24 +305,42 @@ function mapCell(
   return { ...node, children: node.children.map((child) => mapCell(child, panelId, fn)) }
 }
 
+/** One child's new extent for setChildSizes — index into the split's REAL children array. */
+export interface SplitChildSize {
+  readonly index: number
+  readonly sizePx: number
+}
+
 /**
- * Splitter drag (PL-D5): set the px extent of the node at `path`. The caller only ever drags
- * px-holding children — the result is intentionally NOT normalized so the flex assignment
- * stays untouched mid-drag.
+ * Splitter drag (PL-D5, PL-D12): set the px extents of several children of the ONE split at
+ * `splitPath` atomically. The plain drag transfers px between the splitter's two neighbours and
+ * the Ctrl-drag spreads a delta over a whole group — either way the sizes must land as a single
+ * tree replacement so the persist watcher fires once per pointer event and no intermediate
+ * (inconsistent) tree ever renders. The caller only ever addresses px-holding children — the
+ * result is intentionally NOT normalized so the flex assignment stays untouched mid-drag.
  */
-export function setSizeAtPath(root: LayoutNode, path: readonly number[], sizePx: number): LayoutNode {
-  if (path.length === 0) {
+export function setChildSizes(
+  root: LayoutNode,
+  splitPath: readonly number[],
+  updates: readonly SplitChildSize[],
+): LayoutNode {
+  if (updates.length === 0) {
     return root
   }
-  const clamped = clampSize(sizePx)
   const rec = (node: LayoutNode, depth: number): LayoutNode => {
-    if (depth === path.length) {
-      return withSize(node, clamped)
-    }
     if (node.kind !== 'split') {
       return node
     }
-    const idx = path[depth]
+    if (depth === splitPath.length) {
+      return {
+        ...node,
+        children: node.children.map((child, i) => {
+          const update = updates.find((entry) => entry.index === i)
+          return update === undefined ? child : withSize(child, clampSize(update.sizePx))
+        }),
+      }
+    }
+    const idx = splitPath[depth]
     if (idx === undefined || idx < 0 || idx >= node.children.length) {
       return node
     }

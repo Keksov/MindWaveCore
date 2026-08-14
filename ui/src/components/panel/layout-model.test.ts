@@ -22,7 +22,7 @@ import {
   normalize,
   removePanel,
   serializeLayout,
-  setSizeAtPath,
+  setChildSizes,
   validateLayout,
   type LayoutNode,
   type LayoutSplitNode,
@@ -216,12 +216,28 @@ describe('paths and sizes', () => {
     expect(dockAxisOf(defaultLayout(), TRACKS_PANEL_ID)).toBeNull()
   })
 
-  test('setSizeAtPath updates one node immutably and clamps', () => {
-    const tree = dockToEdge(defaultLayout(), 'a', 'left', 300)
-    const resized = asSplit(setSizeAtPath(tree, [0], 5))
-    expect(resized.children[0]?.sizePx).toBe(MIN_CELL_SIZE_PX)
+  test('setChildSizes updates several children of one split atomically, immutably and clamped', () => {
+    // row [a 300, tracks flex, b 200] — тот случай, где сплиттер стоит между двумя px-детьми.
+    const tree = dockToEdge(dockToEdge(defaultLayout(), 'a', 'left', 300), 'b', 'right', 200)
+    const resized = asSplit(
+      setChildSizes(tree, [], [
+        { index: 0, sizePx: 360 },
+        { index: 2, sizePx: 5 },
+      ]),
+    )
+    expect(resized.children[0]?.sizePx).toBe(360)
+    expect(resized.children[1]?.sizePx).toBeNull() // flex-ветка не тронута, дерево не нормализовано
+    expect(resized.children[2]?.sizePx).toBe(MIN_CELL_SIZE_PX)
     expect(asSplit(tree).children[0]?.sizePx).toBe(300)
-    expect(setSizeAtPath(tree, [9], 200)).toEqual(tree)
+    expect(asSplit(tree).children[2]?.sizePx).toBe(200)
+  })
+
+  test('setChildSizes ignores bad paths, out-of-range indices and empty updates', () => {
+    const tree = dockToEdge(defaultLayout(), 'a', 'left', 300)
+    expect(setChildSizes(tree, [], [])).toBe(tree)
+    expect(setChildSizes(tree, [0], [{ index: 0, sizePx: 500 }])).toEqual(tree) // путь ведёт в ячейку
+    expect(setChildSizes(tree, [9], [{ index: 0, sizePx: 500 }])).toEqual(tree)
+    expect(setChildSizes(tree, [], [{ index: 9, sizePx: 500 }])).toEqual(tree)
   })
 })
 
