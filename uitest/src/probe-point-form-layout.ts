@@ -81,6 +81,9 @@ const measure = async (aPage: Page): Promise<Metrics> =>
 
 const overflows = (aM: Metrics): boolean => aM.rootScrollH > aM.rootH + 1 || aM.bodyScrollH > aM.bodyH + 1
 
+/** Owner 2026-08-14: поля меняют ширину ОДНОВРЕМЕННО — значит в любой момент они равны. */
+const sameWidth = (aM: Metrics): boolean => new Set(aM.fieldWidths).size === 1
+
 const SHAPE_RU: Record<string, string> = { row: "строка", columns: "столбик в N колонок", column: "одна колонка" }
 
 const report = (aTag: string, aM: Metrics): void => {
@@ -213,6 +216,7 @@ try {
   const left = await measure(page)
   report("док слева", left)
   check("док слева: узко и высоко — одна колонка", left.shape === "column" && left.columns === 1, SHAPE_RU[left.shape])
+  check("док слева: ВСЕ поля одной ширины", sameWidth(left), `ширины [${left.fieldWidths.join(", ")}]`)
   check(
     "док слева: поля НЕ на всю ширину панели",
     left.fieldWidths.every((aW) => aW < left.bodyW - 24),
@@ -228,7 +232,30 @@ try {
   if (vRect !== null) {
     await page.mouse.move(vRect.x + vRect.width / 2, vRect.y + vRect.height / 2)
     await page.mouse.down()
-    await page.mouse.move(vRect.x + vRect.width / 2 - 120, vRect.y + vRect.height / 2, { steps: 10 })
+    await page.mouse.move(vRect.x + vRect.width / 2 - 60, vRect.y + vRect.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+  }
+  const middle = await measure(page)
+  report("док слева, сужен наполовину", middle)
+  check(
+    "суженная панель: ВСЕ поля одной ширины (ужимаются одновременно)",
+    sameWidth(middle),
+    `ширины [${middle.fieldWidths.join(", ")}]`,
+  )
+  check(
+    "суженная панель: пары ещё стоят в строку, но поля уже уже идеала",
+    middle.fieldWidths[0] < 168 && middle.fieldWidths[0] >= 105 && middle.fieldRows < middle.fieldWidths.length,
+    `поле ${middle.fieldWidths[0]} при теле ${middle.bodyW}, строк ${middle.fieldRows} на ${middle.fieldWidths.length} полей`,
+  )
+  await page.screenshot({ path: join(artifactsDir, "05-docked-left-middle.png") })
+
+  // ...и ещё уже: пара больше не помещается в строку и уходит в столбик.
+  const vRect2 = await vSplitter.boundingBox()
+  if (vRect2 !== null) {
+    await page.mouse.move(vRect2.x + vRect2.width / 2, vRect2.y + vRect2.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(vRect2.x + vRect2.width / 2 - 60, vRect2.y + vRect2.height / 2, { steps: 8 })
     await page.mouse.up()
     await page.waitForTimeout(500)
   }
@@ -244,7 +271,8 @@ try {
     narrow.fieldRows === narrow.fieldWidths.length,
     `строк ${narrow.fieldRows} на ${narrow.fieldWidths.length} полей`,
   )
-  await page.screenshot({ path: join(artifactsDir, "05-docked-left-narrow.png") })
+  check("узкая панель: ВСЕ поля одной ширины", sameWidth(narrow), `ширины [${narrow.fieldWidths.join(", ")}]`)
+  await page.screenshot({ path: join(artifactsDir, "06-docked-left-narrow.png") })
 
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.join(" | "))
 } finally {
