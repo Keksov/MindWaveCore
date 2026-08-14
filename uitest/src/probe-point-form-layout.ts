@@ -1,11 +1,12 @@
 // panel-layout-tree PL7.4: приёмочная проба раскладки формы «Параметры точки».
 //
 // Сценарий владельца (тот же, что в PL3.3): редактор точек ЗАДОЧЕН ПОД ПАНЕЛЬЮ ТРЕКОВ — панель
-// широкая и низкая. Проверяется ровно то, что заказано:
-//   1. в такой панели форма НЕ даёт вертикального скролла (колонка из семи блоков давала);
-//   2. поля ввода не растянуты на всю ширину панели (ограничены по ширине);
-//   3. вертикальная раскладка (док слева/справа, floating) осталась колонкой — режим переключается
-//      по собственным пропорциям панели, а не глобально.
+// широкая и низкая. Проверяется ровно то, что заказано (PL-D11):
+//   1. столбик предпочтителен: не влезло в одну колонку — поля продолжаются ВТОРОЙ, третьей и т.д.,
+//      а не превращаются в строку; вертикального скролла при этом нет;
+//   2. одна строка — только когда по вертикали совсем нет места (не помещается даже одно поле);
+//   3. поля ввода не растянуты на всю ширину панели (ограничены по ширине);
+//   4. хватает высоты — форма возвращается в ОДНУ колонку (док слева/справа, floating, высокий док).
 //
 // Запуск: node src/probe-point-form-layout.ts [--headed]
 import { mkdir } from "node:fs/promises"
@@ -35,9 +36,12 @@ interface Metrics {
   readonly bodyW: number
   readonly bodyH: number
   readonly bodyScrollH: number
-  readonly horizontal: boolean
+  /** 'row' — одна строка; 'columns' — столбик в несколько колонок; 'column' — одна колонка. */
+  readonly shape: string
   readonly fieldWidths: number[]
   readonly fieldRows: number
+  /** Сколько КОЛОНОК занял столбик (по различающимся левым краям блоков формы). */
+  readonly columns: number
   /** Ширина дорожки слайдера «Баланс»: в ряду он схлопывается до ползунка, если ему не дать место. */
   readonly sliderW: number
 }
@@ -50,6 +54,11 @@ const measure = async (aPage: Page): Promise<Metrics> =>
     if (root === null || body === null) throw new Error("формы «Параметры точки» нет в DOM")
     const fields = [...document.querySelectorAll<HTMLElement>(".point-inspector-panel__body .q-field")]
     const tops = new Set(fields.map((aEl) => Math.round(aEl.getBoundingClientRect().top / 8)))
+    // Колонки считаем по ВСЕМ блокам тела (поля, пара L/R, баланс) — это и есть flex-items.
+    const blocks = [...body.children].flatMap((aEl) =>
+      getComputedStyle(aEl as HTMLElement).display === "contents" ? [...aEl.children] : [aEl],
+    ) as HTMLElement[]
+    const lefts = new Set(blocks.map((aEl) => Math.round(aEl.getBoundingClientRect().left / 8)))
     const slider = document.querySelector<HTMLElement>(".point-inspector-panel__balance-slider .q-slider")
     return {
       sliderW: slider === null ? 0 : Math.round(slider.getBoundingClientRect().width),
@@ -59,17 +68,24 @@ const measure = async (aPage: Page): Promise<Metrics> =>
       bodyW: body.clientWidth,
       bodyH: body.clientHeight,
       bodyScrollH: body.scrollHeight,
-      horizontal: root.classList.contains("point-inspector-panel--horizontal"),
+      shape: root.classList.contains("point-inspector-panel--horizontal")
+        ? "row"
+        : body.classList.contains("point-inspector-panel__body--columns")
+          ? "columns"
+          : "column",
       fieldWidths: fields.map((aEl) => Math.round(aEl.getBoundingClientRect().width)),
       fieldRows: tops.size,
+      columns: lefts.size,
     }
   })
 
 const overflows = (aM: Metrics): boolean => aM.rootScrollH > aM.rootH + 1 || aM.bodyScrollH > aM.bodyH + 1
 
+const SHAPE_RU: Record<string, string> = { row: "строка", columns: "столбик в N колонок", column: "одна колонка" }
+
 const report = (aTag: string, aM: Metrics): void => {
-  info(`${aTag}: корень ${aM.rootW}x${aM.rootH} (scrollH ${aM.rootScrollH}), тело ${aM.bodyW}x${aM.bodyH} (scrollH ${aM.bodyScrollH}), режим ${aM.horizontal ? "горизонтальный" : "вертикальный"}`)
-  info(`${aTag}: поля [${aM.fieldWidths.join(", ")}] px в ${aM.fieldRows} ряд(а), слайдер баланса ${aM.sliderW} px`)
+  info(`${aTag}: корень ${aM.rootW}x${aM.rootH} (scrollH ${aM.rootScrollH}), тело ${aM.bodyW}x${aM.bodyH} (scrollH ${aM.bodyScrollH}), форма — ${SHAPE_RU[aM.shape] ?? aM.shape}`)
+  info(`${aTag}: колонок ${aM.columns}; поля [${aM.fieldWidths.join(", ")}] px в ${aM.fieldRows} ряд(а), слайдер баланса ${aM.sliderW} px`)
 }
 
 // PL3.2: меню панели = минимап зон докинга.
@@ -111,10 +127,10 @@ try {
 
   const panel = page.locator('.panel-window:has(.point-inspector-panel)')
 
-  // --- A. вертикальная раскладка: панель плавает узкой и высокой -------------------------------
+  // --- A. высоты хватает: одна колонка ----------------------------------------------------------
   const vertical = await measure(page)
   report("floating", vertical)
-  check("floating: раскладка вертикальная (колонка)", !vertical.horizontal)
+  check("floating: форма в ОДНУ колонку", vertical.shape === "column" && vertical.columns === 1, SHAPE_RU[vertical.shape])
   check(
     "floating: поля НЕ на всю ширину панели",
     vertical.fieldWidths.every((aW) => aW < vertical.bodyW - 24),
@@ -129,8 +145,12 @@ try {
   check("панель задочена под дорожками", (await cell.count()) === 1)
   const docked = await measure(page)
   report("док снизу (320px)", docked)
-  check("док снизу: раскладка горизонтальная", docked.horizontal)
-  check("док снизу: формы хватает высоты — вертикального скролла нет", !overflows(docked))
+  check(
+    "док снизу: НЕ строка — столбик продолжен второй колонкой",
+    docked.shape === "columns" && docked.columns >= 2,
+    `${SHAPE_RU[docked.shape]}, колонок ${docked.columns}`,
+  )
+  check("док снизу: скролла нет", !overflows(docked))
   check(
     "док снизу: поля НЕ растянуты на всю ширину панели",
     docked.fieldWidths.every((aW) => aW < docked.bodyW / 3),
@@ -156,6 +176,11 @@ try {
   const squeezed = await measure(page)
   report("док снизу, сжат сплиттером", squeezed)
   check(
+    "сжатая полоса: высоты нет даже на одно поле — вот теперь строка",
+    squeezed.shape === "row",
+    `${SHAPE_RU[squeezed.shape]} при высоте ${squeezed.rootH}`,
+  )
+  check(
     "сжатая полоса: скролла по-прежнему нет",
     !overflows(squeezed),
     `высота ${squeezed.rootH}, нужно ${squeezed.rootScrollH}`,
@@ -174,8 +199,12 @@ try {
   }
   const grown = await measure(page)
   report("док снизу, растянут обратно", grown)
-  check("высокая полоса: раскладка вернулась в колонку", !grown.horizontal, `высота ${grown.rootH}`)
-  check("высокая полоса: скролла нет и в колонке", !overflows(grown))
+  check(
+    "высокая полоса: форма вернулась в ОДНУ колонку",
+    grown.shape === "column" && grown.columns === 1,
+    `${SHAPE_RU[grown.shape]}, колонок ${grown.columns}, высота ${grown.rootH}`,
+  )
+  check("высокая полоса: скролла нет", !overflows(grown))
   await page.screenshot({ path: join(artifactsDir, "03b-docked-grown.png") })
 
   // --- D. док слева: узко и высоко — обратно в колонку ------------------------------------------
@@ -183,7 +212,7 @@ try {
   await page.waitForTimeout(700)
   const left = await measure(page)
   report("док слева", left)
-  check("док слева: раскладка вернулась в колонку", !left.horizontal)
+  check("док слева: узко и высоко — одна колонка", left.shape === "column" && left.columns === 1, SHAPE_RU[left.shape])
   check(
     "док слева: поля НЕ на всю ширину панели",
     left.fieldWidths.every((aW) => aW < left.bodyW - 24),
