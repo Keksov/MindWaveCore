@@ -17,4 +17,11 @@ export interface PanelContribution {
    * itself). The child-window host forwards these over the bridge to the main window (PW2.2).
    */
   readonly events?: readonly string[]
+  /**
+   * TD2.1 (TD-D3): this panel's content ASKS the main window things (request-response over the
+   * bridge) and therefore takes a `bridge-request(name, ...args)` function prop. Opt-in on purpose:
+   * the host would otherwise hand a function to every panel, and one that does not declare the prop
+   * would render it as a fallthrough attribute.
+   */
+  readonly bridgeRequests?: boolean
 }

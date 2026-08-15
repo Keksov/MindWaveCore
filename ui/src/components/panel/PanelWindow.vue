@@ -113,6 +113,11 @@ const props = withDefaults(defineProps<{
   // PW5.7: remote-control panels push a serializable state snapshot to their detached child window
   // (which holds no state of its own). Ignored while in-window / for panels that don't set it.
   readonly bridgeState?: unknown
+  // TD2.1 (TD-D3): what a DETACHED child may ask the main window to do and answer — the
+  // request-response half of the bridge, by name. The values may be async; whatever they return
+  // must survive structuredClone, and a throw reaches the child as a rejected promise. A panel that
+  // sets nothing here simply has no callable names (its child gets a readable refusal, not a hang).
+  readonly bridgeRequestHandlers?: Readonly<Record<string, (...args: unknown[]) => unknown>>
   // PL7.1 (PL-D10): the tracks panel is a regular panel EXCEPT it cannot be closed or float —
   // it can only MOVE within the tree. Both must default to true (absent Boolean prop → false).
   readonly allowClose?: boolean
@@ -276,6 +281,15 @@ const ensureBridge = (): void => {
       }, 1000)
     },
     onPanelEvent: (name, payload): void => emit('panelEvent', name, payload),
+    // TD2.1: the handler map is read at CALL time, so a consumer may rebuild it reactively; an
+    // unknown name is a refusal with the name in it, which is what the child shows the user.
+    onRequest: (name, payload): unknown => {
+      const handler = props.bridgeRequestHandlers?.[name]
+      if (handler === undefined) {
+        throw new Error(`panel-request "${name}": this panel has no such handler`)
+      }
+      return handler(...payload)
+    },
   })
 }
 

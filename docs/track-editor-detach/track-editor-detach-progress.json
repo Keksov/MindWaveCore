@@ -149,20 +149,28 @@
    "id": "TD2.1",
    "phase": "2. Bridge-RPC (@panel, MindWaveCore)",
    "title": "use-panel-bridge.ts: panel-request/panel-response с корреляцией и таймаутом; PanelWindow: проп bridge-request-handlers; PanelHostPage: проп bridge-request контенту (generic, TD-D3)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD1.3"
    ],
    "artifacts": [
     "MindWaveCore/ui/src/components/panel/use-panel-bridge.ts",
+    "MindWaveCore/ui/src/components/panel/use-panel-bridge.test.ts",
     "MindWaveCore/ui/src/components/panel/PanelWindow.vue",
+    "MindWaveCore/ui/src/components/panel/panel-registry.ts",
     "MindWaveCore/ui/pages/PanelHostPage.vue"
    ],
    "verify": "bun test src/components/panel + typecheck + build (MindWaveCore/ui)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "bun test src/components/panel: 41 pass / 0 fail (2 файла) — 8 новых юнитов на реестр ожидающих ответов: resolve/reject по имени ошибки родителя, refusal без текста, ответ на неизвестный id, повторный ответ на живой id, таймаут по ручным часам, поздний ответ после таймаута, rejectAll при dispose, независимость запросов",
+    "vue-tsc чисто; quasar build прошёл",
+    "Расширение generic: @panel не знает ни про редактор, ни про XML. Корреляционный id несёт токен экземпляра ребёнка — ответ на «1» из прошлой жизни окна (после F5) не закроет «1» из новой",
+    "Ни один путь не оставляет ребёнка ждать вечно: нет handler'а → отказ с именем ручки; аргумент не клонируется → postMessage бросает У ОТПРАВИТЕЛЯ и запрос сразу отклоняется; результат не клонируется → post внутри try, ребёнок получает ошибку; dispose отклоняет всё висящее",
+    "Проп bridge-request отдаётся только панелям с bridgeRequests:true в манифесте — иначе функция уехала бы в DOM атрибутом у панелей, которые её не объявляют"
+   ]
   },
   {
    "id": "TD3.1",
@@ -249,6 +257,11 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-15",
+   "step": "TD2.1",
+   "text": "Мост @panel научился спрашивать: panel-request/panel-response с корреляцией по id и таймаутом 15 с на стороне ребёнка. Логика ожидания вынесена в createPendingPanelRequests — без BroadcastChannel и window, поэтому её берут обычные bun-юниты (часы в тестах ручные, без ожидания реального времени). PanelWindow получил проп bridge-request-handlers, PanelHostPage отдаёт контенту функцию bridge-request, манифест панели — флаг bridgeRequests (иначе функция уехала бы атрибутом в DOM у панелей, которые проп не объявляют). Про редактор и XML в @panel по-прежнему ни слова."
+  },
   {
    "at": "2026-08-15",
    "step": "TD1.3",

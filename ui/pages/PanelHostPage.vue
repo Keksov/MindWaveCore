@@ -8,7 +8,7 @@
       :is="panelComponent"
       v-if="panelComponent !== null"
       :bridge-state="bridgeState"
-      v-bind="eventHandlers"
+      v-bind="{ ...eventHandlers, ...requestProp }"
     />
     <div v-else class="panel-host__missing">
       <q-banner dense rounded class="bg-orange-1 text-orange-10">
@@ -97,6 +97,22 @@ const panelComponent = computed<Component | null>(() => {
 watchEffect(() => {
   const p = panel.value
   document.title = bridgeTitle.value ?? (p === undefined ? t('app.title') : t(p.titleKey))
+})
+
+// TD2.1 (TD-D3): the request-response half of the bridge, handed to the content as a plain async
+// function — the content cannot tell a bridged call from a local one, which is what lets the SAME
+// view render in both windows. Only panels that declared `bridgeRequests` get it (see the registry:
+// an undeclared function prop would land in the DOM as an attribute).
+const requestProp = computed<Record<string, unknown>>(() => {
+  if (panel.value?.bridgeRequests !== true) {
+    return {}
+  }
+  return {
+    bridgeRequest: (name: string, ...args: unknown[]): Promise<unknown> =>
+      bridge === null
+        ? Promise.reject(new Error(`panel-request "${name}": this window has no bridge`))
+        : bridge.request(name, args),
+  }
 })
 
 // Generic listeners for the content component: 'close' closes this OS window (allowed for
