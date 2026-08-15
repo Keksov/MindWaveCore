@@ -259,7 +259,16 @@ const teardownBridge = (): void => {
 // PW5.7: push the current snapshot to the detached child (no-op while in-window — bridge is null).
 const sendCurrentState = (): void => {
   if (bridge !== null && props.bridgeState !== undefined) {
-    bridge.sendState(props.bridgeState)
+    try {
+      bridge.sendState(props.bridgeState)
+    } catch (error) {
+      // TD4.6: an unclonable snapshot (a Vue Proxy is the classic one) throws HERE, in the sender —
+      // the child just never hears from us and the panel looks empty for no reason. Name the panel:
+      // a bare DataCloneError from inside a watcher says nothing about whose snapshot it was.
+      console.error(
+        `panel "${props.state.panelId}": snapshot was not sent to its detached window — ${String(error)}`,
+      )
+    }
   }
 }
 
@@ -406,6 +415,20 @@ watch(() => props.bridgeState, () => sendCurrentState(), { deep: true })
 watch(() => props.title, () => sendCurrentTitle())
 // TD4.2 (TD-D10): opening or closing a companion changes what the child window must host.
 watch(() => props.companions, () => sendCurrentCompanions(), { deep: true })
+
+// TD4.5 (TD-D10): a COMPANION is put into and out of detached mode by its host's mode, not by a
+// click on its own menu — so its bridge follows the mode rather than the gesture. (A window-owning
+// panel keeps going through selectDetached, which opens the window first and only then flips this.)
+watch(() => props.state.mode, (mode) => {
+  if (ownsWindow()) {
+    return
+  }
+  if (mode === 'detached' && props.state.open) {
+    ensureBridge()
+  } else if (mode !== 'detached') {
+    teardownBridge()
+  }
+})
 
 // Host unmount (e.g. the main window navigates away): close the child cleanly instead of letting
 // its watchdog time out. mode stays 'detached' + open stays true, so remounting reopens it.

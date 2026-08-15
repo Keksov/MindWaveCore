@@ -120,15 +120,17 @@ try {
   await childBase.waitFor({ timeout: 10_000 })
 
   // --- 2. Круг: правка таблицы из ребёнка -> модель главного окна -> снапшот обратно ---------------
-  const historyRows = main.locator(".track-history-dialog__body .undo-journal-panel__list .q-item")
+  // Свидетель круга — журнал: он ведётся в ГЛАВНОМ окне, а показан (TD-D5r2) в окне редактора, так
+  // что новая строка там доказывает сразу обе половины пути.
+  const historyRows = child.locator(".track-history-remote .undo-journal-panel__list .q-item")
   const rowsBefore = await historyRows.count()
   const original = await childBase.inputValue()
   const edited = String(Number(original) + 41)
   await childBase.fill(edited)
   await childBase.press("Enter")
-  const rowsAfter = await pollUntil(main, async () => await historyRows.count(), (aN) => aN > rowsBefore)
+  const rowsAfter = await pollUntil(child, async () => await historyRows.count(), (aN) => aN > rowsBefore, 12_000)
   check(
-    "правка из ребёнка попала в журнал ГЛАВНОГО окна (действие применено там)",
+    "правка из ребёнка попала в журнал главного окна и вернулась строкой (круг замкнулся)",
     rowsAfter > rowsBefore,
     `строк истории ${rowsBefore} → ${rowsAfter}`,
   )
@@ -195,16 +197,73 @@ try {
   )
   check("mute из ребёнка: круг через AudioPage и сервер замкнулся", muteAfter !== muteBefore, `${muteBefore} → ${muteAfter}`)
 
-  // --- 5. «История трека» открывается в ГЛАВНОМ окне (TD-D5) --------------------------------------
-  const historyBody = main.locator(".track-history-dialog__body")
-  check("спутник истории виден в главном окне", (await historyBody.count()) === 1)
+  // --- 5. «История трека» едет за редактором (TD-D5r2) --------------------------------------------
+  // Владелец на приёмке TD3.5: «должна была открыться в том же окне, что и редактор».
+  const historyInMain = main.locator(".track-history-dialog__body")
+  const historyInChild = child.locator(".track-history-remote")
+  await historyInChild.waitFor({ timeout: 10_000 })
+  check("спутник истории открыт В ОКНЕ РЕДАКТОРА (TD-D5r2)", (await historyInChild.count()) === 1)
+  check("в главном окне его при этом НЕТ", (await historyInMain.count()) === 0)
+  // Он там именно панель, а не врезка: у него свой титлбар и своя ячейка дока (TD-D9).
+  const historyCell = child.locator('[data-panel-cell="track-history"]')
+  const editorCell = child.locator('[data-panel-cell="track-editor"]')
+  check("в дочернем окне это ЯЧЕЙКА ДОКА со своим хромом", (await historyCell.count()) === 1
+    && (await historyCell.locator(".panel-window__titlebar").count()) === 1)
+  check("редактор в том же окне — тоже ячейка дока", (await editorCell.count()) === 1)
+  check("между ними стандартный сплиттер", (await child.locator(".panel-dock__splitter").count()) >= 1)
+  // TD-D7: шаги журнала лежат в ГЛУБОКО реактивной модели, поэтому на провод они идут только
+  // очищенными; если бы этого не делали, DataCloneError упал бы в catch отправителя и список тут
+  // остался бы пустым молча.
+  check(
+    "строки журнала доехали снапшотом (правки этой сессии видны в ребёнке)",
+    (await historyInChild.locator(".undo-journal-panel__list .q-item").count()) > 0,
+    `${await historyInChild.locator(".undo-journal-panel__list .q-item").count()} строк`,
+  )
+
+  // Док внутри дочернего окна: перевешиваем историю минимапой вправо — и она встаёт сбоку.
+  const historyRectBefore = await historyCell.boundingBox()
+  const editorRectBefore = await editorCell.boundingBox()
+  check(
+    "исходно история ПОД редактором",
+    historyRectBefore !== null && editorRectBefore !== null && historyRectBefore.y > editorRectBefore.y,
+    `y ${Math.round(historyRectBefore?.y ?? -1)} > ${Math.round(editorRectBefore?.y ?? -1)}`,
+  )
+  await historyCell.locator(".panel-window__dock-menu-btn").click()
+  await child.locator(".q-menu .panel-minimap").waitFor({ timeout: 5000 })
+  check(
+    "в дочернем окне «Отдельное окно» из меню убрано (окно уже отдельное)",
+    (await child.locator('.q-menu .q-item:has-text("Отдельное окно")').count()) === 0,
+  )
+  await child.locator(".q-menu .panel-minimap__edge--right").click()
+  await child.waitForTimeout(600)
+  const historyRectAfter = await historyCell.boundingBox()
+  const editorRectAfter = await editorCell.boundingBox()
+  check(
+    "штатный минимап перевесил историю ВПРАВО от редактора",
+    historyRectAfter !== null && editorRectAfter !== null
+      && historyRectAfter.x > editorRectAfter.x
+      && Math.abs(historyRectAfter.y - editorRectAfter.y) < 40,
+    `x ${Math.round(historyRectAfter?.x ?? -1)} > ${Math.round(editorRectAfter?.x ?? -1)}`,
+  )
+  // Раскладка ГЛАВНОГО окна от этого не поехала (TD-D9: у ребёнка свой ключ).
+  const mainLayoutKeys = await main.evaluate(() => ({
+    main: localStorage.getItem("mindwave-panel-layout"),
+    child: localStorage.getItem("mindwave-panel-layout@track-editor"),
+  }))
+  check(
+    "у дочернего окна СВОЙ ключ раскладки, главный не тронут",
+    mainLayoutKeys.child !== null && (mainLayoutKeys.child ?? "").includes("track-history")
+      && !(mainLayoutKeys.main ?? "").includes("track-history"),
+  )
+
+  // Кнопка истории в редакторе гасит и зажигает спутника — теперь в СВОЁМ окне.
   await childHistoryBtn.click()
-  await main.waitForTimeout(800)
-  check("кнопка истории в ДОЧЕРНЕМ окне погасила спутника в ГЛАВНОМ (TD-D5)", (await historyBody.count()) === 0)
-  check("спутник не открылся в дочернем окне", (await child.locator(".track-history-dialog__body").count()) === 0)
+  await child.waitForTimeout(800)
+  check("кнопка истории погасила спутника в окне редактора", (await historyInChild.count()) === 0)
+  check("и в главном окне он тоже не появился", (await historyInMain.count()) === 0)
   await childHistoryBtn.click()
-  await historyBody.waitFor({ timeout: 5000 })
-  check("повторный клик из ребёнка снова открыл его в главном окне", (await historyBody.count()) === 1)
+  await historyInChild.waitFor({ timeout: 8000 })
+  check("повторный клик вернул его в окно редактора", (await historyInChild.count()) === 1)
 
   // --- 6. Ретаргет на другой трек, пока панель отсоединена ---------------------------------------
   if (laneCount < 2) {
@@ -258,6 +317,11 @@ try {
   check(
     "панель вернулась в главное окно (PW-D6)",
     (await main.locator(".track-editor-view").count()) === 1,
+  )
+  // TD-D5r2: спутник возвращается ВМЕСТЕ с редактором — снова панелью дока главного окна.
+  check(
+    "«История трека» вернулась в главное окно вместе с редактором",
+    (await main.locator(".track-history-dialog__body").count()) === 1,
   )
 
   check("оба окна без ошибок за весь прогон", errors.length === 0, errors.slice(0, 3).join(" | "))

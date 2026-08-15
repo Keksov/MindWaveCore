@@ -303,7 +303,7 @@
    "id": "TD4.1",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "Скоупная раскладка @panel: createPanelLayout(storageKey) + provide/inject; usePanelLayout() отдаёт инжектированный экземпляр, иначе прежний синглтон (TD-D9)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD3.5"
    ],
@@ -312,16 +312,20 @@
     "MindWaveCore/ui/src/components/panel/use-panel-layout.test.ts"
    ],
    "verify": "bun test src/components/panel + typecheck + build; главное окно ведёт себя как раньше (probe-panel-dock.ts зелёный)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "bun test src/components/panel: 48 pass / 0 fail — 6 новых юнитов ровно про ловушку TD-D9: ключ главного окна не тронут записью ребёнка, два стора не видят друг друга, каждый читает свой ключ, init() мигрирует в свой, повторный init() не перетирает уже сохранённое дерево",
+    "usePanelLayout() теперь inject-с-фолбэком: в главном окне никто ничего не провайдит, значит возвращается прежний модульный синглтон — probe-panel-dock.ts 53/53 подтверждает, что раскладка главного окна ведёт себя как раньше",
+    "vue-tsc + quasar build чисто"
+   ]
   },
   {
    "id": "TD4.2",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "Оконно-скоупные состояния панелей (storageKeys с суффиксом хозяина), манифест companions, detachHostPanelId в PanelWindowState (TD-D10)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD4.1"
    ],
@@ -331,16 +335,20 @@
     "MindWaveCore/ui/src/components/panel/PanelWindow.vue"
    ],
    "verify": "bun test src/components/panel + typecheck + build",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "hostPanelId в PanelWindowOptions namespace'ит и экземпляр состояния, и ключи localStorage (mindwave-panel-<id>@<host>-*) — та же панель может быть открыта в обоих окнах, и геометрии не смешиваются",
+    "PanelWindow: проп detach-host отключает владение окном (не открывает, не закрывает, не сторожит), проп companions сообщает ребёнку состав окна; новые сообщения моста panel-companions и child-close-panel",
+    "vue-tsc + build чисто; bun test src/components/panel 48/48"
+   ]
   },
   {
    "id": "TD4.3",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "PanelHostPage: из «одна панель во весь экран» в хост дока — PanelDock + хром на каждую панель + свой мост на каждую (TD-D11); внутри ребёнка «Отдельное окно» скрыто, закрытие панели-хозяина закрывает окно",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD4.2"
    ],
@@ -348,16 +356,20 @@
     "MindWaveCore/ui/pages/PanelHostPage.vue"
    ],
    "verify": "typecheck + build; probe-track-editor-detach.ts зелёный (редактор в ребёнке работает как раньше, но уже внутри дока)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "PanelHostPage переписан: providePanelLayout(hostPanelId) + PanelDock + PanelWindow-хром на каждую панель окна; мост на каждую панель, ownsWindow только у хозяина (иначе закрытая в главном окне «История» уносила бы окно редактора сторожевым таймером)",
+    "Дерево раскладки ребёнка чинится под состав окна: хозяин — корневая ячейка, спутник докается вниз, ушедшие панели снимаются с дерева",
+    "Сразу после переписывания probe-track-editor-detach.ts дал 24/24 на СТАРОМ составе проверок — редактор в дочернем окне не заметил, что теперь живёт внутри дока"
+   ]
   },
   {
    "id": "TD4.4",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "GnauralCore: track-history-model.ts (снапшот журнала) + use-remote-track-history-source.ts + TrackHistoryRemote.vue + регистрация панели track-history (TD-D12)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD4.3"
    ],
@@ -368,16 +380,20 @@
     "GnauralCore/ui/module.ts"
    ],
    "verify": "bun test ui server (юниты на снапшот/источник) + typecheck + build",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "UndoJournalPanel не изменён ни строкой (TD-D12): в дочернем окне ему собирается UndoJournalSource из присланного снапшота — undoSteps/undoCursor/persistedIds/cids как данные, rollbackToCursor как бриджованный action, остальные возможности объявлены выключенными, как и у живого источника",
+    "undoLogCidAt по контракту СИНХРОННЫЙ, а синхронного круга через мост не бывает — cid едет вместе со строками, по одному на позицию",
+    "bun test ui server: 794 pass / 0 fail; vue-tsc + build чисто"
+   ]
   },
   {
    "id": "TD4.5",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "GnauralCore: TrackHistoryDialog — родитель моста (:bridge-state + @panel-event), спутник следует за редактором: в главном окне панель дока как сейчас, при детаче — в окно редактора (TD-D5r2)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD4.4"
    ],
@@ -386,16 +402,19 @@
     "GnauralCore/ui/components/TrackEditorDialog.vue"
    ],
    "verify": "typecheck + build; bun test ui server",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "TrackHistoryDialog стал родителем моста (:bridge-state + @panel-event → source.rollbackToCursor) и получил detach-host='track-editor'; TrackEditorDialog отдаёт :companions и переводит спутника в detached вслед за собой, а на возврате — в его прежний in-window режим (prevMode)",
+    "В главном окне поведение не изменилось (владелец просил именно этого): probe-track-editor-parity.ts 24/24, включая «спутник открывается вместе с редактором» и «гаснет вместе с ним»"
+   ]
   },
   {
    "id": "TD4.6",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "Живая проверка двух окон + расширение probe-track-editor-detach.ts: история открывается В ОКНЕ РЕДАКТОРА, докается там штатным механизмом (минимап/перетаскивание/сплиттер), в главном окне её при этом нет, раскладка главного окна не тронута",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD4.5"
    ],
@@ -403,10 +422,15 @@
     "MindWaveCore/uitest/src/probe-track-editor-detach.ts"
    ],
    "verify": "node src/probe-track-editor-detach.ts — все чеки зелёные; probe-panel-dock.ts тоже зелёный (раскладка главного окна цела)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "node src/probe-track-editor-detach.ts: 34/34. Новое в проверках: спутник открыт В ОКНЕ РЕДАКТОРА и его НЕТ в главном; там он полноценная ячейка дока со своим титлбаром, между ним и редактором штатный сплиттер; минимап перевешивает историю вправо от редактора — то самое «докать как угодно относительно друг друга»; в меню ребёнка нет «Отдельного окна»; у дочернего окна свой ключ раскладки, а ключ главного окна про track-history не знает; кнопка истории гасит и зажигает спутника в его окне; закрытие окна возвращает ОБЕ панели в главное",
+    "НАЙДЕНО ЖИВЬЁМ И ПОЧИНЕНО (TD-D7 в чистом виде): снапшот истории не уходил вовсе — DataCloneError в catch отправителя, окно молча пустое. Причина: model в use-gtrack-lanes — ГЛУБОКИЙ ref, поэтому внутри шага сидят Vue-прокси (путь нашёлся инструментом, а не догадкой: steps[0].voices[0].points[0].before). toRaw верхнего уровня не спасает — шаги копируются глубоко, JSON-кругом (шаг и есть JSON-запись, в этом виде он ложится на диск), с кэшем по id шага: журнал только дописывается, поэтому копия строится один раз",
+    "Побочно: PanelWindow теперь называет панель в сообщении о непройденном снапшоте — голый DataCloneError из watcher'а не говорил, чей он",
+    "Регрессии не заметили: probe-panel-dock.ts 53/53 (раскладка главного окна), probe-track-editor-parity.ts 24/24 (паритет in-window), bun test ui server 794/794, bun test src/components/panel 48/48"
+   ]
   },
   {
    "id": "TD4.7",
@@ -425,6 +449,11 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-16",
+   "step": "TD4.6",
+   "text": "Фаза 4 собрана и проверена: «История трека» открывается в окне редактора, докается там штатным механизмом (минимап/сплиттер), в главном окне при детаче её нет, а по возврату обе панели встают на свои места. Врата снова окупились: снапшот журнала не уходил из-за DataCloneError (глубокий ref модели → Vue-прокси внутри шага), и это было бы молча — окно просто осталось бы пустым. Путь до поля нашёлся инструментом, чинилось глубокой копией с кэшем по id шага."
+  },
   {
    "at": "2026-08-16",
    "step": "TD3.5",
