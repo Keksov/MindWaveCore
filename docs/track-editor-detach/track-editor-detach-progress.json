@@ -1,0 +1,240 @@
+{
+ "schemaVersion": 1,
+ "plan": "track-editor-detach",
+ "planDoc": "docs/track-editor-detach/track-editor-detach-plan.md",
+ "title": "track-editor-detach: «Редактор трека» в отдельном OS-окне (remote-control по образцу PI-D8 + bridge-RPC для XML-люка)",
+ "status": "active",
+ "createdAt": "2026-08-15T00:00:00Z",
+ "updatedAt": "2026-08-15",
+ "decisions": [
+  {
+   "id": "TD-D1",
+   "text": "Механизм = стандартный remote-control паттерн, зеркало PI-D8. Новые файлы в GnauralCore/ui: track-editor-model.ts (TrackEditorSnapshot + TrackEditorAction, всё JSON-сериализуемо), use-track-editor-snapshot.ts (реактивный snapshot из singletons), track-editor-actions.ts (applyTrackEditorAction(action, api) поверх структурного api), TrackEditorView.vue (чистый view: :snapshot + emit action; локально только эфемерный UI — раскрытие баров, состояние q-dialog XML-люка), TrackEditorPanel.vue (in-window адаптер), TrackEditorRemote.vue (дочернее окно). TrackEditorDialog остаётся chrome-обвязкой: PanelWindow + retarget-watch + :bridge-state + applier бриджованных actions + re-emit patch-voice-state. Регистрация в GnauralCore/ui/module.ts panels[]: id 'track-editor', events ['action']. Состав snapshot/actions — раздел 4 плана."
+  },
+  {
+   "id": "TD-D2",
+   "text": "TE-D17 superseded: его обоснование (staging-копия фазы B недоступна в другом окне) устарело после JF3.1/JF-D7 — редактор пишет в ЖИВУЮ модель через gtracks.applyEditTransaction, undo = глобальный журнал, драфты/парковка/«Применить» удалены. Реальный блокер — только стандартный PW-D11 (отдельный JS-realm), решаемый remote-control'ом. :allow-detach включается (убрать false) только в Фазе 3, когда remote готов; до того проп не трогать."
+  },
+  {
+   "id": "TD-D3",
+   "text": "XML-люк (TE5.1/TE5.5) через bridge-RPC — СВЕРИТЬ НА PAUSE TD0.2. Мост @panel расширяется корреляционным запрос-ответом: panel-request {id, name, payload} (child→parent) / panel-response {id, ok, result?, error?} (parent→child), таймаут на стороне ребёнка. Родитель: новый проп PanelWindow bridge-request-handlers: Record<string, (...args)=>Promise<unknown>>. Ребёнок: PanelHostPage передаёт контенту функцию-проп bridge-request(name, ...args): Promise<unknown>. Remote собирает xmlApi и отдаёт во View пропом; in-window адаптер тем же пропом отдаёт функции staging напрямую. Расширение generic — @panel/MindWaveCore не знает о редакторе. Альтернативы (veto): (а) спрятать XML-кнопку в detached — деградация; (б) пушить весь schedule + путь файла и звать сервер из ребёнка — тяжёлый snapshot, дублирование documentXml(), второй писатель валидационного потока."
+  },
+  {
+   "id": "TD-D4",
+   "text": "Hotkeys переезжают из TrackEditorDialog во TrackEditorView: таблица EDITOR_HOTKEYS (Ctrl+Z/Y → undo/redo action, Escape guard 'panel') регистрируется window-слушателем View в его realm'е — оба окна получают клавиши одним кодом. Escape: in-window закрывает панель (как сейчас), в дочернем окне — emit стандартного 'close' (PanelHostPage → window.close(), возврат панели по PW-D6). Маркер data-hotkey-surface='track-editor' остаётся на PanelWindow (in-window) И ставится на корень View (покрывает дочернее окно). Проверить оба направления неутечки хоткеев (риск в плане)."
+  },
+  {
+   "id": "TD-D5",
+   "text": "«История трека» остаётся в ГЛАВНОМ окне: кнопка history в detached-редакторе бриджует action toggle-history, диалог переключает historyPanel.open — спутник открывается в main-окне (сам TrackHistoryDialog не детачибелен). Подсветка кнопки — historyOpen в snapshot. Поведение показать владельцу на приёмке TD3.5."
+  },
+  {
+   "id": "TD-D6",
+   "text": "mute: бриджованный action set-mute диалог превращает в тот же emit('patch-voice-state') в AudioPage — диалог остаётся смонтированным при detach (как у point-inspector), путь TE-D4 не меняется."
+  },
+  {
+   "id": "TD-D7",
+   "text": "Сериализуемость: snapshot и action — только plain JSON. Помнить DataCloneError с Vue Proxy (ошибка падает в catch ОТПРАВИТЕЛЯ — фича молча мертва при зелёных тестах): snapshot строить из примитивов, не отдавать реактивные структуры; в живой проверке TD3.3 прогнать КАЖДЫЙ вид action и все три ручки XML-люка."
+  },
+  {
+   "id": "TD-D8",
+   "text": "Verify: bun run typecheck + bun run build (MindWaveCore/ui); bun test src/components/panel (MindWaveCore/ui, PL-D9 — Фаза 2 трогает @panel); bun test ui server (GnauralCore); validate-ledger.js перед каждым docs-коммитом. Живой прогон приоритетнее зелёного typecheck: врата TD1.3 (паритет in-window) до любого detach-кода. Проба uitest — раннер node (не bun), песочница порт 3377. Мульти-репо: код GnauralCore + @panel MindWaveCore/ui, леджер MindWaveCore/docs; коммиты раздельно, ставить только свои файлы."
+  }
+ ],
+ "steps": [
+  {
+   "id": "TD0.1",
+   "phase": "0. Планирование",
+   "title": "Написать план + леджер (решения TD-D1..TD-D8, инвентарь snapshot/actions, фазы, риски, verify)",
+   "status": "done",
+   "dependsOn": [],
+   "artifacts": [
+    "MindWaveCore/docs/track-editor-detach/track-editor-detach-plan.md",
+    "MindWaveCore/docs/track-editor-detach/track-editor-detach-progress.json"
+   ],
+   "verify": "validate-ledger.js зелёный",
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
+   "blockedReason": null,
+   "evidence": [
+    "validate-ledger.js: OK (см. лог); обоснование TE-D17 проверено по коду use-track-editor.ts (JF3.1: editStaging → gtracks.applyEditTransaction, undo = глобальный журнал)"
+   ]
+  },
+  {
+   "id": "TD0.2",
+   "phase": "0. Планирование",
+   "title": "PAUSE: owner подтверждает решения — особенно TD-D3 (bridge-RPC для XML-люка) и TD-D5 (история остаётся в main-окне)",
+   "status": "pending",
+   "dependsOn": [
+    "TD0.1"
+   ],
+   "artifacts": [],
+   "verify": "явное согласие owner в чате",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD1.1",
+   "phase": "1. Выделение View (рефакторинг 1:1)",
+   "title": "track-editor-model.ts (snapshot+action типы) + use-track-editor-snapshot.ts + track-editor-actions.ts (applier)",
+   "status": "pending",
+   "dependsOn": [
+    "TD0.2"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/composables/track-editor-model.ts",
+    "GnauralCore/ui/composables/use-track-editor-snapshot.ts",
+    "GnauralCore/ui/composables/track-editor-actions.ts"
+   ],
+   "verify": "bun test ui server (GnauralCore) — юниты на snapshot/applier; typecheck",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD1.2",
+   "phase": "1. Выделение View (рефакторинг 1:1)",
+   "title": "TrackEditorView.vue (разметка/стили/hotkeys TD-D4/xmlApi-проп) + TrackEditorPanel.vue; TrackEditorDialog худеет до chrome + applier",
+   "status": "pending",
+   "dependsOn": [
+    "TD1.1"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/components/TrackEditorView.vue",
+    "GnauralCore/ui/components/TrackEditorPanel.vue",
+    "GnauralCore/ui/components/TrackEditorDialog.vue"
+   ],
+   "verify": "typecheck + build (MindWaveCore/ui); bun test ui server",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD1.3",
+   "phase": "1. Выделение View (рефакторинг 1:1)",
+   "title": "ВРАТА: живая проверка паритета in-window (rename/mono/mute/таблица/undo/XML-люк с линт-маркерами/история/Esc) — до неё Фазу 2 не начинать",
+   "status": "pending",
+   "dependsOn": [
+    "TD1.2"
+   ],
+   "artifacts": [],
+   "verify": "прогон в реальном приложении; поведение неотличимо от текущего",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD2.1",
+   "phase": "2. Bridge-RPC (@panel, MindWaveCore)",
+   "title": "use-panel-bridge.ts: panel-request/panel-response с корреляцией и таймаутом; PanelWindow: проп bridge-request-handlers; PanelHostPage: проп bridge-request контенту (generic, TD-D3)",
+   "status": "pending",
+   "dependsOn": [
+    "TD1.3"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/use-panel-bridge.ts",
+    "MindWaveCore/ui/src/components/panel/PanelWindow.vue",
+    "MindWaveCore/ui/pages/PanelHostPage.vue"
+   ],
+   "verify": "bun test src/components/panel + typecheck + build (MindWaveCore/ui)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD3.1",
+   "phase": "3. Detach",
+   "title": "TrackEditorRemote.vue + регистрация панели 'track-editor' в GnauralCore/ui/module.ts (events ['action'])",
+   "status": "pending",
+   "dependsOn": [
+    "TD2.1"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/components/TrackEditorRemote.vue",
+    "GnauralCore/ui/module.ts"
+   ],
+   "verify": "typecheck + build",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD3.2",
+   "phase": "3. Detach",
+   "title": "TrackEditorDialog: :bridge-state=snapshot, @panel-event→applyTrackEditorAction, :bridge-request-handlers (read/lint/replace-voice-xml), включить detach (убрать :allow-detach=false, TD-D2)",
+   "status": "pending",
+   "dependsOn": [
+    "TD3.1"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/components/TrackEditorDialog.vue"
+   ],
+   "verify": "typecheck + build; bun test ui server",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD3.3",
+   "phase": "3. Detach",
+   "title": "Живая проверка detached: каждый вид action (TD-D7), XML-люк (чтение/линт-маркеры/вставка), retarget при detached (заголовок+snapshot), mute, история (TD-D5), Esc/закрытие ребёнка/закрытие панели из main, F5 main-окна (re-adopt), автопереоткрытие",
+   "status": "pending",
+   "dependsOn": [
+    "TD3.2"
+   ],
+   "artifacts": [],
+   "verify": "прогон в реальном приложении, два окна",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD3.4",
+   "phase": "3. Detach",
+   "title": "Проба uitest (Playwright popup): детач, table-action из ребёнка отражается в main, XML-люк read+lint, возврат в док; при ограничениях окружения — согласовать деградацию на PAUSE",
+   "status": "pending",
+   "dependsOn": [
+    "TD3.2"
+   ],
+   "artifacts": [
+    "MindWaveCore/uitest/src/probe-track-editor-detach.ts"
+   ],
+   "verify": "node src/probe-track-editor-detach.ts — все чеки зелёные (раннер node, порт 3377)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD3.5",
+   "phase": "3. Detach",
+   "title": "PAUSE: приёмка владельцем (включая поведение истории TD-D5)",
+   "status": "pending",
+   "dependsOn": [
+    "TD3.3",
+    "TD3.4"
+   ],
+   "artifacts": [],
+   "verify": "явное «Принято» owner в чате",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-08-15",
+   "step": "TD0.1",
+   "text": "План+леджер заведены. Ключевая находка ревизии: обоснование TE-D17 (staging-копия) устарело после JF3.1 — редактор пишет в живую модель, undo = глобальный журнал; блокер detach — только стандартный PW-D11, решается remote-control'ом (образец PI-D8). Нетривиальная часть — асинхронный XML-люк: предложен generic bridge-RPC (TD-D3). План готовился для передачи в другую сессию."
+  }
+ ]
+}
