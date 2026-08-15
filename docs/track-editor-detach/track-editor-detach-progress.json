@@ -5,7 +5,7 @@
  "title": "track-editor-detach: «Редактор трека» в отдельном OS-окне (remote-control по образцу PI-D8 + bridge-RPC для XML-люка)",
  "status": "active",
  "createdAt": "2026-08-15T00:00:00Z",
- "updatedAt": "2026-08-15",
+ "updatedAt": "2026-08-16",
  "decisions": [
   {
    "id": "TD-D1",
@@ -25,7 +25,7 @@
   },
   {
    "id": "TD-D5",
-   "text": "УТВЕРЖДЕНО owner 2026-08-15 («история трека остаётся спутником»). «История трека» остаётся в ГЛАВНОМ окне: кнопка history в detached-редакторе бриджует action toggle-history, диалог переключает historyPanel.open — спутник открывается в main-окне (сам TrackHistoryDialog не детачибелен). Подсветка кнопки — historyOpen в snapshot. Поведение показать владельцу на приёмке TD3.5."
+   "text": "ОТМЕНЕНО владельцем 2026-08-16 на приёмке TD3.5. Было: «История трека» остаётся в ГЛАВНОМ окне. Вердикт: «история редактирования трека открылась в главном окне программы, хотя должна была открыться в том же окне, что и редактор». Формулировка «остаётся спутником» на TD0.2 была понята как «остаётся в main», а значила «остаётся рядом с редактором» — недопонимание при написании плана, а не смена требования. Заменено на TD-D5r2; код (action toggle-history и historyOpen в снапшоте) остаётся, меняется место отрисовки."
   },
   {
    "id": "TD-D6",
@@ -38,6 +38,26 @@
   {
    "id": "TD-D8",
    "text": "Verify: bun run typecheck + bun run build (MindWaveCore/ui); bun test src/components/panel (MindWaveCore/ui, PL-D9 — Фаза 2 трогает @panel); bun test ui server (GnauralCore); validate-ledger.js перед каждым docs-коммитом. Живой прогон приоритетнее зелёного typecheck: врата TD1.3 (паритет in-window) до любого detach-кода. Проба uitest — раннер node (не bun), песочница порт 3377. Мульти-репо: код GnauralCore + @panel MindWaveCore/ui, леджер MindWaveCore/docs; коммиты раздельно, ставить только свои файлы."
+  },
+  {
+   "id": "TD-D5r2",
+   "text": "Спутник едет за редактором (владелец 2026-08-16, два ответа на приёмке). (1) В ГЛАВНОМ окне, пока редактор не отсоединён, «История трека» остаётся ОТДЕЛЬНОЙ ПАНЕЛЬЮ ДОКА — как сейчас. (2) В окне отсоединённого редактора история открывается В ТОМ ЖЕ ОКНЕ, и там работает полноценный док: «панели в одном окне можно докать как угодно относительно друг друга при помощи стандартного механизма как в главном окне». Дочернее окно перестаёт быть «одна панель во весь экран» и становится вторым хостом раскладки."
+  },
+  {
+   "id": "TD-D9",
+   "text": "Дочернее окно = второй хост дока. usePanelLayout() — модульный синглтон с жёстко зашитым ключом mindwave-panel-layout; реалмы окон разные, но localStorage ОБЩИЙ, поэтому ребёнок писал бы раскладку главного окна (PW-D11 через хранилище). Раскладка становится скоупной: createPanelLayout(storageKey) + provide/inject у хоста, usePanelLayout() отдаёт инжектированный экземпляр и падает на прежний синглтон, если хоста нет (главное окно не замечает изменений). Ключи ребёнка: mindwave-panel-layout@<hostPanelId>, состояния панелей — mindwave-panel-<id>@<hostPanelId>-* через штатный storageKeys (механизм уже есть, им живёт file-open, PW-D3)."
+  },
+  {
+   "id": "TD-D10",
+   "text": "Спутник детачится В ОКНО ХОЗЯИНА, а не в своё. Манифест хозяина объявляет companions: ['track-history']; состояние панели-спутника получает detachHostPanelId — при mode==='detached' с непустым хозяином PanelWindow НЕ открывает своё OS-окно, но поднимает родительскую сторону моста. Содержимое живёт в окне хозяина, жизненный цикл окна принадлежит хозяину: закрылось окно редактора — вернулись обе панели."
+  },
+  {
+   "id": "TD-D11",
+   "text": "Мост на КАЖДУЮ панель, а не на окно. Канал уже адресуется panelId (mw-panel:<id>), поэтому дочернее окно поднимает по одному детскому мосту на каждую свою панель: редактор говорит с TrackEditorDialog, история — с TrackHistoryDialog. Мультиплексии в одном канале нет — иначе спутник знал бы про хозяина, а @panel про редактор."
+  },
+  {
+   "id": "TD-D12",
+   "text": "История в ребёнке: снапшот вместо singletons, UndoJournalPanel НЕ трогаем. Панель (1679 строк) уже принимает источник объектом-пропом (UndoJournalSource, TE-D16), а шаги журнала — plain JSON (пишутся на диск). В дочернем окне источник собирается из присланного снапшота: undoSteps/undoCursor/persistedUndoStepIds — данные, rollbackToCursor — бриджованный action, остальные возможности у track-history и так объявлены выключенными (branches/deepHistory/tags/clearing: false)."
   }
  ],
  "steps": [
@@ -262,11 +282,139 @@
   {
    "id": "TD3.5",
    "phase": "3. Detach",
-   "title": "PAUSE: приёмка владельцем (включая поведение истории TD-D5)",
-   "status": "pending",
+   "title": "PAUSE: приёмка владельцем (включая поведение истории TD-D5) — детач ПРИНЯТ, поведение «Истории» ОТКЛОНЕНО (TD-D5r2)",
+   "status": "done",
    "dependsOn": [
     "TD3.3",
     "TD3.4"
+   ],
+   "artifacts": [],
+   "verify": "явное «Принято» owner в чате",
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
+   "blockedReason": null,
+   "evidence": [
+    "Владелец 2026-08-16: «Редактор открылся в новом окне, но история редактирования трека открылась в главном окне программы, хотя должна была открыться в том же окне, что и редактор. Видимо, возникло недопонимание при написании плана.»",
+    "Сам детач редактора замечаний не вызвал; отклонено ровно место отрисовки спутника — TD-D5 отменено, заведено TD-D5r2 и Фаза 4",
+    "Уточняющие ответы владельца: в главном окне история «остаётся отдельной панелью дока»; в окне детача — «повторить полноценное поведение доковой панели: панели в одном окне можно докать как угодно относительно друг друга при помощи стандартного механизма как в главном окне»"
+   ]
+  },
+  {
+   "id": "TD4.1",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "Скоупная раскладка @panel: createPanelLayout(storageKey) + provide/inject; usePanelLayout() отдаёт инжектированный экземпляр, иначе прежний синглтон (TD-D9)",
+   "status": "pending",
+   "dependsOn": [
+    "TD3.5"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/use-panel-layout.ts",
+    "MindWaveCore/ui/src/components/panel/use-panel-layout.test.ts"
+   ],
+   "verify": "bun test src/components/panel + typecheck + build; главное окно ведёт себя как раньше (probe-panel-dock.ts зелёный)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD4.2",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "Оконно-скоупные состояния панелей (storageKeys с суффиксом хозяина), манифест companions, detachHostPanelId в PanelWindowState (TD-D10)",
+   "status": "pending",
+   "dependsOn": [
+    "TD4.1"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/src/components/panel/use-panel-window.ts",
+    "MindWaveCore/ui/src/components/panel/panel-registry.ts",
+    "MindWaveCore/ui/src/components/panel/PanelWindow.vue"
+   ],
+   "verify": "bun test src/components/panel + typecheck + build",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD4.3",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "PanelHostPage: из «одна панель во весь экран» в хост дока — PanelDock + хром на каждую панель + свой мост на каждую (TD-D11); внутри ребёнка «Отдельное окно» скрыто, закрытие панели-хозяина закрывает окно",
+   "status": "pending",
+   "dependsOn": [
+    "TD4.2"
+   ],
+   "artifacts": [
+    "MindWaveCore/ui/pages/PanelHostPage.vue"
+   ],
+   "verify": "typecheck + build; probe-track-editor-detach.ts зелёный (редактор в ребёнке работает как раньше, но уже внутри дока)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD4.4",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "GnauralCore: track-history-model.ts (снапшот журнала) + use-remote-track-history-source.ts + TrackHistoryRemote.vue + регистрация панели track-history (TD-D12)",
+   "status": "pending",
+   "dependsOn": [
+    "TD4.3"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/composables/track-history-model.ts",
+    "GnauralCore/ui/composables/use-remote-track-history-source.ts",
+    "GnauralCore/ui/components/TrackHistoryRemote.vue",
+    "GnauralCore/ui/module.ts"
+   ],
+   "verify": "bun test ui server (юниты на снапшот/источник) + typecheck + build",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD4.5",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "GnauralCore: TrackHistoryDialog — родитель моста (:bridge-state + @panel-event), спутник следует за редактором: в главном окне панель дока как сейчас, при детаче — в окно редактора (TD-D5r2)",
+   "status": "pending",
+   "dependsOn": [
+    "TD4.4"
+   ],
+   "artifacts": [
+    "GnauralCore/ui/components/TrackHistoryDialog.vue",
+    "GnauralCore/ui/components/TrackEditorDialog.vue"
+   ],
+   "verify": "typecheck + build; bun test ui server",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD4.6",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "Живая проверка двух окон + расширение probe-track-editor-detach.ts: история открывается В ОКНЕ РЕДАКТОРА, докается там штатным механизмом (минимап/перетаскивание/сплиттер), в главном окне её при этом нет, раскладка главного окна не тронута",
+   "status": "pending",
+   "dependsOn": [
+    "TD4.5"
+   ],
+   "artifacts": [
+    "MindWaveCore/uitest/src/probe-track-editor-detach.ts"
+   ],
+   "verify": "node src/probe-track-editor-detach.ts — все чеки зелёные; probe-panel-dock.ts тоже зелёный (раскладка главного окна цела)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TD4.7",
+   "phase": "4. Спутник в окне редактора (TD-D5r2)",
+   "title": "PAUSE: приёмка владельцем — история в окне редактора и док внутри дочернего окна",
+   "status": "pending",
+   "dependsOn": [
+    "TD4.6"
    ],
    "artifacts": [],
    "verify": "явное «Принято» owner в чате",
@@ -277,6 +425,11 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-16",
+   "step": "TD3.5",
+   "text": "Приёмка: детач редактора принят, поведение «Истории» — нет. TD-D5 отменено как недопонимание на TD0.2 («остаётся спутником» = рядом с редактором, а не в главном окне). Владелец уточнил обе стороны: в главном окне история остаётся отдельной панелью дока, а в окне отсоединённого редактора нужен ПОЛНОЦЕННЫЙ док — панели докаются друг относительно друга штатным механизмом. Отсюда Фаза 4 и решения TD-D9..TD-D12: дочернее окно становится вторым хостом раскладки (скоупные ключи, иначе ребёнок затрёт раскладку главного окна через общий localStorage), спутник детачится в окно хозяина, мост — на каждую панель, а UndoJournalPanel не меняется вовсе: он уже принимает источник объектом, и источник собирается из снапшота."
+  },
   {
    "at": "2026-08-15",
    "step": "TD3.1",
