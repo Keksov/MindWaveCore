@@ -176,25 +176,32 @@
    "id": "TD3.1",
    "phase": "3. Detach",
    "title": "TrackEditorRemote.vue + регистрация панели 'track-editor' в GnauralCore/ui/module.ts (events ['action'])",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD2.1"
    ],
    "artifacts": [
     "GnauralCore/ui/components/TrackEditorRemote.vue",
+    "GnauralCore/ui/composables/use-track-editor-api.ts",
+    "GnauralCore/ui/components/TrackEditorPanel.vue",
     "GnauralCore/ui/module.ts"
    ],
    "verify": "typecheck + build",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "vue-tsc + quasar build чисто; bun test ui server: 794 pass / 0 fail",
+    "Remote — тонкий: снапшот из bridgeState (иначе EMPTY_TRACK_EDITOR_SNAPSHOT), три XML-ручки собраны из функции-пропа bridge-request, action 'close-panel' перехватывается и превращается в штатный 'close' (TD-D4) — сам View про реалм по-прежнему ничего не знает",
+    "Объект api вынесен в use-track-editor-api.ts и используется ОБОИМИ хостами (in-window адаптер и chrome для бриджованных actions): дублирование этой таблицы — ровно то место, где detached-поведение разъехалось бы с докнутым незаметно для тестов",
+    "Манифест панели: id track-editor, events ['action'], bridgeRequests: true"
+   ]
   },
   {
    "id": "TD3.2",
    "phase": "3. Detach",
    "title": "TrackEditorDialog: :bridge-state=snapshot, @panel-event→applyTrackEditorAction, :bridge-request-handlers (read/lint/replace-voice-xml), включить detach (убрать :allow-detach=false, TD-D2)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD3.1"
    ],
@@ -202,31 +209,40 @@
     "GnauralCore/ui/components/TrackEditorDialog.vue"
    ],
    "verify": "typecheck + build; bun test ui server",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "vue-tsc + quasar build чисто; bun test ui server: 794 pass / 0 fail",
+    ":allow-detach убран (TD-D2) — пункт «Отдельное окно» появился в меню панели, проверено пробой",
+    "Диалог отдаёт :bridge-state=снапшот, применяет @panel-event через applyTrackEditorAction и подписывает три ручки bridge-request-handlers (read/lint/replace-voice-xml) поверх методов useTrackEditor"
+   ]
   },
   {
    "id": "TD3.3",
    "phase": "3. Detach",
    "title": "Живая проверка detached: каждый вид action (TD-D7), XML-люк (чтение/линт-маркеры/вставка), retarget при detached (заголовок+snapshot), mute, история (TD-D5), Esc/закрытие ребёнка/закрытие панели из main, F5 main-окна (re-adopt), автопереоткрытие",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD3.2"
    ],
    "artifacts": [],
    "verify": "прогон в реальном приложении, два окна",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "node src/probe-track-editor-detach.ts: 24/24 (два настоящих окна собранного приложения). Круги: правка из ребёнка → журнал ГЛАВНОГО окна; undo кнопкой ребёнка → значение вернулось присланным снапшотом; Ctrl+Y в реалме ребёнка; read/lint XML по мосту (531 символ блока, 2 маркера от gnaural --validate-strict); mute через AudioPage и сервер; «История трека» открывается/гаснет В ГЛАВНОМ окне (TD-D5) и не появляется в дочернем; ретаргет на другой трек меняет и снапшот, и подпись окна (VS2.8); F5 главного окна — ребёнок усыновлён заново, второго окна не открылось, снапшоты пошли снова; Escape в ребёнке закрыл окно, панель вернулась в док (PW-D6); обе консоли чисты",
+    "НАЙДЕН И ПОЧИНЕН настоящий дефект detached-режима: клик по кнопке undo уводил фокус из ячейки таблицы, @blur коммитил строку, и этот коммит ПРИЛЕТАЛ ПОСЛЕ undo — отмена молча воскрешалась. В одном окне не проявлялось: там модель успевает обновиться до коммита, и он уходит как no-op. Правда снята с провода (обёртка над BroadcastChannel.postMessage): ребёнок слал action undo, а сразу за ним table/apply-row со СТАРЫМ значением",
+    "Починка в общей PointTableView, а не в редакторе: «коммит по уходу из ячейки» стал «коммит того, что пользователь ИЗМЕНИЛ» — rowBufIsPristine (буфер против seedSig) и markRowBufCommitted (после отправки строка перестаёт считаться грязной, чтобы Enter+уход не слали дважды). Тем же снимается латентная копия дефекта у detached «Параметров точки» (PI-D8): там та же таблица и те же кнопки undo/redo",
+    "Замки: 7 юнитов на rowBufIsPristine/markRowBufCommitted (bun test ui server) + сама проба; probe-track-editor-parity.ts перепрогнан после правки таблицы — 24/24, in-window поведение не тронуто"
+   ]
   },
   {
    "id": "TD3.4",
    "phase": "3. Detach",
    "title": "Проба uitest (Playwright popup): детач, table-action из ребёнка отражается в main, XML-люк read+lint, возврат в док; при ограничениях окружения — согласовать деградацию на PAUSE",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD3.2"
    ],
@@ -234,10 +250,14 @@
     "MindWaveCore/uitest/src/probe-track-editor-detach.ts"
    ],
    "verify": "node src/probe-track-editor-detach.ts — все чеки зелёные (раннер node, порт 3377)",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "node src/probe-track-editor-detach.ts — 24/24 зелёных, раннер node, песочница 3377",
+    "Playwright popup через context.waitForEvent('page') сработал без ограничений окружения: деградация, о которой предупреждал план, не понадобилась",
+    "Проверки построены КРУГАМИ (жест в ребёнке → применение в главном окне → снапшот обратно): значение, набранное в поле ребёнка, само по себе не значит ничего — оно осталось бы в DOM и при оборванном мосте. Проверка redo дополнительно требует, чтобы undo перед ней действительно сработал"
+   ]
   },
   {
    "id": "TD3.5",
@@ -257,6 +277,16 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-15",
+   "step": "TD3.1",
+   "text": "Фаза 3: TrackEditorRemote + регистрация панели (bridgeRequests: true), диалог получил :bridge-state, applier бриджованных actions и три XML-ручки, :allow-detach снят (TD-D2). Таблица api вынесена в use-track-editor-api.ts — один объект на оба хоста, чтобы docked и detached не разъехались."
+  },
+  {
+   "at": "2026-08-15",
+   "step": "TD3.3",
+   "text": "Detached-редактор работает целиком, но врата поймали настоящий дефект — не в мосте, а в общей таблице точек: клик по кнопке undo уводит фокус из ячейки, @blur коммитит строку, и в отсоединённом окне этот коммит прилетает ПОСЛЕ undo со старым значением — отмена воскрешается. Диагноз снят с провода (обёртка над BroadcastChannel.postMessage показала пару action undo → table/apply-row), а не угадан. Починено там, где живёт правило: уход из ячейки коммитит только то, что пользователь изменил (rowBufIsPristine + markRowBufCommitted). Побочно закрыта латентная копия того же дефекта у detached «Параметров точки»."
+  },
   {
    "at": "2026-08-15",
    "step": "TD2.1",
