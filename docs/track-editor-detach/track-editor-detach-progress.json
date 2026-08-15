@@ -80,20 +80,26 @@
    "id": "TD1.1",
    "phase": "1. Выделение View (рефакторинг 1:1)",
    "title": "track-editor-model.ts (snapshot+action типы) + use-track-editor-snapshot.ts + track-editor-actions.ts (applier)",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD0.2"
    ],
    "artifacts": [
     "GnauralCore/ui/composables/track-editor-model.ts",
     "GnauralCore/ui/composables/use-track-editor-snapshot.ts",
-    "GnauralCore/ui/composables/track-editor-actions.ts"
+    "GnauralCore/ui/composables/track-editor-actions.ts",
+    "GnauralCore/ui/composables/track-editor-actions.test.ts",
+    "GnauralCore/ui/composables/track-editor-model.test.ts"
    ],
    "verify": "bun test ui server (GnauralCore) — юниты на snapshot/applier; typecheck",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "bun test ui server (GnauralCore): 787 pass / 0 fail (71 файлов) — включая новые track-editor-actions.test.ts (8 видов action → вызов api + structuredClone каждого вида, TD-D7) и track-editor-model.test.ts (voiceDisplayName/formatDurationLabel)",
+    "bun run typecheck (MindWaveCore/ui, vue-tsc): чисто",
+    "Снапшот строится ТОЛЬКО из примитивов (voiceGroups() и так пересобирает строки в plain-объекты), i18n-фолбэк «нет голосов» разрешается в главном окне — ребёнку уходит готовый текст"
+   ]
   },
   {
    "id": "TD1.2",
@@ -233,6 +239,11 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-15",
+   "step": "TD1.1",
+   "text": "Контракт моста заведён: track-editor-model.ts (TrackEditorSnapshot + 8 видов TrackEditorAction + TrackEditorXmlApi + имена трёх RPC-ручек в одном месте + чистые voiceDisplayName/formatDurationLabel), use-track-editor-snapshot.ts (снапшот из singletons, главное окно), track-editor-actions.ts (структурно типизированный applier без Vue/Pinia). Escape решён как action 'close-panel': in-window его применяет диалог, а Remote перехватит и превратит в штатный 'close' — View остаётся realm-агностичным (TD-D4). Юниты: 8 видов action → ожидаемый вызов api, плюс structuredClone каждого вида и пустого снапшота (замок против TD-D7)."
+  },
   {
    "at": "2026-08-15",
    "step": "TD0.2",
