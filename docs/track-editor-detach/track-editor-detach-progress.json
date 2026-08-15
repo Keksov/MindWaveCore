@@ -105,7 +105,7 @@
    "id": "TD1.2",
    "phase": "1. Выделение View (рефакторинг 1:1)",
    "title": "TrackEditorView.vue (разметка/стили/hotkeys TD-D4/xmlApi-проп) + TrackEditorPanel.vue; TrackEditorDialog худеет до chrome + applier",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD1.1"
    ],
@@ -115,10 +115,15 @@
     "GnauralCore/ui/components/TrackEditorDialog.vue"
    ],
    "verify": "typecheck + build (MindWaveCore/ui); bun test ui server",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-15T00:00:00Z",
+   "finishedAt": "2026-08-15T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "vue-tsc чисто; quasar build прошёл; bun test ui server (GnauralCore): 787 pass / 0 fail",
+    "DOM-паритет: у View тот же корневой flex-контейнер (flex:1 1 auto; min-height:0; overflow:auto), та же вложенность внутри слота PanelWindow, те же классы с префиксом track-editor-view__ (старый префикс не встречался нигде вне самого диалога — проверено grep'ом по ui/uitest/docs)",
+    "Мёртвое правило :deep(.track-editor-dialog__xml-input) не переносилось: этот класс не рендерит ни один компонент с тех пор, как люк переехал на VoiceXmlEditor",
+    "Хоткеи: слушатель window теперь во View. Док-без-ячейки не регрессирует — команда всё равно требует surface из event.target, а при нерендерящейся панели фокус физически вне маркера"
+   ]
   },
   {
    "id": "TD1.3",
@@ -239,6 +244,11 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-15",
+   "step": "TD1.2",
+   "text": "Редактор разложен на три части без изменения поведения: TrackEditorView.vue (вся разметка/стили, хоткеи TD-D4, XML-люк через проп xmlApi), TrackEditorPanel.vue (in-window адаптер: снапшот из singletons + applier + re-emit patch-voice-state по образцу TrackListDialog/Panel), TrackEditorDialog.vue похудел с 570 до ~70 строк и держит только chrome: PanelWindow, динамический заголовок из снапшота, watch retarget, гашение спутника на unmount, проброс mute. :allow-detach='false' пока на месте (TD-D2), моста ещё нет."
+  },
   {
    "at": "2026-08-15",
    "step": "TD1.1",
