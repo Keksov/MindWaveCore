@@ -24,4 +24,10 @@ export interface PanelContribution {
    * would render it as a fallthrough attribute.
    */
   readonly bridgeRequests?: boolean
+  /**
+   * TD4.2 (TD-D10): this panel never gets a window of its own — it is a COMPANION that travels into
+   * the named host panel's detached window. The child window resolves it from here (component,
+   * caption, events) exactly like the panel it hosts, and the main window keeps its parent side.
+   */
+  readonly detachHost?: string
 }

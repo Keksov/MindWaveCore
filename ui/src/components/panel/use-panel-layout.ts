@@ -4,7 +4,7 @@
 // key (the tree is one document, unlike the legacy per-panel '-mode'/'-dock-size' scheme, which
 // is migrated from once). All mutations go through the pure layout-model functions and replace
 // tree.value wholesale — watchers stay shallow, undo of a bad mutation is a value swap.
-import { ref, shallowReactive, watch, type Ref } from 'vue'
+import { inject, provide, ref, shallowReactive, watch, type InjectionKey, type Ref } from 'vue'
 
 import {
   defaultLayout,
@@ -25,6 +25,17 @@ import {
 } from './layout-model'
 
 export const LAYOUT_STORAGE_KEY = 'mindwave-panel-layout'
+
+/**
+ * TD4.1 (TD-D9): the layout key of a SECOND host — a detached child window that runs its own dock.
+ *
+ * The two windows are separate JS realms, so the module singleton below is already per-window; what
+ * they DO share is localStorage. A child running the same code would therefore persist its tree over
+ * the main window's — the PW-D11 hazard, arriving through storage instead of through a composable.
+ * Hence one key per host window.
+ */
+export const layoutStorageKeyFor = (hostPanelId: string): string =>
+  hostPanelId === '' ? LAYOUT_STORAGE_KEY : `${LAYOUT_STORAGE_KEY}@${hostPanelId}`
 
 /**
  * Where a panel's legacy flat-scheme keys live. Defaults follow the 'mindwave-panel-<id>-*'
@@ -92,16 +103,17 @@ const persist = (key: string, value: string): void => {
 
 let instance: PanelLayoutState | null = null
 
-export function usePanelLayout(): PanelLayoutState {
-  if (instance !== null) {
-    return instance
-  }
-
-  const tree = ref<LayoutNode>(deserializeLayout(readItem(LAYOUT_STORAGE_KEY)) ?? defaultLayout())
-  let initialized = readItem(LAYOUT_STORAGE_KEY) !== null
+/**
+ * TD4.1 (TD-D9): a layout store bound to ONE storage key. The main window keeps the module singleton
+ * below (nothing about it changes); a child window that hosts a dock of its own creates a second
+ * store with its own key and provides it to its subtree.
+ */
+export function createPanelLayout(storageKey: string): PanelLayoutState {
+  const tree = ref<LayoutNode>(deserializeLayout(readItem(storageKey)) ?? defaultLayout())
+  let initialized = readItem(storageKey) !== null
   const cellHosts = shallowReactive<Record<string, HTMLElement | null>>({})
 
-  watch(tree, (value) => persist(LAYOUT_STORAGE_KEY, serializeLayout(value)))
+  watch(tree, (value) => persist(storageKey, serializeLayout(value)))
 
   const state: PanelLayoutState = {
     tree,
@@ -122,7 +134,7 @@ export function usePanelLayout(): PanelLayoutState {
       })
       tree.value = migrateLegacyPanelModes(entries)
       // Write even an unchanged default so migration never re-runs against future legacy edits.
-      persist(LAYOUT_STORAGE_KEY, serializeLayout(tree.value))
+      persist(storageKey, serializeLayout(tree.value))
     },
     dockPanelToEdge: (panelId, edge, sizePx?): void => {
       tree.value = dockToEdge(tree.value, panelId, edge, sizePx)
@@ -152,6 +164,32 @@ export function usePanelLayout(): PanelLayoutState {
     },
   }
 
-  instance = state
   return state
+}
+
+/**
+ * TD4.1 (TD-D9): the layout a subtree belongs to. Injected by a host that runs its OWN dock (the
+ * detached child window); absent in the main window, where every caller keeps sharing the module
+ * singleton exactly as before.
+ */
+const PANEL_LAYOUT_KEY: InjectionKey<PanelLayoutState> = Symbol('mw-panel-layout')
+
+/** Call from the host component's setup, BEFORE the dock and any PanelWindow below it mount. */
+export function providePanelLayout(hostPanelId: string): PanelLayoutState {
+  const layout = createPanelLayout(layoutStorageKeyFor(hostPanelId))
+  provide(PANEL_LAYOUT_KEY, layout)
+  return layout
+}
+
+export function usePanelLayout(): PanelLayoutState {
+  // inject() outside setup returns undefined (and warns in dev) — that is exactly the main-window
+  // path, and it lands on the singleton below.
+  const provided = inject(PANEL_LAYOUT_KEY, null)
+  if (provided !== null) {
+    return provided
+  }
+  if (instance === null) {
+    instance = createPanelLayout(LAYOUT_STORAGE_KEY)
+  }
+  return instance
 }

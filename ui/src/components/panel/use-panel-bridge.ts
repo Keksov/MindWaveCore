@@ -39,6 +39,10 @@ interface BridgeMessage {
     | 'panel-title'
     | 'panel-request'
     | 'panel-response'
+    // TD4.2 (TD-D10): parent -> child, the companion panels that should share the child's window
+    // right now; and child -> parent, «the user closed this panel inside my window».
+    | 'panel-companions'
+    | 'child-close-panel'
   readonly name?: string
   readonly payload?: PanelEventPayload
   // TD2.1: correlation of one request with one answer. The id is minted by the child.
@@ -52,6 +56,8 @@ interface BridgeMessage {
   // VS2.8: parent -> child window caption. PanelWindow's :title can be DYNAMIC (e.g. «Параметры:
   // <голос>: Спектр» retargets per lane); the manifest titleKey is only the pre-push fallback.
   readonly title?: string
+  // TD4.2 (TD-D10): panel ids travelling in the host's window besides the host itself.
+  readonly companions?: readonly string[]
 }
 
 const HEARTBEAT_MS = 2000
@@ -155,6 +161,11 @@ export interface PanelBridgeParentHandlers {
   readonly onChildClosed?: () => void
   readonly onPanelEvent?: (name: string, payload: PanelEventPayload) => void
   /**
+   * TD4.2 (TD-D10): the user closed THIS panel inside the child window that hosts it. Different from
+   * onChildClosed, which is about the window going away: here the window lives on without us.
+   */
+  readonly onClosedByChild?: () => void
+  /**
    * TD2.1 (TD-D3): answer a child's request. Whatever it returns must survive structuredClone; a
    * throw comes back to the child as a rejected promise carrying the message.
    */
@@ -168,6 +179,8 @@ export interface PanelBridgeParent {
   readonly sendState: (state: unknown) => void
   /** VS2.8: push the (possibly dynamic) panel title — becomes the child's document.title. */
   readonly sendTitle: (title: string) => void
+  /** TD4.2 (TD-D10): push the companion panels the child window should host alongside this one. */
+  readonly sendCompanions: (ids: readonly string[]) => void
   readonly dispose: () => void
 }
 
@@ -210,6 +223,8 @@ export function createPanelBridgeParent(
       handlers.onChildReady?.()
     } else if (msg.type === 'child-closed') {
       handlers.onChildClosed?.()
+    } else if (msg.type === 'child-close-panel') {
+      handlers.onClosedByChild?.()
     } else if (msg.type === 'panel-event' && msg.name !== undefined) {
       handlers.onPanelEvent?.(msg.name, msg.payload ?? [])
     }
@@ -225,6 +240,7 @@ export function createPanelBridgeParent(
     requestClose: (): void => post({ type: 'close-panel' }),
     sendState: (state: unknown): void => post({ type: 'panel-state', state }),
     sendTitle: (title: string): void => post({ type: 'panel-title', title }),
+    sendCompanions: (ids: readonly string[]): void => post({ type: 'panel-companions', companions: [...ids] }),
     dispose: (): void => {
       window.clearInterval(heartbeat)
       window.removeEventListener('pagehide', onPageHide)
@@ -241,6 +257,11 @@ export interface PanelBridgeChild {
    * when the handler refused, and after REQUEST_TIMEOUT_MS when nobody answered at all.
    */
   readonly request: (name: string, payload: PanelEventPayload) => Promise<unknown>
+  /**
+   * TD4.2 (TD-D10): the user closed this panel inside a window it SHARES with others. The window
+   * stays; only this panel goes away, so the parent closes it on its side too.
+   */
+  readonly closeByChild: () => void
   readonly dispose: () => void
 }
 
@@ -249,9 +270,33 @@ export interface PanelBridgeChildHandlers {
   readonly onState?: (state: unknown) => void
   /** VS2.8: a window caption pushed by the parent (dynamic panel titles). */
   readonly onTitle?: (title: string) => void
+  /** TD4.2 (TD-D10): the companion panels this window should host alongside the host panel. */
+  readonly onCompanions?: (ids: readonly string[]) => void
+  /**
+   * TD4.3 (TD-D11): the parent asked this panel to go away, and the window is NOT ours to close
+   * (see `ownsWindow`) — drop the panel from the window instead.
+   */
+  readonly onCloseRequested?: () => void
 }
 
-export function createPanelBridgeChild(panelId: string, handlers: PanelBridgeChildHandlers = {}): PanelBridgeChild {
+export interface PanelBridgeChildOptions {
+  /**
+   * TD4.3 (TD-D11): does this bridge own the OS window it runs in?
+   *
+   * A window hosts one bridge per panel now (the host panel plus its companions), and only the HOST
+   * may act on the window: obey 'close-panel' by closing it, and self-close when the parent falls
+   * silent (PW-D2). A companion doing either would take the whole window down with it — including
+   * the editor its user is in the middle of typing into.
+   */
+  readonly ownsWindow?: boolean
+}
+
+export function createPanelBridgeChild(
+  panelId: string,
+  handlers: PanelBridgeChildHandlers = {},
+  options: PanelBridgeChildOptions = {},
+): PanelBridgeChild {
+  const ownsWindow = options.ownsWindow !== false
   const channel = new BroadcastChannel(channelName(panelId))
   const post = (msg: BridgeMessage): void => channel.postMessage(msg)
 
@@ -279,24 +324,32 @@ export function createPanelBridgeChild(panelId: string, handlers: PanelBridgeChi
     } else if (msg.type === 'parent-gone') {
       goneDeadline = Date.now() + GONE_GRACE_MS
     } else if (msg.type === 'close-panel') {
-      window.close()
+      if (ownsWindow) window.close()
+      else handlers.onCloseRequested?.()
     } else if (msg.type === 'panel-state') {
       handlers.onState?.(msg.state)
     } else if (msg.type === 'panel-title' && msg.title !== undefined) {
       handlers.onTitle?.(msg.title)
+    } else if (msg.type === 'panel-companions') {
+      handlers.onCompanions?.(msg.companions ?? [])
     }
   }
 
-  const watchdog = window.setInterval(() => {
-    const now = Date.now()
-    if (goneDeadline !== null && now >= goneDeadline) {
-      window.close()
-      return
-    }
-    if (adopted && now - lastSeen > SILENCE_MS) {
-      window.close()
-    }
-  }, WATCHDOG_MS)
+  // Only the window's owner runs the liveness watchdog (TD4.3): a companion whose parent panel was
+  // closed in the main window is SUPPOSED to fall silent, and closing the shared window over that
+  // would kill the host panel too.
+  const watchdog = ownsWindow
+    ? window.setInterval(() => {
+        const now = Date.now()
+        if (goneDeadline !== null && now >= goneDeadline) {
+          window.close()
+          return
+        }
+        if (adopted && now - lastSeen > SILENCE_MS) {
+          window.close()
+        }
+      }, WATCHDOG_MS)
+    : null
 
   const onPageHide = (): void => post({ type: 'child-closed' })
   window.addEventListener('pagehide', onPageHide)
@@ -323,8 +376,9 @@ export function createPanelBridgeChild(panelId: string, handlers: PanelBridgeChi
       }
       return answer
     },
+    closeByChild: (): void => post({ type: 'child-close-panel' }),
     dispose: (): void => {
-      window.clearInterval(watchdog)
+      if (watchdog !== null) window.clearInterval(watchdog)
       window.removeEventListener('pagehide', onPageHide)
       pendingRequests.rejectAll('panel bridge disposed')
       channel.close()

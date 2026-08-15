@@ -118,6 +118,19 @@ const props = withDefaults(defineProps<{
   // must survive structuredClone, and a throw reaches the child as a rejected promise. A panel that
   // sets nothing here simply has no callable names (its child gets a readable refusal, not a hang).
   readonly bridgeRequestHandlers?: Readonly<Record<string, (...args: unknown[]) => unknown>>
+  /**
+   * TD4.2 (TD-D10): this panel is a COMPANION — when detached, its content lives in the window of
+   * the named host panel instead of a window of its own. It still runs the parent side of its own
+   * bridge (one bridge per panel, TD-D11); it just never opens, focuses or closes an OS window: that
+   * window belongs to the host, and the host's lifecycle brings the companion back with it.
+   */
+  readonly detachHost?: string
+  /**
+   * TD4.2 (TD-D10): the other way round — companion panel ids that should be hosted in THIS panel's
+   * detached window right now. Pushed to the child on every change; the child window renders exactly
+   * these alongside its own content.
+   */
+  readonly companions?: readonly string[]
   // PL7.1 (PL-D10): the tracks panel is a regular panel EXCEPT it cannot be closed or float —
   // it can only MOVE within the tree. Both must default to true (absent Boolean prop → false).
   readonly allowClose?: boolean
@@ -258,6 +271,16 @@ const sendCurrentTitle = (): void => {
   }
 }
 
+// TD4.2 (TD-D10): which companions the child window should be showing right now.
+const sendCurrentCompanions = (): void => {
+  if (bridge !== null && props.companions !== undefined) {
+    bridge.sendCompanions(props.companions)
+  }
+}
+
+/** TD4.2: a companion's window belongs to its host — this panel must never open or close one. */
+const ownsWindow = (): boolean => props.detachHost === undefined || props.detachHost === ''
+
 const ensureBridge = (): void => {
   if (bridge !== null) {
     return
@@ -265,9 +288,11 @@ const ensureBridge = (): void => {
   bridge = createPanelBridgeParent(props.state.panelId, {
     onChildReady: (): void => {
       cancelChildClosedTimer()
-      // A freshly-ready child gets the current snapshot immediately (PW5.7) + the caption (VS2.8).
+      // A freshly-ready child gets the current snapshot immediately (PW5.7) + the caption (VS2.8)
+      // + the companion list (TD4.2), so it can lay its dock out before anything else arrives.
       sendCurrentState()
       sendCurrentTitle()
+      sendCurrentCompanions()
     },
     onChildClosed: (): void => {
       cancelChildClosedTimer()
@@ -279,6 +304,17 @@ const ensureBridge = (): void => {
           props.state.setMode(inWindowMode())
         }
       }, 1000)
+    },
+    // TD4.2 (TD-D10): the panel was closed INSIDE the shared window — the window lives on, this
+    // panel does not. Same end state as the titlebar's X here: closed, and back in-window next time.
+    onClosedByChild: (): void => {
+      if (!props.state.open) {
+        return
+      }
+      props.state.setMode(inWindowMode())
+      props.state.open = false
+      teardownBridge()
+      emit('close')
     },
     onPanelEvent: (name, payload): void => emit('panelEvent', name, payload),
     // TD2.1: the handler map is read at CALL time, so a consumer may rebuild it reactively; an
@@ -303,6 +339,13 @@ const selectDetached = (): void => {
   // cell in the layout tree (the host hides it while detached), so closing the child returns it
   // to its former place (PL-D4).
   if (props.state.mode === 'detached') {
+    return
+  }
+  // TD4.2: a companion rides into its host's window; it has no window to open of its own. Consumers
+  // normally hide the detach item for such a panel — this is the belt to that pair of braces.
+  if (!ownsWindow()) {
+    ensureBridge()
+    props.state.setMode('detached')
     return
   }
   if (!openChildWindow()) {
@@ -331,7 +374,11 @@ watch(
 onMounted(() => {
   repairDockedWithoutCell()
   if (props.state.open && props.state.mode === 'detached') {
-    if (openChildWindow()) {
+    // TD4.2: a companion just re-attaches its bridge — the host's window is (re)opening on its own,
+    // and two panels racing to open the same named window would fight over its geometry.
+    if (!ownsWindow()) {
+      ensureBridge()
+    } else if (openChildWindow()) {
       ensureBridge()
     } else {
       props.state.setMode(inWindowMode())
@@ -340,10 +387,15 @@ onMounted(() => {
   }
 })
 
-// Main-side close while detached (PW-D6): closing the panel closes the child window too.
+// Main-side close while detached (PW-D6): closing the panel closes the child window too — unless the
+// window is the host's, in which case only this panel's content leaves it (TD4.2).
 watch(() => props.state.open, (open) => {
   if (!open && bridge !== null) {
-    bridge.requestClose()
+    // A companion's cell disappears from the child window because its HOST stops listing it
+    // (the host pushes the companion list), so there is nothing to ask for here.
+    if (ownsWindow()) {
+      bridge.requestClose()
+    }
     teardownBridge()
   }
 })
@@ -352,11 +404,15 @@ watch(() => props.state.open, (open) => {
 watch(() => props.bridgeState, () => sendCurrentState(), { deep: true })
 // VS2.8: forward title changes too (retargeting a panel renames its detached window).
 watch(() => props.title, () => sendCurrentTitle())
+// TD4.2 (TD-D10): opening or closing a companion changes what the child window must host.
+watch(() => props.companions, () => sendCurrentCompanions(), { deep: true })
 
 // Host unmount (e.g. the main window navigates away): close the child cleanly instead of letting
 // its watchdog time out. mode stays 'detached' + open stays true, so remounting reopens it.
 onBeforeUnmount(() => {
-  if (bridge !== null && props.state.open && props.state.mode === 'detached') {
+  // TD4.2: only the window's OWNER closes it here. A companion unmounting (its panel was closed, or
+  // the host page went away) must not take the host's window down with it.
+  if (bridge !== null && props.state.open && props.state.mode === 'detached' && ownsWindow()) {
     bridge.requestClose()
   }
   teardownBridge()

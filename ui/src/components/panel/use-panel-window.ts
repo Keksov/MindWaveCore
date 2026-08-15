@@ -43,7 +43,20 @@ export interface PanelWindowOptions {
   readonly minFloatW?: number
   readonly minFloatH?: number
   readonly storageKeys?: PanelStorageKeys
+  /**
+   * TD4.2 (TD-D9): the window this state belongs to — empty for the main window, the HOST panel's id
+   * inside a detached child window that runs a dock of its own.
+   *
+   * It namespaces two things at once: the per-window instance below (the same panel may be open in
+   * both windows) and the localStorage keys. Without it a child window would persist its own
+   * geometry over the main window's — the realms differ, storage does not.
+   */
+  readonly hostPanelId?: string
 }
+
+/** TD4.2: the localStorage prefix of one panel's state within one window. */
+export const panelStoragePrefix = (panelId: string, hostPanelId = ''): string =>
+  hostPanelId === '' ? `mindwave-panel-${panelId}-` : `mindwave-panel-${panelId}@${hostPanelId}-`
 
 export interface PanelWindowState {
   readonly panelId: string
@@ -141,12 +154,15 @@ const FLOAT_Z_MAX = 5900
 let nextFloatZ = FLOAT_Z_BASE
 
 export function usePanelWindowState(panelId: string, opts: PanelWindowOptions = {}): PanelWindowState {
-  const existing = instances.get(panelId)
+  const instanceKey = opts.hostPanelId === undefined || opts.hostPanelId === ''
+    ? panelId
+    : `${panelId}@${opts.hostPanelId}`
+  const existing = instances.get(instanceKey)
   if (existing !== undefined) {
     return existing
   }
 
-  const prefix = `mindwave-panel-${panelId}-`
+  const prefix = panelStoragePrefix(panelId, opts.hostPanelId ?? '')
   const keys = {
     mode: opts.storageKeys?.mode ?? `${prefix}mode`,
     prevMode: opts.storageKeys?.prevMode ?? `${prefix}prev-mode`,
@@ -205,7 +221,7 @@ export function usePanelWindowState(panelId: string, opts: PanelWindowOptions = 
   watch(() => state.floatRect, (v) => persist(keys.floatRect, JSON.stringify(v)), { deep: true })
   watch(() => state.open, (v) => persist(keys.open, v ? '1' : '0'))
 
-  instances.set(panelId, state)
+  instances.set(instanceKey, state)
   return state
 }
 
