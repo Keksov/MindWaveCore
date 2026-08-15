@@ -17,7 +17,7 @@
   },
   {
    "id": "TD-D3",
-   "text": "XML-люк (TE5.1/TE5.5) через bridge-RPC — СВЕРИТЬ НА PAUSE TD0.2. Мост @panel расширяется корреляционным запрос-ответом: panel-request {id, name, payload} (child→parent) / panel-response {id, ok, result?, error?} (parent→child), таймаут на стороне ребёнка. Родитель: новый проп PanelWindow bridge-request-handlers: Record<string, (...args)=>Promise<unknown>>. Ребёнок: PanelHostPage передаёт контенту функцию-проп bridge-request(name, ...args): Promise<unknown>. Remote собирает xmlApi и отдаёт во View пропом; in-window адаптер тем же пропом отдаёт функции staging напрямую. Расширение generic — @panel/MindWaveCore не знает о редакторе. Альтернативы (veto): (а) спрятать XML-кнопку в detached — деградация; (б) пушить весь schedule + путь файла и звать сервер из ребёнка — тяжёлый snapshot, дублирование documentXml(), второй писатель валидационного потока."
+   "text": "XML-люк (TE5.1/TE5.5) через bridge-RPC — УТВЕРЖДЕНО owner 2026-08-15 («Утверждаю вариант A», после разбора плюсов/минусов трёх вариантов). Мост @panel расширяется корреляционным запрос-ответом: panel-request {id, name, payload} (child→parent) / panel-response {id, ok, result?, error?} (parent→child), таймаут на стороне ребёнка. Родитель: новый проп PanelWindow bridge-request-handlers: Record<string, (...args)=>Promise<unknown>>. Ребёнок: PanelHostPage передаёт контенту функцию-проп bridge-request(name, ...args): Promise<unknown>. Remote собирает xmlApi и отдаёт во View пропом; in-window адаптер тем же пропом отдаёт функции staging напрямую. Расширение generic — @panel/MindWaveCore не знает о редакторе. Альтернативы (veto): (а) спрятать XML-кнопку в detached — деградация; (б) пушить весь schedule + путь файла и звать сервер из ребёнка — тяжёлый snapshot, дублирование documentXml(), второй писатель валидационного потока."
   },
   {
    "id": "TD-D4",
@@ -231,6 +231,11 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-08-15",
+   "step": "TD0.2",
+   "text": "Owner утвердил TD-D3 вариант A (bridge-RPC) после разбора плюсов/минусов трёх вариантов. TD0.2 остаётся открытым: ждёт вердикта по TD-D5 (кнопка «История» в detached-редакторе открывает спутник в ГЛАВНОМ окне)."
+  },
   {
    "at": "2026-08-15",
    "step": "TD0.1",

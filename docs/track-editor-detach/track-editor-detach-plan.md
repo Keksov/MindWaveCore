@@ -60,7 +60,7 @@
   считать закрытыми этим планом; `:allow-detach` включается (убрать `false`) только в Фазе 3,
   когда remote готов. До того — строго `:allow-detach="false"` (PW-D12: absent Boolean → false,
   но у нас наоборот default true — поэтому до Фазы 3 проп не трогать).
-- **TD-D3 — XML-люк через bridge-RPC** (главное новое решение, сверить на PAUSE TD0.2).
+- **TD-D3 — XML-люк через bridge-RPC** (УТВЕРЖДЕНО владельцем 2026-08-15, «вариант A»).
   Расширить мост @panel корреляционным запрос-ответом: `panel-request {id, name, payload}`
   (child→parent) / `panel-response {id, ok, result?, error?}` (parent→child), с таймаутом на
   стороне ребёнка. Родитель: новый проп PanelWindow
