@@ -3,7 +3,7 @@
  "plan": "track-editor-detach",
  "planDoc": "docs/track-editor-detach/track-editor-detach-plan.md",
  "title": "track-editor-detach: «Редактор трека» в отдельном OS-окне (remote-control по образцу PI-D8 + bridge-RPC для XML-люка)",
- "status": "active",
+ "status": "done",
  "createdAt": "2026-08-15T00:00:00Z",
  "updatedAt": "2026-08-16",
  "decisions": [
@@ -436,19 +436,26 @@
    "id": "TD4.7",
    "phase": "4. Спутник в окне редактора (TD-D5r2)",
    "title": "PAUSE: приёмка владельцем — история в окне редактора и док внутри дочернего окна",
-   "status": "pending",
+   "status": "done",
    "dependsOn": [
     "TD4.6"
    ],
    "artifacts": [],
    "verify": "явное «Принято» owner в чате",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-16T00:00:00Z",
+   "finishedAt": "2026-08-16T00:00:00Z",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "Владелец 2026-08-16: «Изменения в редакторе проверил. Принято.»"
+   ]
   }
  ],
  "log": [
+  {
+   "at": "2026-08-16",
+   "step": "TD4.7",
+   "text": "Приёмка пройдена: «Изменения в редакторе проверил. Принято.» План закрыт целиком — «Редактор трека» открывается в отдельном окне, спутник едет с ним и докается там штатным механизмом. Открытым остаётся только чужое: F-0027 в QA-контуре ждёт вердикта владельца (переименование, набранное сразу после Ctrl+Z/Ctrl+Y, теряется; воспроизводится и на сборке до этой работы)."
+  },
   {
    "at": "2026-08-16",
    "step": "TD4.6",
