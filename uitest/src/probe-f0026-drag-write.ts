@@ -1,0 +1,144 @@
+// F-0026 — пробник записи файла после ДРАГА точки (QS2.1, 2026-08-17).
+//
+// Ночной прогон 17 августа дал три красных сценария подряд (T-11, T-12, T-14), и все три упираются
+// в одно: жест есть в журнале, а в файле его нет. Пробник сводит вопрос к одному жесту и меряет
+// ФАЙЛ (sha256 + разбор всех 31 голоса), а не экран, печатая рядом клиентский след.
+//
+// Четыре опыта, поставленные им 2026-08-17 (каждый воспроизводился повторно):
+//   1. КОРПУС, первый жест — драг:        «auto-write fires» есть, «file written» НЕТ, файл не
+//                                          менялся 30 с, ни одной строки «file NOT written: …»;
+//   2. КОРПУС, первый жест — правка ячейки (`--table`):  файл записан за 400 мс;
+//   3. КОРПУС, правка ячейки, потом драг (`--table --then-drag`): файл записан;
+//   4. ЧИСТАЯ песочница с ТЕМ ЖЕ файлом (`--fresh`, и `--fresh --rewind` с отменой перед драгом):
+//      файл записан за ~140 мс.
+// То есть дело не в драге как таковом и не в перемотанном курсоре по отдельности, а в состоянии
+// корпусного проекта (17 дорожек, журнал, принятый с диска) плюс драг ПЕРВЫМ жестом.
+//
+// Запуск (корпус): MW_SANDBOX_DIR=<...>/uitest/corpus/forest node src/probe-f0026-drag-write.ts
+// Ключи: --fresh (чистая песочница с копией корпусного файла), --table, --then-drag, --rewind.
+import { createHash } from "node:crypto"
+import { copyFile, mkdir, readFile, stat } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { chromium } from "playwright"
+
+import { preloadFixture } from "./app-driver.ts"
+import { dragVertex, laneCanvases } from "./canvas-drag.ts"
+import { startSandboxServer } from "./sandbox.ts"
+
+const PORT = Number(process.env.MW_UITEST_PORT ?? 3392)
+// --fresh: тот же ФАЙЛ корпуса, но в чистой песочнице — без журнала и без перемотанной головы.
+const fresh = process.argv.includes("--fresh")
+let freshDir: string | undefined
+if (fresh) {
+  delete process.env["MW_SANDBOX_DIR"]
+  freshDir = join(tmpdir(), "mindwave-uitest", `drag-fresh-${Date.now()}-${process.pid}`)
+  await mkdir(join(freshDir, "files"), { recursive: true })
+  await copyFile(
+    join(import.meta.dirname, "..", "corpus", "forest", "files", "ForestMeditation", "ForestMeditation.gnaural"),
+    join(freshDir, "files", "ForestMeditation.gnaural"),
+  )
+}
+const sandbox = await startSandboxServer(
+  fresh ? { port: PORT, sandboxDir: freshDir, copyFixtures: false } : { port: PORT },
+)
+const browser = await chromium.launch({ headless: true })
+const fixture = sandbox.fixturePaths[0]!
+console.log(`фикстура: ${fixture}`)
+
+const voices = async (): Promise<string[][]> => {
+  const xml = await readFile(fixture, "utf8")
+  return [...xml.matchAll(/<voice>[\s\S]*?<\/voice>/gu)].map((aM) =>
+    [...aM[0].matchAll(/<entry\b[^>]*\bduration="(-?[\d.]+)"[^>]*\bbasefreq="([\d.]+)"/gu)].map(
+      (aE) => `${aE[2]}/${aE[1]}`,
+    ),
+  )
+}
+const sha = async (): Promise<string> =>
+  createHash("sha256").update(await readFile(fixture)).digest("hex").slice(0, 12)
+const settled = async (aQuietMs = 2000, aTimeoutMs = 25_000): Promise<void> => {
+  const deadline = Date.now() + aTimeoutMs
+  let last = ""
+  let since = Date.now()
+  while (Date.now() < deadline) {
+    const s = await stat(fixture).catch(() => null)
+    const now = s === null ? "" : `${s.mtimeMs}:${s.size}`
+    if (now !== last) { last = now; since = Date.now() } else if (Date.now() - since >= aQuietMs) return
+    await new Promise((aR) => setTimeout(aR, 150))
+  }
+}
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1700, height: 1000 } })
+  page.on("console", (aM) => {
+    const t = aM.text()
+    if (t.includes("[journal]") || aM.type() === "error" || t.includes("[gtrack]")) {
+      console.log(`   client|${aM.type() === "error" ? "ERR" : ""} ${t.slice(0, 300)}`)
+    }
+  })
+  page.on("pageerror", (aE) => console.log(`   PAGEERROR ${String(aE).slice(0, 300)}`))
+  await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await page.waitForTimeout(1000)
+  await preloadFixture(page, fixture)
+  await page.waitForTimeout(3500)
+  await laneCanvases(page).first().waitFor({ timeout: 25_000 })
+  await settled()
+
+  const canvasCount = await laneCanvases(page).count()
+  const before = await voices()
+  const shaBefore = await sha()
+  console.log(`канв: ${canvasCount}; голосов в файле: ${before.length}; sha=${shaBefore}`)
+  console.log(`голос 0 до: ${before[0]!.slice(0, 6).join(" ")}`)
+
+  if (process.argv.includes("--rewind")) {
+    // Перемотанное состояние БЕЗ корпуса: правка таблицы → Ctrl+Z → курсор позади головы, и только
+    // потом драг. Так проверяется, что дело в состоянии журнала, а не в проекте корпуса.
+    await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 15_000 })
+    const cell = page.locator('td[data-step-field="baseFreq"][data-step-row="0:0"] input').first()
+    await cell.waitFor({ timeout: 20_000 })
+    const was = await cell.inputValue()
+    await cell.fill(String(Number(was) + 7))
+    await cell.press("Enter")
+    await settled()
+    await page.locator("body").click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press("Control+z")
+    await settled()
+    console.log(`--- перемотано: правка ${was}→${Number(was) + 7} отменена, sha=${await sha()}`)
+  }
+  if (process.argv.includes("--table")) {
+    // Тот же вопрос, но жест другой: правка ячейки таблицы вместо драга.
+    await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 15_000 })
+    const cell = page.locator('td[data-step-field="baseFreq"][data-step-row="0:0"] input').first()
+    await cell.waitFor({ timeout: 20_000 })
+    const was = await cell.inputValue()
+    await cell.fill(String(Number(was) + 7))
+    await cell.press("Enter")
+    console.log(`правка таблицы: ${was} → ${Number(was) + 7}`)
+    if (process.argv.includes("--then-drag")) {
+      await settled()
+      console.log(`--- теперь драг, состояние уже НЕ перемотанное (sha=${await sha()})`)
+      const hit2 = await dragVertex(page, laneCanvases(page).first(), 25, 5, { durationSec: 60 })
+      console.log(`захват: x=${hit2.x} y=${hit2.y} подсказка="${hit2.timeLabel} ${hit2.baseLabel}"`)
+    }
+  } else {
+    const hit = await dragVertex(page, laneCanvases(page).first(), 25, 5, { durationSec: 60 })
+    console.log(`захват: x=${hit.x} y=${hit.y} подсказка="${hit.timeLabel} ${hit.baseLabel}"`)
+  }
+  await settled()
+  // Ждём ДОЛГО: вопрос в том, не приходит ли запись позже (или не приходит вовсе).
+  for (let i = 1; i <= 6; i += 1) {
+    await page.waitForTimeout(5000)
+    console.log(`   +${i * 5}с: sha=${await sha()}`)
+  }
+
+  const after = await voices()
+  const shaAfter = await sha()
+  console.log(`sha после: ${shaAfter} (${shaAfter === shaBefore ? "ФАЙЛ НЕ ИЗМЕНИЛСЯ" : "файл изменился"})`)
+  console.log(`голос 0 после: ${after[0]!.slice(0, 6).join(" ")}`)
+  const changed = after.map((aV, aI) => (aV.join(",") === (before[aI] ?? []).join(",") ? null : aI)).filter((aI) => aI !== null)
+  console.log(`изменились голоса: ${changed.length === 0 ? "(ни одного)" : changed.join(", ")}`)
+} finally {
+  await browser.close().catch(() => undefined)
+  await sandbox.stop()
+}
