@@ -78,6 +78,29 @@ try {
     }
   })
   page.on("pageerror", (aE) => console.log(`   PAGEERROR ${String(aE).slice(0, 300)}`))
+  // Сеть: между «auto-write fires» и первым сторожем saveEdits() код синхронный, значит молчание —
+  // это «не вернулись», а первый await на пути записи — запрос документа редактора. Здесь видно,
+  // ушёл ли он и пришёл ли ответ.
+  const inFlight = new Map<string, number>()
+  const t00 = Date.now()
+  const short = (aUrl: string): string => aUrl.replace(/^https?:\/\/[^/]+/u, "").slice(0, 90)
+  page.on("request", (aReq) => {
+    if (!aReq.url().includes("/api/")) return
+    inFlight.set(aReq.url() + aReq.method(), Date.now())
+    console.log(`   →  ${Date.now() - t00}мс ${aReq.method()} ${short(aReq.url())}`)
+  })
+  page.on("response", (aRes) => {
+    if (!aRes.url().includes("/api/")) return
+    const key = aRes.url() + aRes.request().method()
+    const started = inFlight.get(key)
+    inFlight.delete(key)
+    console.log(`   ←  ${Date.now() - t00}мс ${aRes.status()} ${short(aRes.url())}${started === undefined ? "" : ` за ${Date.now() - started}мс`}`)
+  })
+  page.on("requestfailed", (aReq) => {
+    if (!aReq.url().includes("/api/")) return
+    inFlight.delete(aReq.url() + aReq.method())
+    console.log(`   ✗  ${Date.now() - t00}мс ОБОРВАН ${short(aReq.url())} — ${aReq.failure()?.errorText ?? ""}`)
+  })
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await page.waitForTimeout(1000)
   await preloadFixture(page, fixture)
@@ -106,6 +129,16 @@ try {
     await settled()
     console.log(`--- перемотано: правка ${was}→${Number(was) + 7} отменена, sha=${await sha()}`)
   }
+  // --idle=<сек>: НИЧЕГО не делать заданное время, потом обычная правка ячейки. Проверяет гипотезу
+  // «дело не в драге, а в ПАУЗЕ»: у сервера idleTimeout = 120 с, и запрос по переиспользованной
+  // мёртвой keep-alive-сокете уходит в никуда (тот же почерк, что у зависавшего файлового браузера).
+  const idleArg = process.argv.find((aA) => aA.startsWith("--idle="))
+  if (idleArg !== undefined) {
+    const sec = Number(idleArg.split("=")[1])
+    console.log(`--- простой ${sec} с без единого запроса...`)
+    await page.waitForTimeout(sec * 1000)
+    console.log(`--- простой кончился, правим ячейку`)
+  }
   if (process.argv.includes("--table")) {
     // Тот же вопрос, но жест другой: правка ячейки таблицы вместо драга.
     await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 15_000 })
@@ -127,11 +160,61 @@ try {
   }
   await settled()
   // Ждём ДОЛГО: вопрос в том, не приходит ли запись позже (или не приходит вовсе).
+  //
+  // И заодно спрашиваем страницу, ЖИВА ЛИ ОНА. Между «auto-write fires» и первым сторожем saveEdits()
+  // синхронный код, поэтому молчание следа означает не «вышли по ветке», а «не вернулись» — и первая
+  // развилка разбора именно здесь: замер главного потока (сколько идёт пустой evaluate и тикает ли
+  // requestAnimationFrame) отделяет «поток занят» от «запись просто не состоялась».
   for (let i = 1; i <= 6; i += 1) {
     await page.waitForTimeout(5000)
-    console.log(`   +${i * 5}с: sha=${await sha()}`)
+    const t0 = Date.now()
+    const ticks = await page
+      .evaluate(
+        () =>
+          new Promise<number>((aResolve) => {
+            let n = 0
+            const start = performance.now()
+            const step = (): void => {
+              n += 1
+              if (performance.now() - start < 500) requestAnimationFrame(step)
+              else aResolve(n)
+            }
+            requestAnimationFrame(step)
+          }),
+      )
+      .catch(() => -1)
+    console.log(`   +${i * 5}с: sha=${await sha()}; evaluate ${Date.now() - t0} мс, кадров за 0.5 с: ${ticks}`)
   }
 
+  // Жив ли сам сервер? Спрашиваем СВЕЖИМ соединением мимо браузера (сырой сокет — мимо всякого
+  // прокси, память dev-loopback-proxy-gotcha). Это отделяет «сервер перестал отвечать» от
+  // «у браузера отравлен пул keep-alive».
+  {
+    const { connect } = await import("node:net")
+    const answer = await new Promise<string>((aResolve) => {
+      const socket = connect(PORT, "127.0.0.1", () => {
+        socket.write("GET /api/projects HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+      })
+      let data = ""
+      const done = (aWhy: string): void => {
+        socket.destroy()
+        aResolve(data === "" ? aWhy : data.split("\r\n")[0]!)
+      }
+      socket.setTimeout(8000, () => done("ТАЙМАУТ — сервер не ответил и свежему соединению"))
+      socket.on("data", (aChunk) => {
+        data += aChunk.toString()
+        if (data.includes("\r\n")) done("")
+      })
+      socket.on("error", (aError) => done(`ОШИБКА ${String(aError)}`))
+    })
+    console.log(`свежее соединение (мимо браузера): ${answer}`)
+  }
+  if (inFlight.size > 0) {
+    console.log(`ЗАПРОСЫ БЕЗ ОТВЕТА на момент конца прогона (${inFlight.size}):`)
+    for (const [key, started] of inFlight) console.log(`   висит ${Date.now() - started}мс: ${short(key)}`)
+  } else {
+    console.log("запросов без ответа нет — каждый /api/ получил ответ")
+  }
   const after = await voices()
   const shaAfter = await sha()
   console.log(`sha после: ${shaAfter} (${shaAfter === shaBefore ? "ФАЙЛ НЕ ИЗМЕНИЛСЯ" : "файл изменился"})`)
