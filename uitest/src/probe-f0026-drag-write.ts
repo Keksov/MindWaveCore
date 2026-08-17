@@ -188,6 +188,43 @@ try {
       .catch((aE) => `evaluate упал: ${String(aE).slice(0, 120)}`)
     console.log(`--- канарейка из страницы: ${canary}`)
     await netSnap("после канарейки")
+
+    // --burn=<N>: замер для IW-D4 — сколько повторов нужно, чтобы пробиться сквозь пул зомби.
+    // «Просто повторить» уже измерено как недостаточное: повтор append после честного таймаута завис
+    // так же. Гипотеза, которую этот опыт проверяет: обрыв убивает ОДИН зомби, следующая попытка
+    // берёт из пула следующего, и потому число попыток обязано превышать размер пула браузера (6).
+    // Если это так — параметры обёртки (срок на попытку × число попыток) выводятся из замера, а не
+    // из веры в поведение браузера.
+    const burnArg = process.argv.find((aA) => aA.startsWith("--burn="))
+    if (burnArg !== undefined) {
+      const attempts = Number(burnArg.split("=")[1])
+      const perAttemptMs = 3000
+      const trail = await page.evaluate(
+        async ([aAttempts, aPerAttemptMs]) => {
+          const lines: string[] = []
+          for (let n = 1; n <= aAttempts; n += 1) {
+            const started = performance.now()
+            try {
+              const response = await fetch(`/api/projects?burn=${n}`, {
+                cache: "no-store",
+                signal: AbortSignal.timeout(aPerAttemptMs),
+              })
+              lines.push(`попытка ${n}: HTTP ${response.status} за ${Math.round(performance.now() - started)}мс`)
+              break
+            } catch (error) {
+              lines.push(
+                `попытка ${n}: оборвана за ${Math.round(performance.now() - started)}мс (${String(error).slice(0, 60)})`,
+              )
+            }
+          }
+          return lines
+        },
+        [attempts, perAttemptMs] as const,
+      )
+      console.log(`--- ЗАМЕР ПОВТОРОВ (срок ${perAttemptMs} мс на попытку, до ${attempts} попыток):`)
+      for (const line of trail) console.log(`      ${line}`)
+      await netSnap("после замера повторов")
+    }
     console.log(`--- правим ячейку`)
   }
   if (process.argv.includes("--table")) {

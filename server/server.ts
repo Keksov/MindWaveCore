@@ -141,7 +141,15 @@ const BASE_RESTART_DELAY_MS = 1000
 const RETENTION_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 const ADMIN_COMMAND_OUTPUT_LIMIT = 4000
 const BUN_RESTART_DELAY_SEC = 2
-const SERVER_IDLE_TIMEOUT_SEC = 120
+// 0 = таймаут отключён, и это не «на всякий случай», а починка F-0026 (IW2.1, docs/idle-write-loss).
+// Bun 1.3.13: пока у клиента живо ws-соединение (канал «ui» ниже — сервер сам шлёт в него кадры
+// каждые ~15 с), по истечении КОНЕЧНОГО idleTimeout простаивающие HTTP-сокеты того же клиента не
+// закрываются (netstat: ESTABLISHED с обеих сторон, FIN не отправлен), но сервер перестаёт по ним
+// отвечать. Браузер переиспользует их из пула — и запись правки виснет навсегда. Поэтому 255 (как у
+// fs-сервера, у которого ws нет и сокеты закрываются честно) не чинит, а лишь сдвигает порог.
+// Возврат конечного значения — только через повторение опыта: браузер + ws + пауза + netstat, см.
+// uitest/src/probe-f0026-drag-write.ts --fresh --idle=140 --table и замок T-42.
+const SERVER_IDLE_TIMEOUT_SEC = 0
 const isUiOnlyMode = Bun.argv.includes("--ui-only") || Bun.env.MW_UI_ONLY === "1" || Bun.env.MW_UI_ONLY?.toLowerCase() === "true"
 
 let restartAttempt = 0
