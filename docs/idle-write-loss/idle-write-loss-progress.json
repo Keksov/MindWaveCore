@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "plan": "idle-write-loss",
   "planDoc": "docs/idle-write-loss/idle-write-loss-plan.md",
-  "title": "idle-write-loss (F-0026): правка после паузы дольше idleTimeout молча не доходит до файла — браузер пишет в закрытое соединение, у пути записи нет таймаута",
+  "title": "idle-write-loss (F-0026): правка после паузы дольше idleTimeout молча не доходит до файла — Bun при живом ws не закрывает простаивающие сокеты и перестаёт по ним отвечать, а у пути записи нет таймаута",
   "status": "active",
   "createdAt": "2026-08-17",
   "updatedAt": "2026-08-17",
@@ -62,22 +62,35 @@
       "id": "IW1.1",
       "phase": "1. Замок",
       "title": "scenario-idle-write-loss.ts (T-42): пауза дольше порога → правка → файл; контроль с короткой паузой",
-      "status": "pending",
-      "dependsOn": ["IW0.1"],
-      "artifacts": [],
+      "status": "done",
+      "dependsOn": [
+        "IW0.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-idle-write-loss.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
       "verify": "сценарий КРАСНЫЙ на сегодняшней сборке ровно на длинной паузе; контроль зелёный; запись в tests.json, validate-qa.js зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-17",
+      "finishedAt": "2026-08-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Прогон 2026-08-17: КОНТРОЛЬ (пауза 10 с) зелёный — правка дошла за 511 мс; ЗАМОК (пауза 140 с) красный — не дошла за 25 с; УЩЕРБ (следующая правка без паузы) красный — сессия отравлена; канарейка GET /api/projects из страницы зависла (5 с без ответа). Итог 3 FAILURES из 5 проверок, ровно как предсказано.",
+        "Пауза выведена из настройки автоматически: «длинная пауза: 140 с (SERVER_IDLE_TIMEOUT_SEC = 120 + 20)» — числом не зашита, при отключённом таймауте держится историческая 150 с.",
+        "Зарегистрирован T-42 (guards QA-I03), профили full и night; validate-qa.js зелёный."
+      ]
     },
     {
       "id": "IW2.1",
       "phase": "2. Починка",
       "title": "Сервер: SERVER_IDLE_TIMEOUT_SEC 120 → 0 (отключить; 255 лишь прячет зомби-сокеты Bun), с комментарием и ссылкой на находку",
       "status": "pending",
-      "dependsOn": ["IW1.1"],
-      "artifacts": ["MindWaveCore/server/server.ts"],
+      "dependsOn": [
+        "IW1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/server.ts"
+      ],
       "verify": "bun run test (MindWaveCore/server) без регрессий; замок T-42 на паузе 140 с проходит",
       "startedAt": null,
       "finishedAt": null,
@@ -89,7 +102,9 @@
       "phase": "2. Починка",
       "title": "Клиент: единая обёртка таймаут+повтор на весь путь правки (IW-D3)",
       "status": "pending",
-      "dependsOn": ["IW1.1"],
+      "dependsOn": [
+        "IW1.1"
+      ],
       "artifacts": [],
       "verify": "юниты на обёртку (таймаут, число попыток, backoff) + замок T-42 зелёный при ПРЕЖНЕМ idleTimeout=120",
       "startedAt": null,
@@ -102,7 +117,9 @@
       "phase": "2. Починка",
       "title": "Повтор по новому соединению — способ выбирается измерением (IW-D4)",
       "status": "pending",
-      "dependsOn": ["IW2.2"],
+      "dependsOn": [
+        "IW2.2"
+      ],
       "artifacts": [],
       "verify": "замок T-42 зелёный и при idleTimeout=120 (временный возврат значения на время проверки)",
       "startedAt": null,
@@ -115,7 +132,9 @@
       "phase": "2. Починка",
       "title": "Видимость отказа записи после N попыток (IW-D5) + строка следа вместо молчания",
       "status": "pending",
-      "dependsOn": ["IW2.2"],
+      "dependsOn": [
+        "IW2.2"
+      ],
       "artifacts": [],
       "verify": "искусственно оборванный путь записи поднимает признак; проба видит его в DOM",
       "startedAt": null,
@@ -128,7 +147,11 @@
       "phase": "3. Проверка",
       "title": "Замок и контроль зелёные",
       "status": "pending",
-      "dependsOn": ["IW2.1", "IW2.3", "IW2.4"],
+      "dependsOn": [
+        "IW2.1",
+        "IW2.3",
+        "IW2.4"
+      ],
       "artifacts": [],
       "verify": "node src/corpus-runner.ts --only=T-42",
       "startedAt": null,
@@ -141,7 +164,9 @@
       "phase": "3. Проверка",
       "title": "Предсказание IW-D7: T-11 и T-12 зеленеют БЕЗ правок в них",
       "status": "pending",
-      "dependsOn": ["IW3.1"],
+      "dependsOn": [
+        "IW3.1"
+      ],
       "artifacts": [],
       "verify": "node src/corpus-runner.ts --only=T-11,T-12 — оба зелёные; иначе диагноз неполон и фаза не закрывается",
       "startedAt": null,
@@ -154,7 +179,9 @@
       "phase": "3. Проверка",
       "title": "Полный verify (AGENTS.md п.6) + профиль full на корпусе",
       "status": "pending",
-      "dependsOn": ["IW3.2"],
+      "dependsOn": [
+        "IW3.2"
+      ],
       "artifacts": [],
       "verify": "node src/night-run.ts --profile=full — верификационная часть зелёная, корпусная без новых красных",
       "startedAt": null,
@@ -167,7 +194,9 @@
       "phase": "3. Проверка",
       "title": "После проверки предсказания: GEOMETRY в T-11/T-12 — по настоящей длительности дорожки",
       "status": "pending",
-      "dependsOn": ["IW3.2"],
+      "dependsOn": [
+        "IW3.2"
+      ],
       "artifacts": [],
       "verify": "T-11 и T-12 зелёные и заметно дешевле (сейчас 240 с и 1200 с — цена полного обхода канвы)",
       "startedAt": null,
@@ -180,7 +209,10 @@
       "phase": "4. Приёмка",
       "title": "PAUSE: владелец в настоящем AppCore — отойти на три минуты, вернуться, править, перезапустить",
       "status": "pending",
-      "dependsOn": ["IW3.3", "IW3.4"],
+      "dependsOn": [
+        "IW3.3",
+        "IW3.4"
+      ],
       "artifacts": [],
       "verify": "явное «Принято» owner в чате",
       "startedAt": null,
@@ -199,6 +231,11 @@
       "at": "2026-08-17",
       "step": "IW0.1",
       "text": "Владелец оспорил механизм («обычные сайты живут с keep-alive — почему у нас виснет?») — и был прав. Вторая серия опытов (7-13 в плане): сырым сокетам сервер шлёт честный FIN на 120.6-й секунде при любой нагрузке (7 сокетов, статика, gzip), а вот у БРАУЗЕРА с живым ws не закрывается НИ ОДИН сокет (netstat: ESTABLISHED с обеих сторон после 140 с) и любой запрос по ним виснет — канарейка GET /api/projects тоже. Без ws (--no-ws) — образцовое поведение и файл записан. С idleTimeout: 0 — файл записан за 60 мс при живом ws. Итог: это дефект Bun 1.3.13 (зомби-сокеты при живом ws-клиенте), а не нашей архитектуры; починка сервера — 0, а не 255 (255 лишь сдвигает порог). IW-D2 и IW2.1 переписаны; probe-f0026-drag-write.ts получил --no-ws, канарейку и netstat-снимки; временные tmp-idle-socket*.ts сняты после показаний."
+    },
+    {
+      "at": "2026-08-17",
+      "step": "IW1.1",
+      "text": "Замок написан до починки и красный по делу. Мера — только файл на диске: «устоялся ли файл» здесь негодная проверка, потому что при находке он не меняется вовсе и «устаивается» мгновенно (память assertions-that-pass-by-themselves) — поэтому waitFileHas ждёт ИМЕННО ожидаемого значения честные 25 с. Третья фаза (УЩЕРБ) добавлена сверх плана: она меряет то, что делает находку тяжёлой — после провала теряется и всякая следующая правка, без паузы и без предупреждения."
     }
   ]
 }
