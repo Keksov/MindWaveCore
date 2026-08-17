@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 1,
+  "plan": "lane-solo-eye",
+  "planDoc": "docs/lane-solo-eye/lane-solo-eye-plan.md",
+  "title": "lane-solo-eye: иконка-глаз видимости дорожки переезжает из шапки диалога «Настройки дорожки» в бар дорожки, левее шестерёнки (LS-D1), и получает дропдаун-каретку с подформой «Соло-звук» (LS-D2); из диалога подформа удаляется вместе со вкладкой (LS-D3). Подформа переработана в компактный вид: ряд чипов Волна/Спектр/Волна+Спектр + одна строка подсказки + плотное «Размещение» (LS-D4). Маппинг soloMode ↔ переключатели вынесен в чистый модуль lane-solo-audio.ts с юнит-тестом (LS-D5); модель (soloMode/soloInline) и i18n-ключи не меняются.",
+  "status": "done",
+  "createdAt": "2026-08-14",
+  "updatedAt": "2026-08-15",
+  "decisions": [
+    {
+      "id": "LS-D1",
+      "text": "Глаз переезжает в бар дорожки (.tracks-panel__gtrack-header), непосредственно левее шестерёнки settings, т.е. после кнопки edit_note. Бар рисуется только для gtracks.visibleLanes (!hidden && modes.length>0), поэтому глаз в баре всегда в состоянии «видима» и его действие — «Скрыть дорожку»; возврат остаётся штатными путями (дроп-даун скрытых дорожек в тулбаре, панель «Список треков», меню глаза групп). Иконка ПЕРЕНОСИТСЯ, а не дублируется: из шапки диалога (VS4.2/VS4.5, TracksPanel.vue:767-775) она удаляется вместе с осиротевшим computed gtrackSettingsLaneHidden."
+    },
+    {
+      "id": "LS-D2",
+      "text": "«Иконка + дропдаун-стрелочка» реализована как ДВЕ склеенные кнопки (глаз = действие, каретка arrow_drop_down = открыть меню), а не как q-btn-dropdown split: у QBtnDropdown слот по умолчанию — это содержимое МЕНЮ, и AppTooltip, положенный туда, рендерится внутри попапа (так вышло в ViewModeDropdown.vue), тогда как AGENTS.md требует настоящий тултип + aria-label на каждом icon-only контроле. Пара склеена стилями (нулевой зазор, узкая каретка) и читается как один контрол."
+    },
+    {
+      "id": "LS-D3",
+      "text": "Подформа уходит из диалога «Настройки дорожки» целиком: вкладка «Соло-звук» удаляется из gtrackSettingsTabs и из типа GTrackSettingsTab, её q-card-section удаляется. В диалоге остаются «График» и «Голоса»."
+    },
+    {
+      "id": "LS-D4",
+      "text": "Компактность/читаемость (требование 4): три q-toggle → один ряд из трёх чипов-переключателей (Волна / Спектр / Волна+Спектр; активный залит primary, aria-pressed); подсказка gtrackSoloHint — одна мелкая caption-строка; «Размещение» — плотный q-btn-toggle в одну строку, показывается только когда соло включено (soloActive). Ширина меню фиксирована 300px. Модель не меняется (soloMode/soloInline), i18n-ключи переиспользуются — новых строк нет."
+    },
+    {
+      "id": "LS-D5",
+      "text": "Маппинг soloMode ↔ три переключателя вынесен из TracksPanel (laneSoloWaveOn/laneSoloSpectrumOn/laneSoloOverlayOn + setLaneSoloParts/setLaneSoloOverlay, :2180-2201) в чистый модуль ui/composables/lane-solo-audio.ts: soloParts(mode)/toggleSoloPart(mode, part, on)/soloActive(mode) + юнит-тест. Компонент дропдауна презентационный; правило «Волна+Спектр (overlay) — один совмещённый график, взаимоисключающий с парой Волна/Спектр» получает тестовый замок вместо комментария."
+    },
+    {
+      "id": "LS-D6",
+      "text": "Вторая итерация, треб. 1 («Глаз слева нужно убрать полностью»): жёлтый глаз «есть скрытые графики» (GT11.8/GT11.11) удаляется из ВСЕХ трёх баров — из бара дорожки по прямому требованию и из обоих общих хедеров, где он стал лишним, потому что глаз канала в тайтлбаре теперь двусторонний (LS-D9). Пути возврата: соло-подграфики дорожки — чекбокс подформы (LS-D8); канал общего графика — его же глаз в тайтлбаре; целиком скрытый общий график — дроп-даун «скрытые дорожки» (без изменений). hiddenChannelEntries остаётся: им пользуется этот глобальный дроп-даун."
+    },
+    {
+      "id": "LS-D7",
+      "text": "Вторая итерация, треб. 2 («стрелочка практически не видима, тоже самое относится к иконке редактора точек»): каждая кнопка-действие справа в баре (редактор трека, глаз+каретка, глаз канала, режим отображения, шестерёнка) — обведённый чип: рамка rgba(148,163,184,0.5), фон rgba(148,163,184,0.16), глиф #e2e8f0, подсветка на наведении. С кнопок снят round — иначе рамка читалась бы кружком. Складка (chevron) слева рамки не получает (это раскрывающий треугольник, а не кнопка), но получает тот же контраст. Проверяется вычисленным стилем в пробе, а не на глаз."
+    },
+    {
+      "id": "LS-D8",
+      "text": "Вторая итерация, треб. 3: чекбокс «Отображать графики» (audio.gtrackSoloShowGraphs) в подформе — ОДИН переключатель на оба соло-подграфика дорожки (soloWaveHidden/soloSpectrumHidden): снят = все спрятаны, поставлен = все показаны. Показывается только когда у дорожки есть подграфики (laneHasSoloSublane — при размещении «Фоном под кривыми» соседнего графика нет, прятать нечего). Он же — замена убранному левому глазу как путь возврата скрытого подграфика."
+    },
+    {
+      "id": "LS-D9",
+      "text": "ПОЗЖЕ УТОЧНЕНО LS-D10 (глаз соло-графиков переехал вправо к шестерёнке). Вторая итерация, треб. 4: глаз канала общей волны/спектра уезжает из самого графика (waveform-view__side-actions / spectrogram-view__side-actions) в ТАЙТЛБАР группы — сразу после заголовка и перед иконками (режим отображения, шестерёнка), по одному на канал, с бейджем L/R в стерео. Функционал сохранён дословно: обычный клик прячет канал, Ctrl/⌘-клик прячет весь график (PW5.8) — тот же onOverallChannelHide. Добавлено: крестик-глаз возвращает канал (что и делает LS-D6 возможным). В графиках глаз гасится новым пропом showHideEye (withDefaults → true), поэтому соло-подлейны дорожек его сохраняют."
+    },
+    {
+      "id": "LS-D10",
+      "text": "Третья итерация (владелец verbatim: «Нужно перенсети глаз волны, спектра, волны+спектра из левой части в правую к шестерёнке по аналогии с самии треком»): глаз соло-графика переезжает из левой колонки (*-view__side-actions, где остаётся только грип перетаскивания) в правый блок *-view__actions, ЛЕВЕЕ шестерёнки — тем же порядком, что и в баре дорожки. Условие показа правого блока расширено (showSettingsGear || showHideEye; у спектра плюс waveformOverlay), чтобы глаз не пропадал там, где шестерёнки нет; собственное условие шестерёнки сохранено. Общие графики не затронуты — у них showHideEye=false (LS-D9)."
+    },
+    {
+      "id": "LS-D11",
+      "text": "ОТМЕНЕНО решением LS-D12 (владелец: «Чип должен гаснуть полностью и быть снова кликабельным, не надо его дизейблить»). Третья итерация (владелец verbatim: «Если мы скрыааем волну или спектр или волну+спектр их глазом, то в подформе у глаза трека нужно отключать соответсвующие им кнопки»): чип режима получает disable, пока его график спрятан своим глазом — «Волна» ← soloWaveHidden, «Спектр» и «Волна+Спектр» ← soloSpectrumHidden (оверлей живёт в слоте спектра, VS4.6). Отключение считается ТОЛЬКО для существующего подграфика (laneWaveSublane/laneSpectrumSublane), иначе устаревший флаг от прежнего режима гасил бы чип ещё не настроенного графика. Причина отключения — нативный title на НЕотключённой обёртке .lane-solo__chip-wrap (вторая стоячая оговорка AGENTS.md: Quasar ставит на кнопку нативный disabled, браузер подавляет мышиные события, AppTooltip не сработает). Путь назад — чекбокс «Отображать графики» (LS-D8)."
+    },
+    {
+      "id": "LS-D12",
+      "text": "ОТМЕНЯЕТ LS-D11 (владелец verbatim: «Чип должен гаснуть полностью и быть снова кликабельным, не надо его дизейблить и рисовать приглушенным цветом»): чип спрятанного графика показывается обычным ВЫКЛЮЧЕННЫМ состоянием и остаётся кликабельным. «Горит» = «этот график на экране»; один клик делает то, чего не хватает — включает режим И снимает флаг скрытия своего слота (soloPartSlot: оверлей живёт в слоте спектра, VS4.6). Без снятия флага погасший чип зажигался бы, а график не появлялся, и устаревший флаг съедал бы следующее включение. Ключ gtrackSoloHiddenHint удалён — дизейбла больше нет."
+    },
+    {
+      "id": "LS-D13",
+      "text": "Дефект владельца (verbatim: «Нужно запоминать и восстанавливть высоту графиков. Сейчас после hide/show высота графика ставновится дефолтной… Это относится к графикам индивудуальных треков и общих волны и спектра»): массивы высот общих волны/спектра ключуются по КАНАЛУ, а не по позиции в видимой стопке. Причина найдена в коде и подтверждена измерением: массив следовал waveformTracks/spectrogramTracks (списки БЕЗ скрытых), watcher обрезал его при скрытии канала — оставшийся канал рисовался высотой соседа, а возвращённый получал base. Теперь длина массива = число СУЩЕСТВУЮЩИХ каналов (overallChannelCount, меняется только на mono↔stereo), рендер и ресайз адресуют wtrack.channel/track.channel, нижняя ручка — последний ВИДИМЫЙ канал (lastVisibleChannel). Высоты дорожек (кривые и соло-графики) измерены и признаны исправными: они лежат в полях самой дорожки (modeHeights/soloWaveHeight/soloSpectrumHeight) и hide/show их не трогает — правка их не касается. Побочный эффект смены семантики хранилища: ранее сохранённые высоты после ПЕРЕСТАНОВКИ каналов местами (trackOrder) привяжутся к другому каналу — величина косметическая, одноразовая."
+    },
+    {
+      "id": "LS-D14",
+      "text": "Четвёртая итерация (владелец: «Из формы настроек трека нужно убрать подформу \"График\", а его элементы перенести в подформу глаза»; на уточнение — снятый чекбокс «Gnaural расписание» = «Прятать кривые, трек остаётся»): новый персистентный флаг дорожки curvesHidden. Кривые расписания уходят с экрана, а сам трек — его бар и аудио-графики — остаётся; modes НЕ трогаются, поэтому набор режимов возвращается вместе с галочкой. Отличается от folded (сворачивает трек целиком) и от hidden (убирает трек из стопки). Сохраняется в конфиге дорожки (StoredLane.curvesHidden), сеттер setLaneCurvesHidden."
+    },
+    {
+      "id": "LS-D15",
+      "text": "Подформа = ДВА визуально выделенных блока, у каждого свой чекбокс-заголовок: «Gnaural расписание» (четыре строки режимов — чекбокс сразу с ИМЕНЕМ графика вместо «Отображать на графике», полоса подрежима справа на ТОЙ ЖЕ строке, инертна пока её режим не отмечен) и «Аудио-графики» (чипы Волна/Спектр/Волна+Спектр + подсказка + «Размещение»). Ширина меню 430px — владелец выбрал полные подписи полос («Полоса бита (база ± бит/2)», «Полоса баланса (L/R громкость)») вместо коротких. Компонент переименован LaneSoloDropdown.vue → LaneViewDropdown.vue (класс lane-solo* → lane-view*): он больше не про соло-звук, а про то, ЧТО дорожка показывает. Диалог «Настройки дорожки» по решению владельца остаётся двухпанельным с единственным разделом «Голоса»."
+    },
+    {
+      "id": "LS-D16",
+      "text": "Чекбокс «Аудио-графики» стал заголовком блока и потому обязан работать при ЛЮБОМ размещении: (а) инлайновая подложка теперь тоже подчиняется флагам soloWaveHidden/soloSpectrumHidden (laneInlineKind возвращает null для скрытого слота) — иначе снятая галочка оставляла бы инлайновый график на экране без способа его убрать; (б) набор задействованных слотов считается по soloMode (laneSoloSlots), а не по «есть ли под-дорожка», поэтому и chips-hidden, и сам чекбокс одинаково работают для «Отдельным графиком ниже» и «Фоном под кривыми»; (в) если аудио-график ещё не выбран вовсе, постановка галочки засевает «Волну» — правило «показать не даёт пустоты», как в VS-D5."
+    }
+  ],
+  "steps": [
+    {
+      "id": "LS0.1",
+      "phase": 0,
+      "title": "План + леджер + разведка текущего состояния (бар дорожки, глаз в шапке диалога, вкладка «Соло-звук», маппинг soloMode)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/lane-solo-eye/lane-solo-eye-plan.md",
+        "docs/lane-solo-eye/lane-solo-eye-progress.json"
+      ],
+      "verify": "DONE — разведка проведена по коду: бар GT11.5 (TracksPanel.vue:221-298, порядок stripe/fold/eye-скрытых/title/edit_note/settings), глаз видимости в шапке диалога (:767-775), вкладка «Соло-звук» (:830-867) и её маппинг (:2180-2201), visibleLanes = !hidden && modes.length>0 (use-gtrack-lanes.ts:400-407), ResolvedGTrackLane.soloInline: boolean (не optional). Префикс LS свободен (сверка по всем docs/*/*-progress.json).",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Занятые префиксы шагов: AC AH AP AR BM EH FB FR GP GT IE IER IR JA JF JPI JS MR MSG OB PEC PGS PI PL PM PR PS PTF PTI PW RA RF SB SF SG SHR SM SS TE TP TS TT UC UF UG UR USR VB VH VL VM VS WC WS — LS свободен.",
+        "Все затронутые файлы GnauralCore/ui — CRLF (TracksPanel.vue 4157/4157, i18n 681/681): новые файлы писать в CRLF."
+      ]
+    },
+    {
+      "id": "LS1.1",
+      "phase": 1,
+      "title": "ui/composables/lane-solo-audio.ts + lane-solo-audio.test.ts: soloParts/toggleSoloPart/soloActive, поведение 1-в-1 с прежними setLaneSoloParts/setLaneSoloOverlay",
+      "status": "done",
+      "dependsOn": [
+        "LS0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/lane-solo-audio.ts (новый: SoloPart/SOLO_PARTS/SoloParts, soloParts, toggleSoloPart, soloActive) [CRLF]",
+        "GnauralCore/ui/composables/lane-solo-audio.test.ts (новый: 8 тестов маппинга и взаимоисключения overlay) [CRLF]"
+      ],
+      "verify": "DONE — bun test ui server: 771 pass / 0 fail (в т.ч. 8 новых). Переносимое поведение сохранено дословно (off/wave/spectrum/both/overlay), ПЛЮС добавлен guard «переустановка текущего значения переключателя — no-op»: без него «выключить Волну» в режиме overlay (там оба отдельных переключателя читаются как off) вычисляло 'off' и стирало совмещённый график. В старой форме этот путь был недостижим (клик по выключенному q-toggle всегда включает), в форме с чипами — достижим, поэтому правило зафиксировано тестом.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS1.2",
+      "phase": 1,
+      "title": "ui/components/LaneSoloDropdown.vue: глаз (эмит hide) + каретка с q-menu, компактная подформа (LS-D4), тултипы через @tooltip",
+      "status": "done",
+      "dependsOn": [
+        "LS1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (новый: пропы soloMode/soloInline, эмиты hide/update:soloMode/update:soloInline; глаз visibility + каретка arrow_drop_down с q-menu; чипы SOLO_PARTS с aria-pressed, подсказка, q-btn-toggle «Размещение» под v-if=soloActive; тултипы через @tooltip/AppTooltip.vue) [CRLF]"
+      ],
+      "verify": "DONE — vue-tsc 0; quasar build exit 0; вид проверен снимком живого меню: 320x148px, три чипа в одну строку, обе подписи «Размещения» в одну строку (ширина 320px подобрана измерением — на 300px «Отдельным графиком ниже» переносилось).",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Владелец 2026-08-14 (по ходу шага): «Клик по самой иконке скрывает сам трек так же как это происходит сейчас» — подтверждает LS-D1: действие глаза не меняется, меняется только его место и появляется каретка."
+      ]
+    },
+    {
+      "id": "LS2.1",
+      "phase": 2,
+      "title": "TracksPanel.vue: компонент в бар дорожки между edit_note и settings; удалить глаз шапки диалога, вкладку «Соло-звук» с секцией и осиротевшие computed'ы/хендлеры",
+      "status": "done",
+      "dependsOn": [
+        "LS1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue (import LaneSoloDropdown; <LaneSoloDropdown> в баре дорожки между edit_note и settings; удалены глаз шапки диалога (:767-775), q-card-section вкладки «Соло-звук» (:830-867), пункт 'solo' в gtrackSettingsTabs и в типе GTrackSettingsTab, computed gtrackSettingsLaneHidden/laneSoloWaveOn/laneSoloSpectrumOn/laneSoloOverlayOn и функции setLaneSoloParts/setLaneSoloOverlay; в CSS добавлен .tracks-panel__gtrack-header-solo к правилу flex:0 0 auto) [CRLF]"
+      ],
+      "verify": "DONE — grep по осиротевшим именам пуст; vue-tsc 0; quasar build exit 0; проба probe-lane-solo-eye подтвердила на живом DOM: разделы диалога = «График | Голоса», иконок visibility в шапке диалога 0, глаз+каретка правее edit_note и левее шестерёнки (глаз.право=1461, каретка.право=1472, шестерёнка.лево=1474).",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS3.1",
+      "phase": 3,
+      "title": "Верификация по составу AGENTS.md п.6: GnauralCore bun test ui server; MindWaveCore/ui vue-tsc + quasar build; MindWaveCore/server bun run test; приёмочная проба node src/probe-lane-solo-eye.ts",
+      "status": "done",
+      "dependsOn": [
+        "LS2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (новый: 14 проверок по живому DOM собранного приложения) [CRLF]"
+      ],
+      "verify": "DONE — GnauralCore bun test ui server: 771 pass / 0 fail (69 файлов); MindWaveCore/ui vue-tsc --noEmit exit 0; quasar build exit 0; MindWaveCore/server bun run test: 148 pass / 0 fail. Проба MindWaveCore/uitest node src/probe-lane-solo-eye.ts (порт задан MW_UITEST_PORT=3387 — 3377 занят чужим процессом, по имени ничего не убивал): 14/14. Панельный набор ui bun test src/components/panel не гонялся — ui/src/components/panel не тронут (AGENTS.md п.6 требует его только для шагов, трогающих эту папку).",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Проба сбрасывает соло в OFF ЯВНО перед проверками «включилось»: состояние дорожки в песочнице переживает прогоны (память assertions-that-pass-by-themselves) — первая редакция пробы это допускала.",
+        "Первая редакция пробы падала на своём же селекторе: .last() по .tracks-panel__gtrack-header-gear брал шестерёнку ОБЩЕГО хедера волны/спектра, а не бара дорожки."
+      ]
+    },
+    {
+      "id": "LS4.1",
+      "phase": 4,
+      "title": "Треб. 4: глаз канала общей волны/спектра — из графика в тайтлбар группы, перед иконками, с бейджем L/R и двусторонним действием (LS-D9)",
+      "status": "done",
+      "dependsOn": [
+        "LS3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/WaveformView.vue (проп showHideEye?: boolean, withDefaults true; v-if на кнопке глаза в side-actions) [CRLF]",
+        "GnauralCore/ui/components/SpectrogramView.vue (то же самое) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (headerChannels/channelEyeLabel/onOverallChannelEye; глаза по каналам в обоих общих хедерах после заголовка и перед view-mode/шестерёнкой; :show-hide-eye=\"false\" на обоих общих стеках; CSS .tracks-panel__gtrack-header-ch) [CRLF]"
+      ],
+      "verify": "DONE — vue-tsc 0; quasar build 0; проба: «глаз убран из самих графиков волны/спектра» (0 внутри), оба тайтлбара несут по 2 глаза с бейджами L/R правее заголовка и левее иконок, клик прячет канал (графиков 2→1), повторный возвращает. Ctrl/⌘-клик (PW5.8, скрыть весь график) не тронут — тот же onOverallChannelHide.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS4.2",
+      "phase": 4,
+      "title": "Треб. 1+3: убрать левый жёлтый глаз из всех баров (LS-D6); чекбокс «Отображать графики» в подформе как путь скрыть/вернуть соло-подграфики (LS-D8)",
+      "status": "done",
+      "dependsOn": [
+        "LS4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/i18n/ru.json, en.json (новый ключ audio.gtrackSoloShowGraphs) [CRLF]",
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (пропы graphsShown/showGraphsToggle, эмит update:graphsShown, q-checkbox dense size=xs) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (удалён q-btn жёлтого глаза в баре дорожки и в обоих общих хедерах; удалены laneHiddenGraphs, hiddenWaveList, hiddenSpectrumList и CSS .tracks-panel__gtrack-header-eye; добавлены laneHasSoloSublane/laneSoloGraphsShown/setLaneSoloGraphsShown) [CRLF]"
+      ],
+      "verify": "DONE — проба: .tracks-panel__gtrack-header-eye в DOM нет ни одного; чекбокс появляется при соло с размещением «Отдельным графиком», снятие убирает под-дорожку (1→0), возврат показывает её снова. bun test ui server 771/0; vue-tsc 0; quasar build 0.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "hiddenChannelEntries остался — им пользуется глобальный дроп-даун «скрытые дорожки» (hiddenTrackList), это другой путь возврата."
+      ]
+    },
+    {
+      "id": "LS4.3",
+      "phase": 4,
+      "title": "Треб. 2: видимость каретки и иконки редактора — обведённые чипы с полным контрастом вместо плоских тусклых глифов (LS-D7)",
+      "status": "done",
+      "dependsOn": [
+        "LS4.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue (общее правило рамки/фона/цвета для -gear, -act, -viewmode + hover; снят round у четырёх кнопок; складка получила контраст без рамки) [CRLF]",
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (пара глаз+каретка — обведённый чип с разделителем перед кареткой, глифы #e2e8f0) [CRLF]",
+        "GnauralCore/ui/components/ViewModeDropdown.vue (снят round — иначе рамка читается кружком) [CRLF]"
+      ],
+      "verify": "DONE — проба меряет вычисленный стиль на живом узле: рамка пары 1px rgba(148,163,184,0.5), цвет каретки и иконки редактора rgb(226,232,240), ширина каретки 15px. Снимки 3x: бар дорожки [✎][глаз▾][⚙] и тайтлбар общей волны [глазL][глазR][режим▾][⚙] — все кнопки читаются.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS4.4",
+      "phase": 4,
+      "title": "Верификация второй итерации: полный состав AGENTS.md п.6 + расширенная проба probe-lane-solo-eye (27 проверок)",
+      "status": "done",
+      "dependsOn": [
+        "LS4.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (расширен с 14 до 27 проверок: требования 1-4 второй итерации) [CRLF]"
+      ],
+      "verify": "DONE — GnauralCore bun test ui server 771/0; MindWaveCore/ui vue-tsc 0 + quasar build 0; MindWaveCore/server bun run test 148/0; проба 27/27 (MW_UITEST_PORT=3387).",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS4.5",
+      "phase": 4,
+      "title": "Владелец 2026-08-14: чекбокс «Отображать графики» — ПЕРВЫЙ контрол подформы, выше чипов режимов",
+      "status": "done",
+      "dependsOn": [
+        "LS4.4"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (q-checkbox перенесён из-под подсказки под заголовок формы; отступы: чекбокс и ряд чипов по 8px) [CRLF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (+1 проверка: чекбокс первый в списке контролов и его низ выше верха первого чипа — 28 проверок) [CRLF]"
+      ],
+      "verify": "DONE — проба 28/28, в т.ч. «чекбокс — первый контрол подформы (выше чипов)»: firstIsCheckbox=true, aboveChips=true. vue-tsc 0; quasar build 0; bun test ui server 771/0; MindWaveCore/server 148/0. Снимок 3x подтверждает порядок: СОЛО-ЗВУК → чекбокс → чипы → подсказка → РАЗМЕЩЕНИЕ.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Гейт показа сохранён: чекбокс появляется только когда у дорожки есть соло-подграфики (LS-D8) — мёртвый первый контрол был бы хуже отсутствующего.",
+        "Владелец 2026-08-14: «Чекбокс принят» — приёмка этого пункта. Остальные пункты второй итерации ещё на общем PAUSE LS3.2."
+      ]
+    },
+    {
+      "id": "LS5.1",
+      "phase": 5,
+      "title": "Владелец: глаз графиков «Волна»/«Спектр»/«Волна+Спектр» — из левой колонки вправо к шестерёнке, по аналогии с баром дорожки (LS-D10)",
+      "status": "done",
+      "dependsOn": [
+        "LS4.5"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/WaveformView.vue (кнопка глаза перенесена из waveform-view__side-actions в waveform-view__actions перед шестерёнкой; условие блока стало showSettingsGear || showHideEye; в левой колонке остался только грип) [CRLF]",
+        "GnauralCore/ui/components/SpectrogramView.vue (то же; условие блока waveformOverlay || showSettingsGear || showHideEye — шестерёнка сохранила своё прежнее условие) [CRLF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (+2 проверки: глаз справа, левее шестерёнки, и НЕ слева — на обоих представлениях: «Волна» и «Волна+Спектр») [CRLF]"
+      ],
+      "verify": "DONE — проба: {\"inRight\":true,\"inLeft\":false,\"leftOfGear\":true} и для WaveformView («Волна»), и для SpectrogramView («Волна+Спектр» — оверлей рисуется через него же). vue-tsc 0; quasar build 0. Общие графики не затронуты — у них глаз выключен пропом (LS-D9), проверка «глаз убран из самих графиков волны/спектра» переписана на поиск иконки visibility_off в ЛЮБОМ блоке графика, а не только в левой колонке.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS5.2",
+      "phase": 5,
+      "title": "Владелец: график, спрятанный своим глазом, отключает соответствующий чип в подформе (LS-D11)",
+      "status": "done",
+      "dependsOn": [
+        "LS5.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/i18n/ru.json, en.json (новый ключ audio.gtrackSoloHiddenHint) [CRLF]",
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (проп hiddenParts: readonly SoloPart[]; partOptions.disabled; :disable на чипе; обёртка .lane-solo__chip-wrap с нативным title) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (laneSoloHiddenParts + :hidden-parts; import type SoloPart) [CRLF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (+4 проверки: до скрытия активен, после скрытия глазом отключён с подсказкой, чужой чип не задет, возврат чекбоксом включает обратно) [CRLF]"
+      ],
+      "verify": "DONE — проба 34/34, в т.ч. «после скрытия глазом чип «Волна» отключён» (title: «График скрыт своим глазом — верните его переключателем «Отображать графики».») и «а чип «Спектр» остаётся активным». bun test ui server 771/0; MindWaveCore/server 148/0; vue-tsc 0; quasar build 0.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Правка i18n через perl задвоила кодировку кириллицы (строка читалась как «ÐÑÐ°ÑÐ¸Ðº...»): исходник скрипта уже в UTF-8, а слой :encoding(UTF-8) кодирует повторно. Перезаписано node-скриптом; JSON.parse обоих файлов проверен, EOL остался CRLF (683/683)."
+      ]
+    },
+    {
+      "id": "LS5.3",
+      "phase": 5,
+      "title": "Владелец: чип спрятанного графика гаснет полностью и остаётся кликабельным — не дизейблить (LS-D12, отменяет LS-D11)",
+      "status": "done",
+      "dependsOn": [
+        "LS5.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/lane-solo-audio.ts (+soloPartSlot: оверлей прячется/возвращается через слот СПЕКТРА) [CRLF]",
+        "GnauralCore/ui/composables/lane-solo-audio.test.ts (+тест soloPartSlot) [CRLF]",
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (чип: on = режим включён И график не скрыт; снят :disable и обёртка с title; вместо update:soloMode — эмит toggle-part(part, on)) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (onLaneSoloPart: setLaneSolo + снятие флага скрытия при включении) [CRLF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (удалён ставший ненужным gtrackSoloHiddenHint) [CRLF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (проверки переписаны: «погас, но НЕ задизейблен» + «клик по погасшему чипу возвращает график и зажигает чип») [CRLF]"
+      ],
+      "verify": "DONE — проба: чип после скрытия глазом не имеет класса bg-primary и НЕ имеет disabled; клик по нему возвращает под-дорожку (0→1) и зажигает чип. bun test ui server 772/0 (+1 новый тест); vue-tsc 0; quasar build 0.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS5.4",
+      "phase": 5,
+      "title": "Дефект владельца: высота графика после hide/show становилась дефолтной — массивы высот общих волны/спектра ключуются по каналу (LS-D13)",
+      "status": "done",
+      "dependsOn": [
+        "LS5.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue (overallChannelCount; watcher'ы высот следят за числом СУЩЕСТВУЮЩИХ каналов вместо видимых; :height и @pointerdown адресуют wtrack.channel/track.channel; lastVisibleChannel для нижней ручки; overallResize.index → channel) [CRLF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (+3 проверки: драгом создаём РАЗНЫЕ высоты каналов, оставшийся канал держит свою, после возврата обе прежние) [CRLF]"
+      ],
+      "verify": "DONE — измерено в собранном приложении ДО правки: [110,110] → драг разделителя → [170,110]; скрытие L обрезало массив до [110] и возвращало [170,110] только потому, что оба стали равны base. ПОСЛЕ правки проба: «каналы имеют РАЗНУЮ высоту 170/110», «оставшийся канал сохранил СВОЮ высоту (110)», «после возврата обе высоты прежние 170/110». Высоты дорожек (кривая и соло-график) измерены отдельно — 224→224 и 180→180, они и так исправны (лежат в полях самой дорожки), правка их не касается. Проба 37/37; bun test ui server 772/0; vue-tsc 0; quasar build 0.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Первая попытка измерить драг разделителя дала «изменений нет» — разделитель лежал на y≈2524 при окне 900px, то есть вне вьюпорта, и мышь Playwright била в пустоту. Нужен scrollIntoViewIfNeeded перед драгом: иначе проба молча меряет НЕ ТО."
+      ]
+    },
+    {
+      "id": "LS5.5",
+      "phase": 5,
+      "title": "Владелец: убрать заголовок «СОЛО-ЗВУК» из подформы — достаточно чекбокса и его лейбла",
+      "status": "done",
+      "dependsOn": [
+        "LS5.4"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneSoloDropdown.vue (удалён .lane-solo__title и его стиль; отступы перевешены на чекбокс/чипы) [CRLF]"
+      ],
+      "verify": "DONE — снимок 3x: меню начинается с чекбокса «Отображать графики», далее чипы, подсказка, «РАЗМЕЩЕНИЕ». Проба 37/37 (проверка «чекбокс — первый контрол подформы» продолжает держать порядок). vue-tsc 0; quasar build 0.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS5.6",
+      "phase": 5,
+      "title": "Владелец: убрать глаз из левой колонки графика КРИВОЙ (GTrackView) — он переехал в тайтлбар дорожки",
+      "status": "done",
+      "dependsOn": [
+        "LS5.5"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue (удалена кнопка visibility_off из gtrack-view__side-actions и осиротевший эмит 'hide'; грип, мьют и graphic_eq остались) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (снята привязка @hide у <GTrackView>) [CRLF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (+проверка: в gtrack-view__side-actions нет иконки visibility_off) [CRLF]"
+      ],
+      "verify": "DONE — проба 38/38, в т.ч. «в левой колонке графика кривой нет глаза». Действие не потеряно: тот же setLaneHidden(lane.id, true) висит на глазе в тайтлбаре дорожки (LS-D1). bun test ui server 772/0; vue-tsc 0; quasar build 0.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS3.2",
+      "phase": 3,
+      "title": "PAUSE (приёмка владельцем): глаз в баре левее шестерёнки, каретка открывает компактную подформу с чекбоксом, в настройках дорожки её нет; левый глаз убран; иконки видимы; глаза каналов в тайтлбарах волны/спектра",
+      "status": "done",
+      "dependsOn": [
+        "LS5.6"
+      ],
+      "artifacts": [],
+      "verify": "PASSED — владелец прогнал реальное приложение и подтвердил: «Проверил. Принято.» (2026-08-14). Приняты все итерации: перенос глаза в бар дорожки с кареткой и компактной подформой, удаление подформы из настроек дорожки, убранный левый глаз (в т.ч. из общих хедеров — отдельно вынесено на приёмку и возражений не последовало), обведённые иконки, глаза каналов в тайтлбарах волны/спектра, чекбокс «Отображать графики» первым контролом, глаза соло-графиков справа у шестерёнки, гаснущий (не дизейбленный) чип, сохранение высот при hide/show, убранный заголовок «СОЛО-ЗВУК» и убранный глаз из левой колонки графика кривой.",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": [
+        "Владелец 2026-08-14: «Чекбокс принят» (LS4.5), затем «Проверил. Принято.» — общая приёмка фичи."
+      ]
+    },
+    {
+      "id": "LS6.1",
+      "phase": 6,
+      "title": "Флаг curvesHidden в модели дорожки + гейт рендера кривых; раздел «График» удалён из диалога настроек (LS-D14)",
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (curvesHidden в GTrackLaneConfig/ResolvedGTrackLane/StoredLane, resolveLane, storedLanesSnapshot, загрузка; setLaneCurvesHidden + экспорт) [CRLF]",
+        "GnauralCore/ui/components/TracksPanel.vue (v-for кривых читает lane.curvesHidden ? [] : lane.modes; секция «График» и вкладка удалены, GTrackSettingsTab = 'voices') [CRLF]"
+      ],
+      "verify": "DONE — проба: «снятое «Gnaural расписание» прячет кривые, бар дорожки остаётся» (кривых 17→16 при неизменных 17 барах), «галочки режимов при этом сохранились», «возврат чекбокса возвращает кривые»; «в настройках дорожки остались только «Голоса»». vue-tsc 0; quasar build 0; bun test ui server 772/0.",
+      "status": "done",
+      "dependsOn": [
+        "LS3.2"
+      ],
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS6.2",
+      "phase": 6,
+      "title": "LaneViewDropdown.vue: два обведённых блока, чекбокс «Аудио-графики», строки режимов с полосами справа, ширина 430px (LS-D15)",
+      "artifacts": [
+        "GnauralCore/ui/components/LaneViewDropdown.vue (новый; LaneSoloDropdown.vue удалён — переименование с переносом классов lane-solo* → lane-view*) [LF]",
+        "GnauralCore/ui/i18n/ru.json, en.json (+gtrackScheduleGraphs, +gtrackAudioGraphs, +gtrackViewMenu; −gtrackSoloShowGraphs, −gtrackModeShow) [LF]",
+        "GnauralCore/ui/components/TracksPanel.vue (проводка новых пропов/эмитов: curvesShown, modes, beatBand, balanceBand, toggle-mode) [CRLF]"
+      ],
+      "verify": "DONE — проба: «подформа = два обведённых блока, «Gnaural расписание» первым» (count 2, bordered, headFirst), «блок расписания: 4 режима своими именами» (Базовая частота | Частота биений | Громкость | Баланс, текста «Отображать на графике» нет), «полосы подрежимов — справа на той же строке» (rightOf+sameRow у base и volume, у beat/balance полос нет), «ширина меню = 430px». Снимок 3x приложен к сессии.",
+      "status": "done",
+      "dependsOn": [
+        "LS6.1"
+      ],
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS6.3",
+      "phase": 6,
+      "title": "Инлайновая подложка подчиняется флагам скрытия; слоты считаются по soloMode; засев «Волны» на пустом наборе (LS-D16)",
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue (laneInlineKind учитывает soloWaveHidden/soloSpectrumHidden; laneSoloSlots/laneSlotHidden; laneSoloGraphsShown, laneSoloHiddenParts и setLaneSoloGraphsShown переведены на слоты; laneHasSoloSublane и проп show-graphs-toggle удалены) [CRLF]"
+      ],
+      "verify": "DONE — проба: «снятие чекбокса прячет соло-график» (1→0) и «возврат чекбокса показывает его снова» продолжают проходить, теперь через слотовую логику; vue-tsc 0; quasar build 0.",
+      "status": "done",
+      "dependsOn": [
+        "LS6.2"
+      ],
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS6.4",
+      "phase": 6,
+      "title": "Верификация четвёртой итерации + расширение приёмочной пробы до 43 проверок",
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (селекторы lane-view*; новые проверки: два блока и их порядок, имена режимов, полосы справа на той же строке, ширина 430px, поведение чекбокса «Gnaural расписание», «в диалоге только Голоса») [LF]"
+      ],
+      "verify": "DONE — проба 43/43; GnauralCore bun test ui server 772/0; MindWaveCore/server bun run test 148/0; MindWaveCore/ui vue-tsc 0 + quasar build 0.",
+      "status": "done",
+      "dependsOn": [
+        "LS6.3"
+      ],
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-14",
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LS6.5",
+      "phase": 6,
+      "title": "PAUSE (приёмка владельцем): подформа из двух блоков — «Gnaural расписание» с режимами и полосами ПОД ними, «Аудио-графики»; раздел «График» ушёл из настроек дорожки",
+      "status": "done",
+      "dependsOn": [
+        "LS6.6"
+      ],
+      "artifacts": [],
+      "verify": "PASSED — владелец прогнал реальное приложение: «Проверил. Принято.» (2026-08-15). Принята и правка LS6.6 (полосы вернулись под свои чекбоксы, ширина меню 360px).",
+      "startedAt": "2026-08-14",
+      "finishedAt": "2026-08-15",
+      "blockedReason": null,
+      "evidence": [
+        "Владелец 2026-08-15: «Проверил. Принято.» — приёмка четвёртой итерации и всей фичи."
+      ]
+    },
+    {
+      "id": "LS6.6",
+      "phase": 6,
+      "title": "Владелец 2026-08-15: тоглы полос — ПОД своими чекбоксами (как было в диалоге настроек), а не справа на той же строке",
+      "status": "done",
+      "dependsOn": [
+        "LS6.4"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneViewDropdown.vue (.lane-view__mode-row стал колонкой; .lane-view__band — margin-left: 24px, тот же отступ, что у .tracks-panel__mode-block-extra в диалоге; ширина меню 430px → 360px) [LF]",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts (проверка переписана: below/indented/oneLine вместо rightOf/sameRow; ширина 360px) [LF]"
+      ],
+      "verify": "DONE — проба 43/43: «полосы подрежимов — под своими чекбоксами, с отступом, в одну строку» → base и volume {below:true, indented:true, oneLine:true}, у beat/balance полос нет; «ширина меню = 360px» (360x272). vue-tsc 0; quasar build 0. Отступ сделан margin-left, а не padding-left: с паддингом бокс контрола остаётся вровень с чекбоксом и сдвигается только глиф — первая редакция правки именно так и промахнулась, поймала проба (indented:false).",
+      "startedAt": "2026-08-15",
+      "finishedAt": "2026-08-15",
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-15",
+      "step": "LS6.5",
+      "text": "PAUSE LS6.5 ПРОЙДЕН — владелец: «Проверил. Принято.». Фича lane-solo-eye COMPLETE во всех четырёх итерациях. Последняя правка (LS6.6): тоглы полос вернулись ПОД свои чекбоксы с отступом 24px — ровно как в прежнем диалоге настроек, — и ширина меню ужалась с 430px до 360px, потому что строка больше не держит два контрола. Финальная верификация: приёмочная проба probe-lane-solo-eye 43/43, GnauralCore bun test ui server 772/0, MindWaveCore/server bun run test 148/0, vue-tsc 0, quasar build 0. Коммитов не делал — жду отдельной отмашки владельца; стейджить только свои файлы (в дереве есть чужие правки: docs/qa/acceptance-backlog.md, server/app.cfg, .claude/skills/)."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS6.4",
+      "text": "Четвёртая итерация владельца: подформа глаза стала формой отображения дорожки. Раздел «График» удалён из диалога настроек (там остались только «Голоса»), его элементы перенесены в подформу и упрощены: чекбокс сразу называется именем графика, полоса подрежима — справа на той же строке. Подформа теперь два обведённых блока с чекбоксами-заголовками: «Gnaural расписание» (новый флаг curvesHidden — прячет кривые, трек остаётся; выбор владельца на уточняющий вопрос) и «Аудио-графики» (бывш. «Отображать графики»). Ширина 430px — владелец выбрал полные подписи полос. Компонент переименован LaneSoloDropdown → LaneViewDropdown. Побочно: чекбокс «Аудио-графики» теперь работает и при инлайновом размещении (инлайновая подложка подчиняется флагам скрытия), а на пустом наборе засевает «Волну». Верификация: проба 43/43, bun test ui server 772/0, MindWaveCore/server 148/0, vue-tsc 0, quasar build 0. ВАЖНО про EOL: проверки окончаний строк, на которые я ссылался в шагах LS1.x-LS5.x, были ЛОЖНЫМИ — `grep -c $'\\r'` в этой оболочке совпадал с любой строкой, и «crlf = число строк» получалось всегда. Фактический замер (node): i18n-JSON и uitest — LF, TracksPanel/SpectrogramView/GTrackView/use-gtrack-lanes — CRLF, WaveformView — смешанный (одна CRLF-строка в HEAD, сохранена). Единственная реальная порча — перевод ru/en JSON в LF скриптом на perl (кириллица ещё и задваивалась в кодировке): файлы восстановлены из HEAD и правки переписаны через node. Правки в код вносились Edit-инструментом, он окончания сохраняет."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS3.2",
+      "text": "PAUSE LS3.2 ПРОЙДЕН — владелец: «Проверил. Принято.». Фича lane-solo-eye COMPLETE. Итог по всем итерациям: глаз видимости дорожки живёт в баре дорожки левее шестерёнки, при нём каретка с компактной подформой (чекбокс «Отображать графики» первым контролом, ряд чипов Волна/Спектр/Волна+Спектр, подсказка, «Размещение»); из диалога настроек дорожки подформа и глаз убраны; жёлтый глаз «скрытые графики» убран из всех трёх баров; глаза каналов общих волны/спектра переехали в их тайтлбары (по одному на канал, L/R, двусторонние, Ctrl-клик по-прежнему прячет весь график); глаза соло-графиков — справа у шестерёнки; глаз убран из левой колонки графика кривой; кнопки-действия в барах стали обведёнными чипами с контрастным глифом; чип спрятанного графика гаснет и возвращает график кликом; высоты общих каналов ключуются по каналу и переживают hide/show. Верификация финального состояния: bun test ui server 772/0, MindWaveCore/server 148/0, vue-tsc 0, quasar build 0, приёмочная проба probe-lane-solo-eye 38/38. Коммитов не делал — жду отдельной отмашки владельца."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS5.2",
+      "text": "Третья итерация владельца. LS5.1: глаз соло-графиков («Волна», «Спектр», «Волна+Спектр») переехал из левой колонки вправо к шестерёнке — как в баре дорожки; слева остался только грип перетаскивания; условие показа правого блока расширено, чтобы глаз не пропадал там, где нет шестерёнки. LS5.2: чип режима отключается, пока его график спрятан своим глазом (Волна ← soloWaveHidden; Спектр и Волна+Спектр ← soloSpectrumHidden, оверлей живёт в слоте спектра); считается только для существующего подграфика, чтобы устаревший флаг не гасил чип ненастроенного графика; причина — нативный title на неотключённой обёртке (у Quasar на disabled-кнопке мышиные события подавлены, AppTooltip бы не сработал); путь назад — чекбокс «Отображать графики». Проба доросла до 34 проверок, все зелёные; bun test ui server 771/0; MindWaveCore/server 148/0; vue-tsc 0; quasar build 0. Отдельно: вставка i18n через perl задвоила кодировку кириллицы — перезаписано node-скриптом, оба файла парсятся, CRLF сохранён. Коммитов нет."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS4.5",
+      "text": "Чекбокс «Отображать графики» поднят в начало подформы (первый контрол, выше чипов); порядок закреплён 28-й проверкой пробы, чтобы не уехал при следующей правке формы. Владелец: «Чекбокс принят» — пункт принят. Открытым остаётся общий PAUSE LS3.2 по остальным пунктам второй итерации (убранный левый глаз, видимость иконок, глаза каналов в тайтлбарах волны/спектра) — в т.ч. вопрос, верно ли было убрать жёлтый глаз ещё и из двух ОБЩИХ хедеров (владелец говорил про бар дорожки; сделано ради единообразия, LS-D6). Коммитов нет."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS4.4",
+      "text": "Вторая итерация владельца (4 пункта) реализована и проверена. LS4.1: глаз канала общей волны/спектра переехал из графика в тайтлбар группы — по одному на канал с бейджем L/R, перед иконками; клик прячет канал, крестик-глаз возвращает, Ctrl-клик по-прежнему прячет весь график (PW5.8); в самих графиках глаз гасится новым пропом showHideEye (соло-подлейны его сохраняют). LS4.2: жёлтый глаз «скрытые графики» убран из ВСЕХ трёх баров — в баре дорожки по прямому требованию, в общих хедерах как ставший лишним (глаз канала теперь двусторонний); его роль пути возврата для соло-подграфиков забрал новый чекбокс «Отображать графики» в подформе (один переключатель на оба подграфика, показывается только когда подграфики есть). LS4.3: все кнопки-действия справа в барах стали обведёнными чипами с контрастным глифом (#e2e8f0) — снят round, добавлены рамка/фон/hover; проверено вычисленным стилем на живом узле, а не на глаз. LS4.4: bun test ui server 771/0, vue-tsc 0, quasar build 0, MindWaveCore/server 148/0, проба расширена до 27 проверок — 27/27. Коммитов по-прежнему нет — жду приёмки (LS3.2)."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS3.1",
+      "text": "Фазы 1-3 реализованы и верифицированы одним проходом. LS1.1: маппинг soloMode ↔ переключатели вынесен в чистый lane-solo-audio.ts + 8 тестов; добавлен guard «переустановка текущего значения — no-op» (в форме с чипами достижим путь, который в форме с тумблерами был недостижим, и без guard'а он стирал overlay). LS1.2: LaneSoloDropdown.vue — глаз (клик = скрыть дорожку, действие не изменилось; подтверждено владельцем по ходу) + каретка с меню 320x148px: чипы Волна/Спектр/Волна+Спектр в одну строку, подсказка, «Размещение» только при включённом соло. LS2.1: компонент вставлен в бар между edit_note и settings; из диалога удалены глаз шапки, вкладка «Соло-звук» с секцией и пять осиротевших computed'ов/функций. LS3.1: bun test ui server 771/0, vue-tsc 0, quasar build 0, MindWaveCore/server 148/0, новая проба probe-lane-solo-eye 14/14 по живому DOM. Все затронутые файлы CRLF. Коммиты НЕ делал — жду приёмки владельца (LS3.2), как в viewmode-graph-header. В рабочем дереве есть ЧУЖИЕ правки (MindWaveCore/uitest/src/probe-point-form-layout.ts, GnauralCore/ui/components/PointInspectorView.vue, server/app.cfg) — не трогал, при коммите стейджить только свои файлы."
+    },
+    {
+      "at": "2026-08-14",
+      "step": "LS0.1",
+      "text": "План + леджер созданы по требованию владельца (перенос глаза в бар дорожки левее шестерёнки, каретка с подформой «Соло-звук», удаление подформы из настроек дорожки, компактный вид). Разведка: бар GT11.5 заканчивается связкой title(flex:1) → edit_note → settings; глаз видимости сейчас в шапке диалога (VS4.2/VS4.5); подформа — вкладка диалога с маппингом soloMode inline в TracksPanel. Ключевое наблюдение: бар рисуется только для видимых дорожек, поэтому глаз в баре — всегда «скрыть» (LS-D1). Реализация не начата."
+    }
+  ]
+}
