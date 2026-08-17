@@ -23,13 +23,12 @@ import { join } from "node:path"
 import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { dragVertex, laneCanvases } from "./canvas-drag.ts"
+import { dragVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { checkInvariantIn, countsOf } from "./schedule-invariant.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
-const GEOMETRY = { durationSec: 60 }
 const SETTLE_MS = 1600
 
 let failures = 0
@@ -43,6 +42,11 @@ const sandboxDir = join(tmpdir(), "mindwave-uitest", `dragjournal-${Date.now()}-
 let sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
+// Масштаб оси времени берётся ИЗ ФАЙЛА, а не задаётся числом: зашитые 60 с были верны для маленькой
+// фикстуры и мимо на корпусе (1494 с), отчего гипотеза колонки не срабатывала ни разу и каждый
+// захват уходил в полный обход канвы — тест делал не то, что задумано, и стоил вчетверо дороже.
+const GEOMETRY = { durationSec: await laneDurationSecFromFile(fixture) }
+console.log(`  · длительность дорожки по файлу: ${GEOMETRY.durationSec.toFixed(1)} с`)
 
 interface FilePoint { readonly t: number; readonly base: number }
 const filePoints = async (): Promise<FilePoint[]> => {

@@ -39,6 +39,28 @@ export interface LaneGeometry {
   readonly durationSec: number
 }
 
+/**
+ * Длительность дорожки ПО ФАЙЛУ — сумма длительностей точек первого голоса. Окно на открытии равно
+ * всему треку, поэтому это и есть масштаб оси времени.
+ *
+ * Зачем считать, а не задавать числом. Числом и задавали: `durationSec: 60` — верно для маленькой
+ * фикстуры и втрое-в двадцать пять раз мимо на корпусе (1494 с). Гипотеза колонки при таком промахе
+ * не срабатывает НИКОГДА, и каждый захват уходит в полный обход канвы: T-11 стоил 240 с, T-12 —
+ * 1200 с, и в этом простое, между прочим, вызревала находка F-0026. Тест, который молча работает не
+ * тем способом, каким задуман, — это не медленный тест, а другой тест.
+ */
+export async function laneDurationSecFromFile(aFixturePath: string): Promise<number> {
+  const { readFile } = await import("node:fs/promises")
+  const xml = await readFile(aFixturePath, "utf8")
+  const voice = xml.slice(xml.indexOf("<voice>"), xml.indexOf("</voice>"))
+  const total = [...voice.matchAll(/<entry\b[^>]*\bduration="(-?[\d.]+)"/gu)]
+    .reduce((aSum, aMatch) => aSum + Math.max(0, Number(aMatch[1])), 0)
+  if (!Number.isFinite(total) || total <= 0) {
+    throw new Error(`canvas-drag: не удалось прочитать длительность дорожки из ${aFixturePath}`)
+  }
+  return total
+}
+
 /** Канвы графиков трека, сверху вниз, в порядке отрисовки. */
 export const laneCanvases = (aPage: Page): Locator => aPage.locator("canvas.gtrack-view__canvas")
 

@@ -18,13 +18,12 @@ import { join } from "node:path"
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { findVertex, laneCanvases } from "./canvas-drag.ts"
+import { findVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
 const DIAG_LOG = join(import.meta.dirname, "..", "..", "server", "var", "ui-diag.log")
-const GEOMETRY = { durationSec: 60 }
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -37,6 +36,10 @@ const sandboxDir = join(tmpdir(), "mindwave-uitest", `lostcap-${Date.now()}-${pr
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
+// Масштаб оси времени — из файла, а не числом: см. пояснение в canvas-drag.ts (зашитые 60 с на
+// корпусе давали полный обход канвы на каждом захвате).
+const GEOMETRY = { durationSec: await laneDurationSecFromFile(fixture) }
+console.log(`  · длительность дорожки по файлу: ${GEOMETRY.durationSec.toFixed(1)} с`)
 
 const fileFreqs = async (): Promise<string[]> => {
   const xml = await readFile(fixture, "utf8")
