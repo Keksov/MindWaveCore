@@ -48,6 +48,10 @@ interface Step {
 const verifySteps: readonly Step[] = [
   { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck"], fatal: true },
   { id: "ui-build", title: "MindWaveCore/ui — quasar build", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
+  // QS3.2 (2026-08-17, решение QS-D2): набор MindWaveCore/ui вошёл в verify 2026-08-14 (PL-D9,
+  // AGENTS.md п.6), а сюда не попал — и три дня гонялся только вручную. Берём ВСЮ src/components,
+  // а не только panel: tooltip-place.test.ts иначе не запускает никто и никогда (QA-I21).
+  { id: "ui-tests", title: "MindWaveCore/ui — bun test src/components", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["test", "src/components"], fatal: false },
   { id: "server-tests", title: "MindWaveCore/server — bun run test", cwd: join(mindWaveDir, "server"), cmd: "bun", args: ["run", "test"], fatal: false },
   { id: "gnaural-tests", title: "GnauralCore — bun test ui server", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["test", "ui", "server"], fatal: false },
 ]
@@ -72,7 +76,8 @@ if (profileIds === undefined) {
 }
 const plannedIds = only === undefined ? profileIds : only.split(",").map((aS) => aS.trim())
 const uiCostSec = plannedIds.reduce((aSum, aId) => aSum + (testsJson.tests.find((aT) => aT.id === aId)?.costSec ?? 0), 0)
-// Верификационная часть меряна руками: typecheck+build ≈ 2 мин, оба набора ≈ 1 мин.
+// Верификационная часть меряна руками: typecheck+build ≈ 1 мин, три набора ≈ 2 мин (2026-08-17:
+// server 51 с, GnauralCore 40 с, ui 1 с).
 const estimateMin = Math.round((uiCostSec + (withVerify ? 180 : 0)) / 60)
 
 console.log(`ночной прогон: ${steps.length} шагов, ${only === undefined ? `профиль ${profile}` : `тесты ${only}`} (${plannedIds.length} шт.), оценка ≈ ${estimateMin} мин`)

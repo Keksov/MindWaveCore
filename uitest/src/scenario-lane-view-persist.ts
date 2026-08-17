@@ -94,19 +94,34 @@ try {
   // --- Готовим ОТЛИЧИЕ от умолчания ---------------------------------------------------------------
   // Правило «проверка не должна проходить сама собой»: каждое состояние ниже создаётся жестом и
   // сверяется ДО перезагрузки.
+  //
+  // И сразу запоминаем исходное, чтобы вернуть его в конце. На КОРПУСЕ настройки вида живут в секции
+  // проекта, а откат корпуса восстанавливает файл и журнал — не её: первый же прогон подряд оставил
+  // дорожку со снятым «Gnaural расписание», и следующий за ним T-38 упал на своём же ожидании
+  // «кривые были показаны» (16 → 17 вместо 17 → 16). Прибирать за собой обязан тот, кто наследил.
   await openMenu(page)
+  const wasSchedule = await scheduleOn(page)
+  const wasWaveChip = await chipOn(page, "Волна")
+  const heights0 = await page.evaluate(() => localStorage.getItem("mindwave-tracks-waveform-track-heights"))
+  info(`исходно: «Gnaural расписание»=${wasSchedule}, чип «Волна»=${wasWaveChip}, высоты=${String(heights0)}`)
   if (!(await chipOn(page, "Волна"))) {
     await chip(page, "Волна").click()
     await page.waitForTimeout(600)
   }
   check("чип «Волна» включён жестом", await chipOn(page, "Волна"))
 
-  const curvesShown = await curveCount(page)
-  const bars = await barCount(page)
-  if (await scheduleOn(page)) {
+  // Предусловие СОЗДАЁТСЯ, а не предполагается: на корпусе состояние вида переживает прогоны, и
+  // сценарий, начавшийся с уже снятой галочки, «спрятал бы» то, что и так спрятано (первый заход
+  // так и получил 16 → 16 и упал на верном поведении).
+  if (!(await scheduleOn(page))) {
     await page.locator(".lane-view__head--schedule").first().click()
     await page.waitForTimeout(900)
   }
+  check("предусловие: «Gnaural расписание» отмечено, кривые на экране", await scheduleOn(page))
+  const curvesShown = await curveCount(page)
+  const bars = await barCount(page)
+  await page.locator(".lane-view__head--schedule").first().click()
+  await page.waitForTimeout(900)
   const curvesHidden = await curveCount(page)
   check(
     "снятое «Gnaural расписание» спрятало кривые, бар дорожки остался",
@@ -168,6 +183,33 @@ try {
   )
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
+
+  // --- Прибираем за собой -------------------------------------------------------------------------
+  // Возвращаем дорожку и высоты в то состояние, в каком нашли: на корпусе за этим сценарием идут
+  // другие, и настройки вида откат корпуса не восстанавливает.
+  await openMenu(page)
+  if ((await scheduleOn(page)) !== wasSchedule) {
+    await page.locator(".lane-view__head--schedule").first().click()
+    await page.waitForTimeout(700)
+  }
+  if ((await chipOn(page, "Волна")) !== wasWaveChip) {
+    await chip(page, "Волна").click()
+    await page.waitForTimeout(700)
+  }
+  const restoredSchedule = await scheduleOn(page)
+  const restoredChip = await chipOn(page, "Волна")
+  await closeMenu(page)
+  await page.evaluate((aStored) => {
+    if (aStored === null) localStorage.removeItem("mindwave-tracks-waveform-track-heights")
+    else localStorage.setItem("mindwave-tracks-waveform-track-heights", aStored)
+  }, heights0)
+  // Секции проекта пишутся с дебаунсом — уходим не раньше, чем уборка успеет доехать до сервера.
+  await page.waitForTimeout(2500)
+  check(
+    "состояние дорожки возвращено таким, каким было до сценария",
+    restoredSchedule === wasSchedule && restoredChip === wasWaveChip,
+    `расписание ${restoredSchedule} (было ${wasSchedule}), чип ${restoredChip} (было ${wasWaveChip})`,
+  )
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
