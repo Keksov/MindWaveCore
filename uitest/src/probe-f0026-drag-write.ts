@@ -101,6 +101,20 @@ try {
     inFlight.delete(aReq.url() + aReq.method())
     console.log(`   ✗  ${Date.now() - t00}мс ОБОРВАН ${short(aReq.url())} — ${aReq.failure()?.errorText ?? ""}`)
   })
+  // --no-ws: задушить WebSocket ДО загрузки приложения. Проверка гипотезы «зомби-сокеты запускает
+  // ws-таймаут Bun (по умолчанию 120 с — тот же порог)»: если без ws сокеты после простоя честно
+  // закрываются и канарейка отвечает — спусковой крючок именно ws, а не HTTP idleTimeout.
+  if (process.argv.includes("--no-ws")) {
+    await page.addInitScript(() => {
+      // @ts-expect-error намеренная подмена
+      window.WebSocket = class {
+        constructor() {
+          throw new Error("WebSocket задушен пробой (--no-ws)")
+        }
+      }
+    })
+    console.log("--- WebSocket задушен (--no-ws)")
+  }
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await page.waitForTimeout(1000)
   await preloadFixture(page, fixture)
@@ -132,12 +146,49 @@ try {
   // --idle=<сек>: НИЧЕГО не делать заданное время, потом обычная правка ячейки. Проверяет гипотезу
   // «дело не в драге, а в ПАУЗЕ»: у сервера idleTimeout = 120 с, и запрос по переиспользованной
   // мёртвой keep-alive-сокете уходит в никуда (тот же почерк, что у зависавшего файлового браузера).
+  // netstat-снимок TCP-соединений к порту песочницы: видно, живы ли keep-alive сокеты браузера
+  // (ESTABLISHED), получили ли они FIN сервера (CLOSE_WAIT) или пул пуст. Сырой сокет-опыт
+  // (tmp-idle-socket) показал: сервер честно шлёт FIN на 120-й секунде — значит вопрос в том,
+  // что видит и делает браузер.
+  const netSnap = async (aTag: string): Promise<void> => {
+    const { execSync } = await import("node:child_process")
+    let out = ""
+    try {
+      out = execSync(`netstat -ano -p TCP | findstr :${PORT}`, { encoding: "utf8" })
+    } catch {
+      out = "" // findstr выходит с кодом 1, когда совпадений нет
+    }
+    const lines = out.split(/\r?\n/u).map((aL) => aL.trim()).filter((aL) => aL !== "")
+    console.log(`   netstat [${aTag}]: ${lines.length} строк`)
+    for (const line of lines) console.log(`      ${line}`)
+  }
   const idleArg = process.argv.find((aA) => aA.startsWith("--idle="))
   if (idleArg !== undefined) {
     const sec = Number(idleArg.split("=")[1])
+    await netSnap("до простоя")
     console.log(`--- простой ${sec} с без единого запроса...`)
     await page.waitForTimeout(sec * 1000)
-    console.log(`--- простой кончился, правим ячейку`)
+    console.log(`--- простой кончился`)
+    await netSnap("после простоя, до канарейки")
+    // Канарейка: дешёвый GET из САМОЙ страницы (тот же пул соединений, что у пути записи).
+    // Отвечает — значит пул жив и вопрос к конкретному обработчику; виснет — вопрос к соединениям.
+    const canary = await page
+      .evaluate(async () => {
+        const t0 = performance.now()
+        try {
+          const res = await Promise.race([
+            fetch("/api/projects").then((aR) => `HTTP ${aR.status}`),
+            new Promise<string>((aResolve) => setTimeout(() => aResolve("ТАЙМАУТ 5с"), 5000)),
+          ])
+          return `${res} за ${Math.round(performance.now() - t0)}мс`
+        } catch (error) {
+          return `ОШИБКА ${String(error)} за ${Math.round(performance.now() - t0)}мс`
+        }
+      })
+      .catch((aE) => `evaluate упал: ${String(aE).slice(0, 120)}`)
+    console.log(`--- канарейка из страницы: ${canary}`)
+    await netSnap("после канарейки")
+    console.log(`--- правим ячейку`)
   }
   if (process.argv.includes("--table")) {
     // Тот же вопрос, но жест другой: правка ячейки таблицы вместо драга.
