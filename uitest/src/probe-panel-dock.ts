@@ -12,61 +12,19 @@
 //   6. Перезагрузка: floating-журнал и правый док панели файлов переживают reload.
 //
 // Запуск: node src/probe-panel-dock.ts   (раннер node, не bun — chromium.launch под bun виснет)
-import { chromium, type Locator, type Page } from "playwright"
+import { chromium, type Locator } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+// Жесты дока — общие с сценариями (QS4.3): одна реализация на всех, чтобы правка хрома не оставила
+// пробу зелёной на её собственной копии.
+import { type Rect, clickMinimapZone, openDockMenu, readLayoutKey, rectOf } from "./panel-gestures.ts"
 import { startSandboxServer } from "./sandbox.ts"
-
-interface Rect {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-const rectOf = async (aLocator: Locator): Promise<Rect> => {
-  const box = await aLocator.boundingBox()
-  if (box === null) {
-    throw new Error(`элемент не имеет boundingBox: ${String(aLocator)}`)
-  }
-  return { x: box.x, y: box.y, w: box.width, h: box.height }
-}
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
   checks.push({ name: aName, ok: aOk, detail: aDetail })
   console.log(`${aOk ? "ПРОШЛО " : "НЕ ПРОШЛО"}  ${aName}${aDetail !== "" ? ` — ${aDetail}` : ""}`)
 }
-
-// PL3.2: меню = минимап (зоны докинга + «плавающее окно») + пункты detach / сброс раскладки.
-const openDockMenu = async (aPage: Page, aPanel: Locator): Promise<void> => {
-  await aPanel.locator(".panel-window__dock-menu-btn").click()
-  await aPage.locator(".q-menu .panel-minimap").waitFor({ timeout: 5_000 })
-}
-
-/** Открыть меню панели и кликнуть зону минимапа (селектор внутри .q-menu). */
-const clickMinimapZone = async (aPage: Page, aPanel: Locator, aZoneSelector: string): Promise<void> => {
-  await openDockMenu(aPage, aPanel)
-  await aPage.locator(`.q-menu ${aZoneSelector}`).click()
-  await aPage.waitForTimeout(400)
-}
-
-const readLayoutKey = async (aPage: Page): Promise<{ raw: string | null; ids: string[] }> =>
-  aPage.evaluate(() => {
-    const raw = localStorage.getItem("mindwave-panel-layout")
-    const ids: string[] = []
-    const walk = (aNode: { kind?: string; panelId?: string; children?: unknown[] } | null): void => {
-      if (aNode === null || typeof aNode !== "object") return
-      if (aNode.kind === "cell" && typeof aNode.panelId === "string") ids.push(aNode.panelId)
-      for (const child of aNode.children ?? []) walk(child as never)
-    }
-    try {
-      walk(raw === null ? null : (JSON.parse(raw) as { root?: never }).root ?? null)
-    } catch {
-      /* битый JSON отразится пустым ids */
-    }
-    return { raw, ids }
-  })
 
 const sandbox = await startSandboxServer({})
 const browser = await chromium.launch({ headless: true })
