@@ -90,11 +90,18 @@ try {
   // (5) Обе правки обязаны быть в журнале, а не молчаливыми.
   await page.locator('button[aria-label="Журнал операций"]').first().click()
   await page.waitForTimeout(1000)
-  const journalText = await page.locator("body").innerText()
-  // Две РАЗНЫЕ правки — флаг и описание — должны дать две записи, иначе проверка не отличила бы
-  // одну от другой (заголовок панели тоже содержит эти слова, поэтому считаем с запасом).
-  const rows = journalText.split("Свойства расписания").length - 1
-  check("обе правки попали в журнал отдельными записями", rows >= 3, `вхождений: ${rows}`)
+  // QS2.1 (2026-08-17): считаем СТРОКИ СПИСКА, а не вхождения слов в текст страницы. Прежняя мера
+  // («вхождений ≥ 3») складывала записи журнала с заголовком открытого диалога и оттого зависела от
+  // того, остался ли диалог на экране: как только клик по кнопке журнала стал закрывать его,
+  // сценарий покраснел, ничего не сказав о самом журнале.
+  const journalRows = page.locator(".undo-journal-panel__list .q-item")
+  const rowTexts = (await journalRows.allInnerTexts()).map((aText) => aText.replace(/\s+/gu, " ").trim())
+  const propRows = rowTexts.filter((aText) => aText.includes("Свойства расписания")).length
+  check(
+    "обе правки попали в журнал отдельными записями",
+    propRows >= 2,
+    `строк «Свойства расписания»: ${propRows} из ${rowTexts.length} (${rowTexts.slice(0, 4).join(" / ")})`,
+  )
   { const v = await description.inputValue(); check("описание сохранилось в модели", v === "проверка свойств расписания", JSON.stringify(v)) }
 
   check("нет ошибок страницы", pageErrors.length === 0, pageErrors.join(" | "))
