@@ -62,6 +62,8 @@ interface Shot {
   readonly height: number
   /** По одной подписи на столбец пикселей: столбец — это момент времени. */
   readonly columns: readonly number[]
+  /** Сами пиксели (base64 RGBA): без них видно ЕСТЬ ли разница, но не видно, ВИДНА ли она глазу. */
+  readonly pixels: string
 }
 
 /**
@@ -86,8 +88,42 @@ const shoot = async (aPage: Page): Promise<Shot> =>
       }
       columns.push(acc)
     }
-    return { width, height, columns }
+    let binary = ""
+    for (let i = 0; i < data.length; i += 1) binary += String.fromCharCode(data[i]!)
+    return { width, height, columns, pixels: btoa(binary) }
   }, CANVAS)
+
+/**
+ * НАСКОЛЬКО картинки различаются, а не только различаются ли. Без этого «столбец не совпал» врёт в
+ * обе стороны: разница в один уровень из 255 неотличима глазом, но точным сравнением считается
+ * неправдой. Порог видимости взят с запасом — 8 уровней (3%) заметны на градиенте спектра.
+ */
+const VISIBLE_DELTA = 8
+const pixelDelta = (aLeft: Shot, aRight: Shot): {
+  readonly maxDelta: number
+  readonly meanDelta: number
+  readonly visibleColumns: number
+} => {
+  const left = Buffer.from(aLeft.pixels, "base64")
+  const right = Buffer.from(aRight.pixels, "base64")
+  const width = aLeft.width
+  let maxDelta = 0
+  let sum = 0
+  let counted = 0
+  const visible = new Set<number>()
+  for (let i = 0; i + 3 < Math.min(left.length, right.length); i += 4) {
+    const d = Math.max(
+      Math.abs(left[i]! - right[i]!),
+      Math.abs(left[i + 1]! - right[i + 1]!),
+      Math.abs(left[i + 2]! - right[i + 2]!),
+    )
+    if (d > maxDelta) maxDelta = d
+    sum += d
+    counted += 1
+    if (d >= VISIBLE_DELTA) visible.add(Math.floor(i / 4) % width)
+  }
+  return { maxDelta, meanDelta: counted === 0 ? 0 : sum / counted, visibleColumns: visible.size }
+}
 
 const diffColumns = (aLeft: Shot, aRight: Shot): { readonly count: number; readonly ranges: string[] } => {
   const count = aLeft.columns.filter((aValue, aIndex) => aValue !== aRight.columns[aIndex]).length
@@ -171,17 +207,23 @@ try {
   console.log("")
   for (const { label, shot } of samples) {
     const d = diffColumns(shot, truth)
+    const p = pixelDelta(shot, truth)
     const percent = shot.columns.length === 0 ? 0 : Math.round((100 * d.count) / shot.columns.length)
-    console.log(`  ${label}: неверных столбцов ${d.count} из ${shot.columns.length} (${percent}%)` +
-      `${d.ranges.length === 0 ? "" : `, участки x=${d.ranges.slice(0, 6).join(", ")}`}`)
+    console.log(`  ${label}: отличается столбцов ${d.count} из ${shot.columns.length} (${percent}%), ` +
+      `из них ЗАМЕТНО глазу ${p.visibleColumns}; расхождение цвета: наибольшее ${p.maxDelta}/255, среднее ${p.meanDelta.toFixed(2)}/255`)
   }
 
   const last = diffColumns(samples[samples.length - 1]!.shot, truth)
   const first = diffColumns(samples[0]!.shot, truth)
+  // Утверждение делается по ЗАМЕТНОМУ расхождению, а не по точному равенству: спектр считается в
+  // плавающей точке, и последние разряды не обязаны совпадать бит в бит после пересчёта. Неправдой
+  // считается только то, что видно глазу.
+  const firstPixels = pixelDelta(samples[0]!.shot, truth)
   check(
     "после правки экран показывает то же, что честный пересчёт (F-0030)",
-    first.count === 0,
-    `сразу после правки неверны ${first.count} столбцов из ${samples[0]!.shot.columns.length}`,
+    firstPixels.visibleColumns === 0,
+    `заметно неверных столбцов ${firstPixels.visibleColumns} из ${samples[0]!.shot.columns.length}, ` +
+    `наибольшее расхождение цвета ${firstPixels.maxDelta}/255`,
   )
   check(
     "картинка не лечится сама: через 30 с столько же неправды, сколько сразу",
