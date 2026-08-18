@@ -104,7 +104,11 @@ const audioCacheManifest = new AudioCacheManifest(
 // wave-spectrum-cache WC3.1: automatic size cap on the tile cache (separate from the audio-render
 // cache so pruning never evicts a WAV the player still needs). Oldest .tileblob files are dropped
 // first; a wrong eviction only costs one recompute. Pruned at startup and on a light interval.
-const SPECTROGRAM_TILE_CACHE_MAX_BYTES = 512 * 1024 * 1024
+// Поднят с 512 МБ до 1 ГБ по слову владельца (2026-08-18): на его дорожке каталог стоял ровно на
+// пределе — 516 МБ при бюджете 512 МБ, 1403 файла, — то есть чистка по старшинству шла непрерывно и
+// вымывала тайлы между сессиями быстрее, чем ими успевали воспользоваться. Один тайл общего вида на
+// 25-минутном файле весит ~0.5 МБ, и наборов у него несколько (масштаб, число бинов, набор соло).
+const SPECTROGRAM_TILE_CACHE_MAX_BYTES = 1024 * 1024 * 1024
 const SPECTROGRAM_TILE_CACHE_PRUNE_INTERVAL_MS = 10 * 60 * 1000
 // incremental-resynth IR9.4: synthesized edit chunks. A chunk is a WAV of the edited stretch, so
 // these are much larger than tiles (a 400 s stereo stretch is ~70 MB) but far fewer — one per
