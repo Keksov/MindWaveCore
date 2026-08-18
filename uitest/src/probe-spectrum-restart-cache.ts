@@ -28,10 +28,31 @@ const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3381)
 const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 
+let failures = 0
+const check = (aName: string, aOk: boolean, aDetail = ""): void => {
+  console.log(`${aOk ? "PASS" : "FAIL"}: ${aName}${aDetail === "" ? "" : ` — ${aDetail}`}`)
+  if (!aOk) failures += 1
+}
+
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 const stamp = (): string => new Date().toISOString().slice(11, 23)
 
-let sandbox: SandboxServer = await startSandboxServer({ port: PORT })
+// --big: тот же сценарий на КОПИИ корпусной дорожки (1494 с). Копия, а не сам корпус: корпус —
+// общая песочница прогонов, и правка в нём переживает этот пробник (откат делает только corpus-runner).
+let sandbox: SandboxServer
+if (process.argv.includes("--big")) {
+  const { copyFile, mkdir } = await import("node:fs/promises")
+  const { tmpdir } = await import("node:os")
+  const bigDir = join(tmpdir(), "mindwave-uitest", `spectrum-big-${Date.now()}-${process.pid}`)
+  await mkdir(join(bigDir, "files"), { recursive: true })
+  await copyFile(
+    join(import.meta.dirname, "..", "corpus", "forest", "files", "ForestMeditation", "ForestMeditation.gnaural"),
+    join(bigDir, "files", "ForestMeditation.gnaural"),
+  )
+  sandbox = await startSandboxServer({ port: PORT, sandboxDir: bigDir, copyFixtures: false })
+} else {
+  sandbox = await startSandboxServer({ port: PORT })
+}
 const fixture = sandbox.fixturePaths[0]!
 const cacheDir = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "cache")
 
@@ -129,6 +150,14 @@ try {
   summarize(trail1, "открытие")
   const shot1 = await shot()
   console.log(`  кэш: ${diffShot(shot0, shot1)}`)
+  // Без этого замок ПРОХОДИТ САМ СОБОЙ: если приложение вообще не показало спектр (так вышло на
+  // корпусной дорожке — она открывается без спектральной полосы), тайлов не появится ни на первом
+  // открытии, ни после перезапуска, и «ноль пересчитанных» будет означать «ничего не считалось».
+  check(
+    "спектр вообще считался: после первого открытия в кэше есть тайлы",
+    shot1.tiles.size > 0,
+    `тайлов ${shot1.tiles.size} — сценарий не довёл дело до спектра, остальные проверки бессмысленны`,
+  )
 
   console.log(`${stamp()} === 2. Правим точку и ждём ПОЛНОГО рендера ===`)
   await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 20_000 })
@@ -175,11 +204,29 @@ try {
   console.log(`\n${stamp()} === ОТВЕТ ===`)
   console.log(`  тайлов спектра посчитано ЗАНОВО после перезапуска: ${newTiles}`)
   console.log(`  источников (WAV) отрендерено заново: ${newWavs}`)
-  console.log(newTiles > 0
-    ? "  => спектр ПЕРЕСЧИТЫВАЕТСЯ: на неизменном файле появились новые тайлы"
-    : "  => спектр берётся из кэша: новых тайлов не появилось")
+  // --- Замок T-44 (TW1.1) -----------------------------------------------------------------------
+  // Утверждение делается ТОЛЬКО при совпадающей геометрии вида: причина 2 (геометрия входит в ключ
+  // тайла) чинить не решено, и требовать от неё нуля значит держать вечно красный тест не по своему
+  // предмету.
   await page2.close()
+  if (process.argv.includes("--same-view")) {
+    check(
+      "после перезапуска спектр НЕ пересчитывается: ни одного нового тайла (F-0029, причина 1)",
+      newTiles === 0,
+      `посчитано заново ${newTiles} — значит унаследованные в памяти окна на диск не попали`,
+    )
+    check(
+      "источник не пере-рендерен: кэш готового WAV пережил перезапуск",
+      newWavs === 0,
+      `отрендерено заново ${newWavs}`,
+    )
+  } else {
+    console.log("  (без --same-view утверждений нет: это диагностический прогон)")
+  }
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop().catch(() => undefined)
 }
+
+console.log(failures === 0 ? "probe-spectrum-restart-cache: OK" : `probe-spectrum-restart-cache: ${failures} FAILURES`)
+process.exit(failures === 0 ? 0 : 1)
