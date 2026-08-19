@@ -161,7 +161,7 @@
       "id": "JLR2.3",
       "phase": "2. Стенд",
       "title": "Env-ручка идл-таймаута для песочницы (MW_IDLE_TIMEOUT_SEC, default 0) + контроль зомби на 120 (JLR-D9)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JLR2.1"
       ],
@@ -169,10 +169,14 @@
         "MindWaveCore/server/server.ts"
       ],
       "verify": "Без переменной сервер стартует с idleTimeout 0 (боевое поведение не тронуто); с MW_IDLE_TIMEOUT_SEC=120 probe-f0026-drag-write --fresh --idle=140 снова показывает зомби-сокет",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "SERVER_IDLE_TIMEOUT_SEC = Number(Bun.env.MW_IDLE_TIMEOUT_SEC ?? 0) — комментарий у константы дополняет уже записанный там механизм зомби (T-42): ручка только для песочницы стенда.",
+        "Контроль без переменной: probe-f0026 --fresh --idle=140 --table — канарейка из страницы HTTP 200 за 12 мс после 140 с простоя (idleTimeout 0, боевое поведение не тронуто).",
+        "Археология: MW_IDLE_TIMEOUT_SEC=120, тот же прогон — канарейка из страницы ТАЙМАУТ 5с при живом сервере (свежее соединение мимо браузера — HTTP/1.1 200 OK): зомби-сокет воспроизведён по построению, конфигурация 12 августа возвращается одной переменной."
+      ]
     },
     {
       "id": "JLR3.1",

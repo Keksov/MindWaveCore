@@ -153,7 +153,10 @@ const BUN_RESTART_DELAY_SEC = 2
 // fs-сервера, у которого ws нет и сокеты закрываются честно) не чинит, а лишь сдвигает порог.
 // Возврат конечного значения — только через повторение опыта: браузер + ws + пауза + netstat, см.
 // uitest/src/probe-f0026-drag-write.ts --fresh --idle=140 --table и замок T-42.
-const SERVER_IDLE_TIMEOUT_SEC = 0
+// JLR2.3 (JLR-D9, docs/journal-lag-repro): env-ручка ТОЛЬКО для песочницы стенда F-0024 — вернуть
+// конфигурацию 12 августа (MW_IDLE_TIMEOUT_SEC=120), при которой зомби-сокеты воспроизводимы по
+// построению. Боевой запуск не меняется ни на байт: переменной нет — 0, как и было.
+const SERVER_IDLE_TIMEOUT_SEC = Number(Bun.env.MW_IDLE_TIMEOUT_SEC ?? 0)
 const isUiOnlyMode = Bun.argv.includes("--ui-only") || Bun.env.MW_UI_ONLY === "1" || Bun.env.MW_UI_ONLY?.toLowerCase() === "true"
 
 let restartAttempt = 0
