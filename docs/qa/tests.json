@@ -886,7 +886,8 @@
       "cmd": "node src/probe-render-concurrency.ts",
       "kind": "scenario",
       "guards": [
-        "QA-I03"
+        "QA-I03",
+        "QA-I38"
       ],
       "costSec": 110,
       "state": "enabled",
