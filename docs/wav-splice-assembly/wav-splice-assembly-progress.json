@@ -65,16 +65,23 @@
       "id": "SA1.1",
       "phase": "1. Замок цены",
       "title": "scenario-sound-ready-after-edit.ts: правка на копии корпусной дорожки → время до ГОТОВ всех наборов; порог 5 с",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA0.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-sound-ready-after-edit.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
       "verify": "замок КРАСНЫЙ на сегодняшней сборке (13-35 с); наборов ≥ 2; запись в tests.json, validate-qa.js зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Прогон на сегодняшней сборке: КРАСНЫЙ по делу — правка → ГОТОВ всех наборов за 16.2 с при пороге 5 с (solo=mix +13.9 с, solo=0 +16.2 с).",
+        "Контроль наборов ≥ 2 сработал и был полезен сразу: на свежей песочнице оба общих графика идут mix-ом (mixVoiceIds=[] пока ничего не исключено) — первый прогон дал 1 набор, и сценарий теперь сам создаёт второй жестом T-38 (чип «Волна» первой дорожки → solo=0).",
+        "Зарегистрирован как T-48 (профили full и night), lastResult=fail до починки SA2.2."
+      ]
     },
     {
       "id": "SA2.1",
