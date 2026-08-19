@@ -101,6 +101,16 @@ const getSpectrogramSession = (
       tileCacheDir: aContext.spectrogramTileCacheDir,
       chunkCacheDir: aContext.spectrogramChunkCacheDir,
       diag,
+      // SA3.1 (F-0032): состояние подготовки звука едет ЭТОМУ сокету — оно пер-сессионное, как и
+      // сама подготовка. Сокет мог закрыться раньше сессии; отказ отправки глотается — состояние
+      // остаётся в следе, как раньше.
+      onSoundPrep: (aMessage) => {
+        try {
+          aSocket.send(JSON.stringify(aMessage))
+        } catch {
+          // ignore: closed socket
+        }
+      },
     })
     socketSpectrogram.set(aSocket, session)
   }

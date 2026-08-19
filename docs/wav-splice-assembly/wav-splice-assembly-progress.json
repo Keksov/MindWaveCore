@@ -137,16 +137,31 @@
       "id": "SA3.1",
       "phase": "3. Видимость",
       "title": "Индикатор «готовлю звук N из M» через канал ui; проба видит его в DOM во время подготовки и его отсутствие в покое",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA2.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SharedPasCore/ts/spectrogram-protocol.ts",
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/ui/composables/sound-prep.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/server/ui-ws-handler.ts",
+        "MindWaveCore/uitest/src/probe-sound-prep-indicator.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
       "verify": "проба по образцу T-43 зелёная: виден во время подготовки, гаснет по ГОТОВ, отсутствует без правок",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сообщение spectrogram:sound-prep (unsolicited, requestId пустой) в протоколе; сессия считает волну подготовки ПО НАБОРАМ «соло» (несколько графиков одного набора — одна работа для человека), публикует при старте набора и при выходе его круга; отказ рендера тоже гасит — индикатор не имеет права висеть, отказ виден в следе (IR8.7).",
+        "Хост шлёт состояние сокету этой же сессии (подготовка пер-сессионная); клиент — composable sound-prep + тихий индикатор в шапке «Общей волны» (не тост: тост — для отказов, T-43), класс .tracks-panel__sound-prep для проб.",
+        "Проба probe-sound-prep-indicator: 6/6 — в покое НЕТ, после правки ПОЯВИЛСЯ («готовлю звук 1 из 1»), ПОГАС сам, погасание совпало с ГОТОВ в следе, без правок не вернулся. Зарегистрирована как T-49 (full, night) — QS-D1: приёмочная проба получает id в тот же день.",
+        "bun test ui server (GnauralCore) 822/822; vue-tsc и quasar build (MindWaveCore/ui) зелёные."
+      ]
     },
     {
       "id": "SA4.1",
