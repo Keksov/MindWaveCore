@@ -182,18 +182,23 @@
       "id": "JLR3.1",
       "phase": "3. Прогоны",
       "title": "Верный повтор ночной последовательности T-12 → T-13 с ПОЛНЫМ следом, до исчерпания своей доли бюджета",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JLR2.2"
       ],
       "artifacts": [
-        "MindWaveCore/uitest/artifacts/"
+        "MindWaveCore/uitest/artifacts/forest-2026-08-19-20-23-05/",
+        "MindWaveCore/uitest/artifacts/forest-2026-08-19-20-35-42/"
       ],
       "verify": "Артефакты прогонов сохранены; по каждому сказано, сдвинулся ли main на каждой фазе",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Два прогона night-run --only=T-12,T-13 --no-verify на корпусе, оба зелёные: 697 с и 698 с (T-12 31 с — геометрия IW3.4, T-13 666/667 с). Третий не запускался: доля JLR3.1 — не больше трети бюджета (JLR-D8), зелёный исход ожидаем после IW2.1, третий прогон не отличался бы от двух (JLR-D7в).",
+        "main сдвигался на каждой фазе обоих прогонов: run1 mt0jgwir-2 → mt0jrii5-2 → mt0jv3ea-3, run2 mt0jx4x8-2 → mt0k7rg4-2 → mt0kbcfh-3 (PASS «вершина сдвинулась» фаз 1 и 3).",
+        "След впервые ПОЛНЫЙ: в T-13.ui-diag.log обоих прогонов 20 строк [journal-srv], каждый append парой IN → OUT; перезапуск external не породил (дельта 0), head==main."
+      ]
     },
     {
       "id": "JLR3.2",
