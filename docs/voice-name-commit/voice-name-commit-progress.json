@@ -67,14 +67,14 @@
     {
       "id": "VNC2.1",
       "phase": "2. Замок",
-      "title": "Сценарий scenario-voice-name-commit.ts (T-51), детерминированно воспроизводящий F-0027, — КРАСНЫЙ на сегодняшней сборке",
+      "title": "Сценарий scenario-voice-name-commit.ts, детерминированно воспроизводящий F-0027, — КРАСНЫЙ на сегодняшней сборке",
       "status": "pending",
       "dependsOn": ["VNC1.1"],
       "artifacts": [
         "MindWaveCore/uitest/src/scenario-voice-name-commit.ts",
         "MindWaveCore/docs/qa/tests.json"
       ],
-      "verify": "тест КРАСНЫЙ на сегодняшней сборке и красен по делу (в отчёте видно прежнее имя вместо набранного); синхронизация по условию/следу, ни одной фиксированной паузы; запись в tests.json (guards QA-I37 + QA-I12, профиль fast), validate-qa.js зелёный",
+      "verify": "тест КРАСНЫЙ на сегодняшней сборке и красен по делу (в отчёте видно прежнее имя вместо набранного); синхронизация по условию/следу, ни одной фиксированной паузы; запись в tests.json (id из tests.json.nextId, guards QA-I37 + QA-I12, профиль fast), validate-qa.js зелёный",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -104,7 +104,7 @@
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
-      "verify": "замок T-51 зелёный БЕЗ опоры на буфер (проверить, сняв VNC3.1); юниты семейства f0004-undo-save-race и f0005-inverse-edit-save-race не покраснели. Если VNC1.2 показал, что буфера достаточно — шаг deferred с записью измерения",
+      "verify": "новый замок зелёный БЕЗ опоры на буфер (проверить, сняв VNC3.1); юниты семейства f0004-undo-save-race и f0005-inverse-edit-save-race не покраснели. Если VNC1.2 показал, что буфера достаточно — шаг deferred с записью измерения",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -121,7 +121,7 @@
         "MindWaveCore/docs/qa/findings.json",
         "MindWaveCore/docs/qa/tests.json"
       ],
-      "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом, F-0012); uitest T-51 зелёный дважды подряд + T-34/T-36/T-40; QA-I12 и QA-I37 несут «Стережёт: T-51»; F-0027 → fixed с regressionTest; validate-qa.js и validate-ledger.js зелёные",
+      "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом, F-0012); uitest новый замок зелёный дважды подряд + T-34/T-36/T-40; QA-I12 и QA-I37 несут «Стережёт: <номер нового замка>»; F-0027 → fixed с regressionTest; validate-qa.js и validate-ledger.js зелёные",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
