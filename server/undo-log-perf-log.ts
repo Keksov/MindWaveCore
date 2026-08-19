@@ -22,8 +22,10 @@ export const UNDO_LOG_PERF_LOG_PATH = join(LOG_DIR, "undo-log-perf.log")
 // back on for a long session means keeping an eye on that file.
 // ON again 2026-08-19 (JLR1.2, docs/journal-lag-repro): F-0024 repro — the event-loop lag probe is
 // the instrument that turns «сервер был занят рендером» from a guess into a measurement, and the
-// handler timings pair with the client's round-trip numbers. OFF again by the owner's word at JLR4.2.
-export const UNDO_LOG_PERF_LOG_ENABLED = true
+// handler timings pair with the client's round-trip numbers.
+// OFF again 2026-08-20 (JLR5.4): расследование закрыто. Замер записан в леджере — под настоящей
+// рендер-нагрузкой обработчик append отвечал за 8-16 мс, лага событийного цикла не наблюдалось.
+export const UNDO_LOG_PERF_LOG_ENABLED = false
 
 // Serialize appends so concurrent requests can't interleave a half-written line.
 let writeChain: Promise<unknown> = mkdir(LOG_DIR, { recursive: true }).catch(() => undefined)

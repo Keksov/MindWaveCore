@@ -127,7 +127,15 @@ watchConsole(page)
 // Журнал корпуса персистентный и копится месяцами: две записи, оставшиеся от прогона накануне
 // (msjd3mci — 2026-08-07T19:52:56Z, msjdd0y4 — 20:00:15Z), роняли бы проверку вечно, хотя к
 // текущему коду отношения не имеют. Сравниваем с базой, снятой до жестов.
-const externalsAtStart = (await readCommits()).filter((aC) => aC.kind === "external").length
+//
+// F-0024 (починка атрибуции, 2026-08-20): считаем ОБА вида усыновления. Расхождение «файл не на
+// цепочке» теперь называется по тени: чужие байты — «external», наши собственные (журнал отстал от
+// своей же записи) — «unlogged-write». Для ЭТОГО сценария оба одинаково недопустимы: правок снаружи
+// он не делает, а отставший журнал — та самая картина, ради которой T-13 и стережёт QA-I02. Считать
+// по-прежнему один external значило бы отдать починке ярлыка ровно ту улику, по которой находка и
+// была замечена в ночном прогоне.
+const ADOPTION_KINDS = new Set(["external", "unlogged-write"])
+const externalsAtStart = (await readCommits()).filter((aC) => ADOPTION_KINDS.has(aC.kind)).length
 
 try {
   const original = await filePoints()
@@ -208,11 +216,14 @@ try {
     `до ${show(beforeRestart)}, после ${show(afterRestart)}`)
 
   const commits = await readCommits()
-  const externals = commits.filter((aC) => aC.kind === "external")
+  const externals = commits.filter((aC) => ADOPTION_KINDS.has(aC.kind))
   const appeared = externals.length - externalsAtStart
-  info(`коммитов в журнале: ${commits.length}; из них kind=external: ${externals.length} (было до прогона ${externalsAtStart})`)
-  check("перезапуск НЕ породил запись «Правка вне программы»", appeared <= 0,
-    appeared <= 0 ? "" : `появилось ${appeared} (всего ${externals.map((aC) => aC.cid).join(", ")}) — значит состояние файла не совпало с тем, что журнал считал текущим`)
+  info(`коммитов в журнале: ${commits.length}; из них усыновлений (external + unlogged-write): ${externals.length} (было до прогона ${externalsAtStart})`)
+  check("перезапуск НЕ породил запись об усыновлении файла", appeared <= 0,
+    appeared <= 0
+      ? ""
+      : `появилось ${appeared} (${externals.map((aC) => `${aC.cid}:${aC.kind}`).join(", ")}) — значит состояние файла не совпало с тем, что журнал считал текущим` +
+        `; kind=unlogged-write означает ОТСТАВШИЙ ЖУРНАЛ (F-0024), kind=external — правку снаружи`)
 
   const undone = await undoneRows(page)
   const total = await journalRows(page).count()
