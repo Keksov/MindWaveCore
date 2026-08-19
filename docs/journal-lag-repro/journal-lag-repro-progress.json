@@ -95,7 +95,7 @@
       "id": "JLR1.2",
       "phase": "1. След",
       "title": "PERF_LOG включён на время расследования: занятость сервера рендером измерена, а не предположена",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JLR1.1"
       ],
@@ -103,10 +103,15 @@
         "MindWaveCore/server/var/"
       ],
       "verify": "В следе прогона есть длительности рендеров, перекрывающиеся по времени с жестами (skill perf-profiling)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Включены ОБЕ половины аппарата (skill perf-profiling: «a useful session usually wants both»): PERF_LOG_ENABLED=true (GnauralCore/ui/composables/perf-log.ts, тянет и app.config.performance) и UNDO_LOG_PERF_LOG_ENABLED=true (server/undo-log-perf-log.ts: тайминги обработчиков + проба лага событийного цикла). У обоих флагов — комментарий: зачем и чем выключится (JLR4.2).",
+        "Выяснено по дороге: длительности рендеров УЖЕ пишутся в ui-diag.log безусловно (diag спектрограммного источника не за флагом, ui-ws-handler.ts:82) — строки «server | wav ОТРЕНДЕРЕН ЗАНОВО … ms=».",
+        "Живой прогон (probe --fresh --table): рендер ms=5591 (стр. 53101, 19:58:19.159) перекрывается по времени с жестом и append (53103–53111); var/undo-log-perf.log получил тайминги обработчиков (append handler 8.3ms и т.д.).",
+        "ui: bun run typecheck + bun run build зелёные (клиентский флаг доехал до server/public)."
+      ]
     },
     {
       "id": "JLR2.1",
@@ -261,6 +266,11 @@
       "at": "2026-08-19",
       "step": "JLR1.1",
       "text": "Серверная половина следа включена, у append теперь пара «вход → выход»: append IN (sent, first, advanceMain) на входе обработчика и ms= на выходе. Живой прогон в песочнице показал тройку в порядке времени. Важная деталь среды: ui-diag.log живёт в РЕАЛЬНОМ server/var даже для песочницы (путь от import.meta.dir, ui-diag-log.ts:12), а клиент сбрасывает файл раз в сессию — копия до правки обязательна и снята (ui-diag.log.bak-jlr-20260819-224700)."
+    },
+    {
+      "at": "2026-08-19",
+      "step": "JLR1.2",
+      "text": "Включены обе половины перф-аппарата (PERF_LOG_ENABLED + UNDO_LOG_PERF_LOG_ENABLED). Находка по дороге: длительности рендеров и так пишутся в ui-diag.log безусловно (diag спектрограммного источника, «server | wav … ms=»), так что след рендера был бы и без флагов; флаги добавляют тайминги обработчиков undo-log и пробу лага событийного цикла — именно она отличит «сервер занят» от «обработчик медленный». В живом прогоне рендер ms=5591 перекрыт с жестом; append при этом ответил за 8 мс — рендер идёт в подпроцессе и сам по себе цикл не держит."
     }
   ]
 }
