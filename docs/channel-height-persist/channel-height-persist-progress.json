@@ -61,22 +61,33 @@
       "id": "CH0.2",
       "phase": "0. Вердикт владельца",
       "title": "PAUSE: вердикт владельца — баг или так и задумано",
-      "status": "pending",
-      "dependsOn": ["CH0.1"],
-      "artifacts": ["MindWaveCore/docs/qa/findings.json"],
+      "status": "done",
+      "dependsOn": [
+        "CH0.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/findings.json"
+      ],
       "verify": "ownerVerdict.verdict записан; при \"bug\" F-0028 переведена в planned, validate-qa.js зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-08-19 на прямой вопрос «баг или так и задумано»: «высота графика, выставленная руками, обязана возвращаться после перезагрузки окна - это так и задумано». Подтверждён ЗАМЫСЕЛ возврата высоты, значит нынешняя потеря — отклонение от него.",
+        "F-0028: ownerVerdict.verdict = bug, статус planned. validate-qa.js зелёный."
+      ]
     },
     {
       "id": "CH1.1",
       "phase": "1. Доказательство механизма",
       "title": "Инструментально снять след записей в localStorage за старт окна",
       "status": "pending",
-      "dependsOn": ["CH0.2"],
-      "artifacts": ["scratchpad probe (разовая, в tests.json не идёт — QS-D1)"],
+      "dependsOn": [
+        "CH0.2"
+      ],
+      "artifacts": [
+        "scratchpad probe (разовая, в tests.json не идёт — QS-D1)"
+      ],
       "verify": "при заранее положенном [170,110] след записей за старт равен [170], затем [170,170] — обрезка на транзиенте подтверждена. Не подтвердилась — СТОП, план переписывается",
       "startedAt": null,
       "finishedAt": null,
@@ -88,8 +99,12 @@
       "phase": "2. Починка",
       "title": "Чистая функция syncChannelHeights в composables/channel-heights.ts",
       "status": "pending",
-      "dependsOn": ["CH1.1"],
-      "artifacts": ["GnauralCore/ui/composables/channel-heights.ts"],
+      "dependsOn": [
+        "CH1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/channel-heights.ts"
+      ],
       "verify": "GnauralCore: bun test ui server; MindWaveCore/ui: bun run typecheck",
       "startedAt": null,
       "finishedAt": null,
@@ -101,8 +116,12 @@
       "phase": "2. Починка",
       "title": "Юнит f0028-channel-heights.test.ts: транзиент 2→1→2 не теряет высоту канала",
       "status": "pending",
-      "dependsOn": ["CH2.1"],
-      "artifacts": ["GnauralCore/ui/composables/f0028-channel-heights.test.ts"],
+      "dependsOn": [
+        "CH2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/f0028-channel-heights.test.ts"
+      ],
       "verify": "bun test ui server зелёный; тот же юнит показан КРАСНЫМ на арифметике ДО CH2.3 (проверка на ловкость — иначе проходит сам собой)",
       "startedAt": null,
       "finishedAt": null,
@@ -114,8 +133,12 @@
       "phase": "2. Починка",
       "title": "Применить функцию в обоих watch-ах TracksPanel.vue (волна + спектрограмма)",
       "status": "pending",
-      "dependsOn": ["CH2.2"],
-      "artifacts": ["GnauralCore/ui/components/TracksPanel.vue"],
+      "dependsOn": [
+        "CH2.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
       "verify": "GnauralCore: bun test ui server; MindWaveCore/ui: bun run typecheck, bun run build; заново пройдены ВСЕ чтения обоих массивов высот — длина нигде не читается как число каналов",
       "startedAt": null,
       "finishedAt": null,
@@ -127,8 +150,12 @@
       "phase": "3. Замок",
       "title": "T-35: сверка ключа localStorage до/после перезагрузки — из info в check (CH-D7)",
       "status": "pending",
-      "dependsOn": ["CH2.3"],
-      "artifacts": ["MindWaveCore/uitest/src/scenario-lane-view-persist.ts"],
+      "dependsOn": [
+        "CH2.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-lane-view-persist.ts"
+      ],
       "verify": "блок уборки за собой не задет; сценарий по-прежнему создаёт своё предусловие",
       "startedAt": null,
       "finishedAt": null,
@@ -140,8 +167,12 @@
       "phase": "3. Замок",
       "title": "Прогнать T-35 дважды: красный на коде ДО починки, зелёный на текущем",
       "status": "pending",
-      "dependsOn": ["CH3.1"],
-      "artifacts": ["MindWaveCore/docs/qa/runs.json"],
+      "dependsOn": [
+        "CH3.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/runs.json"
+      ],
       "verify": "оба прогона в песочнице после свежего bun run build в MindWaveCore/ui, по одному, без соседних прогонов; оба записаны в runs.json",
       "startedAt": null,
       "finishedAt": null,
@@ -153,8 +184,12 @@
       "phase": "3. Замок",
       "title": "QA-I33: записать настоящую причину (обрезка на транзиенте) и добавить юнит в «Стережёт»",
       "status": "pending",
-      "dependsOn": ["CH3.2"],
-      "artifacts": ["MindWaveCore/docs/qa/qa-knowledge.md"],
+      "dependsOn": [
+        "CH3.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "validate-qa.js зелёный; формулировка «выравнивает каналы при старте» заменена на «обрезает массив на транзиенте счётчика каналов»",
       "startedAt": null,
       "finishedAt": null,
@@ -166,8 +201,13 @@
       "phase": "3. Замок",
       "title": "Каталог и находка: юнит в tests.json, F-0028 → fixed",
       "status": "pending",
-      "dependsOn": ["CH3.3"],
-      "artifacts": ["MindWaveCore/docs/qa/tests.json", "MindWaveCore/docs/qa/findings.json"],
+      "dependsOn": [
+        "CH3.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json"
+      ],
       "verify": "validate-qa.js зелёный: F-0028 fixed с regressionTest T-35 и invariant QA-I33; у T-35 обновлены lastRun/lastResult; новый юнит заведён с guards [QA-I33]",
       "startedAt": null,
       "finishedAt": null,
@@ -179,7 +219,9 @@
       "phase": "4. Приёмка",
       "title": "PAUSE: приёмка владельцем вручную",
       "status": "pending",
-      "dependsOn": ["CH3.4"],
+      "dependsOn": [
+        "CH3.4"
+      ],
       "artifacts": [],
       "verify": "владелец открыл стерео-файл, растащил каналы на разную высоту, перезапустил и увидел обе высоты прежними",
       "startedAt": null,
@@ -193,6 +235,11 @@
       "at": "2026-08-19",
       "step": "CH0.1",
       "text": "План заведён по F-0028 — единственному настоящему красному замку (T-35). Ключевой факт разбора: высота канала 1 гибнет НЕ в «выравнивании при старте», как записано в находке и в QA-I33, а в обрезке массива на транзиенте счётчика каналов: overallChannelCount считается из backendAnalysis, которого на старте ещё нет, поэтому immediate-watch срабатывает при count=1 и режет прочитанные из localStorage [170,110] до [170]; добор после прихода анализа лишь размножает уцелевшее до [170,170]. Отсюда починка (CH-D1: массив, ключёванный каналом, не укорачивается никогда) и отказ от гейта по готовности анализа (CH-D5). Второй watch — спектрограммный близнец с той же обрезкой — входит в правку (CH-D3). Гипотеза механизма статическая, поэтому первым шагом после вердикта идёт её инструментальное подтверждение (CH1.1), а не починка."
+    },
+    {
+      "at": "2026-08-19",
+      "step": "CH0.2",
+      "text": "Вердикт владельца получен, требование 2 из выведенного стало дословным: возврат высоты после перезагрузки — задуманное поведение. Формулировка ответа отвечала на вопрос в том виде, в каком он был задан («требование — баг или так и задумано»), поэтому «так и задумано» относится к ТРЕБОВАНИЮ, а не к нынешней потере: подтверждать потерю как замысел значило бы противоречить LS-D13 и лишать смысла сам ключ localStorage. Работа открыта с CH1.1 — инструментального подтверждения механизма, до починки."
     }
   ]
 }
