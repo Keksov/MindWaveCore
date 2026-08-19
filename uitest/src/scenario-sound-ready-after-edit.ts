@@ -7,15 +7,19 @@
 // молча. При этом изменившийся хвост звука УЖЕ синтезирован для заплатки графика и лежит в кэше
 // кусков — полный WAV можно собрать из прошлого файла и куска дисковым копированием (~1-2 с).
 //
-// МЕРА: время от фиксации правки (Enter) до того, как ВСЕ наборы «соло» этой правки дойдут в следе
-// до «background render … состояние=ГОТОВ». Именно ГОТОВ означает «звук текущего состояния в кэше,
-// переживёт выход» (TW5.1) — только после него выходить из программы безопасно.
+// МЕРА: время от ПОСЛЕДНЕЙ успешной заплатки графика («patch solo=… ranges=…») до того, как ВСЕ
+// наборы «соло» этой правки дойдут в следе до «background render … состояние=ГОТОВ». Именно ГОТОВ
+// означает «звук текущего состояния в кэше, переживёт выход» (TW5.1) — только после него выходить
+// из программы безопасно. Отсчёт от заплатки, а не от Enter: синтез куска и обновление графика —
+// одна и та же работа до и после починки (её видно на экране, человек ждёт её в любом случае), и
+// отсчёт от Enter растворял в ней предмет замка — МОЛЧАЛИВЫЙ хвост подготовки, который начинается,
+// когда экран уже успокоился. Время от Enter печатается для контекста, но не утверждается.
 //
-// ПОРОГ: 5 с. Происхождение числа: затишье перед фоновой подготовкой — 1.5 с
-// (BACKGROUND_RENDER_QUIET_MS, IR8.8), сборка WAV из прошлого файла + куска — дисковое копирование
-// ~264 МБ, замерено порядка 1-2 с на набор (SA-D1), итого ~3-4 с; 5 с — с запасом на медленный
-// диск. Полный синтез в это число не влезает НИКОГДА (6-12 с на набор уже без затишья) — ровно
-// поэтому порог отличает сборку от пере-синтеза и был КРАСНЫМ до починки SA2.2 (13-35 с).
+// ПОРОГ: 5 с. Происхождение числа — ЗАМЕРОМ на этой копии корпусной дорожки (2026-08-19, правка
+// точки 0:26 из 38, изменённый интервал 41909504+24240896): до починки SA2.2 хвост = 7.0 с (полный
+// пере-синтез: mix ms=5907 + solo=0 ms=3942 после затишья 1.5 с), после = 3.2 с (затишье 1.5 с +
+// «wav СОБРАН…» ms=142/503). Совпадает с оценкой SA-D6 (~3-4 с); 5 с отделяет сборку от
+// пере-синтеза с запасом ~1.8 с в обе стороны.
 //
 // КОНТРОЛЬ ВНУТРИ: наборов «соло» ≥ 2 — иначе замок меряет не случай владельца (у него 2-3 набора:
 // общий микс, все голоса, подмножество; правка обесценивает WAV каждого). На свежей песочнице
@@ -59,10 +63,18 @@ await copyFile(
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir: bigDir, copyFixtures: false })
 const fixture = sandbox.fixturePaths[0]!
 
-/** Строки следа, появившиеся после прошлой отметки (образец probe-spectrum-restart-cache). */
+/**
+ * Строки следа, появившиеся после прошлой отметки (образец probe-spectrum-restart-cache), но
+ * ТОЛЬКО ЗАВЕРШЁННЫЕ: чтение наперегонки с дозаписью отдаёт последнюю строку обрезанной, прежний
+ * счёт помечал её прочитанной, и дописанный остаток терялся навсегда — так в этом замке пропадали
+ * строки заплаток, приходящие пачкой в момент самой активной записи следа.
+ */
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const lines = (await readFile(LOG_PATH, "utf8").catch(() => "")).split("\n")
+  const text = await readFile(LOG_PATH, "utf8").catch(() => "")
+  const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
+  lines.pop() // пустой хвост после завершающего \n
+  if (lines.length < logMark) logMark = 0 // след начали заново (uiDiagReset)
   const fresh = lines.slice(logMark)
   logMark = lines.length
   return fresh
@@ -82,6 +94,7 @@ const waitQuiet = async (aQuietMs = 8000, aMaxMs = 300_000): Promise<void> => {
 }
 
 const BG_LINE = /^(\S+) server \| background render solo=(\S+) ms=\d+ состояние=(ГОТОВ|УСТАРЕЛ)/u
+const PATCH_LINE = /^(\S+) server \| patch solo=\S+ ms=\d+ ranges=/u
 
 const browser = await chromium.launch({ headless: !headed })
 try {
@@ -103,9 +116,18 @@ try {
   await waitQuiet() // рендер соло-набора дорожки — тоже полный, дождаться до правки
   console.log(`${stamp()}   волна дорожки отрендерилась, след затих`)
 
-  console.log(`${stamp()} === 2. Правим точку и меряем время до ГОТОВ всех наборов ===`)
+  console.log(`${stamp()} === 2. Правим точку в СЕРЕДИНЕ дорожки и меряем время до ГОТОВ всех наборов ===`)
   await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 25_000 })
-  const cell = page.locator('td[data-step-field="baseFreq"][data-step-row="0:0"] input').first()
+  // Точка на ~70% длины, как у владельца (его правки — 697 с и 766 с из 1494 с). Правка ПЕРВОЙ
+  // точки (0:0) обесценивает звук с нулевого кадра: кусок заплатки = весь файл, его синтез съедает
+  // всю экономию, и мера перестаёт отличать сборку от пере-синтеза. Ровно на неизменившемся начале
+  // сборка и выигрывает (SA-D1). Последняя точка не годится тоже — QA-I01 (зеркало, no-op).
+  await page.locator('td[data-step-field="baseFreq"][data-step-row^="0:"] input').first()
+    .waitFor({ timeout: 25_000 })
+  const rows = await page.locator('td[data-step-field="baseFreq"][data-step-row^="0:"]').count()
+  const editRow = Math.min(Math.floor(rows * 0.7), rows - 2)
+  console.log(`${stamp()}   строк у голоса 0: ${rows}, правим 0:${editRow}`)
+  const cell = page.locator(`td[data-step-field="baseFreq"][data-step-row="0:${editRow}"] input`).first()
   await cell.waitFor({ timeout: 25_000 })
   const was = await cell.inputValue()
   await cell.fill(String(Math.round((Number(was) + 19) * 1000) / 1000))
@@ -119,18 +141,25 @@ try {
   // состояние — ГОТОВ, (в) после этого след молчит ≥ 6 с (наборы стартуют не разом:
   // затишье 1.5 с у каждого своё, и поздний участник не должен ускользнуть от меры).
   const lastState = new Map<string, { state: string; atMs: number }>()
+  let lastPatchAtMs: number | null = null
   let readyAtMs: number | null = null
   const deadline = Date.now() + 300_000
   let lastLineAt = Date.now()
   while (Date.now() < deadline) {
     let sawNew = false
     for (const line of await takeTrail()) {
+      const patch = PATCH_LINE.exec(line.trim())
+      if (patch !== null) {
+        sawNew = true
+        lastPatchAtMs = Math.max(lastPatchAtMs ?? 0, Date.parse(patch[1]!))
+        continue
+      }
       const match = BG_LINE.exec(line.trim())
       if (match === null) continue
       sawNew = true
       const atMs = Date.parse(match[1]!)
       lastState.set(match[2]!, { state: match[3]!, atMs })
-      console.log(`${stamp()}   след: solo=${match[2]} состояние=${match[3]} (+${((atMs - editAt) / 1000).toFixed(1)} с)`)
+      console.log(`${stamp()}   след: solo=${match[2]} состояние=${match[3]} (+${((atMs - editAt) / 1000).toFixed(1)} с от правки)`)
     }
     if (sawNew) lastLineAt = Date.now()
     const states = [...lastState.values()]
@@ -146,8 +175,11 @@ try {
   const sets = [...lastState.keys()]
   console.log(`\n${stamp()} === ОТВЕТ ===`)
   console.log(`  наборов «соло» участвовало: ${sets.length} (${sets.join("; ") || "ни одного"})`)
-  const readyMs = readyAtMs === null ? null : readyAtMs - editAt
-  console.log(`  время от правки до ГОТОВ всех наборов: ${readyMs === null ? "НЕ ДОСТИГНУТО" : `${(readyMs / 1000).toFixed(1)} с`}`)
+  if (readyAtMs !== null) {
+    console.log(`  от правки (Enter) до ГОТОВ всех наборов: ${((readyAtMs - editAt) / 1000).toFixed(1)} с (контекст, не утверждается)`)
+  }
+  const tailMs = readyAtMs === null || lastPatchAtMs === null ? null : readyAtMs - lastPatchAtMs
+  console.log(`  молчаливый хвост подготовки (от последней заплатки до ГОТОВ всех): ${tailMs === null ? "НЕ ИЗМЕРЕН" : `${(tailMs / 1000).toFixed(1)} с`}`)
 
   // --- Замок SA1.1 -------------------------------------------------------------------------------
   check(
@@ -156,11 +188,18 @@ try {
     `наборов: ${sets.length}`,
   )
   check(
-    `звук всех наборов ГОТОВ не позже ${READY_THRESHOLD_MS / 1000} с после правки (F-0032)`,
-    readyMs !== null && readyMs <= READY_THRESHOLD_MS,
-    readyMs === null
+    "правка прошла путём заплатки (случай владельца; без неё хвост мерить не от чего)",
+    lastPatchAtMs !== null,
+    lastPatchAtMs === null ? "ни одной строки «patch solo=… ranges=…» в следе" : "",
+  )
+  check(
+    `звук всех наборов ГОТОВ не позже ${READY_THRESHOLD_MS / 1000} с после последней заплатки (F-0032)`,
+    tailMs !== null && tailMs <= READY_THRESHOLD_MS,
+    tailMs === null
       ? "подготовка не дошла до ГОТОВ за 300 с"
-      : `заняло ${(readyMs / 1000).toFixed(1)} с — полный пере-синтез вместо сборки из прошлого WAV + куска`,
+      : tailMs <= READY_THRESHOLD_MS
+        ? `хвост ${(tailMs / 1000).toFixed(1)} с`
+        : `хвост ${(tailMs / 1000).toFixed(1)} с — полный пере-синтез вместо сборки из прошлого WAV + куска`,
   )
 } finally {
   await browser.close().catch(() => undefined)
