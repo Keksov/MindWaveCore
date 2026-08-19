@@ -1,10 +1,14 @@
 // wav-splice-assembly SA3.1 (F-0032, SA-D5): индикатор «готовлю звук N из M» — приёмочная проба.
 //
 // По образцу T-43: признак меряется В DOM, а не по вере на слово (риск плана: «индикатор не должен
-// стать вторым „просто логом“»). Три стороны правила:
+// стать вторым „просто логом“»). Четыре стороны правила:
 //   1) в покое (правок не было) индикатора НЕТ;
 //   2) после правки, пока сервер готовит звук наборов «соло», он ВИДЕН и говорит «готовлю звук…»;
-//   3) по готовности всех наборов (след: background render … ГОТОВ) он ГАСНЕТ сам.
+//   3) он загорается ДО конца заплатки графика — то есть покрывает и синтез куска, первую половину
+//      подготовки (замечание владельца на приёмке 2026-08-19: «надпись появляется не сразу, а
+//      только после переделки тайлов спектра»; измерено — загоралась на +3.6 с, ровно в конце
+//      заплатки, и первые секунды работы шли молча, читаясь как «выходить можно»);
+//   4) по готовности всех наборов (след: background render … ГОТОВ) он ГАСНЕТ сам.
 //
 // Копия корпусной дорожки: на малой фикстуре подготовка мгновенна и видимость не измерить.
 // Запуск: node src/probe-sound-prep-indicator.ts [--headed]
@@ -91,8 +95,10 @@ try {
 
   console.log(`${stamp()} === 3. Индикатор виден во время подготовки ===`)
   let seenText = ""
+  let shownAtMs = 0
   try {
     await indicator.waitFor({ state: "visible", timeout: 60_000 })
+    shownAtMs = Date.now()
     seenText = (await indicator.textContent() ?? "").trim()
   } catch {
     // остаётся пустым — проверка ниже скажет FAIL
@@ -124,12 +130,25 @@ try {
     hidden ? `через ${sinceEdit} с после правки` : `всё ещё виден через ${sinceEdit} с после правки`,
   )
   // Сверка с следом: погасание обязано означать ГОТОВ, а не таймаут или потерю сообщения.
-  const trail = (await takeTrail()).filter((aLine) => /background render/u.test(aLine))
+  const trail = await takeTrail()
   const lastStates = new Map<string, string>()
+  let firstPatchDoneMs: number | null = null
   for (const line of trail) {
     const match = /background render solo=(\S+) ms=\d+ состояние=(ГОТОВ|УСТАРЕЛ)/u.exec(line)
     if (match !== null) lastStates.set(match[1]!, match[2]!)
+    const patch = /^(\S+) server \| patch solo=\S+ ms=\d+ ranges=/u.exec(line.trim())
+    if (patch !== null && firstPatchDoneMs === null) firstPatchDoneMs = Date.parse(patch[1]!)
   }
+  // Индикатор обязан гореть ВСЮ подготовку, а не её хвост: синтез куска (секунды) — это первая
+  // половина той же работы, и выход в эти секунды теряет её так же. Мера — момент появления против
+  // времени, когда заплатка ЗАКОНЧИЛАСЬ; до починки разрыв был +0.1 с ПОСЛЕ неё, после — секунды ДО.
+  check(
+    "индикатор загорелся ДО конца заплатки (покрывает и синтез куска, а не только фоновый рендер)",
+    shownAtMs > 0 && firstPatchDoneMs !== null && shownAtMs < firstPatchDoneMs,
+    firstPatchDoneMs === null
+      ? "в следе нет строки «patch … ranges=» — сравнивать не с чем"
+      : `индикатор ${((shownAtMs - firstPatchDoneMs) / 1000).toFixed(1)} с относительно конца заплатки (минус = раньше)`,
+  )
   check(
     "погасание совпало с ГОТОВ всех наборов в следе",
     lastStates.size > 0 && [...lastStates.values()].every((aState) => aState === "ГОТОВ"),
