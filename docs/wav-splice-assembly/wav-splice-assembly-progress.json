@@ -167,16 +167,30 @@
       "id": "SA4.1",
       "phase": "4. Проверка",
       "title": "Инвариант в qa-knowledge.md, гварды замков, полный verify + профиль full",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA3.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/runs.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/uitest/src/probe-render-concurrency.ts",
+        "MindWaveCore/uitest/src/scenario-sound-ready-after-edit.ts"
+      ],
       "verify": "AGENTS.md п.6 целиком; профиль full без новых красных; validate-qa.js зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Инвариант QA-I39 записан в qa-knowledge.md (сборка вместо повторного синтеза + видимость подготовки; мера — хвост ПОСЛЕ заплатки, а не «стало быстрее»); гварды проставлены у T-48 и T-49, F-0032 получила invariant=QA-I39 и regressionTest=T-48.",
+        "Verify целиком (AGENTS.md п.6): MindWaveCore/ui vue-tsc + quasar build зелёные; MindWaveCore/server 148/148; MindWaveCore/ui bun test src/components 72/72; GnauralCore bun test ui server 822/822.",
+        "Корпусный профиль full (R-2026-08-19-01): 33/35, все откаты сошлись. Красные: T-35 — известный F-0028; T-47 — предмет замка исчезал на корпусе (там единственная дорожка держит замьюченный проектом голос 0, правка неслышима по QA-I18, синтеза нет вовсе).",
+        "Разбор красного T-47 дал три поправки харнесса: страховка принимает и СБОРКУ (рендер-путь без процесса Gnaural), правка уникальна на прогон (контент-адресный кэш переживает откат корпуса), и T-47/T-48/T-49 помечены corpusSafe=false — все трое сами копируют корпусную дорожку в одноразовую песочницу.",
+        "Побочная находка того же разбора: T-48 на корпусе мерил ПОЛОВИНУ предмета — mix отвечал из кэша, работал только набор solo=0. Добавлена страховка «звук хоть одного набора действительно готовился» (урок assertions-that-pass-by-themselves).",
+        "Перепрогон троих в своих песочницах через corpus-runner: T-47 OK 67 с, T-48 OK 46 с (хвост 2.7 с, строк работы 2), T-49 OK 28 с."
+      ]
     },
     {
       "id": "SA5.1",

@@ -95,6 +95,10 @@ const waitQuiet = async (aQuietMs = 8000, aMaxMs = 300_000): Promise<void> => {
 
 const BG_LINE = /^(\S+) server \| background render solo=(\S+) ms=\d+ состояние=(ГОТОВ|УСТАРЕЛ)/u
 const PATCH_LINE = /^(\S+) server \| patch solo=\S+ ms=\d+ ranges=/u
+// Страховка от ХОЛОСТОГО прогона: если правка неслышима (замьюченный голос — mute живёт в проекте,
+// PR2.4), кэш законно отдаёт готовый WAV мгновенно, и порог хвоста проходит САМ СОБОЙ, ничего не
+// измерив. Замок обязан видеть, что звук хоть одного набора действительно готовился.
+const WORK_LINE = /wav (СОБРАН из прошлого WAV|ОТРЕНДЕРЕН ЗАНОВО)/u
 
 const browser = await chromium.launch({ headless: !headed })
 try {
@@ -109,12 +113,17 @@ try {
   console.log(`${stamp()}   открытие отрендерилось, след затих`)
 
   console.log(`${stamp()} === 1б. Включаем у первой дорожки подграфик «Волна» — второй набор «соло» ===`)
+  // Идемпотентно (образец T-38): на корпусе состояние вида переживает прогоны, и слепой клик по уже
+  // включённому чипу ВЫКЛЮЧИЛ бы его. Признак активности — bg-primary, как меряет T-38.
+  const waveChip = page.locator(".lane-view__menu .lane-view__chip").filter({ hasText: /^Волна$/u }).first()
+  const chipOn = async (): Promise<boolean> => ((await waveChip.getAttribute("class")) ?? "").includes("bg-primary")
   await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click({ timeout: 25_000 })
   await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
-  await page.locator(".lane-view__menu .lane-view__chip").filter({ hasText: /^Волна$/u }).first().click()
+  const waveChipWasOn = await chipOn()
+  if (!waveChipWasOn) await waveChip.click()
   await page.keyboard.press("Escape")
   await waitQuiet() // рендер соло-набора дорожки — тоже полный, дождаться до правки
-  console.log(`${stamp()}   волна дорожки отрендерилась, след затих`)
+  console.log(`${stamp()}   волна дорожки отрендерилась, след затих (чип был ${waveChipWasOn ? "уже включён" : "выключен"})`)
 
   console.log(`${stamp()} === 2. Правим точку в СЕРЕДИНЕ дорожки и меряем время до ГОТОВ всех наборов ===`)
   await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 25_000 })
@@ -143,11 +152,13 @@ try {
   const lastState = new Map<string, { state: string; atMs: number }>()
   let lastPatchAtMs: number | null = null
   let readyAtMs: number | null = null
+  let workLines = 0
   const deadline = Date.now() + 300_000
   let lastLineAt = Date.now()
   while (Date.now() < deadline) {
     let sawNew = false
     for (const line of await takeTrail()) {
+      if (WORK_LINE.test(line)) workLines += 1
       const patch = PATCH_LINE.exec(line.trim())
       if (patch !== null) {
         sawNew = true
@@ -172,6 +183,16 @@ try {
     await sleep(250)
   }
 
+  // Корпусное правило (AGENTS.md п.4, урок T-35/T-38): вид дорожки — СЕКЦИЯ ПРОЕКТА, и откат
+  // корпуса её не возвращает. Чип «Волна» возвращается КАК НАЙДЕН — только если 1б его включал.
+  if (!waveChipWasOn) {
+    await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click({ timeout: 25_000 })
+    await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+    if (await chipOn()) await waveChip.click()
+    await page.keyboard.press("Escape")
+    await sleep(1500) // секция проекта пишется дебаунсом — дать записи уйти до закрытия
+  }
+
   const sets = [...lastState.keys()]
   console.log(`\n${stamp()} === ОТВЕТ ===`)
   console.log(`  наборов «соло» участвовало: ${sets.length} (${sets.join("; ") || "ни одного"})`)
@@ -191,6 +212,13 @@ try {
     "правка прошла путём заплатки (случай владельца; без неё хвост мерить не от чего)",
     lastPatchAtMs !== null,
     lastPatchAtMs === null ? "ни одной строки «patch solo=… ranges=…» в следе" : "",
+  )
+  check(
+    "звук хоть одного набора ДЕЙСТВИТЕЛЬНО готовился (сборка или синтез), а не взят из кэша",
+    workLines > 0,
+    workLines > 0
+      ? `строк работы: ${workLines}`
+      : "все наборы ответили из кэша — правка неслышима (замьюченный голос?), порог прошёл бы сам собой",
   )
   check(
     `звук всех наборов ГОТОВ не позже ${READY_THRESHOLD_MS / 1000} с после последней заплатки (F-0032)`,

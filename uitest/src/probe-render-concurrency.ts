@@ -9,6 +9,12 @@
 // подмножество), и каждый набор — свой WAV. Если они синтезируются по очереди, ожидание
 // складывается; если разом — упирается в процессор и диск, но идёт быстрее.
 //
+// ПЕСОЧНИЦА СВОЯ, а не корпус (tests.json: corpusSafe=false, 2026-08-19): проба сама копирует
+// корпусную дорожку во временный каталог — корпус ей не нужен и вреден. В корпусном ПРОЕКТЕ
+// единственная дорожка держит голос 0, который замьючен (mute — данные проекта, PR2.4), поэтому
+// правка его точки неслышима для микса: QA-I18 законно отдаёт готовый WAV, синтеза не случается
+// вовсе, и замок упирается в собственную страховку от пустого прогона, ничего не проверив.
+//
 // Запуск: node src/probe-render-concurrency.ts [--headed]
 import { execSync } from "node:child_process"
 import { copyFile, mkdir, readFile } from "node:fs/promises"
@@ -24,6 +30,15 @@ const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3383)
 const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
+
+// Отметка следа ДО правки: страховке от пустого прогона (ниже) нужны строки именно этого прогона.
+// Только завершённые строки — гонка чтения с дозаписью теряет обрезанный хвост (урок T-48).
+const completeTrailLines = async (): Promise<string[]> => {
+  const text = await (await import("node:fs/promises")).readFile(LOG_PATH, "utf8").catch(() => "")
+  const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
+  lines.pop()
+  return lines
+}
 
 // Копия корпусной дорожки: сам корпус — общая песочница прогонов, правка в нём пережила бы пробник.
 const bigDir = join(tmpdir(), "mindwave-uitest", `render-conc-${Date.now()}-${process.pid}`)
@@ -61,6 +76,7 @@ const started = Date.now()
 const seen = new Map<number, Seen>()
 let peak = 0
 let peakAt = 0
+let trailMark = 0
 const samples: string[] = []
 
 try {
@@ -69,13 +85,17 @@ try {
   await page.waitForTimeout(1000)
   await preloadFixture(page, fixture)
   await page.waitForTimeout(4000)
+  trailMark = (await completeTrailLines()).length
 
   console.log("правим точку и следим за процессами рендера 60 с...")
   await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 25_000 })
   const cell = page.locator('td[data-step-field="baseFreq"][data-step-row="0:0"] input').first()
   await cell.waitFor({ timeout: 25_000 })
   const was = await cell.inputValue()
-  await cell.fill(String(Math.round((Number(was) + 19) * 1000) / 1000))
+  // Смещение УНИКАЛЬНО на каждый прогон: кэш рендера контент-адресный, а откат корпуса возвращает
+  // файл к базе — повторное «+19» дало бы тот же отпечаток и готовый WAV прошлого прогона за 1 мс.
+  const bump = 19 + (Date.now() % 977) / 1000
+  await cell.fill(String(Math.round((Number(was) + bump) * 1000) / 1000))
   await cell.press("Enter")
 
   const deadline = Date.now() + 60_000
@@ -113,9 +133,10 @@ for (const entry of [...seen.values()].sort((aL, aR) => aL.from - aR.from)) {
   const what = /-o\s+(\S+)/u.exec(entry.cmd)?.[1] ?? entry.cmd.slice(0, 80)
   console.log(`  pid ${entry.pid}: с ${(entry.from / 1000).toFixed(1)} по ${(entry.to / 1000).toFixed(1)} с — ${what}`)
 }
-const trail = (await readFile(LOG_PATH, "utf8").catch(() => "")).split("\n")
-  .filter((aLine) => /wav (взят|ОТРЕНДЕРЕН)|background render/u.test(aLine))
-  .slice(-8)
+const freshTrail = (await completeTrailLines()).slice(trailMark)
+const trail = freshTrail
+  .filter((aLine) => /wav (взят|ОТРЕНДЕРЕН|СОБРАН|дождался)|background render/u.test(aLine))
+  .slice(-10)
 console.log("\n=== что сказал след:")
 for (const line of trail) console.log(`  ${line.slice(11, 165)}`)
 
@@ -137,7 +158,15 @@ for (let i = 0; i < full.length; i += 1) {
 }
 check("полных рендеров, идущих ОДНОВРЕМЕННО, нет (F-0033)", overlaps.length === 0, overlaps.join("; "))
 // Без этой проверки замок прошёл бы сам собой на прогоне, где рендера не случилось вовсе.
-check("хоть один полный рендер за наблюдение был", full.length > 0, `полных рендеров: ${full.length}`)
+// SA2.2 (F-0032): после правки полный WAV может СОБИРАТЬСЯ из прошлого файла + куска — без
+// процесса Gnaural, но ПОД ТЕМ ЖЕ единым пропуском renderOnceInto, который этот замок стережёт.
+// Поэтому сборка — тоже свидетельство отработавшего рендер-пути, а не пустой прогон.
+const assembled = freshTrail.filter((aLine) => /wav СОБРАН из прошлого WAV/u.test(aLine)).length
+check(
+  "рендер-путь за наблюдение отработал: полный рендер или сборка",
+  full.length > 0 || assembled > 0,
+  `полных рендеров: ${full.length}, сборок: ${assembled}`,
+)
 
 console.log(failures === 0 ? "probe-render-concurrency: OK" : `probe-render-concurrency: ${failures} FAILURES`)
 process.exit(failures === 0 ? 0 : 1)
