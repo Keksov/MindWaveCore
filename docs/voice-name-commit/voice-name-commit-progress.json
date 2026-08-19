@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "plan": "voice-name-commit",
+  "planDoc": "docs/voice-name-commit/voice-name-commit-plan.md",
+  "title": "voice-name-commit (F-0027): переименование голоса, набранное сразу после Ctrl+Z/Ctrl+Y, молча теряется — локальный буфер с фиксацией по Enter/blur и ремонт отката модели",
+  "status": "active",
+  "createdAt": "2026-08-19",
+  "updatedAt": "2026-08-19",
+  "decisions": [
+    {
+      "id": "VNC-D1",
+      "text": "Механизм отката устанавливается СЛЕДОМ (journalDiag / ui-diag.log) до того, как что-либо чинится в слое модели. У сторожа stepsMoved || cursorMoved в buildModel уже дважды находились неочевидные дыры (F-0004, F-0005), и починка не того слоя здесь дороже диагностики. Чтение кода даёт подозреваемых, а не диагноз."
+    },
+    {
+      "id": "VNC-D2",
+      "text": "Поле имени получает ЛОКАЛЬНЫЙ БУФЕР, фиксация — по Enter и blur, и только так (QA-I12). Покадровый коммит удаляется; одно переименование = один шаг журнала (QA-I04). Форма берётся не своя: повторяется приём, уже принятый для полей точки (F-0002 / point-edit-commit)."
+    },
+    {
+      "id": "VNC-D3",
+      "text": "Буфер обязан быть непотопляемым: перестройка модели под набранным текстом не смеет затирать буфер молча. Либо правка доезжает, либо человек видит отказ — это QA-I37, и буфер здесь её несущая часть, а не удобство."
+    },
+    {
+      "id": "VNC-D4",
+      "text": "Замок пишется ДО починки и обязан быть КРАСНЫМ на сегодняшней сборке (прецедент RS1.1: там починку пришлось временно снять git stash, чтобы доказать красноту). Замок детерминирован — синхронизация по диаг-следу/условию, а не sleep (F-0001)."
+    },
+    {
+      "id": "VNC-D5",
+      "text": "Ремонт слоя модели/перезагрузки (VNC3.2) выполняется ПО ИТОГАМ VNC1.1. Если диагностика покажет, что буфер VNC-D2 закрывает находку целиком, шаг закрывается как deferred с записью почему — но только на основании измерения, а не «и так сойдёт»."
+    },
+    {
+      "id": "VNC-D6",
+      "text": "Буфер живёт во View (TrackEditorView.vue), потому что этот же View рендерится и в отсоединённом окне поверх моста (TD-D1/PW-D11). Состояние поля не имеет права появиться в снапшоте, который едет через postMessage (TD-D7: только простой JSON)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "VNC1.1",
+      "phase": "1. Диагностика",
+      "title": "Снять след живой последовательности F-0027 и назвать ТОЧНУЮ ветку buildModel, которая откатывает модель",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-voice-name-commit.ts",
+        "MindWaveCore/server/var/ui-diag.log"
+      ],
+      "verify": "в следе названы: ветка buildModel (skip / markSaved / post-save rebase / полная перестройка / конфликт) и перезагрузка, которая её принесла (наша post-save или ws schedule-changed); значения stepsMoved и cursorMoved на момент отката выписаны",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VNC1.2",
+      "phase": "1. Диагностика",
+      "title": "Развести поверхность и слой модели: та же последовательность с mono вместо имени и с паузой",
+      "status": "pending",
+      "dependsOn": ["VNC1.1"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-voice-name-commit.ts"
+      ],
+      "verify": "получен ответ на вопрос VNC-D5: закрывается ли находка одним буфером; если модель откатывается и без набора текста (mono в том же окне) — VNC3.2 обязателен",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VNC2.1",
+      "phase": "2. Замок",
+      "title": "Сценарий scenario-voice-name-commit.ts (T-51), детерминированно воспроизводящий F-0027, — КРАСНЫЙ на сегодняшней сборке",
+      "status": "pending",
+      "dependsOn": ["VNC1.1"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-voice-name-commit.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "тест КРАСНЫЙ на сегодняшней сборке и красен по делу (в отчёте видно прежнее имя вместо набранного); синхронизация по условию/следу, ни одной фиксированной паузы; запись в tests.json (guards QA-I37 + QA-I12, профиль fast), validate-qa.js зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VNC3.1",
+      "phase": "3. Починка",
+      "title": "Поверхность: локальный буфер имени + фиксация по Enter/blur, покадровый коммит убран",
+      "status": "pending",
+      "dependsOn": ["VNC2.1", "VNC1.2"],
+      "artifacts": [
+        "GnauralCore/ui/components/TrackEditorView.vue"
+      ],
+      "verify": "набор имени не порождает ни одного шага журнала до Enter/blur; одно переименование = ровно один шаг (QA-I04); bun test ui server зелёный; снапшот через мост по-прежнему простой JSON (TD-D7)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VNC3.2",
+      "phase": "3. Починка",
+      "title": "Слой модели/перезагрузки: закрыть дыру, найденную VNC1.1 (условный шаг, см. VNC-D5)",
+      "status": "pending",
+      "dependsOn": ["VNC1.2", "VNC2.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "замок T-51 зелёный БЕЗ опоры на буфер (проверить, сняв VNC3.1); юниты семейства f0004-undo-save-race и f0005-inverse-edit-save-race не покраснели. Если VNC1.2 показал, что буфера достаточно — шаг deferred с записью измерения",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VNC4.1",
+      "phase": "4. Проверка",
+      "title": "Полный verify, замок зелёный, соседи по редактору трека не покраснели, инварианты получили «Стережёт»",
+      "status": "pending",
+      "dependsOn": ["VNC3.1", "VNC3.2"],
+      "artifacts": [
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом, F-0012); uitest T-51 зелёный дважды подряд + T-34/T-36/T-40; QA-I12 и QA-I37 несут «Стережёт: T-51»; F-0027 → fixed с regressionTest; validate-qa.js и validate-ledger.js зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VNC4.2",
+      "phase": "4. Проверка",
+      "title": "PAUSE — приёмка владельцем: переименование сразу после Ctrl+Z/Ctrl+Y доезжает",
+      "status": "pending",
+      "dependsOn": ["VNC4.1"],
+      "artifacts": [],
+      "verify": "владелец проходит шаги repro F-0027 руками и подтверждает, что имя доезжает: поле, шапка бара и заголовок панели показывают новое имя, в журнале ровно один шаг «voice-name»",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-19",
+      "step": "VNC0",
+      "text": "План заведён по находке F-0027 после триажа. Владелец дал вердикт «Баг», решил чинить покадровый коммит имени В ЭТОЙ ЖЕ фиче («Часть F-0027») и подтвердил «Замок нужен, как обычно». Чтением кода установлено, что поле имени — полностью управляемый q-input без локального буфера, и каждое нажатие клавиши = один шаг журнала + один цикл write-through; это и делает потерю молчаливой и невосстановимой. Механизм самого отката модели следом ещё НЕ снят — это VNC1.1, и до него слой модели не трогается (VNC-D1)."
+    }
+  ]
+}
