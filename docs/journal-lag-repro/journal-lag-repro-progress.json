@@ -251,7 +251,7 @@
       "id": "JLR4.1",
       "phase": "4. Закрепление",
       "title": "Стенд заведён под следующим свободным id (T-51 занят замком F-0029 с 2026-08-19), guards QA-I22, в профиль soak/night; правило JLR-D4 записано в qa-knowledge при QA-I22",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JLR3.3"
       ],
@@ -260,10 +260,15 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "validate-qa.js и validate-ledger.js зелёные; стенд виден в профиле",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Стенд заведён как T-52 (nextId был 52, стал 53), guards QA-I22, добавлен в профили soak и night; corpusSafe: false с записанной причиной — на корпусе голос 0 замьючен проектом и рендер-нагрузка JLR-D3 выродилась бы в кэш-хиты, плюс --mute-append нельзя над персистентным журналом.",
+        "В qa-knowledge при QA-I22 — пятое правило: оракул журнала обязан быть пожестовым (шесть колонок, main по диску) + различение трёх исходов парой «вход→выход» (JLR-D2); строка «Стережёт» пополнена T-52.",
+        "validate-qa.js: OK, 52 теста, все ссылки разрешаются. validate-ledger.js: OK.",
+        "tests.json и findings.json НЕ закоммичены этим шагом (несут незакоммиченную работу параллельной сессии — прецедент JLR0.1, коммит за владельцем); qa-knowledge.md чист от чужой работы и закоммичен."
+      ]
     },
     {
       "id": "JLR4.2",
