@@ -329,6 +329,38 @@ const voiceMuteFingerprint = (aMuteMap: ReadonlyMap<number, boolean>): string =>
 // override flag, so we render a temp copy with <loops>1</loops>. This keeps files like
 // "1 s x 4900 loops" (AndromedaHell) from producing an ~868 MB WAV the browser cannot decode.
 const GNAURAL_LOOPS_TAG = /<loops>\s*\d+\s*<\/loops>/i
+// F-0033 (RS2.1, владелец 2026-08-19): ЕДИНЫЙ ПРОПУСК на синтез WAV.
+//
+// Измерено пробником probe-render-concurrency: два процесса Gnaural.exe жили одно и то же окно
+// (14.8-21.9 с) и синтезировали ОДИНАКОВОЕ содержимое во временные файлы одного кэша — 25-минутная
+// дорожка (~264 МБ) дважды, и один результат выброшен переименованием поверх. Защиты от
+// одновременности не было ни в одном из двух мест, которые сюда рендерят.
+//
+// Ключ — ИТОГОВЫЙ ПУТЬ КЭША (RS-D1): его оба места вычисляют одинаково, и именно он означает «это
+// тот же самый звук». Ключи вызывающих по форме разные, и совпадение пришлось бы доказывать.
+//
+// Обещание кладётся в карту ДО первого await (RS-D3) — ровно на этом дефект и держался: пришедший
+// вторым видел пусто, потому что первый ещё не дошёл до записи.
+const rendersInFlight = new Map<string, Promise<string>>()
+const renderOnceInto = async (aCachePath: string, aProduce: () => Promise<void>): Promise<string> => {
+  const running = rendersInFlight.get(aCachePath)
+  if (running !== undefined) {
+    // Второй желающий ЖДЁТ первого, а не запускает свой Gnaural. Отказ первого станет и его отказом:
+    // причина у них общая (нет exe, битое расписание), и повторять её вторым процессом незачем.
+    return await running
+  }
+  const pending = (async (): Promise<string> => {
+    await aProduce()
+    return aCachePath
+  })()
+  rendersInFlight.set(aCachePath, pending)
+  try {
+    return await pending
+  } finally {
+    rendersInFlight.delete(aCachePath)
+  }
+}
+
 const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<string> => {
   const muteMap = await projectVoiceMuteMap(aSourceFilePath)
   const muteFingerprint = voiceMuteFingerprint(muteMap)
@@ -346,44 +378,48 @@ const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<str
   }
 
   await mkdir(audioRenderCacheDir, { recursive: true })
-  const singleLoopContent = applyVoiceMuteMap(original.replace(GNAURAL_LOOPS_TAG, "<loops>1</loops>"), muteMap)
-  // PTF2.1 (владелец 2026-08-10): копия уезжает в папку проекта, а ссылки в ней переписываются в
-  // абсолютные. Ограничение GT10.11 (требование № 59) при этом не нарушено: Gnaural резолвит
-  // preparse-генераторы и wav PCM-голосов относительно папки расписания, но абсолютный путь берёт
-  // как есть — измерено по GnauralSchedule.pas и подтверждено сравнением звука.
-  const tempGnauralPath = await writeScheduleWorkCopy(aSourceFilePath, singleLoopContent, "sl", projectTempDir)
-  const tempWavPath = join(audioRenderCacheDir, `.sl-${process.pid}-${randomUUID()}.wav`)
+  // F-0033: тот же единый пропуск, что и у пути спектра. Эти два места СПЕЦИАЛЬНО делят
+  // пространство ключей (см. WC1.3 ниже), поэтому дублировать могут не только два спектра, но и
+  // спектр с проигрывателем — защита в одном месте оставила бы дыру.
+  return await renderOnceInto(cachePath, async () => {
+    const singleLoopContent = applyVoiceMuteMap(original.replace(GNAURAL_LOOPS_TAG, "<loops>1</loops>"), muteMap)
+    // PTF2.1 (владелец 2026-08-10): копия уезжает в папку проекта, а ссылки в ней переписываются в
+    // абсолютные. Ограничение GT10.11 (требование № 59) при этом не нарушено: Gnaural резолвит
+    // preparse-генераторы и wav PCM-голосов относительно папки расписания, но абсолютный путь берёт
+    // как есть — измерено по GnauralSchedule.pas и подтверждено сравнением звука.
+    const tempGnauralPath = await writeScheduleWorkCopy(aSourceFilePath, singleLoopContent, "sl", projectTempDir)
+    const tempWavPath = join(audioRenderCacheDir, `.sl-${process.pid}-${randomUUID()}.wav`)
 
-  let exitCode: number
-  let stderrText: string
-  try {
-    const child = Bun.spawn([gnauralExePath, tempGnauralPath, "-o", tempWavPath], {
-      cwd: gnauralCwd,
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "pipe",
-    })
-    ;[stderrText, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited])
-  } finally {
-    await unlink(tempGnauralPath).catch(() => undefined)
-  }
-
-  if (exitCode !== 0 || !(await ensureFile(tempWavPath))) {
-    await unlink(tempWavPath).catch(() => undefined)
-    throw new Error(stderrText.trim() || `Gnaural single-loop render failed with exit code ${exitCode}`)
-  }
-
-  try {
-    await rename(tempWavPath, cachePath)
-  } catch (error) {
-    if (!(await ensureFile(cachePath))) {
-      const message = error instanceof Error ? error.message : "Failed to finalize the single-loop render"
-      throw new Error(message)
+    let exitCode: number
+    let stderrText: string
+    try {
+      const child = Bun.spawn([gnauralExePath, tempGnauralPath, "-o", tempWavPath], {
+        cwd: gnauralCwd,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "pipe",
+      })
+      ;[stderrText, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited])
+    } finally {
+      await unlink(tempGnauralPath).catch(() => undefined)
     }
-    await unlink(tempWavPath).catch(() => undefined)
-  }
-  await audioCacheManifest.record(cachePath, aSourceFilePath, "wav", discriminator) // GT6.1
-  return cachePath
+
+    if (exitCode !== 0 || !(await ensureFile(tempWavPath))) {
+      await unlink(tempWavPath).catch(() => undefined)
+      throw new Error(stderrText.trim() || `Gnaural single-loop render failed with exit code ${exitCode}`)
+    }
+
+    try {
+      await rename(tempWavPath, cachePath)
+    } catch (error) {
+      if (!(await ensureFile(cachePath))) {
+        const message = error instanceof Error ? error.message : "Failed to finalize the single-loop render"
+        throw new Error(message)
+      }
+      await unlink(tempWavPath).catch(() => undefined)
+    }
+    await audioCacheManifest.record(cachePath, aSourceFilePath, "wav", discriminator) // GT6.1
+  })
 }
 
 // wave-spectrum-cache WC1.2 (WC-D2/WC-D4): the persistent render cache handed to the WS spectrogram
@@ -399,28 +435,31 @@ const spectrogramWavCache: SpectrogramWavCacheFn = async ({ sourcePath, fingerpr
   }
 
   await mkdir(audioRenderCacheDir, { recursive: true })
-  const tempWavPath = join(audioRenderCacheDir, `.sp-${process.pid}-${randomUUID()}.wav`)
-  try {
-    await render(tempWavPath)
-  } catch (error) {
-    await unlink(tempWavPath).catch(() => undefined)
-    throw error
-  }
-  if (!(await ensureFile(tempWavPath))) {
-    throw new Error("spectrogram render produced no output WAV")
-  }
-
-  try {
-    await rename(tempWavPath, cachePath)
-  } catch (error) {
-    if (!(await ensureFile(cachePath))) {
+  // F-0033: под единым пропуском — пришедший вторым за ЭТИМ ЖЕ звуком дождётся первого вместо того,
+  // чтобы запустить второй Gnaural на те же 264 МБ.
+  return await renderOnceInto(cachePath, async () => {
+    const tempWavPath = join(audioRenderCacheDir, `.sp-${process.pid}-${randomUUID()}.wav`)
+    try {
+      await render(tempWavPath)
+    } catch (error) {
       await unlink(tempWavPath).catch(() => undefined)
-      throw error instanceof Error ? error : new Error("Failed to finalize the spectrogram render")
+      throw error
     }
-    await unlink(tempWavPath).catch(() => undefined)
-  }
-  await audioCacheManifest.record(cachePath, sourcePath, "wav", discriminator)
-  return cachePath
+    if (!(await ensureFile(tempWavPath))) {
+      throw new Error("spectrogram render produced no output WAV")
+    }
+
+    try {
+      await rename(tempWavPath, cachePath)
+    } catch (error) {
+      if (!(await ensureFile(cachePath))) {
+        await unlink(tempWavPath).catch(() => undefined)
+        throw error instanceof Error ? error : new Error("Failed to finalize the spectrogram render")
+      }
+      await unlink(tempWavPath).catch(() => undefined)
+    }
+    await audioCacheManifest.record(cachePath, sourcePath, "wav", discriminator)
+  })
 }
 
 const createCachedAudioOutput = async (

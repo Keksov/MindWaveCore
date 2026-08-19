@@ -99,6 +99,12 @@ try {
   await sandbox.stop()
 }
 
+let failures = 0
+const check = (aName: string, aOk: boolean, aDetail = ""): void => {
+  console.log(`${aOk ? "PASS" : "FAIL"}: ${aName}${aDetail === "" ? "" : ` — ${aDetail}`}`)
+  if (!aOk) failures += 1
+}
+
 console.log(`\n=== ОТВЕТ ===`)
 console.log(`процессов рендера всего за наблюдение: ${seen.size}`)
 console.log(`ОДНОВРЕМЕННО в пике: ${peak}${peak > 0 ? ` (на ${(peakAt / 1000).toFixed(1)} с)` : ""}`)
@@ -112,3 +118,26 @@ const trail = (await readFile(LOG_PATH, "utf8").catch(() => "")).split("\n")
   .slice(-8)
 console.log("\n=== что сказал след:")
 for (const line of trail) console.log(`  ${line.slice(11, 165)}`)
+
+// --- Замок T-47 (RS1.1) --------------------------------------------------------------------------
+// Дубль — это ДВА ПОЛНЫХ рендера, живущих одновременно. Синтез ЧАСТИ дорожки для заплатки
+// (chunk-*.wav во временной папке) сюда не считается: это другая работа, и идти рядом она вправе.
+const isFullRender = (aCmd: string): boolean => aCmd.includes("audio-render")
+const full = [...seen.values()].filter((aEntry) => isFullRender(aEntry.cmd))
+const overlaps: string[] = []
+for (let i = 0; i < full.length; i += 1) {
+  for (let k = i + 1; k < full.length; k += 1) {
+    const a = full[i]!
+    const b = full[k]!
+    if (a.from <= b.to && b.from <= a.to) {
+      overlaps.push(`pid ${a.pid} (${(a.from / 1000).toFixed(1)}-${(a.to / 1000).toFixed(1)}с) и ` +
+        `pid ${b.pid} (${(b.from / 1000).toFixed(1)}-${(b.to / 1000).toFixed(1)}с)`)
+    }
+  }
+}
+check("полных рендеров, идущих ОДНОВРЕМЕННО, нет (F-0033)", overlaps.length === 0, overlaps.join("; "))
+// Без этой проверки замок прошёл бы сам собой на прогоне, где рендера не случилось вовсе.
+check("хоть один полный рендер за наблюдение был", full.length > 0, `полных рендеров: ${full.length}`)
+
+console.log(failures === 0 ? "probe-render-concurrency: OK" : `probe-render-concurrency: ${failures} FAILURES`)
+process.exit(failures === 0 ? 0 : 1)
