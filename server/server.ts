@@ -1338,7 +1338,12 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // отменённым, и откат к исходному состоянию восстановил не всё. Серверная половина нужна, чтобы
 // видеть, каким на самом деле пришёл ref head и что журнал отдал при переоткрытии.
 // OFF again 2026-08-05 (JPI7.2) вместе с клиентской половиной — владелец принял обе починки живьём.
-const JOURNAL_SRV_DIAG_ENABLED = false
+// ON again 2026-08-19 (JLR1.1, docs/journal-lag-repro): воспроизведение F-0024. В августовском следе
+// запрос, дошедший до сервера и зависший, был неотличим от не ушедшего с клиента — строка писалась
+// только ПОСЛЕ успешного append. Теперь у append есть строка на входе («append IN») и длительность на
+// выходе (JLR-D2). Клиентская половина оставлена включённой бессрочно словом владельца 2026-08-13;
+// эту половину выключит его же слово на JLR4.2.
+const JOURNAL_SRV_DIAG_ENABLED = true
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return
@@ -1833,6 +1838,15 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
           return errorResponse(400, "commits must be an array")
         }
 
+        // JLR1.1 (JLR-D2): the IN line. Without it a request that reached the handler and hung is
+        // indistinguishable from one that never left the client — exactly the gap that kept the
+        // F-0024 root cause a guess. Paired with the OUT line below by cid of the first commit.
+        journalSrvDiag("append IN", {
+          sent: (body.commits as unknown[]).length,
+          first: String((body.commits as { cid?: string }[])[0]?.cid),
+          advanceMain: body.advanceMain === true,
+        })
+
         const gcRaw = body.gc
         const gcPolicy: VersionLogGcPolicy | undefined = isRecord(gcRaw)
           ? {
@@ -1868,6 +1882,7 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
           first: String((body.commits as { cid?: string }[])[0]?.cid),
           refsMain: String(result.refs.main),
           refsHead: String(result.refs.head),
+          ms: Math.round(perfNow() - perfStart),
         })
         // S3: the accepted prefix IS persisted — a cut batch answers 409 with the same body.
         return jsonResponse(payload, result.rejectedFrom === null ? 200 : 409)

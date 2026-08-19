@@ -72,7 +72,7 @@
       "id": "JLR1.1",
       "phase": "1. След",
       "title": "Серверная половина журнального следа включена; у append появилась строка на ВХОДЕ и длительность на выходе",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "JLR0.1"
       ],
@@ -80,10 +80,16 @@
         "MindWaveCore/server/server.ts"
       ],
       "verify": "Правка в песочнице: в server/var/ui-diag.log на один жест видна тройка «клиент journal queue» → «srv append IN» → «srv append … refsMain=» в порядке времени. КОПИЯ ui-diag.log снята ДО правки флага.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-19",
+      "finishedAt": "2026-08-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Копия снята ДО правки: server/var/ui-diag.log.bak-jlr-20260819-224700 (5 207 494 байта).",
+        "JOURNAL_SRV_DIAG_ENABLED=true (server.ts) с комментарием по традиции флага: зачем включён (JLR1.1, неразличимость «дошёл и завис» / «не ушёл») и чем выключится (слово владельца на JLR4.2).",
+        "Строка «append IN» пишется на входе обработчика (sent + first cid + advanceMain), к выходной строке добавлено ms=<длительность> через perfNow().",
+        "Живая проверка (probe-f0026-drag-write --fresh --table, порт 3392): в ui-diag.log тройка в порядке времени — «#00004/cjzg [journal] journal queue commits=2 first=smt0icpd8-base» (стр. 53066) → «srv [journal-srv] append IN sent=2 first=smt0icpd8-base» (53068) → «srv [journal-srv] append … refsMain=mt0icpd4-0 … ms=16» (53069).",
+        "bun run test в server: 148 pass / 0 fail. Typecheck (локальный tsc 5.7.3 + throwaway tsconfig): все ошибки на нетронутых строках (resolveTempDir и gtrack-model) — довоенный дрейф, в HEAD те же; правка добавила 17 строк, ни одна не в списке ошибок."
+      ]
     },
     {
       "id": "JLR1.2",
@@ -250,6 +256,11 @@
       "at": "2026-08-19",
       "step": "JLR0.1",
       "text": "Повторная сверка по слову владельца («убедись, что не решено в другом месте»). НАЙДЕНО решённым: серверная первопричина зависаний убрана 17-го (IW2.1, SERVER_IDLE_TIMEOUT_SEC 120 → 0 — зомби-сокеты Bun при живом ws, механизм записан у константы server.ts:148, замок T-42); весь проектный API, включая putShadow, с 17-го ходит через resilient-обёртку (requestJson → resilientFetch, project-api.ts:63). НЕ найдено нигде: атрибуции по тени (единственный вызов adoptExternalChange на plan===null — без shadow-ворот) и сторожа отставания в сеансе (undoLogMainTip — только указатель родителя); отложенных шагов об этом нет ни в idle-write-loss, ни в shadow-model. ИСПРАВЛЕН пере-заяв в JLR-D7а: в августе putShadow был голым fetch — поспевала ли тень в инциденте, неизвестно, поэтому оракул получил колонку 6 (свежесть тени по диску). ДОБАВЛЕНО: JLR-D9 и шаг JLR2.3 — env-ручка MW_IDLE_TIMEOUT_SEC (default 0) возвращает песочнице конфигурацию 12 августа; прогоны JLR3.2 идут в двух конфигурациях, чтобы «не воспроизвелось на 0» стало измеренным выводом, а не пожатием плечами."
+    },
+    {
+      "at": "2026-08-19",
+      "step": "JLR1.1",
+      "text": "Серверная половина следа включена, у append теперь пара «вход → выход»: append IN (sent, first, advanceMain) на входе обработчика и ms= на выходе. Живой прогон в песочнице показал тройку в порядке времени. Важная деталь среды: ui-diag.log живёт в РЕАЛЬНОМ server/var даже для песочницы (путь от import.meta.dir, ui-diag-log.ts:12), а клиент сбрасывает файл раз в сессию — копия до правки обязательна и снята (ui-diag.log.bak-jlr-20260819-224700)."
     }
   ]
 }
