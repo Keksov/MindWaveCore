@@ -187,7 +187,7 @@
     {
       "id": "JLR4.1",
       "phase": "4. Закрепление",
-      "title": "Стенд заведён как T-51 (guards QA-I22) в профиль soak/night; правило JLR-D4 записано в qa-knowledge при QA-I22",
+      "title": "Стенд заведён под следующим свободным id (T-51 занят замком F-0029 с 2026-08-19), guards QA-I22, в профиль soak/night; правило JLR-D4 записано в qa-knowledge при QA-I22",
       "status": "pending",
       "dependsOn": [
         "JLR3.3"
