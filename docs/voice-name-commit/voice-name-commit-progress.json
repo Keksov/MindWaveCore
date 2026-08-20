@@ -5,7 +5,7 @@
   "title": "voice-name-commit (F-0027): переименование голоса, набранное сразу после Ctrl+Z/Ctrl+Y, молча теряется — локальный буфер с фиксацией по Enter/blur и ремонт отката модели",
   "status": "active",
   "createdAt": "2026-08-19",
-  "updatedAt": "2026-08-19",
+  "updatedAt": "2026-08-20",
   "decisions": [
     {
       "id": "VNC-D1",
@@ -43,7 +43,7 @@
         "MindWaveCore/uitest/src/probe-voice-name-commit.ts",
         "MindWaveCore/server/var/ui-diag.log"
       ],
-      "verify": "в следе названы: ветка buildModel (skip / markSaved / post-save rebase / полная перестройка / конфликт) и перезагрузка, которая её принесла (наша post-save или ws schedule-changed); значения stepsMoved и cursorMoved на момент отката выписаны",
+      "verify": "в следе названы: ветка buildModel (skip / markSaved / post-save rebase / полная перестройка / конфликт) и перезагрузка, которая её принесла (наша post-save или ws schedule-changed); значения stepsMoved и cursorMoved на момент отката выписаны. База следа уже есть: journalDiag-строки клиента + серверная тройка «journal queue» → «srv append IN» → «srv append … ms=» (JOURNAL_SRV_DIAG_ENABLED включён, server.ts:1349); стенд uitest/src/probe-f0024-journal-lag.ts (T-52) адаптировать, а не писать пробник с нуля. Клиентские перф-флаги — только по дисциплине skill perf-profiling (комментарий у флага, копия ui-diag.log ДО правки), помня, что инструментовка искажает тайминги (JLR5.4: 248/675 мс против 22 мс)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -54,7 +54,9 @@
       "phase": "1. Диагностика",
       "title": "Развести поверхность и слой модели: та же последовательность с mono вместо имени и с паузой",
       "status": "pending",
-      "dependsOn": ["VNC1.1"],
+      "dependsOn": [
+        "VNC1.1"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/probe-voice-name-commit.ts"
       ],
@@ -69,7 +71,9 @@
       "phase": "2. Замок",
       "title": "Сценарий scenario-voice-name-commit.ts, детерминированно воспроизводящий F-0027, — КРАСНЫЙ на сегодняшней сборке",
       "status": "pending",
-      "dependsOn": ["VNC1.1"],
+      "dependsOn": [
+        "VNC1.1"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/scenario-voice-name-commit.ts",
         "MindWaveCore/docs/qa/tests.json"
@@ -85,7 +89,10 @@
       "phase": "3. Починка",
       "title": "Поверхность: локальный буфер имени + фиксация по Enter/blur, покадровый коммит убран",
       "status": "pending",
-      "dependsOn": ["VNC2.1", "VNC1.2"],
+      "dependsOn": [
+        "VNC2.1",
+        "VNC1.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/TrackEditorView.vue"
       ],
@@ -100,11 +107,14 @@
       "phase": "3. Починка",
       "title": "Слой модели/перезагрузки: закрыть дыру, найденную VNC1.1 (условный шаг, см. VNC-D5)",
       "status": "pending",
-      "dependsOn": ["VNC1.2", "VNC2.1"],
+      "dependsOn": [
+        "VNC1.2",
+        "VNC2.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
-      "verify": "новый замок зелёный БЕЗ опоры на буфер (проверить, сняв VNC3.1); юниты семейства f0004-undo-save-race и f0005-inverse-edit-save-race не покраснели. Если VNC1.2 показал, что буфера достаточно — шаг deferred с записью измерения",
+      "verify": "новый замок зелёный БЕЗ опоры на буфер (проверить, сняв VNC3.1); юниты семейства f0004-undo-save-race, f0005-inverse-edit-save-race и f0024-shadow-attribution не покраснели, сценарий T-53 зелёный (атрибуция по тени легла в тот же use-gtrack-lanes.ts, JLR5.1). Если VNC1.2 показал, что буфера достаточно — шаг deferred с записью измерения",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -115,7 +125,10 @@
       "phase": "4. Проверка",
       "title": "Полный verify, замок зелёный, соседи по редактору трека не покраснели, инварианты получили «Стережёт»",
       "status": "pending",
-      "dependsOn": ["VNC3.1", "VNC3.2"],
+      "dependsOn": [
+        "VNC3.1",
+        "VNC3.2"
+      ],
       "artifacts": [
         "MindWaveCore/docs/qa/qa-knowledge.md",
         "MindWaveCore/docs/qa/findings.json",
@@ -132,7 +145,9 @@
       "phase": "4. Проверка",
       "title": "PAUSE — приёмка владельцем: переименование сразу после Ctrl+Z/Ctrl+Y доезжает",
       "status": "pending",
-      "dependsOn": ["VNC4.1"],
+      "dependsOn": [
+        "VNC4.1"
+      ],
       "artifacts": [],
       "verify": "владелец проходит шаги repro F-0027 руками и подтверждает, что имя доезжает: поле, шапка бара и заголовок панели показывают новое имя, в журнале ровно один шаг «voice-name»",
       "startedAt": null,
@@ -146,6 +161,11 @@
       "at": "2026-08-19",
       "step": "VNC0",
       "text": "План заведён по находке F-0027 после триажа. Владелец дал вердикт «Баг», решил чинить покадровый коммит имени В ЭТОЙ ЖЕ фиче («Часть F-0027») и подтвердил «Замок нужен, как обычно». Чтением кода установлено, что поле имени — полностью управляемый q-input без локального буфера, и каждое нажатие клавиши = один шаг журнала + один цикл write-through; это и делает потерю молчаливой и невосстановимой. Механизм самого отката модели следом ещё НЕ снят — это VNC1.1, и до него слой модели не трогается (VNC-D1)."
+    },
+    {
+      "at": "2026-08-20",
+      "step": "VNC0.1",
+      "text": "Сверка плана против HEAD после 20 коммитов (закрытие F-0024/journal-lag-repro, F-0029, F-0035): подозреваемые ветки buildModel не менялись, план в силе. В план внесено: (1) VNC1.1 опирается на уже включённый серверный журнальный след (JOURNAL_SRV_DIAG_ENABLED оставлен включённым сознательно, вопрос у владельца) и адаптирует стенд probe-f0024-journal-lag.ts вместо пробника с нуля; (2) в соседей VNC3.2 добавлена атрибуция по тени F-0024 (unloggedWriteKind в том же файле, юниты f0024-shadow-attribution + T-53); (3) предостережение про принятый шрам журнала F-0035/QA-I15 на ForestMeditation — «Ctrl+Z не сработал» в диагностике сперва сверять с границей 2026-08-18. Номера T-51..T-53 заняты, nextId=54 — правило «id в момент заведения» уже стояло."
     }
   ]
 }
