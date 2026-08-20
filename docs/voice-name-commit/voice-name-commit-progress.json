@@ -240,7 +240,7 @@
       "id": "VNC6.1",
       "phase": "6. Тултипы всех операций",
       "title": "«Свойства голоса» + осмысленный тултип у каждой операции журнала (требование 5, VNC-D8)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "VNC5.2"
       ],
@@ -252,10 +252,14 @@
         "MindWaveCore/uitest/src/probe-voice-name-tooltip.ts"
       ],
       "verify": "voice-name/voice-mono/voice-xml титулуются «Свойства голоса»; describeStepVoiceMonoChanges и describeStepScheduleChanges покрыты юнитами; статичные описания undoTipKind_* есть в обеих локалях (сирот F-0034 нет); тултип рендерится во всех трёх местах; bun test ui server, vue-tsc, build зелёные; живой прогон расширенного пробника: строка mono титулуется «Свойства голоса» и несёт «Моно: выкл → вкл», строка имени — как в VNC5.1",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 9ac6ade: undoKind_voice-name/voice-mono/voice-xml = «Свойства голоса» (ru) / «Voice properties» (en); хелперы describeStepVoiceMonoChanges и describeStepScheduleChanges (дельта step.schedule — только изменённые ключи, порядок SCHEDULE_META_FIELDS); статичные undoTipKind_* для fix-preparse/checkout/external/unlogged-write/merge/meta в обеих локалях, наличие — через te (F-0034); рендер во всех трёх местах через общий rowHasTip; ярлыки полей расписания — те же scheduleProps*, что в диалоге (+ новый schedulePropsCyclic).",
+        "Юниты: voice-mono даёт {before:false, after:true}, schedule-props даёт только изменённые поля в порядке объявления, перекрёстно пусто. bun test ui server: 838 pass.",
+        "Живой прогон probe-voice-name-tooltip (расширен, exit 0): титул строки переименования «Свойства голоса»; тултип имени «Название: \"uitest voice A\" → \"tooltip probe name\"»; тултип mono-строки «Моно: выкл → вкл»; точечный тултип не задет («Затронуто точек: 2»). vue-tsc чистый, build собран."
+      ]
     },
     {
       "id": "VNC6.2",
@@ -328,6 +332,11 @@
       "at": "2026-08-20",
       "step": "VNC5.2",
       "text": "Приёмка пройдена: «Проверил. Принято.» Тем же сообщением — требование 5: «Любая операция, попадающая в журнал, должна иметь осмысленный тултип. Для операций над голосом название операции лучше переименовать из \"Правка\" в \"Свойства голоса\"». Заведены VNC-D8 и фаза 6. Инвентаризация видов (в плане, VNC-D8): без тултипа сегодня voice-mono, voice-xml (mono-половина), cyclic, schedule-props, fix-preparse, checkout, external, unlogged-write, merge, meta; общим «Правка» титулуются voice-name/voice-mono/voice-xml. Дельта step.schedule (JF6.2) уже несёт изменённые ключи — тултипы schedule-props/cyclic строятся из шага, ничего нового не хранится."
+    },
+    {
+      "at": "2026-08-20",
+      "step": "VNC6.1",
+      "text": "Требование 5 реализовано (GnauralCore 9ac6ade): операции над голосом титулуются «Свойства голоса»; тултипы — из дельты шага (mono, свойства расписания/цикличность) или статичным описанием вида (fix-preparse, checkout, external, unlogged-write, merge, meta). Живой прогон подтвердил титул и тултипы имени/mono, точечные тултипы не задеты. Формулировки статичных описаний — черновик на вкус владельца (VNC6.2). Остался VNC6.2 — PAUSE: посмотреть журнал живьём, принять титулы и тексты."
     }
   ]
 }

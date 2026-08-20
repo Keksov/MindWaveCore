@@ -1,11 +1,14 @@
-// VNC5.1 (F-0027, требование владельца 4, 2026-08-20): живой прогон тултипа переименования.
-// «В журнале нужно отображать тултип у записи Правка: название "старое" -> "новое"».
+// VNC5.1 + VNC6.1 (F-0027, требования владельца 4 и 5, 2026-08-20): живой прогон тултипов журнала.
+// Req 4: «В журнале нужно отображать тултип у записи Правка: название "старое" -> "новое"».
+// Req 5: «Любая операция … осмысленный тултип. Для операций над голосом название операции лучше
+// переименовать из "Правка" в "Свойства голоса"».
 //
-// Жест: правка точки (контрольный шаг с точечным тултипом) -> переименование голоса (Enter) ->
-// наведение на строки журнала в спутнике «История трека» -> у voice-name строки тултип обязан
-// нести оба имени, у точечной — таблицу Было/Стало, как раньше.
+// Жест: правка точки (контроль точечного тултипа) -> переименование голоса (Enter) -> тумблер
+// «Моно» -> наведение на строки журнала в спутнике «История трека». Ожидается: строки голоса
+// титулуются «Свойства голоса»; тултип имени несёт оба имени; тултип mono — «Моно: выкл → вкл»;
+// точечный тултип не задет.
 //
-// Диагностический пробник, не замок: exit 0 = тултип показан и несёт оба имени, exit 1 = нет,
+// Диагностический пробник, не замок: exit 0 = все ожидания сошлись, exit 1 = нет,
 // exit 2 = отказ харнеса. Запуск: node src/probe-voice-name-tooltip.ts [--headed]
 // Порт: MW_UITEST_PORT (по умолчанию 3396 — свой, F-0001).
 import { chromium } from "playwright"
@@ -65,6 +68,11 @@ try {
   const renameRow = historyBody.locator(`.undo-journal-panel__list .q-item:has-text("${newName}")`).first()
   await renameRow.waitFor({ timeout: 15_000 })
 
+  // VNC6.1 (req 5): строка переименования титулуется «Свойства голоса», не общим «Правка».
+  const renameTitle = ((await renameRow.innerText()).replace(/\s+/gu, " ")).trim()
+  const titleOk = renameTitle.includes("Свойства голоса")
+  console.log(`титул строки переименования: «${renameTitle}» — ${titleOk ? "«Свойства голоса», ОК" : "НЕ ОК: ожидались «Свойства голоса»"}`)
+
   await renameRow.hover()
   const tip = page.locator(".undo-journal-panel__tip-head")
   await tip.first().waitFor({ timeout: 5000 })
@@ -74,6 +82,30 @@ try {
   console.log(ok
     ? `ОК: тултип несёт оба имени («${origName}» -> «${newName}»)`
     : `НЕ ОК: ожидались «${origName}» и «${newName}»`)
+
+  // VNC6.1 (req 5): тумблер «Моно» — строка «Свойства голоса» с тултипом «Моно: выкл → вкл».
+  await page.mouse.move(10, 10)
+  await page.waitForTimeout(400)
+  const monoToggle = firstBody.locator('.q-toggle:has-text("Моно")')
+  await monoToggle.click()
+  // Новейшая строка — mono-шаг (сортировка «новые сверху»); ждём, когда спутник его догонит:
+  // строк «Свойства голоса» станет две (rename + mono).
+  const voiceRows = historyBody.locator('.undo-journal-panel__list .q-item:has-text("Свойства голоса")')
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline && (await voiceRows.count()) < 2) {
+    await page.waitForTimeout(200)
+  }
+  let monoOk = false
+  if ((await voiceRows.count()) >= 2) {
+    const monoRow = voiceRows.first() // новые сверху: mono свежее rename
+    await monoRow.hover()
+    await page.locator(".undo-journal-panel__tip-head").first().waitFor({ timeout: 5000 })
+    const monoTip = (await page.locator(".undo-journal-panel__tip-head").allInnerTexts()).join(" | ")
+    monoOk = monoTip.includes("Моно") && monoTip.includes("вкл")
+    console.log(`тултип mono-строки: «${monoTip}» — ${monoOk ? "ОК" : "НЕ ОК: ожидалось «Моно: выкл → вкл»"}`)
+  } else {
+    console.log("mono-строка не догнала спутника за 15с — НЕ ОК")
+  }
 
   // Контроль: у точечного шага тултип остался прежним (таблица Было/Стало, не имя).
   await page.mouse.move(10, 10)
@@ -93,7 +125,7 @@ try {
     pointOk = false
   }
 
-  exitCode = ok && pointOk ? 0 : 1
+  exitCode = ok && titleOk && monoOk && pointOk ? 0 : 1
 } catch (error) {
   console.error(`ПРОБНИК СЛОМАЛСЯ: ${String(error)}`)
   exitCode = 2
