@@ -145,7 +145,7 @@
       "id": "CH2.3",
       "phase": "2. Починка",
       "title": "Применить функцию в обоих watch-ах TracksPanel.vue (волна + спектрограмма)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CH2.2"
       ],
@@ -153,10 +153,14 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "GnauralCore: bun test ui server; MindWaveCore/ui: bun run typecheck, bun run build. Таблица аудита чтений из плана сверена с текущим файлом (строки могли поехать); комментарий LS5.4 над обоими watch-ами сохранён и дополнен причиной F-0028",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Таблица аудита сверена ДО правки — совпала посимвольно, все чтения на прежних строках (493/582/629/703, 1564/1584, 2434/2435, 2465–2471, 2503, 2517/2520): .length по-прежнему читается только как > 0, остальное адресуется каналом — CH-D1 законен.",
+        "Оба watch-а (волна и спектрограмма) переведены на syncChannelHeights по образцу из плана; комментарии LS5.4 сохранены и дополнены причиной F-0028 (обрезка на стартовом транзиенте, идентичность ссылки глушит deep-watch). Присвоение той же ссылки в ref не будит watch — лишнего if нет.",
+        "GnauralCore bun test ui server: 859 pass / 0 fail; MindWaveCore/ui: vue-tsc чист, quasar build прошёл."
+      ]
     },
     {
       "id": "CH3.1",
