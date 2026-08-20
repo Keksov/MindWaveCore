@@ -54,6 +54,12 @@ const workspaceRoot = resolve(import.meta.dir, "..", "..", "..")
 // ui-fuzz UF1.2 (UF-D4a): the fuzz harness runs a second server instance whose var/ (settings DB,
 // journals, session state) must not collide with the owner's; unset in normal operation.
 const runtimeDir = Bun.env.MW_RUNTIME_DIR?.trim() || hostDir
+// Дев-режим (владелец 2026-08-20): `bun run dev` выставляет MW_DEV=1 ПЕРЕД стартом процесса
+// (server/package.json — тем же приёмом, каким `bun run test` выставляет NO_PROXY, F-0012). Прод
+// его не несёт: AppCore и песочница uitest запускают `bun run server.ts` напрямую. Признак нужен
+// диагностическим следам — правило «в DEV след включён всегда, что бы ни стояло в ручном
+// выключателе» (см. JOURNAL_SRV_DIAG_ENABLED ниже и AGENTS.md).
+const IS_DEV = Bun.env.MW_DEV === "1"
 const publicDir = join(hostDir, "public")
 const uiDir = resolve(hostDir, "..", "ui")
 const { gnauralCwd, gnauralExePath } = resolveGnauralExecutablePath()
@@ -1346,7 +1352,19 @@ const publishAudioEvent = (aEvent: AudioServerEvent): void => {
 // только ПОСЛЕ успешного append. Теперь у append есть строка на входе («append IN») и длительность на
 // выходе (JLR-D2). Клиентская половина оставлена включённой бессрочно словом владельца 2026-08-13;
 // эту половину выключит его же слово на JLR4.2.
-const JOURNAL_SRV_DIAG_ENABLED = true
+//
+// 2026-08-20, владелец (на вопрос, не пора ли выключить эту половину): «Серверный лог почисть, но не
+// выключай логирование, работы ещё много. Более того, в режиме DEV его нужно всегда включать
+// автоматически.» Отсюда ДВЕ части, и разделять их важно:
+//  * ручной выключатель ниже — прод (AppCore) и песочница uitest; сейчас ВКЛЮЧЁН, работа по журналу
+//    продолжается, и выключит его слово владельца, как было заведено;
+//  * в дев-режиме след включён БЕЗУСЛОВНО. Это не удобство, а страховка: за август эту пару флагов
+//    флипали восемь раз, и следующий, кто выключит ручной выключатель после своего разбора, больше
+//    не погасит след тому, кто в этот момент разрабатывает.
+// Правило зеркалится клиентской половиной (JOURNAL_DIAG_ENABLED через import.meta.env.DEV) — след
+// бесполезен половинами; оно же записано в AGENTS.md.
+const JOURNAL_SRV_DIAG_MANUAL = true
+const JOURNAL_SRV_DIAG_ENABLED = IS_DEV || JOURNAL_SRV_DIAG_MANUAL
 
 const journalSrvDiag = (aWhat: string, aFields: Record<string, string | number | boolean>): void => {
   if (!JOURNAL_SRV_DIAG_ENABLED) return

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "./bun.exe --watch run server.ts",
+    "dev": "MW_DEV=1 ./bun.exe --watch run server.ts",
     "start": "./bun.exe run server.ts",
     "typecheck": "./bun.exe x tsc --noEmit -p tsconfig.json",
     "test": "NO_PROXY=localhost,127.0.0.1,::1 ./bun.exe test"
