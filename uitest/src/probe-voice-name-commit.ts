@@ -23,8 +23,17 @@
 // Диагностика «Ctrl+Z не сработал» здесь НЕ ловится нарочно: песочница — свежие фикстуры, до
 // границы шрама F-0035/QA-I15 (корпусной ForestMeditation) пробник не дотягивается по построению.
 //
-// Выходы: 0 — откат воспроизведён и след снят; 1 — НЕ воспроизведён (диагностировать нечего);
-// 2 — отказ харнеса. Запуск: node src/probe-voice-name-commit.ts [--attempts=4] [--type-delay=35]
+// VNC1.2 — режимы жеста (--modes=..., список = последовательность попыток), разводящие поверхность
+// и слой модели и отвечающие на вопрос VNC-D5 «закрывается ли находка одним буфером»:
+//   name   — набор по клавишам, как в repro (VNC1.1: откат воспроизведён, ветка post-save REBASE);
+//   single — ОДНА фиксация всего имени (fill = один шаг журнала) сразу после Ctrl+Y: имитация
+//            буфера VNC-D2 — если откатывается и она, буфер один находку не закрывает;
+//   pause  — тот же набор по клавишам, но после паузы 2 с (контроль из repro: должен доезжать);
+//   mono   — вместо имени тумблер «Моно» в том же месте (без набора текста): если откатывается и
+//            он, слой модели течёт независимо от покадрового коммита — VNC3.2 обязателен.
+//
+// Выходы: 0 — все режимы отработали, наблюдения в сводке (вердикт ОТКАТ/доехало — по режимам);
+// 2 — отказ харнеса. Запуск: node src/probe-voice-name-commit.ts [--modes=name] [--type-delay=35]
 // [--headed]. Порт: MW_UITEST_PORT (по умолчанию 3394 — свой, F-0001). Раннер — node, не bun.
 import { createWriteStream, existsSync } from "node:fs"
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises"
@@ -40,9 +49,17 @@ const argNum = (aName: string, aDefault: number): number => {
   const raw = process.argv.find((aA) => aA.startsWith(`--${aName}=`))?.split("=")[1]
   return raw === undefined ? aDefault : Number(raw)
 }
-const ATTEMPTS = argNum("attempts", 4)
 const TYPE_DELAY_MS = argNum("type-delay", 35)
 const headed = process.argv.includes("--headed")
+type GestureMode = "name" | "single" | "pause" | "mono"
+const MODES: GestureMode[] = (
+  process.argv.find((aA) => aA.startsWith("--modes="))?.split("=")[1] ?? "name"
+).split(",").map((aM) => {
+  if (aM !== "name" && aM !== "single" && aM !== "pause" && aM !== "mono") {
+    throw new Error(`неизвестный режим «${aM}» (ожидались name|single|pause|mono)`)
+  }
+  return aM
+})
 
 const uiDiagPath = join(serverDir, "var", "ui-diag.log")
 const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
@@ -54,7 +71,7 @@ const sandbox = await startSandboxServer({ port: PORT })
 const browser = await chromium.launch({ headless: !headed })
 
 console.log(`фикстура: ${sandbox.fixturePaths[0]}`)
-console.log(`режим: attempts=${ATTEMPTS} type-delay=${TYPE_DELAY_MS}мс`)
+console.log(`режимы: ${MODES.join(", ")} (type-delay=${TYPE_DELAY_MS}мс)`)
 console.log(`артефакты: ${runDir}`)
 
 // ---------- единый след с wall-clock-метками ------------------------------------------------------
@@ -119,17 +136,18 @@ const pollValue = async (
 
 interface AttemptResult {
   readonly attempt: number
-  readonly origName: string
-  readonly typedName: string
-  /** Наблюдённые переходы значения поля после набора: [смещение мс от начала набора, значение]. */
+  readonly mode: GestureMode
+  readonly origValue: string
+  readonly targetValue: string
+  /** Наблюдённые переходы значения (поле или aria-checked): [мс от начала жеста, значение]. */
   readonly transitions: [number, string][]
   readonly reverted: boolean
-  readonly finalName: string
-  readonly typingStartedAt: number
+  readonly finalValue: string
+  readonly gestureStartedAt: number
 }
 const attempts: AttemptResult[] = []
 
-let exitCode = 1
+let exitCode = 2
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
   // Редактор — плавающим окном (как в probe-track-editor-parity): таблице точек нужно место.
@@ -155,17 +173,21 @@ try {
   }
   await firstBody.waitFor({ timeout: 5000 })
   const nameInput = firstBody.locator("input").first()
+  const monoToggle = firstBody.locator('.q-toggle:has-text("Моно")')
   const baseCell = view.locator('td[data-step-field="baseFreq"][data-step-row] input').first()
   await baseCell.waitFor({ timeout: 10_000 })
 
-  for (let attempt = 1; attempt <= ATTEMPTS && exitCode !== 0; attempt += 1) {
+  for (let attempt = 1; attempt <= MODES.length; attempt += 1) {
+    const mode = MODES[attempt - 1]!
     // Покой перед попыткой: все хвосты записи/перезагрузок предыдущего цикла должны приземлиться.
     await page.waitForTimeout(3000)
     const origName = await nameInput.inputValue()
+    const monoBefore = (await monoToggle.getAttribute("aria-checked")) ?? "?"
     const originalBase = await baseCell.inputValue()
     const editedBase = String(Number(originalBase) + attempt)
-    const typedName = `probe renamed ${attempt}`
-    note(`=== попытка ${attempt}/${ATTEMPTS}: имя «${origName}», baseFreq ${originalBase} -> ${editedBase}`)
+    const origValue = mode === "mono" ? monoBefore : origName
+    const targetValue = mode === "mono" ? (monoBefore === "true" ? "false" : "true") : `probe renamed ${attempt}`
+    note(`=== попытка ${attempt}/${MODES.length} [${mode}]: «${origValue}» -> «${targetValue}», baseFreq ${originalBase} -> ${editedBase}`)
 
     // 1. Правка ячейки + Enter.
     await baseCell.fill(editedBase)
@@ -182,39 +204,58 @@ try {
     const afterRedo = await pollValue(() => baseCell.inputValue(), (aV) => aV === editedBase, 6000)
     note(`Ctrl+Y: ячейка ${afterRedo === editedBase ? "вернулась к правке" : `НЕ вернулась (${afterRedo})`}`)
 
-    // 3. СРАЗУ — набор имени по клавишам (Ctrl+A заменяет текст первой же буквой).
-    const typingStartedAt = Date.now()
-    note(`набор «${typedName}» начат (окно гонки)`)
-    await page.keyboard.press("Control+a")
+    // 3. Жест режима. Читатель наблюдаемого значения зависит от режима.
+    const readValue = mode === "mono"
+      ? async (): Promise<string> => (await monoToggle.getAttribute("aria-checked")) ?? "?"
+      : (): Promise<string> => nameInput.inputValue()
+    if (mode === "pause") {
+      note("пауза 2000мс перед набором (контроль из repro)")
+      await page.waitForTimeout(2000)
+    }
+    const gestureStartedAt = Date.now()
     const transitions: [number, string][] = []
-    let lastSeen = ""
-    for (const ch of typedName) {
-      await page.keyboard.press(ch === " " ? "Space" : ch, { delay: TYPE_DELAY_MS })
-      const now = await nameInput.inputValue()
+    let lastSeen = origValue
+    const observe = async (): Promise<void> => {
+      const now = await readValue()
       if (now !== lastSeen) {
-        transitions.push([Date.now() - typingStartedAt, now])
+        transitions.push([Date.now() - gestureStartedAt, now])
         lastSeen = now
       }
     }
-    note(`набор закончен за ${Date.now() - typingStartedAt}мс, поле: «${lastSeen}»`)
+    if (mode === "mono") {
+      note("клик по тумблеру «Моно» (окно гонки, без набора текста)")
+      await monoToggle.click()
+      await observe()
+    } else if (mode === "single") {
+      note(`одна фиксация «${targetValue}» (имитация буфера VNC-D2: один шаг журнала)`)
+      await nameInput.fill(targetValue)
+      await observe()
+    } else {
+      note(`набор «${targetValue}» начат (${mode === "pause" ? "после паузы" : "окно гонки"})`)
+      await page.keyboard.press("Control+a")
+      for (const ch of targetValue) {
+        await page.keyboard.press(ch === " " ? "Space" : ch, { delay: TYPE_DELAY_MS })
+        await observe()
+      }
+    }
+    note(`жест закончен за ${Date.now() - gestureStartedAt}мс, значение: «${lastSeen}»`)
 
     // 4. Наблюдение ~6 с: каждый переход значения — в след.
     const watchDeadline = Date.now() + 6000
     while (Date.now() < watchDeadline) {
-      const now = await nameInput.inputValue()
-      if (now !== lastSeen) {
-        transitions.push([Date.now() - typingStartedAt, now])
-        note(`ПЕРЕХОД поля: «${lastSeen}» -> «${now}» (+${Date.now() - typingStartedAt}мс от начала набора)`)
-        lastSeen = now
+      const before = lastSeen
+      await observe()
+      if (lastSeen !== before) {
+        note(`ПЕРЕХОД: «${before}» -> «${lastSeen}» (+${Date.now() - gestureStartedAt}мс от начала жеста)`)
       }
       await new Promise((aResolve) => setTimeout(aResolve, 50))
     }
-    const finalName = lastSeen
-    const reverted = finalName !== typedName
-    attempts.push({ attempt, origName, typedName, transitions, reverted, finalName, typingStartedAt })
-    note(`итог попытки ${attempt}: поле «${finalName}» — ${reverted ? "ОТКАТ ВОСПРОИЗВЕДЁН" : "имя доехало"}`)
-    if (reverted) exitCode = 0
+    const finalValue = lastSeen
+    const reverted = finalValue !== targetValue
+    attempts.push({ attempt, mode, origValue, targetValue, transitions, reverted, finalValue, gestureStartedAt })
+    note(`итог попытки ${attempt} [${mode}]: «${finalValue}» — ${reverted ? "ОТКАТ" : "доехало"}`)
   }
+  exitCode = 0 // диагностика состоялась: все режимы отработали, вердикты — в сводке
 } catch (error) {
   console.error(`ПРОБНИК СЛОМАЛСЯ (отказ харнеса, не «не воспроизвелось»): ${String(error)}`)
   exitCode = 2
@@ -239,18 +280,18 @@ if (existsSync(uiDiagPath)) {
 
 // ---------- сводка: ветки buildModel вокруг каждого отката ---------------------------------------
 const lines: string[] = []
-lines.push("\n===== СВОДКА VNC1.1 =====")
+lines.push("\n===== СВОДКА (жесты F-0027 по режимам) =====")
 for (const a of attempts) {
-  lines.push(`\nпопытка ${a.attempt}: «${a.origName}» -> набрано «${a.typedName}» -> итог «${a.finalName}»` +
+  lines.push(`\nпопытка ${a.attempt} [${a.mode}]: «${a.origValue}» -> цель «${a.targetValue}» -> итог «${a.finalValue}»` +
     ` — ${a.reverted ? "ОТКАТ" : "доехало"}`)
-  for (const [ms, v] of a.transitions) lines.push(`  +${String(ms).padStart(5)}мс поле=«${v}»`)
-  const windowFrom = a.typingStartedAt - 1500
-  const near = buildModelEvts.filter((aE) => aE.at >= windowFrom && aE.at <= a.typingStartedAt + 8000)
+  for (const [ms, v] of a.transitions) lines.push(`  +${String(ms).padStart(5)}мс значение=«${v}»`)
+  const windowFrom = a.gestureStartedAt - 1500
+  const near = buildModelEvts.filter((aE) => aE.at >= windowFrom && aE.at <= a.gestureStartedAt + 8000)
   lines.push(near.length === 0
     ? "  (ни одной ветки buildModel в окне попытки)"
-    : "  ветки buildModel в окне попытки (началo набора = 0):")
+    : "  ветки buildModel в окне попытки (начало жеста = 0):")
   for (const evt of near) {
-    lines.push(`  ${String(evt.at - a.typingStartedAt).padStart(6)}мс ${evt.text.slice(evt.text.indexOf("buildModel:"), 400)}`)
+    lines.push(`  ${String(evt.at - a.gestureStartedAt).padStart(6)}мс ${evt.text.slice(evt.text.indexOf("buildModel:"), 400)}`)
   }
 }
 const summary = lines.join("\n")
@@ -259,6 +300,6 @@ await writeFile(join(runDir, "trail.log"), `${trail.join("\n")}\n`)
 await writeFile(join(runDir, "summary.md"), `${summary}\n`)
 await writeFile(join(runDir, "summary.json"), JSON.stringify({ attempts, exitCode }, null, 2))
 
-console.log(`\nprobe-voice-name-commit: ${exitCode === 0 ? "откат воспроизведён, след снят (exit 0)"
-  : exitCode === 1 ? "НЕ воспроизведено (exit 1)" : "ОТКАЗ ХАРНЕСА (exit 2)"}`)
+console.log(`\nprobe-voice-name-commit: ${exitCode === 0 ? "наблюдения сняты, вердикты в сводке (exit 0)"
+  : "ОТКАЗ ХАРНЕСА (exit 2)"}`)
 process.exit(exitCode)
