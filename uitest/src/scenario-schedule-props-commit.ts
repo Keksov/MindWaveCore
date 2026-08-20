@@ -235,12 +235,38 @@ try {
     `шагов было ${stepsBefore}, после Enter стало ${stepsAfterEnter} (хвост видов: ${kindsTail})`,
   )
   // Enter, а следом уход из поля — ОДИН коммит (повторная фиксация тем же значением не рождает шага).
-  await panel.locator('label:has-text("Автор") input').first().click()
+  const authorInput = panel.locator('label:has-text("Автор") input').first()
+  await authorInput.click()
   const stepsAfterBlur = await settledStepCount()
   check(
     "уход из поля после Enter не добавил второго шага",
     stepsAfterBlur === stepsAfterEnter,
     `после Enter ${stepsAfterEnter}, после blur ${stepsAfterBlur}`,
+  )
+
+  // Вторая половина QA-I12: BLUR фиксирует сам по себе — путь мышью, без Enter вообще.
+  const blurredTitle = "spc blurred title"
+  await titleInput.click()
+  await page.keyboard.press("Control+a")
+  const blurFrom = Date.now()
+  for (const ch of blurredTitle) {
+    await page.keyboard.press(ch === " " ? "Space" : ch)
+    await sleep(TYPE_DELAY_MS)
+  }
+  const stepsBeforeLeave = await settledStepCount()
+  check(
+    "набор перед уходом мышью тоже не породил шагов",
+    stepsBeforeLeave === stepsAfterBlur,
+    `было ${stepsAfterBlur}, стало ${stepsBeforeLeave}`,
+  )
+  await authorInput.click() // уход из поля мышью — и есть фиксация
+  const missingBlur = await waitLanded(blurFrom, blurredTitle)
+  check("уход из поля (без Enter) зафиксировал набранное", missingBlur === null, missingBlur ?? "")
+  const stepsAfterLeave = await settledStepCount()
+  check(
+    "фиксация по blur дала ровно один шаг",
+    stepsAfterLeave === stepsBeforeLeave + 1,
+    `было ${stepsBeforeLeave}, стало ${stepsAfterLeave}`,
   )
 
   // --- C. Требование 2: Esc закрывает панель, набранное перед Esc не теряется --------------------
