@@ -148,10 +148,11 @@ try {
     heightsBefore.length === 2 && heightsBefore[0] !== heightsBefore[1],
     `высоты: ${heightsBefore.join(" / ")}`,
   )
-  const storedHeights = async (aWhen: string): Promise<void> =>
-    info(`${aWhen}: в localStorage высоты = ${String(await page.evaluate(() => localStorage.getItem("mindwave-tracks-waveform-track-heights")))}`)
+  const storedHeights = (): Promise<string | null> =>
+    page.evaluate(() => localStorage.getItem("mindwave-tracks-waveform-track-heights"))
   info(`до перезагрузки: кривых ${curvesHidden}, высоты ${heightsBefore.join(" / ")}`)
-  await storedHeights("до перезагрузки")
+  const storedBefore = await storedHeights()
+  info(`до перезагрузки: в localStorage высоты = ${String(storedBefore)}`)
 
   // Секция проекта пишется с дебаунсом — даём ей долететь до сервера.
   await page.waitForTimeout(2500)
@@ -174,7 +175,16 @@ try {
   check("чип «Волна» вернулся включённым (soloMode пережил перезапуск)", await chipOn(page, "Волна"))
   await closeMenu(page)
 
-  await storedHeights("после перезагрузки")
+  // CH3.1 (channel-height-persist, CH-D7): хранилище сверяется как check, а не печатается как info —
+  // QA-I33 требует различать «не сохранилось» и «сохранилось и затёрлось», это разные починки.
+  // F-0028 был именно вторым: [170,110] доезжали до ключа и гибли в обрезке на стартовом транзиенте.
+  const storedAfter = await storedHeights()
+  info(`после перезагрузки: в localStorage высоты = ${String(storedAfter)}`)
+  check(
+    "значение ключа localStorage пережило перезагрузку нетронутым (CH-D7)",
+    storedAfter !== null && storedAfter === storedBefore,
+    `до ${String(storedBefore)}, после ${String(storedAfter)}`,
+  )
   const heightsAfter = await waveHeights(page)
   check(
     "высоты каналов общей волны вернулись ОБЕ и прежними (LS-D13)",
