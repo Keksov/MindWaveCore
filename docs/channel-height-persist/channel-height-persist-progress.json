@@ -105,7 +105,7 @@
       "id": "CH2.1",
       "phase": "2. Починка",
       "title": "Чистая функция syncChannelHeights в composables/channel-heights.ts (сигнатура и тело — в плане)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CH1.1"
       ],
@@ -113,10 +113,13 @@
         "GnauralCore/ui/composables/channel-heights.ts"
       ],
       "verify": "GnauralCore: bun test ui server; MindWaveCore/ui: bun run typecheck. Функция не мутирует вход и возвращает ту же ссылку, когда добирать нечего (CH-D8)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Функция внесена по телу из плана дословно: выход при cur.length >= aCount той же ссылкой (CH-D1 + CH-D8), добор от копии cur c клампом добавляемого. Заголовок файла объясняет транзиент счётчика и инертность лишней записи.",
+        "GnauralCore bun test ui server: 853 pass / 0 fail. MindWaveCore/ui bun run typecheck (vue-tsc): чисто. Отсутствие мутации входа и идентичность ссылки стережёт юнит CH2.2 (следующий шаг)."
+      ]
     },
     {
       "id": "CH2.2",
