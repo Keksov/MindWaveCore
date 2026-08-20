@@ -37,17 +37,23 @@
       "id": "VNC1.1",
       "phase": "1. Диагностика",
       "title": "Снять след живой последовательности F-0027 и назвать ТОЧНУЮ ветку buildModel, которая откатывает модель",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "MindWaveCore/uitest/src/probe-voice-name-commit.ts",
         "MindWaveCore/server/var/ui-diag.log"
       ],
       "verify": "в следе названы: ветка buildModel (skip / markSaved / post-save rebase / полная перестройка / конфликт) и перезагрузка, которая её принесла (наша post-save или ws schedule-changed); значения stepsMoved и cursorMoved на момент отката выписаны. База следа уже есть: journalDiag-строки клиента + серверная тройка «journal queue» → «srv append IN» → «srv append … ms=» (JOURNAL_SRV_DIAG_ENABLED включён, server.ts:1349); стенд uitest/src/probe-f0024-journal-lag.ts (T-52) адаптировать, а не писать пробник с нуля. Клиентские перф-флаги — только по дисциплине skill perf-profiling (комментарий у флага, копия ui-diag.log ДО правки), помня, что инструментовка искажает тайминги (JLR5.4: 248/675 мс против 22 мс)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Пробник uitest/src/probe-voice-name-commit.ts (адаптация стенда T-52: консольные [journal]-строки, сетевые события, ws-кадры, срез ui-diag.log по офсету) воспроизвёл откат с ПЕРВОЙ попытки, exit 0; артефакты uitest/artifacts/voice-name-commit-2026-08-20-08-06-15/ (trail.log, ui-diag.slice.log, summary.*, server.log).",
+        "ВЕТКА: «buildModel: post-save REBASE — new model on the dump, history carried» (use-gtrack-lanes.ts:2058). stepsMoved=FALSE (postSaveStepId=mt18l1q2-f == lastStep: все 15 шагов voice-name легли ДО ухода записи — auto-write дебаунсится каждой буквой и выстрелил через 250 мс после последней), cursorMoved=FALSE (postSaveCursor=16 == cursor=16). Сторож честен — нарушено допущение самой ветки REBASE «расхождение сигнатур = только формат float».",
+        "ПЕРЕЗАГРУЗКА: наша собственная post-save (loadGnauralSchedule src=post-save из saveEdits). Хронология от начала набора: +952мс набор закончен, поле «probe renamed 1»; +1162мс POST editor/save; +1216мс GET schedule -> REBASE; +1578мс поле откатилось к «uitest voice A». ws audio_schedule_changed пришла ПОЗЖЕ (+1584мс) и взяла безобидную ветку «skip — dump equals the model BASE» — она откат НЕ приносила.",
+        "ПЕРВОПРИЧИНА глубже подозреваемых: patchGnauralXml (gtrack-xml.ts) патчит только <entries>/<entrycount> и мету расписания — <description> ГОЛОСА он не записывает НИКОГДА. Файл после записи проверен на диске: basefreq=141 (redo доехал), имя — СТАРОЕ. Дамп поэтому != currentSignature (сигнатура включает description через спред ...v), REBASE строит модель по дампу и воскрешает старое имя при steps=16/cursor=16 — молча.",
+        "Почему «после паузы ~2 с проходит»: post-save REBASE от записи redo успевает случиться ДО набора; последующие правки только-имени дают запись changed=false, перезагрузка совпадает с базой -> skip-BASE, имя живёт в модели/журнале (рестарт переживает через реплей хвоста F-0006), но в сам файл не попадает никогда."
+      ]
     },
     {
       "id": "VNC1.2",
@@ -166,6 +172,11 @@
       "at": "2026-08-20",
       "step": "VNC0.1",
       "text": "Сверка плана против HEAD после 20 коммитов (закрытие F-0024/journal-lag-repro, F-0029, F-0035): подозреваемые ветки buildModel не менялись, план в силе. В план внесено: (1) VNC1.1 опирается на уже включённый серверный журнальный след (JOURNAL_SRV_DIAG_ENABLED оставлен включённым сознательно, вопрос у владельца) и адаптирует стенд probe-f0024-journal-lag.ts вместо пробника с нуля; (2) в соседей VNC3.2 добавлена атрибуция по тени F-0024 (unloggedWriteKind в том же файле, юниты f0024-shadow-attribution + T-53); (3) предостережение про принятый шрам журнала F-0035/QA-I15 на ForestMeditation — «Ctrl+Z не сработал» в диагностике сперва сверять с границей 2026-08-18. Номера T-51..T-53 заняты, nextId=54 — правило «id в момент заведения» уже стояло."
+    },
+    {
+      "at": "2026-08-20",
+      "step": "VNC1.1",
+      "text": "Диагностика закрыта измерением, не чтением кода: пробник probe-voice-name-commit.ts воспроизвёл откат с первой попытки. Откат приносит НАША post-save перезагрузка, ветка — post-save REBASE при stepsMoved=false/cursorMoved=false (запись ушла после последней буквы: дебаунс auto-write сдвигается каждым шагом voice-name). Первопричина не в стороже: patchGnauralXml вообще не записывает <description> голоса в файл (проверено содержимым файла на диске — redo-правка точки в нём есть, имя старое), поэтому дамп нашей же записи всегда несёт старое имя, и REBASE, строя модель по дампу, молча его воскрешает. Следствие для VNC-D5 (решать в VNC1.2 измерением): один буфер VNC-D2 находку НЕ закроет — переименование по Enter, попавшее в один такт auto-write с любой правкой точек, потеряется тем же механизмом; кандидат починки VNC3.2 — научить patchGnauralXml патчить <description> (тогда дамп несёт новое имя и REBASE безвреден). Отдельно: имя голоса ВООБЩЕ никогда не доезжает до .gnaural — живёт только в журнале/тени; это скрытая часть F-0027, а не отдельная находка (чинится тем же VNC3.2)."
     }
   ]
 }
