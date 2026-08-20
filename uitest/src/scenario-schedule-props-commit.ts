@@ -22,6 +22,12 @@
 //      следом (blur) не добавляет второго. Сегодня КРАСНЫЙ: одна буква = один шаг.
 //   C. Требование 2 + SPC-D3: Esc из поля закрывает панель, и набранное перед Esc не теряется
 //      (закрытие панели = уход из поля, фиксация). Сегодня КРАСНЫЙ: панель остаётся открытой.
+//   D. SPC-D2: разбор и клампы числовых полей переехали с каждого нажатия на фиксацию и не
+//      потерялись — «12» доезжает целиком, набранная громкость 5 подрезается до 1 и поле
+//      показывает ПРИНЯТОЕ моделью, очищенное поле повторов даёт 1, а не NaN. Предусловия
+//      сбрасываются явно: в фикстуре громкость уже 1, и без сброса проверка прошла бы сама собой.
+//   E. SPC-D4 (guard 'panel'): Esc под открытым меню панели закрывает МЕНЮ и не смеет закрыть
+//      панель из-под него; следующий Esc — уже панели. Регресс к guard 'always' виден только этим.
 //
 // Запуск: node src/scenario-schedule-props-commit.ts [--headed]   (раннер node, не bun)
 // Порт: MW_UITEST_PORT (по умолчанию 3396 — свой, F-0001; 3393/3394/3395 заняты T-52/пробником/T-54).
@@ -272,6 +278,88 @@ try {
     stepsAfterEsc === stepsBeforeEsc + 1,
     `шагов было ${stepsBeforeEsc}, после Esc стало ${stepsAfterEsc}`,
   )
+
+  // --- D. Числовые поля: разбор и клампы переехали на фиксацию, а не потерялись ------------------
+  console.log("\n[D] числовые поля — разбор и клампы на фиксации")
+  await propsBtn.click({ timeout: 15_000 })
+  await panel.waitFor({ timeout: 15_000 })
+  const loopsInput = panel.locator('label:has-text("Повторов") input').first()
+  const volLInput = panel.locator('label:has-text("Общая громкость L") input').first()
+  const fileTag = async (aTag: string): Promise<string> => {
+    const xml = await readFile(fixture, "utf8").catch(() => "")
+    return (new RegExp(`<${aTag}>([\\s\\S]*?)</${aTag}>`).exec(xml)?.[1] ?? "").trim()
+  }
+
+  const stepsBeforeLoops = await settledStepCount()
+  await loopsInput.click()
+  await page.keyboard.press("Control+a")
+  for (const ch of "12") {
+    await page.keyboard.press(ch)
+    await sleep(TYPE_DELAY_MS)
+  }
+  const stepsDuringLoops = await settledStepCount()
+  check(
+    "набор числа повторов (до Enter) не породил шагов журнала",
+    stepsDuringLoops === stepsBeforeLoops,
+    `шагов было ${stepsBeforeLoops}, во время набора стало ${stepsDuringLoops}` +
+      " (покадровый коммит дал бы промежуточный «1»)",
+  )
+  await loopsInput.press("Enter")
+  const loopsInFile = await pollUntil(() => fileTag("loops"), (aV) => aV === "12", 12_000)
+  check("число повторов доехало до файла целиком", loopsInFile === "12", `в файле «${loopsInFile}»`)
+
+  // Клампа громкости: набранное 5 модель обязана принять как 1 — и поле обязано показать ПРИНЯТОЕ,
+  // а не набранное (иначе форма врёт о содержимом документа). Предусловие сбрасывается явно:
+  // в фикстуре громкость уже 1, и без этого проверка прошла бы сама собой.
+  await volLInput.click()
+  await page.keyboard.press("Control+a")
+  await page.keyboard.type("0.5")
+  await volLInput.press("Enter")
+  const volPre = await pollUntil(() => fileTag("overallvolume_left"), (aV) => Number(aV) === 0.5, 12_000)
+  check("предусловие: громкость в файле стала 0.5", Number(volPre) === 0.5, `в файле «${volPre}»`)
+  await volLInput.click()
+  await page.keyboard.press("Control+a")
+  await page.keyboard.press("5")
+  await volLInput.press("Enter")
+  const volInFile = await pollUntil(() => fileTag("overallvolume_left"), (aV) => Number(aV) === 1, 12_000)
+  check("громкость подрезана до 1 при фиксации", Number(volInFile) === 1, `в файле «${volInFile}»`)
+  const volShown = await pollUntil(() => volLInput.inputValue(), (aV) => Number(aV) === 1, 6000)
+  check("поле показывает принятое моделью значение, а не набранное", Number(volShown) === 1, `поле=«${volShown}»`)
+
+  // Пустое поле — не NaN в документе: правило «повторов не меньше одного» осталось прежним.
+  // Предусловие честное: в файле сейчас 12, так что возврат к 1 — это результат жеста.
+  await loopsInput.click()
+  await page.keyboard.press("Control+a")
+  await page.keyboard.press("Delete")
+  await loopsInput.press("Enter")
+  const loopsAfterEmpty = await pollUntil(() => fileTag("loops"), (aV) => aV === "1", 12_000)
+  check("очищенное поле повторов дало 1, а не NaN", loopsAfterEmpty === "1", `в файле «${loopsAfterEmpty}»`)
+
+  // --- E. guard 'panel': Esc под открытым меню закрывает МЕНЮ, а не панель ------------------------
+  console.log("\n[E] Esc под меню панели не закрывает панель (guard 'panel')")
+  await panel.locator(".panel-window__dock-menu-btn").first().click()
+  const dockMenu = page.locator(".q-menu:visible").first()
+  await dockMenu.waitFor({ timeout: 10_000 })
+  await page.keyboard.press("Escape")
+  const menuGone = await pollUntil(
+    async () => await dockMenu.isVisible().catch(() => false),
+    (aVisible) => !aVisible,
+    6000,
+  )
+  check("Esc закрыл меню панели", !menuGone, menuGone ? "меню осталось открытым" : "")
+  const panelUnderMenu = await panel.isVisible().catch(() => false)
+  check(
+    "панель под меню осталась открытой — Esc не прошёл сквозь меню",
+    panelUnderMenu,
+    panelUnderMenu ? "" : "панель закрылась из-под собственного меню",
+  )
+  await page.keyboard.press("Escape") // меню закрыто — теперь Esc принадлежит панели
+  const panelGone = await pollUntil(
+    async () => await panel.isVisible().catch(() => false),
+    (aVisible) => !aVisible,
+    6000,
+  )
+  check("следующий Esc закрыл панель", !panelGone, panelGone ? "панель осталась открытой" : "")
 
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "))
   // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились, в каждом сценарии.

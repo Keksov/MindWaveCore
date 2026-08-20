@@ -51,62 +51,87 @@
       "id": "SPC2.1",
       "phase": "2. Починка",
       "title": "Общий чистый модуль commit-buffer.ts + юниты; поле имени голоса переведено на него без смены поведения (SPC-D1)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SPC1.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/commit-buffer.ts",
+        "GnauralCore/ui/composables/commit-buffer.test.ts",
+        "GnauralCore/ui/components/TrackEditorView.vue"
+      ],
       "verify": "юниты на все инварианты буфера (набор не коммитит; повторная фиксация no-op; Enter затем blur — один коммит; перестройка с неизменившимся значением буфер не топит; сдвинувшееся модельное значение пересеивает); bun test ui server зелёные; T-54 зелёный (профиль fast) — переведённое поле имени голоса ведёт себя как до перевода",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 68ec08d: чистый модуль commit-buffer.ts (display/input/commit/commitAll/reseed/isDirty), 11 юнитов на инварианты — набор не коммитит, повторная фиксация no-op, Enter+blur = один коммит, перестройка с неизменившимся значением буфер не топит, сдвинувшееся значение пересеивает, исчезнувшее поле не фиксируется, значение хранится строкой. TrackEditorView переведён на модуль (свои VoiceNameBuf/onNameInput/commitVoiceName/watch удалены, ключ прежний — voice.id). bun test ui server 849/0; T-54 зелёный 12/12 (поведение поля имени не изменилось)."
+      ]
     },
     {
       "id": "SPC2.2",
       "phase": "2. Починка",
       "title": "ScheduleSettingsDialog: все печатаемые поля через буфер, фиксация по Enter/blur и на закрытии панели (SPC-D2, SPC-D3)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SPC2.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/ScheduleSettingsDialog.vue"
+      ],
       "verify": "блоки [A] и [B] нового замка зелёные; числовые поля на фиксации ведут себя как раньше (пустое/мусор/«0.» → loopCount 1, громкость в 0..1, никакого NaN в документе); T-04 (сценарий той же панели) не покраснел; vue-tsc + build зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore d3ebc7e: все шесть печатаемых полей идут через общий буфер, фиксация @keyup.enter/@blur (описание — многострочное, только blur), в слушатели уходит ИМЯ поля (примитив, F-0002). Разбор и клампы (loopCount >= 1, clamp01) переехали в patchOf, на фиксацию. После коммита — reseed: поле показывает ПРИНЯТОЕ моделью (набранная громкость 5 отображается как 1). Закрытие панели фиксирует всё недобранное ОДНОЙ транзакцией (onBeforeUnmount, SPC-D3). T-55 блоки [A],[B],[D] зелёные: набор 15 букв — 0 шагов, Enter — ровно 1, «12» доезжает целиком, очищенные повторы дают 1 (не NaN). T-04 зелёный 15/15, vue-tsc и quasar build зелёные."
+      ]
     },
     {
       "id": "SPC2.3",
       "phase": "2. Починка",
       "title": "Esc закрывает «Свойства расписания» (требование 2, SPC-D4)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SPC2.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/editor-hotkeys.ts"
+      ],
       "verify": "блок [C] нового замка зелёный; живой прогон: Esc из поля закрывает панель, набранное доезжает; Esc под открытым выпадающим меню панель НЕ закрывает (guard 'panel'); приоритеты трёх существующих Escape-команд не изменились",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 617eb5f: команда closeScheduleProps в TRACKS_HOTKEYS, guard panel, surfaces main, последней в цепочке Escape — приоритеты трёх соседних панелей не изменились (T-34 «Escape из поля редактора закрыл панель» зелёный).",
+        "GnauralCore f9909db (правка по находке блока [E] замка): guard panel не срабатывал под меню — Quasar не уводит фокус в меню кнопки-минимапы, цель события остаётся внутри панели, и Escape закрывал панель ИЗ-ПОД её собственного меню. inOverlay стал фактом о ДОКУМЕНТЕ (портал q-menu/q-dialog живёт в DOM только пока слой открыт); чистая половина классификатора и её 38 юнитов не тронуты. Той же дырой болел Escape «Редактора трека» — единственная другая команда с guard panel.",
+        "T-55 блоки [C] и [E] зелёные: Esc из поля закрывает панель и набранное доезжает одним шагом; Esc под меню закрывает МЕНЮ, панель остаётся, следующий Esc — её."
+      ]
     },
     {
       "id": "SPC3.1",
       "phase": "3. Проверка и приёмка",
       "title": "Полный verify, замок зелёный, соседи не покраснели, QA-файлы обновлены",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SPC2.2",
         "SPC2.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/uitest/src/scenario-schedule-props-commit.ts"
+      ],
       "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом, F-0012); новый замок зелёный дважды подряд; T-54 и T-04 зелёные; QA-I12 получил «Стережёт: <номер>»; validate-ledger + validate-qa зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полный verify зелёный: GnauralCore bun test ui server 849/0; MindWaveCore/ui vue-tsc + quasar build + bun test src/components/panel 48/0; MindWaveCore/server bun run test 148/0 (скриптом, F-0012).",
+        "Замок T-55 зелёный 22/22 три прогона подряд; соседи зелёные: T-54 12/12, T-04 15/15, T-34 24/24, T-36, T-40 34/34.",
+        "QA-I12 несёт «Стережёт: T-54, T-55» и происхождение SPC2.2 (тот же покадровый коммит жил на форме, где его никто не искал); QA-I04 — «T-55 (частично: одна фиксация поля формы = один шаг)». T-55 в tests.json: lastResult pass, costSec 95, пять блоков описаны. validate-ledger и validate-qa зелёные."
+      ]
     },
     {
       "id": "SPC3.2",
@@ -134,6 +159,16 @@
       "at": "2026-08-20",
       "step": "SPC1.1",
       "text": "Замок T-55 написан ДО починки и красен по делу дважды подряд идентично (5 FAIL из 12): покадровый коммит названия виден числом (+15 шагов на 15 букв, +13 на 13), Esc панель не закрывает. Тем же прогоном подтверждено предположение плана: шаги идут видом schedule-props, склейки соседних правок в модели нет. Контрольный блок [A] зелёный — краснота не от стенда. Заведён в tests.json (guards QA-I12 + QA-I04, corpusSafe:false, профили fast/full/night), nextId → 56."
+    },
+    {
+      "at": "2026-08-20",
+      "step": "SPC2.3",
+      "text": "Замок сделал ровно то, ради чего пишется до починки: блок [E] нашёл дефект в первой версии Esc — под открытым меню панели Escape закрывал и меню, и панель. guard panel опирался на цель события, а Quasar не уводит фокус в меню кнопки-минимапы; факт «поверх открыт плавающий слой» переехал на документ (GnauralCore f9909db). Той же дырой болел Escape «Редактора трека»."
+    },
+    {
+      "at": "2026-08-20",
+      "step": "SPC3.1",
+      "text": "Фаза 2 закрыта и проверена: T-55 22/22 трижды подряд, T-54/T-04/T-34/T-36/T-40 зелёные, все три юнит-набора и панельный набор зелёные, vue-tsc и build зелёные. QA-I12/QA-I04 получили «Стережёт: T-55». Остался SPC3.2 — PAUSE: приёмка владельцем (в том числе решение SPC-D2 — под буфер ушли ВСЕ печатаемые поля формы, а не только название)."
     }
   ]
 }
