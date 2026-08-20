@@ -149,7 +149,7 @@
       "id": "VNC4.1",
       "phase": "4. Проверка",
       "title": "Полный verify, замок зелёный, соседи по редактору трека не покраснели, инварианты получили «Стережёт»",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "VNC3.1",
         "VNC3.2"
@@ -160,10 +160,15 @@
         "MindWaveCore/docs/qa/tests.json"
       ],
       "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом, F-0012); uitest новый замок зелёный дважды подряд + T-34/T-36/T-40; QA-I12 и QA-I37 несут «Стережёт: <номер нового замка>»; F-0027 → fixed с regressionTest; validate-qa.js и validate-ledger.js зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-20",
+      "finishedAt": "2026-08-20",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore bun test ui server: 836 pass. MindWaveCore/ui: vue-tsc чистый, quasar build собран, панельная модель 48 pass. MindWaveCore/server: bun run test скриптом — 148 pass (F-0012 соблюдён).",
+        "uitest: T-54 зелёный ДВАЖДЫ подряд (12/12); T-34 24/24 — после дополнения пробы Enter'ом (первый прогон 23/24: проба заполняла имя fill'ом без Enter, а с VNC3.1 фиксация только по Enter/blur — новая семантика QA-I12, не регресс); T-36 OK; T-40 34/34; T-53 OK.",
+        "qa-knowledge.md: QA-I12 «Стережёт: T-54», происхождение дополнено F-0027/VNC3.1; QA-I37 «Стережёт: T-42, T-43, T-54», происхождение дополнено F-0027/VNC3.2.",
+        "findings.json: F-0027 → fixed, regressionTest T-54, датированная заметка о двух правках и проверке без буфера. tests.json: T-54 lastResult pass (история красноты в notes), T-34/T-36/T-40 lastRun 2026-08-20. validate-qa.js: OK (29 fixed, 1 awaiting). validate-ledger.js: OK."
+      ]
     },
     {
       "id": "VNC4.2",
@@ -216,6 +221,11 @@
       "at": "2026-08-20",
       "step": "VNC3.2",
       "text": "Слой модели закрыт по первопричине (GnauralCore e39b598): patchGnauralXml пишет <description>/<voice_mono>, сторож buildModel не тронут — дамп post-save теперь несёт правку, и перезагрузка берёт markSaved вместо воскрешающего REBASE. Краснота-без-буфера проверена снятием VNC3.1 (гонка зелёная и без него — починки независимы, каждая держит свой инвариант). T-54 12/12, T-53 зелёный, 836 юнитов, побочно ушёл вечный dirty после переименования. Правки VNC3.1+VNC3.2 вместе закрывают обе половины требования владельца."
+    },
+    {
+      "at": "2026-08-20",
+      "step": "VNC4.1",
+      "text": "Полный verify пройден: 836+48+148 юнитов, typecheck/build, T-54 зелёный дважды, соседи T-34/T-36/T-40/T-53 зелёные. Единственная адаптация соседа: проба паритета T-34 дополнена Enter'ом после fill имени — новая семантика QA-I12 (первый прогон честно показал 23/24). Инварианты QA-I12/QA-I37 получили «Стережёт: T-54», F-0027 переведена в fixed с regressionTest. Остался VNC4.2 — PAUSE, приёмка владельцем: пройти repro руками (поле, шапка бара, заголовок панели показывают новое имя; в журнале ровно один шаг «voice-name»)."
     }
   ]
 }
