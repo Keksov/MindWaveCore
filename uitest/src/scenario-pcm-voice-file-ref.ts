@@ -1,0 +1,417 @@
+// Регрессионный замок находки F-0036 (фича pcm-voice-file-ref, шаг PVF1.2) — живая половина
+// инварианта QA-I43.
+//
+// Находка: у голоса vtPCM (`<type>2</type>`) тег <description> — не подпись, а АДРЕС wav:
+// GnauralSchedule.pas:790-802 превращает его в voice.AudioFilePath. Шаг VNC3.2 (F-0027) научил
+// патчер записывать <description> — и с тех пор имя, набранное в поле «Название голоса»,
+// затирает путь к звуку. Вердикт владельца 2026-08-21 читается двумя требованиями вместе:
+// «Переименовать можно только в том случае, если есть файл с новым именем» + «Запретить
+// переименование PCM» — поле перестаёт быть подписью и становится ссылкой, а «переименование» —
+// переуказанием на ДРУГОЙ СУЩЕСТВУЮЩИЙ файл.
+//
+// PVF-D1: замок написан ДО починки и обязан быть КРАСНЫМ на сегодняшней сборке — красным ПО ДЕЛУ:
+// в отчёте видно набранное имя на месте пути к wav В ФАЙЛЕ. Юнитная половина (PVF1.1) стоит на
+// самом патчере; здесь — живой путь целиком, от клавиатуры до байтов на диске.
+//
+// PVF-D9 (отступление от риска плана, записано в ледджер): фикстура СВОЯ, а не корпусная дорожка
+// ForestMeditation. Причины: (1) корпус не лежит в гите (uitest/.gitignore) — замок профиля fast
+// обязан идти на любой машине; (2) 31 голос и 1500 с означают полный синтез на каждую правку,
+// то есть минуты и мигание вместо детерминизма; (3) предмет находки — байт в файле и видимость
+// отказа, а не масштаб. Фикстура при этом НАСТОЯЩАЯ: wav генерируется здесь же (16-бит PCM,
+// формат, который читает GnauralWavReader), и путь разрешает НАСТОЯЩИЙ парсер — проверено
+// `Gnaural.exe --dump-schedule`: audioFilePath у голоса 1 непустой.
+//
+// Синхронизация — по УСЛОВИЯМ (урок F-0001), без фиксированных пауз в жестах: раунд записи виден
+// СЕТЬЮ (POST /api/audio/editor/save -> GET /api/audio/schedule), а состояние снимается по
+// ЗАТИШЬЮ сети. Ждать самой записи после жеста НЕЛЬЗЯ: после починки правка может быть отвергнута
+// на месте, и записи не будет вовсе — ожидание POST'а стало бы ложным красным.
+//
+// Проверки:
+//   A. КОНТРОЛЬ: переименование НЕ-PCM голоса доезжает до файла — зелёный и сегодня, и после
+//      починки (запрет обязан быть точечным, а не глухим замком на всё поле). Он же доказывает,
+//      что харнесс жив и красное ниже — по делу, а не по поломке стенда.
+//   B. ДАННЫЕ (F-0036): набор подписи в поле PCM-голоса НЕ трогает путь к wav в файле.
+//      Сегодня КРАСНЫЙ: в файле оказывается набранное имя.
+//   C. ОТКАЗ ВИДЕН (QA-I37): поверхность либо не приняла набор вовсе (поле заперто), либо сказала
+//      человеку «нет» (уведомление/ошибка поля), и уж точно не показывает набранное принятым.
+//      Сегодня КРАСНЫЙ: набор принят молча, поле несёт подпись вместо ссылки на файл.
+//   D. ЗАКОННАЯ ОПЕРАЦИЯ (требование владельца 1): переуказание на ДРУГОЙ СУЩЕСТВУЮЩИЙ файл
+//      принимается и доезжает до файла. Сегодня зелёный (принимается вообще всё) и обязан быть
+//      зелёным в конце. МЕЖДУ PVF2.1 и PVF4.2 он ожидаемо красен — это ровно то промежуточное
+//      состояние, которое PVF-D2 запрещает выпускать как конечное (правка молча не доезжает).
+//
+// Запуск: node src/scenario-pcm-voice-file-ref.ts [--headed]   (раннер node, не bun)
+// Порт: MW_UITEST_PORT (по умолчанию 3398 — свой, F-0001; 3393-3397 заняты соседями).
+import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { chromium, type Page } from "playwright"
+
+import { preloadFixture } from "./app-driver.ts"
+import { checkInvariantIn } from "./schedule-invariant.ts"
+import { startSandboxServer } from "./sandbox.ts"
+
+const PORT = Number(process.env.MW_UITEST_PORT ?? 3398)
+const headed = process.argv.includes("--headed")
+
+/** Имя wav, на который голос ссылается изначально, и второй — цель законного переуказания. */
+const AUDIO_A = "nature-a.wav"
+const AUDIO_B = "nature-b.wav"
+
+let failures = 0
+const check = (aName: string, aOk: boolean, aDetail = ""): void => {
+  console.log(`${aOk ? "PASS" : "FAIL"}: ${aName}${aDetail === "" ? "" : ` — ${aDetail}`}`)
+  if (!aOk) failures += 1
+}
+
+const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
+
+// ---------- наблюдатели: сеть (раунды записи) и ошибки страницы ------------------------------------
+// Записи считаются С НАЧАЛА (request), а не только по ответу: ответ приходит с задержкой, и
+// «тишина» сразу после жеста означала бы лишь то, что запись ещё не успела уйти. Первая редакция
+// этого сценария на том и обожглась — файл читался ДО дебаунса auto-write (250 мс) и проверка
+// «путь цел» проходила сама собой.
+interface Evt { readonly at: number; readonly kind: "save-start" | "save" | "schedule"; readonly detail: string }
+const events: Evt[] = []
+let savesStarted = 0
+let savesFinished = 0
+/** URL последнего запроса расписания — им же спрашиваем ПАРСЕР (PVF-D3), а не вторую реализацию. */
+let scheduleUrl: string | null = null
+const pageErrors: { at: number; text: string }[] = []
+/** Провал write-through (EPERM на подмене файла и т.п.) делает прогон НЕВАЛИДНЫМ, а не зелёным:
+ *  файл не изменился не потому, что программа уберегла путь, а потому, что запись не состоялась. */
+const writeFailuresSince = (aFrom: number): number =>
+  pageErrors.filter((aE) => aE.at > aFrom && aE.text.includes("auto-write failed")).length
+
+const wirePage = (aPage: Page): void => {
+  aPage.on("pageerror", (aError) => pageErrors.push({ at: Date.now(), text: String(aError) }))
+  aPage.on("console", (aM) => {
+    const text = aM.text()
+    if (aM.type() === "error" && !text.startsWith("Failed to load resource")) {
+      pageErrors.push({ at: Date.now(), text })
+    }
+  })
+  aPage.on("request", (aReq) => {
+    const url = aReq.url()
+    if (url.includes("/api/audio/editor/save")) {
+      savesStarted += 1
+      events.push({ at: Date.now(), kind: "save-start", detail: "" })
+    } else if (url.includes("/api/audio/schedule?")) {
+      scheduleUrl = url
+    }
+  })
+  aPage.on("response", (aRes) => {
+    const url = aRes.url()
+    if (url.includes("/api/audio/editor/save")) {
+      const at = Date.now()
+      savesFinished += 1
+      void aRes.json()
+        .then((aBody: { changed?: boolean }) => events.push({ at, kind: "save", detail: String(aBody.changed ?? "?") }))
+        .catch(() => events.push({ at, kind: "save", detail: "?" }))
+    } else if (url.includes("/api/audio/schedule?")) {
+      events.push({ at: Date.now(), kind: "schedule", detail: String(aRes.status()) })
+    }
+  })
+}
+
+/** Перечитывает состояние до совпадения с ожиданием, максимум aTimeoutMs (условие, не пауза). */
+const pollUntil = async <T>(
+  aRead: () => Promise<T>,
+  aMatches: (aValue: T) => boolean,
+  aTimeoutMs: number,
+): Promise<T> => {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    const value = await aRead()
+    if (aMatches(value) || Date.now() >= deadline) return value
+    await sleep(60)
+  }
+}
+
+/**
+ * Затишье сети после жеста — УСЛОВИЕ, а не пауза, и отсчёт идёт ОТ ЖЕСТА: ждём, пока не пройдёт
+ * QUIET_MS без единого события сети и без незавершённой записи. Дебаунс auto-write — 250 мс
+ * (UNDO_PUT_DEBOUNCE_MS), поэтому такая тишина отличает «записи не будет» от «запись ещё не ушла».
+ * Незавершённая запись держит ожидание независимо от тишины: ответ приходит позже запроса.
+ */
+const QUIET_MS = 2000
+const settleAfterGesture = async (aFrom: number, aTimeoutMs = 30_000): Promise<string> => {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    const lastAt = events.length === 0 ? 0 : events[events.length - 1]!.at
+    const inFlight = savesStarted > savesFinished
+    const quietFor = Date.now() - Math.max(aFrom, lastAt)
+    if ((!inFlight && quietFor >= QUIET_MS) || Date.now() >= deadline) break
+    await sleep(120)
+  }
+  const since = events.filter((aE) => aE.at > aFrom)
+  const starts = since.filter((aE) => aE.kind === "save-start").length
+  const saves = since.filter((aE) => aE.kind === "save")
+  return starts === 0
+    ? "записи не было"
+    : `записей ${starts} (ответы: ${saves.map((aE) => aE.detail).join(",") || "нет"})`
+}
+
+// ---------- своя фикстура: два голоса и два настоящих wav рядом с расписанием ----------------------
+/** 16-бит PCM WAV (моно/стерео, любая частота) — ровно то, что читает GnauralWavReader.pas. */
+const wavBytes = (aSeconds: number, aFreq: number): Buffer => {
+  const rate = 44_100
+  const channels = 2
+  const frames = rate * aSeconds
+  const data = Buffer.alloc(frames * channels * 2)
+  for (let i = 0; i < frames; i += 1) {
+    const v = Math.round(Math.sin((2 * Math.PI * aFreq * i) / rate) * 8000)
+    data.writeInt16LE(v, i * 4)
+    data.writeInt16LE(v, i * 4 + 2)
+  }
+  const head = Buffer.alloc(44)
+  head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVE", 8)
+  head.write("fmt ", 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20)
+  head.writeUInt16LE(channels, 22); head.writeUInt32LE(rate, 24)
+  head.writeUInt32LE(rate * channels * 2, 28); head.writeUInt16LE(channels * 2, 32); head.writeUInt16LE(16, 34)
+  head.write("data", 36); head.writeUInt32LE(data.length, 40)
+  return Buffer.concat([head, data])
+}
+
+/**
+ * Расписание формы корпуса: <description> ПЕРЕД <id>/<type>, без отступов, root <schedule>.
+ *
+ * Оба голоса НЕТОНАЛЬНЫЕ (шум + PCM, basefreq=0) — и это не украшение, а условие достижимости
+ * жеста. Раскладка по умолчанию (GT-D13, use-gtrack-lanes: defaultLanes) даёт свою дорожку только
+ * ТОНАЛЬНЫМ голосам — иначе ForestMeditation открывалась бы стеной из 31 дорожки, — а PCM-голос
+ * попадает в редактор лишь на дорожке. Расписание БЕЗ тональных голосов падает в запасную ветку:
+ * ОДНА дорожка «Громкость» со ВСЕМИ голосами. Так оба бара оказываются в редакторе сразу, без
+ * лишних жестов настройки — проверено пробником (2 бара: «Meditative voice» и «nature-a.wav»).
+ */
+const FIXTURE_XML = `<!-- See http://gnaural.sourceforge.net -->
+<schedule>
+<gnauralfile_version>1.20101006</gnauralfile_version>
+<gnaural_version>1.0.20101006</gnaural_version>
+<title>PCM voice file ref</title>
+<schedule_description>uitest fixture for F-0036</schedule_description>
+<author>uitest</author>
+<totaltime>40</totaltime>
+<voicecount>2</voicecount>
+<totalentrycount>4</totalentrycount>
+<loops>1</loops>
+<overallvolume_left>1</overallvolume_left>
+<overallvolume_right>1</overallvolume_right>
+<stereoswap>0</stereoswap>
+<graphview>1</graphview>
+<voice>
+<description>Meditative voice</description>
+<id>0</id>
+<type>1</type>
+<voice_state>1</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>2</entrycount>
+<entries>
+<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.6" volume_right="0.6"/>
+<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.4" volume_right="0.4"/>
+</entries>
+</voice>
+<voice>
+<description>${AUDIO_A}</description>
+<id>1</id>
+<type>2</type>
+<voice_state>0</voice_state>
+<voice_hide>0</voice_hide>
+<voice_mute>0</voice_mute>
+<voice_mono>0</voice_mono>
+<entrycount>2</entrycount>
+<entries>
+<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.2" volume_right="0.2"/>
+<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.2" volume_right="0.2"/>
+</entries>
+</voice>
+</schedule>
+`
+
+const sandboxDir = join(tmpdir(), "mindwave-uitest", `pcm-voice-file-ref-${Date.now()}-${process.pid}`)
+const fixtureDir = join(sandboxDir, "files", "PcmVoiceRef")
+await mkdir(fixtureDir, { recursive: true })
+await writeFile(join(fixtureDir, "PcmVoiceRef.gnaural"), FIXTURE_XML, "utf8")
+await writeFile(join(fixtureDir, AUDIO_A), wavBytes(4, 220))
+await writeFile(join(fixtureDir, AUDIO_B), wavBytes(4, 330))
+
+const sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures: false })
+const browser = await chromium.launch({ headless: !headed })
+
+try {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
+  // Редактору трека нужна вся высота: два голоса раскрываются по очереди, поле имени должно быть
+  // в кадре (жест адресует ВЬЮПОРТ — урок probe-drag-needs-scroll).
+  await context.addInitScript(() => {
+    localStorage.setItem("mindwave-panel-track-editor-mode", "floating")
+    localStorage.setItem(
+      "mindwave-panel-track-editor-float",
+      JSON.stringify({ x: 40, y: 60, w: 900, h: 900 }),
+    )
+  })
+  const page = await context.newPage()
+  wirePage(page)
+
+  const fixture = sandbox.fixturePaths[0]
+  if (fixture === undefined) throw new Error("нет фикстур в песочнице")
+  await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await preloadFixture(page, fixture)
+
+  /** Что о голосе 1 говорит ПАРСЕР — ответ той же стороны, что превращает файл в звук (PVF-D3). */
+  const parsedAudioFilePath = async (): Promise<string> => {
+    if (scheduleUrl === null) return "(запроса расписания ещё не было)"
+    try {
+      const res = await fetch(scheduleUrl)
+      const body = (await res.json()) as { voices?: { id: number; audioFilePath?: string }[] }
+      return body.voices?.find((aV) => aV.id === 1)?.audioFilePath ?? ""
+    } catch (error) {
+      return `(расписание не прочиталось: ${String(error)})`
+    }
+  }
+
+  /** <description> голоса, как он лежит в ФАЙЛЕ, — истина о том, что доехало (JPI-D5). */
+  const fileVoiceDescription = async (aVoiceId: number): Promise<string> => {
+    const xml = await readFile(fixture, "utf8").catch(() => "")
+    for (const m of xml.matchAll(/<voice\b[^>]*>([\s\S]*?)<\/voice>/gu)) {
+      const body = m[1] ?? ""
+      const id = /<id>\s*(-?\d+)\s*<\/id>/u.exec(body)?.[1]
+      if (id === undefined || Number(id) !== aVoiceId) continue
+      return (/<description>([\s\S]*?)<\/description>/u.exec(body)?.[1] ?? "").trim()
+    }
+    return "(голос не найден в файле)"
+  }
+
+  // Редактор трека; готовность — по условиям (селекторы), не по времени.
+  await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 15_000 })
+  const view = page.locator(".track-editor-view")
+  await view.waitFor({ timeout: 20_000 })
+
+  /** Раскрывает бар голоса по порядковому номеру и отдаёт его поле имени. */
+  const openVoice = async (aIndex: number) => {
+    const item = view.locator(".q-expansion-item").nth(aIndex)
+    const body = item.locator(".track-editor-view__voice-body")
+    if (!(await body.isVisible().catch(() => false))) {
+      await item.locator(".q-item").first().click()
+    }
+    await body.waitFor({ timeout: 10_000 })
+    const input = body.locator("input").first()
+    await input.waitFor({ timeout: 10_000 })
+    return { item, body, input }
+  }
+
+  // --- A. КОНТРОЛЬ: не-PCM голос переименовывается и доезжает до файла ---------------------------
+  console.log("\n[A] контроль — переименование НЕ-PCM голоса доезжает до файла")
+  const toneVoice = await openVoice(0)
+  const toneStart = await toneVoice.input.inputValue()
+  check("поле имени не-PCM голоса несёт его подпись", toneStart === "Meditative voice", `поле=«${toneStart}»`)
+  const toneName = `binaural renamed ${Date.now() % 100_000}`
+  const toneFrom = Date.now()
+  await toneVoice.input.fill(toneName)
+  await toneVoice.input.press("Enter")
+  const toneTraffic = await settleAfterGesture(toneFrom)
+  const toneInFile = await pollUntil(() => fileVoiceDescription(0), (aV) => aV === toneName, 8000)
+  check(
+    "подпись не-PCM голоса доехала до файла",
+    toneInFile === toneName,
+    `в файле «${toneInFile}», набрано «${toneName}»; сеть: ${toneTraffic}`,
+  )
+
+  // --- B/C. PCM-голос: путь к wav — не подпись ---------------------------------------------------
+  console.log("\n[B/C] PCM-голос — набор подписи не смеет затереть путь к wav")
+  const pcmVoice = await openVoice(1)
+  const pcmStart = await pcmVoice.input.inputValue()
+  check("поле имени PCM-голоса несёт ССЫЛКУ на файл", pcmStart === AUDIO_A, `поле=«${pcmStart}»`)
+  const pcmBefore = await fileVoiceDescription(1)
+  check("в файле у PCM-голоса лежит путь к wav (предусловие)", pcmBefore === AUDIO_A, `в файле «${pcmBefore}»`)
+
+  const notifications = async (): Promise<number> => await page.locator(".q-notification").count()
+  const fieldHasError = async (): Promise<boolean> =>
+    await pcmVoice.body.locator(".q-field--error").first().isVisible().catch(() => false)
+
+  const caption = `подпись ${Date.now() % 100_000}` // не имя файла: такого файла рядом нет
+  const notifyBefore = await notifications()
+  const pcmFrom = Date.now()
+  const fieldEditable = await pcmVoice.input.isEditable()
+  let typedShown = ""
+  if (fieldEditable) {
+    await pcmVoice.input.fill(caption)
+    typedShown = await pcmVoice.input.inputValue()
+    await pcmVoice.input.press("Enter")
+  }
+  const pcmTraffic = await settleAfterGesture(pcmFrom)
+  // Отказ мог мигнуть уведомлением и погаснуть — считаем максимум за время жеста.
+  const notifyAfter = await notifications()
+  const errorShown = await fieldHasError()
+  const pcmInFile = await fileVoiceDescription(1)
+  const pcmFieldAfter = fieldEditable ? await pcmVoice.input.inputValue() : pcmStart
+
+  // Проверка, которая может пройти сама собой: если write-through упал (EPERM на подмене файла),
+  // путь уцелел не потому, что программа его уберегла, а потому, что записи не случилось вовсе.
+  // Такой прогон НЕВАЛИДЕН и обязан быть красным здесь, а не зелёным (урок «assertions that pass
+  // by themselves»).
+  const pcmWriteFails = writeFailuresSince(pcmFrom)
+  check(
+    "путь к wav в файле цел после набора подписи (F-0036)",
+    pcmInFile === AUDIO_A && pcmWriteFails === 0,
+    `в файле «${pcmInFile}», ожидался «${AUDIO_A}»; набрано «${caption}»` +
+      ` (поле принимало набор: ${fieldEditable ? "да" : "нет"}, показало «${typedShown}»); сеть: ${pcmTraffic}` +
+      (pcmWriteFails === 0 ? "" : ` — ПРОГОН НЕВАЛИДЕН: write-through падал (${pcmWriteFails})`),
+  )
+  check(
+    "отказ ВИДЕН человеку: поле заперто, либо уведомление/ошибка поля (QA-I37)",
+    !fieldEditable || notifyAfter > notifyBefore || errorShown,
+    `поле принимает набор: ${fieldEditable ? "да" : "нет"}, уведомлений ${notifyBefore} -> ${notifyAfter},` +
+      " ошибка поля: " + (errorShown ? "да" : "нет") + " — правка принята молча",
+  )
+  check(
+    "поле не показывает подпись принятой — в нём ссылка на файл",
+    pcmFieldAfter === AUDIO_A,
+    `поле=«${pcmFieldAfter}», ожидалась ссылка «${AUDIO_A}»`,
+  )
+
+  // --- D. ЗАКОННАЯ ОПЕРАЦИЯ: переуказание на ДРУГОЙ СУЩЕСТВУЮЩИЙ файл ----------------------------
+  console.log("\n[D] законная операция — переуказание на другой существующий файл")
+  const repointEditable = await pcmVoice.input.isEditable()
+  if (repointEditable) {
+    const repointFrom = Date.now()
+    await pcmVoice.input.fill(AUDIO_B)
+    await pcmVoice.input.press("Enter")
+    const repointTraffic = await settleAfterGesture(repointFrom)
+    const repointInFile = await pollUntil(() => fileVoiceDescription(1), (aV) => aV === AUDIO_B, 8000)
+    const repointWriteFails = writeFailuresSince(repointFrom)
+    check(
+      "переуказание на существующий файл доехало до файла (требование владельца 1)",
+      repointInFile === AUDIO_B,
+      `в файле «${repointInFile}», указан «${AUDIO_B}»; сеть: ${repointTraffic}` +
+        (repointWriteFails === 0 ? "" : ` — write-through падал (${repointWriteFails})`),
+    )
+    // Спрашиваем ПАРСЕР (PVF-D3), а не свою реализацию разрешения путей: тем же запросом
+    // расписания, каким ходит сам клиент. Пустой audioFilePath = путь не разрешился, то есть
+    // «переуказание» оставило голос без звука.
+    const resolved = await pollUntil(parsedAudioFilePath, (aV) => aV.includes(AUDIO_B), 8000)
+    check(
+      "парсер снова разрешает путь к wav — голос остался со звуком",
+      resolved.includes(AUDIO_B),
+      `audioFilePath=«${resolved}»`,
+    )
+  } else {
+    check(
+      "переуказание на существующий файл доехало до файла (требование владельца 1)",
+      false,
+      "поле больше не принимает набор — жест обязан быть переписан под выбранную владельцем" +
+        " поверхность (PVF3.1/PVF4.2): переуказание должно оставаться возможным",
+    )
+  }
+
+  check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 3).map((aE) => aE.text).join(" | "))
+  // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились, в каждом сценарии.
+  await checkInvariantIn(fixture, check)
+} finally {
+  await browser.close().catch(() => {})
+  await sandbox.stop()
+}
+
+console.log(failures === 0 ? "scenario-pcm-voice-file-ref: OK" : `scenario-pcm-voice-file-ref: ${failures} FAILURES`)
+process.exit(failures === 0 ? 0 : 1)
