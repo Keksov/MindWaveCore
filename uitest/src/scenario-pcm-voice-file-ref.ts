@@ -295,6 +295,37 @@ try {
     pcmFieldAfter === AUDIO_A,
     `поле=«${pcmFieldAfter}», ожидалась ссылка «${AUDIO_A}»`,
   )
+  // Владелец 2026-08-21, по скриншоту: «Текст ошибки рисуется поверх других контролов». Низ q-field
+  // позиционирован АБСОЛЮТНО и места под себя не занимает — Quasar резервирует под него ровно 20px
+  // (padding-bottom), и ОДНОСТРОЧНОЕ сообщение в них влезает. Ложится на тумблеры «Моно»/«Без звука»
+  // только сообщение, УШЕДШЕЕ В ПЕРЕНОС, — поэтому мерить надо именно на переносе, иначе проверка
+  // проходит сама собой (первая её редакция была зелёной и БЕЗ починки — снято прогоном).
+  // Мера — ГЕОМЕТРИЯ в живом DOM: низ сообщения обязан быть выше верха тумблеров. Скоуп — этот бар
+  // (панелей редактора в DOM бывает две, урок T-08).
+  const longName = `${"nature-old-take-3-final-mixdown-".repeat(4)}${Date.now() % 1000}.wav`
+  const longFrom = Date.now()
+  await pcmVoice.input.fill(longName)
+  await pcmVoice.input.press("Enter")
+  await settleAfterGesture(longFrom)
+  await pcmVoice.body.locator(".q-field--error").first().waitFor({ timeout: 15_000 }).catch(() => {})
+  const messageBox = await pcmVoice.body.locator(".q-field__bottom").first().boundingBox()
+  const togglesBox = await pcmVoice.body.locator(".track-editor-view__voice-toggles").first().boundingBox()
+  const lines = messageBox === null ? 0 : Math.round(messageBox.height / 16)
+  const overlapPx = messageBox === null || togglesBox === null
+    ? null
+    : Math.round(messageBox.y + messageBox.height - togglesBox.y)
+  check(
+    "сообщение об отказе ушло в перенос (иначе проверка ниже прошла бы сама собой)",
+    messageBox !== null && messageBox.height > 24,
+    `высота сообщения ${messageBox === null ? "?" : Math.round(messageBox.height)}px (~${lines} строк)`,
+  )
+  check(
+    "многострочное сообщение об отказе стоит В ПОТОКЕ и не накрывает тумблеры",
+    overlapPx !== null && overlapPx <= 0,
+    overlapPx === null
+      ? "не нашлись сообщение или тумблеры"
+      : `перекрытие ${overlapPx}px (нужно <= 0: низ сообщения выше верха тумблеров)`,
+  )
 
   // --- D. ЗАКОННАЯ ОПЕРАЦИЯ: переуказание на ДРУГОЙ СУЩЕСТВУЮЩИЙ файл ----------------------------
   console.log("\n[D] законная операция — переуказание на другой существующий файл")
