@@ -36,28 +36,33 @@
 //      человеку «нет» (уведомление/ошибка поля), и уж точно не показывает набранное принятым.
 //      Сегодня КРАСНЫЙ: набор принят молча, поле несёт подпись вместо ссылки на файл.
 //   D. ЗАКОННАЯ ОПЕРАЦИЯ (требование владельца 1): переуказание на ДРУГОЙ СУЩЕСТВУЮЩИЙ файл
-//      принимается и доезжает до файла. Сегодня зелёный (принимается вообще всё) и обязан быть
-//      зелёным в конце. МЕЖДУ PVF2.1 и PVF4.2 он ожидаемо красен — это ровно то промежуточное
-//      состояние, которое PVF-D2 запрещает выпускать как конечное (правка молча не доезжает).
+//      принимается, доезжает до файла, и ПАРСЕР снова разрешает путь — голос остался со звуком.
+//      Сегодня зелёный (принимается вообще всё) и обязан быть зелёным в конце. МЕЖДУ PVF2.1 и
+//      PVF4.2 он ожидаемо красен — это ровно то промежуточное состояние, которое PVF-D2 запрещает
+//      выпускать как конечное (правка молча не доезжает).
+//   E. XML-ЛЮК (PVF4.3): <description> пишется ДВУМЯ путями, и правило обязано стоять на обоих.
+//      Блок, переуказывающий голос на несуществующий файл, отвергается с ВИДИМЫМ сообщением, а
+//      ссылка в файле остаётся прежней. Добавлен на шаге PVF4.3 и проверен на красноту снятием
+//      ворот люка (прецедент RS1.1).
+//   F. РЕПЛЕЙ ЖУРНАЛА НЕ ХОДИТ ЧЕРЕЗ ВОРОТА (PVF-D4): wav прежней ссылки УДАЛЯЕТСЯ с диска, и
+//      Ctrl+Z обязан вернуть её и в поле, и в файл. Ворота стоят на пользовательской правке;
+//      попади они на реплей — отмена ломалась бы на каждом файле с переехавшим wav, и ни типчек,
+//      ни сборка этого бы не показали.
 //
 // Запуск: node src/scenario-pcm-voice-file-ref.ts [--headed]   (раннер node, не bun)
 // Порт: MW_UITEST_PORT (по умолчанию 3398 — свой, F-0001; 3393-3397 заняты соседями).
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { readFile, rm } from "node:fs/promises"
+import { dirname, join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { AUDIO_A, AUDIO_B, createPcmFixtureSandbox } from "./pcm-voice-fixture.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3398)
 const headed = process.argv.includes("--headed")
-
-/** Имя wav, на который голос ссылается изначально, и второй — цель законного переуказания. */
-const AUDIO_A = "nature-a.wav"
-const AUDIO_B = "nature-b.wav"
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -153,91 +158,11 @@ const settleAfterGesture = async (aFrom: number, aTimeoutMs = 30_000): Promise<s
     : `записей ${starts} (ответы: ${saves.map((aE) => aE.detail).join(",") || "нет"})`
 }
 
-// ---------- своя фикстура: два голоса и два настоящих wav рядом с расписанием ----------------------
-/** 16-бит PCM WAV (моно/стерео, любая частота) — ровно то, что читает GnauralWavReader.pas. */
-const wavBytes = (aSeconds: number, aFreq: number): Buffer => {
-  const rate = 44_100
-  const channels = 2
-  const frames = rate * aSeconds
-  const data = Buffer.alloc(frames * channels * 2)
-  for (let i = 0; i < frames; i += 1) {
-    const v = Math.round(Math.sin((2 * Math.PI * aFreq * i) / rate) * 8000)
-    data.writeInt16LE(v, i * 4)
-    data.writeInt16LE(v, i * 4 + 2)
-  }
-  const head = Buffer.alloc(44)
-  head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVE", 8)
-  head.write("fmt ", 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20)
-  head.writeUInt16LE(channels, 22); head.writeUInt32LE(rate, 24)
-  head.writeUInt32LE(rate * channels * 2, 28); head.writeUInt16LE(channels * 2, 32); head.writeUInt16LE(16, 34)
-  head.write("data", 36); head.writeUInt32LE(data.length, 40)
-  return Buffer.concat([head, data])
-}
-
-/**
- * Расписание формы корпуса: <description> ПЕРЕД <id>/<type>, без отступов, root <schedule>.
- *
- * Оба голоса НЕТОНАЛЬНЫЕ (шум + PCM, basefreq=0) — и это не украшение, а условие достижимости
- * жеста. Раскладка по умолчанию (GT-D13, use-gtrack-lanes: defaultLanes) даёт свою дорожку только
- * ТОНАЛЬНЫМ голосам — иначе ForestMeditation открывалась бы стеной из 31 дорожки, — а PCM-голос
- * попадает в редактор лишь на дорожке. Расписание БЕЗ тональных голосов падает в запасную ветку:
- * ОДНА дорожка «Громкость» со ВСЕМИ голосами. Так оба бара оказываются в редакторе сразу, без
- * лишних жестов настройки — проверено пробником (2 бара: «Meditative voice» и «nature-a.wav»).
- */
-const FIXTURE_XML = `<!-- See http://gnaural.sourceforge.net -->
-<schedule>
-<gnauralfile_version>1.20101006</gnauralfile_version>
-<gnaural_version>1.0.20101006</gnaural_version>
-<title>PCM voice file ref</title>
-<schedule_description>uitest fixture for F-0036</schedule_description>
-<author>uitest</author>
-<totaltime>40</totaltime>
-<voicecount>2</voicecount>
-<totalentrycount>4</totalentrycount>
-<loops>1</loops>
-<overallvolume_left>1</overallvolume_left>
-<overallvolume_right>1</overallvolume_right>
-<stereoswap>0</stereoswap>
-<graphview>1</graphview>
-<voice>
-<description>Meditative voice</description>
-<id>0</id>
-<type>1</type>
-<voice_state>1</voice_state>
-<voice_hide>0</voice_hide>
-<voice_mute>0</voice_mute>
-<voice_mono>0</voice_mono>
-<entrycount>2</entrycount>
-<entries>
-<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.6" volume_right="0.6"/>
-<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.4" volume_right="0.4"/>
-</entries>
-</voice>
-<voice>
-<description>${AUDIO_A}</description>
-<id>1</id>
-<type>2</type>
-<voice_state>0</voice_state>
-<voice_hide>0</voice_hide>
-<voice_mute>0</voice_mute>
-<voice_mono>0</voice_mono>
-<entrycount>2</entrycount>
-<entries>
-<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.2" volume_right="0.2"/>
-<entry duration="20" basefreq="0" beatfreq="0" volume_left="0.2" volume_right="0.2"/>
-</entries>
-</voice>
-</schedule>
-`
-
-const sandboxDir = join(tmpdir(), "mindwave-uitest", `pcm-voice-file-ref-${Date.now()}-${process.pid}`)
-const fixtureDir = join(sandboxDir, "files", "PcmVoiceRef")
-await mkdir(fixtureDir, { recursive: true })
-await writeFile(join(fixtureDir, "PcmVoiceRef.gnaural"), FIXTURE_XML, "utf8")
-await writeFile(join(fixtureDir, AUDIO_A), wavBytes(4, 220))
-await writeFile(join(fixtureDir, AUDIO_B), wavBytes(4, 330))
-
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures: false })
+const sandbox = await startSandboxServer({
+  port: PORT,
+  sandboxDir: await createPcmFixtureSandbox("pcm-voice-file-ref"),
+  copyFixtures: false,
+})
 const browser = await chromium.launch({ headless: !headed })
 
 try {
@@ -404,6 +329,55 @@ try {
         " поверхность (PVF3.1/PVF4.2): переуказание должно оставаться возможным",
     )
   }
+
+  // --- E. XML-ЛЮК: та же проверка на втором пути записи <description> (PVF4.3) --------------------
+  console.log("\n[E] XML-люк — вставка блока со ссылкой на несуществующий файл")
+  const beforeHatch = await fileVoiceDescription(1)
+  await pcmVoice.body.locator('button:has-text("XML")').first().click({ timeout: 10_000 })
+  const xmlCard = page.locator(".track-editor-view__xml-card")
+  await xmlCard.waitFor({ timeout: 10_000 })
+  const code = xmlCard.locator(".cm-content")
+  await code.waitFor({ timeout: 15_000 })
+  const shown = await pollUntil(() => code.innerText(), (aT) => aT.includes(beforeHatch), 10_000)
+  const hatchFrom = Date.now()
+  await code.click()
+  await page.keyboard.press("Control+a")
+  await page.keyboard.insertText(shown.replace(beforeHatch, "nature-zzz.wav"))
+  await xmlCard.locator('button:has-text("Проверить и заменить")').first().click()
+  const hatchError = xmlCard.locator(".track-editor-view__xml-error")
+  const hatchMessage = await pollUntil(
+    async () => ((await hatchError.textContent().catch(() => "")) ?? "").trim(),
+    (aT) => aT !== "",
+    10_000,
+  )
+  check(
+    "люк отверг блок с неразрешимой ссылкой, и отказ ВИДЕН (PVF4.3)",
+    hatchMessage !== "" && hatchMessage.includes("аудиофайл"),
+    `сообщение люка: «${hatchMessage}»`,
+  )
+  await page.keyboard.press("Escape")
+  await settleAfterGesture(hatchFrom)
+  const afterHatch = await fileVoiceDescription(1)
+  check("ссылка в файле не тронута люком", afterHatch === beforeHatch, `в файле «${afterHatch}»`)
+
+  // --- F. РЕПЛЕЙ ЖУРНАЛА НЕ ХОДИТ ЧЕРЕЗ ВОРОТА (PVF-D4) -----------------------------------------
+  console.log("\n[F] отмена возвращает прежнюю ссылку — даже когда её wav уже переехал")
+  // Именно тот случай из риска плана: файл, на который указывала прежняя ссылка, исчез с диска.
+  // Ворота стоят на ПОЛЬЗОВАТЕЛЬСКОЙ правке; отмена восстанавливает состояние как оно было, иначе
+  // Ctrl+Z сломался бы на каждом файле с переехавшим wav.
+  await rm(join(dirname(fixture), AUDIO_A), { force: true })
+  const undoFrom = Date.now()
+  await pcmVoice.input.click()
+  await page.keyboard.press("Control+z")
+  const undoneField = await pollUntil(() => pcmVoice.input.inputValue(), (aV) => aV === AUDIO_A, 8000)
+  check("поле вернулось к прежней ссылке", undoneField === AUDIO_A, `поле=«${undoneField}»`)
+  await settleAfterGesture(undoFrom)
+  const undoneInFile = await pollUntil(() => fileVoiceDescription(1), (aV) => aV === AUDIO_A, 8000)
+  check(
+    "прежняя ссылка вернулась и в файл — реплей не проходит через ворота (PVF-D4)",
+    undoneInFile === AUDIO_A,
+    `в файле «${undoneInFile}», ожидалась «${AUDIO_A}» (её wav удалён с диска)`,
+  )
 
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 3).map((aE) => aE.text).join(" | "))
   // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились, в каждом сценарии.
