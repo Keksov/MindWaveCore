@@ -39,7 +39,7 @@ QA-контура **F-0036** ([findings.json](../qa/findings.json)) и прив�
 |---|---|---|
 | `server/gnaural-audible-scope.ts` (`canonicalizeInaudible`) | имя канонизируем, только если тип не PCM (F-0009/QA-I18) | ничего не знает о записи файла |
 | `ui/composables/gtrack-lint.ts` (`missing-audiofile`) | PCM-голос с пустым `audioFilePath` — дефект | ловит **последствие**, не предотвращает |
-| `ui/composables/gtrack-xml.ts` (`applyVoiceMeta`) | — | правила не знает вовсе → F-0036 |
+| `ui/composables/gtrack-xml.ts` (`applyVoiceMeta`) | ~~ничего~~ → с PVF2.1: у PCM-голоса `<description>` не пишется вовсе (`isPcmVoiceBody`, два свидетеля, PVF-D7) | что правку отвергли — сказать некому: это поверхность, фаза 4 |
 | поверхность (`TrackEditorView.vue`) | запирает `preparse` | не знает, что PCM тоже нельзя |
 
 ### Три пути записи `description` (не один)
