@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "plan": "pcm-voice-file-ref",
+  "planDoc": "docs/pcm-voice-file-ref/pcm-voice-file-ref-plan.md",
+  "title": "pcm-voice-file-ref (F-0036): имя PCM-голоса — ссылка на файл, а не подпись; переименование принимается, только если файл с новым именем есть (QA-I43)",
+  "status": "active",
+  "createdAt": "2026-08-21",
+  "updatedAt": "2026-08-21",
+  "decisions": [
+    {
+      "id": "PVF-D1",
+      "text": "Замки пишутся ДО починки и обязаны быть красными на сегодняшней сборке (прецедент RS1.1 и VNC-D4). Детерминированность — синхронизация по условию/следу, ни одной фиксированной паузы (F-0001)."
+    },
+    {
+      "id": "PVF-D2",
+      "text": "Первой едет ЗАЩИТА ДАННЫХ (фаза 2), не дожидаясь решения о поверхности: патчер перестаёт писать <description> у PCM. Промежуточное состояние — правка молча не доезжает — это нарушение QA-I37 С ДРУГОЙ СТОРОНЫ, поэтому оно НЕ конечное и закрывается фазой 4 в этой же фиче. Выпускать его как результат нельзя."
+    },
+    {
+      "id": "PVF-D3",
+      "text": "Существование файла спрашивается у ТОЙ ЖЕ стороны, что уже отвечает — у парсера (validateEditorDocument с withSchedule, поле audioFilePath пусто, когда путь не разрешился), а не второй реализацией разрешения путей на TS. Прямое требование QA-I43: находка родилась ровно из второй реализации, не знавшей правила. Разворот относительного пути от baseDir и запрет выхода за него переписывать ЗАПРЕЩЕНО."
+    },
+    {
+      "id": "PVF-D4",
+      "text": "Ворота стоят на пути ПОЛЬЗОВАТЕЛЬСКОЙ ПРАВКИ, а не на реплее журнала. use-track-history-source восстанавливает состояние как оно было, включая уже неразрешимый путь — иначе отмена и «Применить» из журнала сломаются на файлах, где wav переехал."
+    },
+    {
+      "id": "PVF-D5",
+      "text": "XML-люк (replaceVoiceXml) получает ту же проверку бесплатно: askGnaural(voiceId, block, true) уже возвращает разобранный голос — достаточно посмотреть его audioFilePath в том же ответе, лишнего вызова не нужно."
+    },
+    {
+      "id": "PVF-D6",
+      "text": "Поверхность — ПЕРЕИСПОЛЬЗОВАНИЕ, не своя форма (правило «переиспользуй канонические формы»): канонический FileOpenDialog/FileOpenPanel поверх fsBrowserApi с mode/target-адаптером, либо поле-ссылка с проверкой на фиксации. Выбор — за владельцем на PAUSE фазы 3, ДО того как что-то построено."
+    },
+    {
+      "id": "PVF-D7",
+      "text": "При нечитаемом <type> голос считается PCM — консервативное направление, ровно как в canonicalizeInaudible: не дать переименовать дешевле, чем потерять путь."
+    },
+    {
+      "id": "PVF-D8",
+      "text": "Правило дублируется во ВСЕХ слоях, которые трогают этот байт. Найдено четыре места (canonicalizeInaudible, gtrack-lint missing-audiofile, applyVoiceMeta, поверхность TrackEditorView) — таблица в разделе 2 плана дополняется по мере работы, чтобы пятый экземпляр не появился без правила."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PVF1.1",
+      "phase": "1. Замки",
+      "title": "Юнит: у PCM-голоса переименование не трогает <description> — КРАСНЫЙ на сегодняшней сборке",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-xml.test.ts"
+      ],
+      "verify": "юнит красен по делу на сегодняшней сборке (в отчёте видно набранное имя вместо пути к wav); голос в фикстуре — настоящей формы, с <type>2</type> и <description>00Nature.wav</description>",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF1.2",
+      "phase": "1. Замки",
+      "title": "Сценарий scenario-pcm-voice-file-ref.ts: живой путь — путь к wav цел, отказ виден. КРАСНЫЙ",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-pcm-voice-file-ref.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "сценарий красен на сегодняшней сборке; синхронизация по условию/следу, ни одной фиксированной паузы (F-0001); запись в tests.json (id из tests.json.nextId, guards QA-I43, профиль fast, corpusSafe:false с причиной — трогает звук на ForestMeditation); validate-qa.js зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF2.1",
+      "phase": "2. Защита данных",
+      "title": "applyVoiceMeta не пишет <description> у PCM-голоса — потеря пути прекращается",
+      "status": "pending",
+      "dependsOn": ["PVF1.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-xml.ts"
+      ],
+      "verify": "PVF1.1 зелёный; <voice_mono> по-прежнему пишется (это настоящее поле голоса, замок VNC3.2 на mono не покраснел); нечитаемый <type> ведёт себя как PCM (PVF-D7); bun test ui server зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF3.1",
+      "phase": "3. Выбор поверхности",
+      "title": "PAUSE — владелец выбирает форму: канонический выбор файла или поле-ссылка с видимым отказом",
+      "status": "pending",
+      "dependsOn": ["PVF2.1"],
+      "artifacts": [],
+      "verify": "решение владельца записано дословно в план (требование 3) и в это поле; до его слова поверхность не строится (PVF-D6)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF4.1",
+      "phase": "4. Правило и поверхность",
+      "title": "Единое место «годная ли это ссылка на аудиофайл этого документа» — через парсер, без второй реализации",
+      "status": "pending",
+      "dependsOn": ["PVF3.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-track-editor.ts"
+      ],
+      "verify": "измерено на четырёх входах: относительный существующий, абсолютный существующий, несуществующий, выводящий за baseDir — ответ совпадает с тем, что даёт парсер; разворот путей на TS не переписан (PVF-D3); замерена цена вызова (запуск Gnaural.exe на фиксацию)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF4.2",
+      "phase": "4. Правило и поверхность",
+      "title": "Поверхность по выбору владельца: переуказание на существующий файл проходит, остальное отказывает ВИДИМО",
+      "status": "pending",
+      "dependsOn": ["PVF4.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/TrackEditorView.vue"
+      ],
+      "verify": "PVF1.2 зелёный; отказ виден человеку, а не молчалив (QA-I37); реплей журнала НЕ проходит через ворота (PVF-D4) — проверить Ctrl+Z и «Применить» на файле с переехавшим wav; снапшот через мост по-прежнему простой JSON (TD-D7)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF4.3",
+      "phase": "4. Правило и поверхность",
+      "title": "XML-люк проверяет то же самое из уже полученного ответа askGnaural",
+      "status": "pending",
+      "dependsOn": ["PVF4.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-track-editor.ts"
+      ],
+      "verify": "вставка блока с <description>, указывающим на несуществующий файл, отвергается с видимым сообщением; лишнего вызова Gnaural не добавилось (PVF-D5); таблица слоёв в разделе 2 плана дополнена (PVF-D8)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF5.1",
+      "phase": "5. Проверка",
+      "title": "Полный verify, оба замка зелёные, соседи не покраснели, QA-I43 получил «Стережёт», F-0036 → fixed",
+      "status": "pending",
+      "dependsOn": ["PVF4.2", "PVF4.3"],
+      "artifacts": [
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом, F-0012); PVF1.2 зелёный дважды подряд; соседи T-54, T-34, T-36, T-40 и юниты gtrack-lint зелёные; QA-I43 несёт «Стережёт: <номера замков>»; F-0036 → fixed с regressionTest; validate-qa.js и validate-ledger.js зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PVF5.2",
+      "phase": "5. Проверка",
+      "title": "PAUSE — приёмка владельцем: переуказание на существующий файл проходит, набор несуществующего имени отказывает видимо",
+      "status": "pending",
+      "dependsOn": ["PVF5.1"],
+      "artifacts": [],
+      "verify": "владелец проходит шаги repro F-0036 руками и подтверждает: путь к wav не теряется, переуказание на другой существующий файл работает, отказ он видит",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-21",
+      "step": "PVF0",
+      "text": "План заведён по подтверждённой находке F-0036 (регресс шага VNC3.2, GnauralCore e39b598). Вердикт владельца дан требованием, а не словом «баг»: «Переименовать можно только в том случае, если есть файл с новым именем» + выбор формы «Запретить переименование PCM»; вместе они означают, что поле перестаёт быть подписью и становится ссылкой. Правило записано инвариантом QA-I43. При разборе найдено, что правило УЖЕ существовало в трёх местах (canonicalizeInaudible, gtrack-lint missing-audiofile, запирание preparse в поверхности), а четвёртое — applyVoiceMeta — о нём не знало; отсюда PVF-D8. Найдены готовые к переиспользованию авторитет существования файла (validateEditorDocument с withSchedule → audioFilePath) и каноническая поверхность выбора файла (FileOpenDialog поверх fsBrowserApi), поэтому ни то ни другое в плане не изобретается заново."
+    }
+  ]
+}
