@@ -51,13 +51,13 @@
 //
 // Запуск: node src/scenario-pcm-voice-file-ref.ts [--headed]   (раннер node, не bun)
 // Порт: MW_UITEST_PORT (по умолчанию 3398 — свой, F-0001; 3393-3397 заняты соседями).
-import { readFile, rm } from "node:fs/promises"
+import { readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { AUDIO_A, AUDIO_B, createPcmFixtureSandbox } from "./pcm-voice-fixture.ts"
+import { AUDIO_A, AUDIO_B, createPcmFixtureSandbox, wavBytes } from "./pcm-voice-fixture.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
@@ -173,7 +173,15 @@ try {
     localStorage.setItem("mindwave-panel-track-editor-mode", "floating")
     localStorage.setItem(
       "mindwave-panel-track-editor-float",
-      JSON.stringify({ x: 40, y: 60, w: 900, h: 900 }),
+      JSON.stringify({ x: 20, y: 60, w: 820, h: 900 }),
+    )
+    // [G] жмёт кнопку выбора файла, и канонический диалог обязан открыться НЕ ПОД редактором:
+    // плавающая панель поверх ряда файлов перехватывает клик (жест адресует вьюпорт). Ключи у
+    // этой панели легаси — `mindwave-fs-browser-*` (PW1.2 сохранил их без миграции).
+    localStorage.setItem("mindwave-fs-browser-win-mode", "floating")
+    localStorage.setItem(
+      "mindwave-fs-browser-float",
+      JSON.stringify({ x: 880, y: 60, w: 660, h: 820 }),
     )
   })
   const page = await context.newPage()
@@ -409,6 +417,44 @@ try {
     undoneInFile === AUDIO_A,
     `в файле «${undoneInFile}», ожидалась «${AUDIO_A}» (её wav удалён с диска)`,
   )
+
+  // --- G. ОТКАЗ ГАСНЕТ, КОГДА ЗНАЧЕНИЕ СМЕНИЛОСЬ ДРУГИМ ПУТЁМ -----------------------------------
+  // Владелец на приёмке 2026-08-21: «руками указать неправильный файл — отобразится сообщение об
+  // ошибке — выбрать правильный файл через диалог выбора файла — сообщение об ошибке не гаснет».
+  // Отказ относится к ЗНАЧЕНИЮ, а не к голосу, поэтому жест здесь идёт через НАСТОЯЩИЙ канонический
+  // диалог (кнопка у поля -> список файлов -> двойной клик), а не через обход модели.
+  console.log("\n[G] отказ гаснет, когда файл выбран диалогом")
+  // Возвращаем на диск wav, удалённый в [F], — диалогу нужен настоящий существующий файл.
+  await writeFile(join(dirname(fixture), AUDIO_A), wavBytes(4, 220))
+  const staleFrom = Date.now()
+  await pcmVoice.input.fill("nature-zzz-missing.wav")
+  await pcmVoice.input.press("Enter")
+  await settleAfterGesture(staleFrom)
+  const errorShownBeforePick = await pcmVoice.body.locator(".q-field--error").first().isVisible().catch(() => false)
+  check("отказ показан после набора несуществующего файла (предусловие [G])", errorShownBeforePick, "")
+
+  await pcmVoice.body.locator('button:has(i:text-is("folder_open"))').first().click({ timeout: 10_000 })
+  const picker = page.locator(".file-open-panel")
+  await picker.waitFor({ timeout: 15_000 })
+  const pickFrom = Date.now()
+  const row = picker.locator(`.fs-entry-list__row-name:text-is("${AUDIO_B}")`).first()
+  await row.waitFor({ timeout: 15_000 })
+  await row.dblclick()
+  await settleAfterGesture(pickFrom)
+  const fieldAfterPick = await pollUntil(() => pcmVoice.input.inputValue(), (aV) => aV === AUDIO_B, 10_000)
+  check("выбор в диалоге доехал до поля голоса", fieldAfterPick === AUDIO_B, `поле=«${fieldAfterPick}»`)
+  const errorAfterPick = await pollUntil(
+    async () => await pcmVoice.body.locator(".q-field--error").first().isVisible().catch(() => false),
+    (aV) => !aV,
+    8000,
+  )
+  check(
+    "прежний отказ ПОГАС — он относился к значению, которого больше нет",
+    !errorAfterPick,
+    errorAfterPick ? "сообщение об ошибке всё ещё висит над принятой ссылкой" : "",
+  )
+  const pickedInFile = await pollUntil(() => fileVoiceDescription(1), (aV) => aV === AUDIO_B, 8000)
+  check("выбранный файл доехал и до расписания", pickedInFile === AUDIO_B, `в файле «${pickedInFile}»`)
 
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 3).map((aE) => aE.text).join(" | "))
   // JPI3.1 (JPI-D4): общий оракул QA-I14 — точки упорядочены и не размножились, в каждом сценарии.
