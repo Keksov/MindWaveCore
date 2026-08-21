@@ -1422,6 +1422,59 @@
       ],
       "findings": [],
       "notes": "Проверка починки VSD2.1. Вторая дверь (T-63) найдена и ИЗМЕРЕНА в этом же шаге: подмешивание в дамп чинит REST-путь, но событие движка audio_schedule_loaded несло разбор ФАЙЛА, и «пуск» гасил волю проекта в картинке, оставляя звук замьюченным. Обе двери теперь берут состояние из одного чтения секции."
+    },
+    {
+      "id": "R-2026-08-21-06",
+      "startedAt": "2026-08-21",
+      "finishedAt": "2026-08-21",
+      "profile": "fix-verify",
+      "build": "main с полной починкой F-0037 (VSD2.1 + VSD2.2), MindWaveCore/ui пересобран под этот код. Юниты того же прогона: GnauralCore bun test ui server 865/865; MindWaveCore/server bun run test 165/165; MindWaveCore/ui typecheck чист, quasar build успешен, bun test src/components/panel 48/48.",
+      "results": [
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "15/15, дважды подряд.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "4/4, дважды подряд.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "24/24 ТРИЖДЫ подряд. Зачёта починке это не даёт и теперь: T-34 проверяет более слабое свойство («тумблер переключился»), которое проходило и до починки, когда перезагрузка не попадала в окно его проверки. Три прогона показывают лишь, что симптом больше не мигает.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "scenario-detached-editor-journal: OK.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "34/34, два настоящих окна.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "scenario-voice-name-commit: OK.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "scenario-pcm-voice-file-ref: OK.",
+          "artifacts": ""
+        }
+      ],
+      "findings": [],
+      "notes": "Приёмочный прогон шага VSD3.1. Прогоны шли не более чем по два одновременно, каждый на своём порту, в одноразовых песочницах."
     }
   ]
 }
