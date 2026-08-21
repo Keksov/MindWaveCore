@@ -23,6 +23,7 @@ import { createFsProviderRegistry } from "./fs-browser-provider"
 import { createLocalFsProvider } from "./fs-browser-local"
 import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
+import { applyVoiceStateToDump, parseVoiceStates, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
@@ -295,32 +296,27 @@ const getOutputAudioFileName = (
 const projectTempDir = (aSourceFilePath: string): Promise<string | null> =>
   projectStore.resolveTempDir(aSourceFilePath)
 
-// project-store PR2.4 (owner req 9): voice mute is project data. Renders must honour the
-// project's voiceState section — the file's own <voice_mute> tags are stale after migration.
-const projectVoiceMuteMap = async (aSourceFilePath: string): Promise<Map<number, boolean>> => {
-  const muteMap = new Map<number, boolean>()
-
+// project-store PR2.4 (owner req 9): voice colour/hidden/mute is project data. Renders must honour
+// the project's voiceState section — the file's own tags are stale after migration.
+//
+// voice-state-in-dump VSD2.1 (F-0037, QA-I44, VSD-D6): THE reader of the section on this side, and
+// the only one. Both the schedule dump the UI reads and the renders that produce the sound take
+// their voice state from here, so «дамп и рендер читают секцию одинаково» is a property of the code
+// rather than a promise two implementations make to each other. The rules themselves live in
+// project-voice-state.ts (pure, unit-tested); this function is only the IO.
+const projectVoiceStateMap = async (aSourceFilePath: string): Promise<Map<number, ProjectVoiceState>> => {
   try {
     const info = await projectStore.openProject(aSourceFilePath)
-    const section = await projectStore.getSection(info.id, "voiceState")
-    if (section !== null && typeof section === "object" && !Array.isArray(section)) {
-      for (const [key, value] of Object.entries(section as Record<string, unknown>)) {
-        const voiceId = Number(key)
-        if (!Number.isInteger(voiceId)) {
-          continue
-        }
-
-        if (value !== null && typeof value === "object" && typeof (value as { muted?: unknown }).muted === "boolean") {
-          muteMap.set(voiceId, (value as { muted: boolean }).muted)
-        }
-      }
-    }
+    return parseVoiceStates(await projectStore.getSection(info.id, "voiceState"))
   } catch {
     // no project / unreadable section -> no overrides
+    return new Map<number, ProjectVoiceState>()
   }
-
-  return muteMap
 }
+
+/** The mute projection of the same section — what the renders key on (see voiceMuteMapFrom). */
+const projectVoiceMuteMap = async (aSourceFilePath: string): Promise<Map<number, boolean>> =>
+  voiceMuteMapFrom(await projectVoiceStateMap(aSourceFilePath))
 
 // Part of the render cache key: a different project mute set is a different render.
 const voiceMuteFingerprint = (aMuteMap: ReadonlyMap<number, boolean>): string => {
@@ -732,7 +728,19 @@ const parseGnauralScheduleDump = (aText: string): JsonParseResult => {
   return { ok: false }
 }
 
-const dumpGnauralSchedule = async (aFilePath: string): Promise<Response> => {
+/**
+ * VSD2.1 (F-0037, QA-I44, слово владельца «На сервере, в дампе»): THE schedule dump the UI reads,
+ * and the place the project's voiceState is overlaid onto it. Before this, the dump carried the
+ * file's own — stale by construction (PR2.4) — `voice_mute` / `mindwave_hidden` / `mindwave_color`,
+ * so a muted voice went on sounding muted while the toggle said otherwise: any schedule reload wiped
+ * the optimistic in-memory overlay that was the only thing making the state visible.
+ *
+ * `aVoiceStateSourcePath` names WHOSE project owns the voice state. It differs from `aFilePath` for
+ * exactly one caller — validateGnauralCandidate hands Gnaural a throwaway probe copy, and keying the
+ * section on that path would find-or-CREATE a project folder per keystroke. The candidate is the
+ * real file's content, so the real file's project is the right owner.
+ */
+const dumpGnauralSchedule = async (aFilePath: string, aVoiceStateSourcePath: string = aFilePath): Promise<Response> => {
   let child: Subprocess<"ignore", "pipe", "pipe">
 
   try {
@@ -791,7 +799,7 @@ const dumpGnauralSchedule = async (aFilePath: string): Promise<Response> => {
     )
   }
 
-  return jsonResponse(parsedDump.value)
+  return jsonResponse(applyVoiceStateToDump(parsedDump.value, await projectVoiceStateMap(aVoiceStateSourcePath)))
 }
 
 /**
@@ -871,7 +879,9 @@ const validateGnauralCandidate = async (
       return jsonResponse({ issues: strict.issues })
     }
 
-    const dumped = await dumpGnauralSchedule(probePath)
+    // Волю проекта берём у НАСТОЯЩЕГО файла, а не у одноразовой копии-пробы: у копии проекта нет, и
+    // ключ по её пути завёл бы новую папку проекта на каждую проверку набранного текста.
+    const dumped = await dumpGnauralSchedule(probePath, aFilePath)
     if (dumped.status === 200) return jsonResponse({ issues: [], schedule: await dumped.json() })
     // Unwrap the read path's error envelope so the client shows Gnaural's own words, not a 500 body.
     const body = await dumped.json().catch(() => null) as { error?: unknown } | null
@@ -2579,27 +2589,39 @@ gnauralSession = createGnauralSession(runtimeDir, {
       sessionWatchedPath = aEvent.filePath
       scheduleWatcher.watch(sessionWatchedPath)
 
-      // project-store PR2.4: the engine just loaded the file's own (possibly stale) <voice_mute>
-      // tags; push the project's voiceState mute overrides into the live session by voice INDEX
-      // (dump order), only where they differ from what the file provided.
+      // project-store PR2.4: the engine just loaded the file's own (possibly stale) tags. TWO things
+      // follow from the project's voiceState, and VSD2.1 (F-0037, QA-I44) is that they are ONE read:
+      //
+      //   · the SOUND — mute is pushed into the live session by voice INDEX (dump order), only where
+      //     it differs from what the file provided;
+      //   · the PICTURE — this event carries a schedule, and the client caches it exactly like the
+      //     REST dump (stores/audio.ts::handleScheduleLoaded). Publishing the engine's raw parse here
+      //     re-opened the finding through a second door: pressing «пуск» blanked the toggle while the
+      //     voice went on sounding muted. Measured by uitest/src/scenario-voice-state-play-door.ts.
+      //
+      // The publish therefore WAITS for the section — one file read — and goes out merged. It is the
+      // only event whose publish is deferred; nothing downstream orders itself against it (the
+      // «loaded» status is published by the session BEFORE this event, and the client's handler only
+      // fills the schedule cache and the duration).
       const loadedSchedule = aEvent.schedule
-      void projectVoiceMuteMap(aEvent.filePath).then((muteMap) => {
-        if (muteMap.size === 0) {
-          return
+      void projectVoiceStateMap(aEvent.filePath).then((states) => {
+        const muteMap = voiceMuteMapFrom(states)
+        if (muteMap.size > 0 && gnauralSession.getStatus().filePath === aEvent.filePath) {
+          loadedSchedule.voices.forEach((aVoice, aIndex) => {
+            const target = muteMap.get(aVoice.id)
+            if (target !== undefined && target !== aVoice.muted) {
+              gnauralSession.setVoiceMute(aIndex, target)
+            }
+          })
         }
 
-        const currentStatus = gnauralSession.getStatus()
-        if (currentStatus.filePath !== aEvent.filePath) {
-          return
-        }
-
-        loadedSchedule.voices.forEach((aVoice, aIndex) => {
-          const target = muteMap.get(aVoice.id)
-          if (target !== undefined && target !== aVoice.muted) {
-            gnauralSession.setVoiceMute(aIndex, target)
-          }
+        publishAudioEvent({
+          ...aEvent,
+          schedule: applyVoiceStateToDump(loadedSchedule, states) as GnauralScheduleData,
         })
-      }).catch(() => undefined)
+      }).catch(() => publishAudioEvent(aEvent))
+      // Публикация этого события уехала внутрь — общий хвост её продублировал бы.
+      return
     }
 
     if (aEvent.type === "audio_status" && aEvent.transportState === "idle") {

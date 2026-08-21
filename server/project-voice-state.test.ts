@@ -1,0 +1,151 @@
+// VSD2.1 (F-0037, QA-I44): правило «дамп несёт волю проекта» — юниты на чистой половине.
+//
+// Отдельно запирается VSD-D6: звук (voiceMuteMapFrom) и картинка (applyVoiceStateToDump) читают
+// ОДНУ разобранную секцию и обязаны отвечать одинаково — расхождение между ними и есть F-0037.
+
+import { describe, expect, test } from "bun:test"
+
+import { applyVoiceStateToDump, parseVoiceStates, voiceMuteMapFrom } from "./project-voice-state"
+
+const voice = (aId: number, aOverrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  id: aId,
+  type: "0",
+  typeIndex: 0,
+  description: `voice ${aId}`,
+  hidden: false,
+  muted: false,
+  mono: false,
+  color: null,
+  audioFilePath: "",
+  totalDurationSec: 60,
+  entryCount: 0,
+  entries: [],
+  ...aOverrides,
+})
+
+const dumpOf = (...aVoices: Record<string, unknown>[]): Record<string, unknown> => ({
+  title: "t",
+  author: "a",
+  description: "d",
+  totalTimeSec: 60,
+  voices: aVoices,
+})
+
+const voicesOf = (aDump: unknown): Record<string, unknown>[] => (aDump as { voices: Record<string, unknown>[] }).voices
+
+describe("parseVoiceStates", () => {
+  test("берёт записи по целым ключам", () => {
+    const states = parseVoiceStates({ "0": { muted: true }, "12": { color: "#fff" } })
+    expect([...states.keys()]).toEqual([0, 12])
+    expect(states.get(0)?.muted).toBe(true)
+  })
+
+  test("мусор молча отбрасывается, а не роняет расписание", () => {
+    const states = parseVoiceStates({ "0": { muted: true }, x: { muted: true }, "1.5": {}, "2": null, "3": [1] })
+    expect([...states.keys()]).toEqual([0])
+  })
+
+  test("секции нет / секция не объект -> пустая карта", () => {
+    expect(parseVoiceStates(null).size).toBe(0)
+    expect(parseVoiceStates("нет").size).toBe(0)
+    expect(parseVoiceStates([{ muted: true }]).size).toBe(0)
+  })
+})
+
+describe("voiceMuteMapFrom — проекция, на которую смотрит рендер", () => {
+  // Семантика ДО VSD2.1: в карту попадал только булев muted. Она входит в ключ кэша рендера
+  // (voiceMuteFingerprint), поэтому её нельзя менять заодно с подмешиванием.
+  test("в карту попадает только БУЛЕВ muted", () => {
+    const map = voiceMuteMapFrom(parseVoiceStates({
+      "0": { muted: true },
+      "1": { muted: false },
+      "2": { muted: "true" },
+      "3": { color: "#fff" },
+    }))
+    expect([...map.entries()]).toEqual([[0, true], [1, false]])
+  })
+})
+
+describe("applyVoiceStateToDump", () => {
+  test("подмешивает все три поля", () => {
+    const merged = applyVoiceStateToDump(
+      dumpOf(voice(0), voice(1)),
+      parseVoiceStates({ "0": { muted: true, hidden: true, color: "#ff00ff" } }),
+    )
+    expect(voicesOf(merged)[0]).toMatchObject({ muted: true, hidden: true, color: "#ff00ff" })
+    // Голос без записи не трогается вовсе.
+    expect(voicesOf(merged)[1]).toMatchObject({ muted: false, hidden: false, color: null })
+  })
+
+  test("ОТСУТСТВУЮЩЕЕ поле означает «решает файл» — часть правила, а не деталь", () => {
+    const merged = applyVoiceStateToDump(
+      dumpOf(voice(0, { muted: true, hidden: true, color: "#123456" })),
+      parseVoiceStates({ "0": { muted: false } }),
+    )
+    expect(voicesOf(merged)[0]).toMatchObject({ muted: false, hidden: true, color: "#123456" })
+  })
+
+  test("color: null — это ЗНАЧЕНИЕ (сбросить в палитру), а не отсутствие", () => {
+    const merged = applyVoiceStateToDump(
+      dumpOf(voice(0, { color: "#123456" })),
+      parseVoiceStates({ "0": { color: null } }),
+    )
+    expect(voicesOf(merged)[0]!.color).toBeNull()
+  })
+
+  test("не-булев hidden/muted игнорируется — файл решает", () => {
+    const merged = applyVoiceStateToDump(
+      dumpOf(voice(0, { muted: true, hidden: true })),
+      parseVoiceStates({ "0": { muted: "false", hidden: 0 } }),
+    )
+    expect(voicesOf(merged)[0]).toMatchObject({ muted: true, hidden: true })
+  })
+
+  test("вход не мутируется", () => {
+    const dump = dumpOf(voice(0))
+    applyVoiceStateToDump(dump, parseVoiceStates({ "0": { muted: true } }))
+    expect(voicesOf(dump)[0]!.muted).toBe(false)
+  })
+
+  test("непонятый дамп доезжает до клиента как есть — ронять расписание хуже", () => {
+    const states = parseVoiceStates({ "0": { muted: true } })
+    expect(applyVoiceStateToDump(null, states)).toBeNull()
+    expect(applyVoiceStateToDump("не json-объект", states)).toBe("не json-объект")
+    expect(applyVoiceStateToDump({ voices: "нет" }, states)).toEqual({ voices: "нет" })
+    const noMatch = dumpOf(voice(7))
+    expect(applyVoiceStateToDump(noMatch, states)).toBe(noMatch)
+    expect(applyVoiceStateToDump(noMatch, parseVoiceStates({}))).toBe(noMatch)
+  })
+})
+
+describe("VSD-D6: то, что СЛЫШНО, и то, что ВИДНО, идут из одного чтения секции", () => {
+  // Смысл находки F-0037 — расхождение звука и картинки. Звук берёт mute из voiceMuteMapFrom,
+  // картинка — из applyVoiceStateToDump; обе читают одну и ту же разобранную секцию, и этот блок
+  // запирает именно РАВЕНСТВО их ответов. Разойдись они по трактовке (скажем, muted:"true"), и
+  // голос снова пойдёт замьюченным при выключенном тумблере — то есть находка вернётся целиком.
+  const sections: Record<string, unknown>[] = [
+    { "0": { muted: true, hidden: true, color: "#ff00ff" } },
+    { "0": { muted: false } },
+    { "0": { muted: "true" } },
+    { "0": { color: null } },
+    { "0": {} },
+    { "1": { muted: true } },
+    {},
+  ]
+
+  for (const [index, section] of sections.entries()) {
+    test(`секция #${index}: ${JSON.stringify(section)}`, () => {
+      const states = parseVoiceStates(section)
+      // В файле голос 0 замьючен, голос 1 — нет: так видно и подмешивание, и падение на файл.
+      const dump = dumpOf(voice(0, { muted: true, hidden: true, color: "#123456" }), voice(1))
+      const shown = voicesOf(applyVoiceStateToDump(dump, states))
+      const heard = voiceMuteMapFrom(states)
+
+      for (const shownVoice of shown) {
+        const id = shownVoice.id as number
+        const fileMuted = (voicesOf(dump).find((aVoice) => aVoice.id === id) as Record<string, unknown>).muted
+        expect(shownVoice.muted).toBe(heard.get(id) ?? fileMuted)
+      }
+    })
+  }
+})
