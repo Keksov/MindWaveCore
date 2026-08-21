@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "plan": "voice-state-in-dump",
+  "planDoc": "docs/voice-state-in-dump/voice-state-in-dump-plan.md",
+  "title": "voice-state-in-dump (F-0037): дамп расписания несёт состояние голосов из секции voiceState — воля проекта видна ровно так же, как слышна (QA-I44)",
+  "status": "active",
+  "createdAt": "2026-08-21",
+  "updatedAt": "2026-08-21",
+  "decisions": [
+    {
+      "id": "VSD-D1",
+      "text": "Замок пишется ДО починки и обязан быть красным (прецедент RS1.1/VNC-D4/PVF-D1). Но ставится он НЕ на «тумблер переключается»: именно так устроен T-34, и он краснеет через раз, потому что ловит лишь попадание перезагрузки в окно проверки. Замок стережёт утверждение «правка модели не гасит состояние голоса» — оно детерминировано. Синхронизация по условию, ни одной фиксированной паузы (F-0001)."
+    },
+    {
+      "id": "VSD-D2",
+      "text": "Подмешивание — НА СЕРВЕРЕ, в dumpGnauralSchedule (слово владельца «На сервере, в дампе»), из того же источника, которым уже пользуются рендеры (projectVoiceMuteMap, server.ts:374 и 601). Одна реализация правила, а не вторая: прямой урок F-0036/QA-I43, где находка родилась ровно из второй реализации, не знавшей правила."
+    },
+    {
+      "id": "VSD-D3",
+      "text": "Охват — ВСЕ поля voiceState (muted, hidden, color), подтверждённые измерением в VSD1.1, а не один mute. Основание: серверный путь записи тегов в файл (gnaural-editor-store.patchVoiceStates) помечен @deprecated в ui/audio-api.ts:179 с PR2.4 и никем не зовётся, значит теги файла заморожены и устарели так же, как <voice_mute>. Чинить одно поле из трёх, зная про остальные, значит оставить находку наполовину."
+    },
+    {
+      "id": "VSD-D4",
+      "text": "Оптимистичное наложение applyVoiceStateLocally ОСТАЁТСЯ. Соблазн «убрать наложение и всегда перечитывать» ухудшит отклик (измерено: ~250 мс против полного round-trip) и всё равно не починит первое открытие файла. Чинится не наложение, а то, что перезагрузка приносит МЕНЬШЕ, чем наложение."
+    },
+    {
+      "id": "VSD-D5",
+      "text": "Ложный комментарий и его пять копий правятся В ЭТОЙ ЖЕ фиче. После VSD2.1 фраза «voiceState is merged into it server-side» станет правдой, но написана она была до того, и это ровно тот дефект, о котором QA-I44. Новая формулировка обязана называть МЕСТО подмешивания (файл и функцию), чтобы следующий читатель проверял утверждение одним grep, а не верил ему."
+    },
+    {
+      "id": "VSD-D6",
+      "text": "Дамп и рендер обязаны читать секцию ОДИНАКОВО. Если подмешивание в дампе разойдётся с projectVoiceMuteMap (например, по трактовке отсутствующего поля), появится третья реализация — то, от чего фича и уходит. Общий источник предпочтительнее двух согласованных."
+    }
+  ],
+  "steps": [
+    {
+      "id": "VSD1.1",
+      "phase": "1. Охват и замок",
+      "title": "Измерить охват: теряются ли hidden и color тем же механизмом, что mute",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-f0037-mute.ts"
+      ],
+      "verify": "по каждому из трёх полей voiceState (muted, hidden, color) сказано измерением, теряется оно на перезагрузке расписания или нет; ответ записан в леджер и определяет охват VSD2.1 (VSD-D3)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VSD1.2",
+      "phase": "1. Охват и замок",
+      "title": "Замок scenario-voice-state-visible.ts: правка модели не гасит состояние голоса — КРАСНЫЙ",
+      "status": "pending",
+      "dependsOn": ["VSD1.1"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-voice-state-visible.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "замок красен на сегодняшней сборке и красен ПО ДЕЛУ (в отчёте видно, что состояние встало, а потом само погасло); стережёт «правка модели не гасит состояние голоса», а не «тумблер переключается» (VSD-D1); отдельная проверка на ПЕРВОЕ ОТКРЫТИЕ файла; синхронизация по условию, ни одной фиксированной паузы; запись в tests.json (id из nextId, guards QA-I44, профиль fast); validate-qa.js зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VSD2.1",
+      "phase": "2. Починка",
+      "title": "dumpGnauralSchedule подмешивает подтверждённые поля voiceState — из того же источника, что рендер",
+      "status": "pending",
+      "dependsOn": ["VSD1.2"],
+      "artifacts": [
+        "MindWaveCore/server/server.ts"
+      ],
+      "verify": "замок VSD1.2 зелёный; дамп и рендер читают секцию одинаково — источник общий, а не две согласованные реализации (VSD-D6); оптимистичное наложение на месте (VSD-D4); MindWaveCore/server bun run test зелёный (скриптом, F-0012)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VSD2.2",
+      "phase": "2. Починка",
+      "title": "Ложная посылка убрана из всех пяти читателей; новая формулировка называет место подмешивания",
+      "status": "pending",
+      "dependsOn": ["VSD2.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-track-editor-snapshot.ts",
+        "GnauralCore/ui/composables/use-track-list-snapshot.ts",
+        "GnauralCore/ui/components/TrackListPanel.vue",
+        "GnauralCore/ui/components/TrackListDialog.vue",
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "grep по фразе «merged into it server-side» не находит ни одной копии старой формулировки; новая называет файл и функцию подмешивания, так что утверждение проверяется одним grep (VSD-D5); GnauralCore bun test ui server зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VSD3.1",
+      "phase": "3. Проверка",
+      "title": "Полный verify; замок зелёный дважды; T-34 прогнан ТРИЖДЫ и зелен по делу; QA-I44 получил «Стережёт»",
+      "status": "pending",
+      "dependsOn": ["VSD2.2"],
+      "artifacts": [
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/runs.json"
+      ],
+      "verify": "GnauralCore bun test ui server; MindWaveCore/ui typecheck + build + bun test src/components/panel; MindWaveCore/server bun run test (скриптом); новый замок зелёный дважды подряд; T-34 зелёный ТРИЖДЫ подряд — он и до починки был зелёным через раз, поэтому один прогон ничего не доказывает; соседи T-36, T-40, T-54, T-59 зелёные; QA-I44 несёт «Стережёт: <номер замка>»; F-0037 → fixed с regressionTest; запись прогона в runs.json и lastRun/lastResult в tests.json (расхождение реестра и прогона уже случалось); validate-qa.js и validate-ledger.js зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VSD3.2",
+      "phase": "3. Проверка",
+      "title": "PAUSE — приёмка владельцем: mute переживает правку и открытие файла, картинка сходится со звуком",
+      "status": "pending",
+      "dependsOn": ["VSD3.1"],
+      "artifacts": [],
+      "verify": "владелец проходит шаги repro F-0037 руками и подтверждает: тумблер держится после правки модели, состояние на месте после переоткрытия файла, и то, что показано, совпадает с тем, что слышно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-21",
+      "step": "VSD0",
+      "text": "План заведён по подтверждённой находке F-0037. Вердикт владельца «Баг», форма починки выбрана им же — «На сервере, в дампе». Правило записано инвариантом QA-I44. Триаж измерил три вещи, на которых стоит план: mute доезжает и записывается всегда (POST 200), одна последующая правка модели гасит его через перезагрузку расписания, и в проектном хранилище при этом лежит muted:true — то есть расходятся запись и картинка, а не клик и запись. Дефект ЛОГИЧЕСКИЙ (ожидание 20 с не помогает), гонка есть только в симптоме T-34, из-за чего тест краснеет через раз — отсюда VSD-D1 (замок на другое утверждение) и требование прогнать T-34 трижды в VSD3.1. Охват шире mute: путь записи тегов в файл помечен @deprecated с PR2.4 и никем не зовётся, значит устарели все три поля voiceState; подтверждается измерением в VSD1.1. Дамп на сервере не кэшируется — проверено, риск конфликта с кэшем снят."
+    }
+  ]
+}
