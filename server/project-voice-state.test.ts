@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { applyVoiceStateToDump, parseVoiceStates, voiceMuteMapFrom } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteMapFrom } from "./project-voice-state"
 
 const voice = (aId: number, aOverrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: aId,
@@ -101,6 +101,20 @@ describe("applyVoiceStateToDump", () => {
     expect(voicesOf(merged)[0]).toMatchObject({ muted: true, hidden: true })
   })
 
+  test("VSF3.1: не-строковый color игнорируется — файл решает, как и у hidden/muted", () => {
+    // Симметрия проверки по ТИПУ (VSF-D4). Секция — пользовательский JSON, и число/объект/массив в
+    // color попали бы на экран типизированными как `string | null`. Формат (hex) здесь намеренно НЕ
+    // проверяется: это правило живёт у потребителей (GnauralCore/ui/composables/gtrack-voice-color.ts),
+    // и вторая его копия здесь была бы ровно тем расхождением, от которого уводит VSD-D6.
+    for (const bad of [123, {}, [], true]) {
+      const merged = applyVoiceStateToDump(
+        dumpOf(voice(0, { color: "#123456" })),
+        parseVoiceStates({ "0": { color: bad } }),
+      )
+      expect(voicesOf(merged)[0]!.color).toBe("#123456")
+    }
+  })
+
   test("вход не мутируется", () => {
     const dump = dumpOf(voice(0))
     applyVoiceStateToDump(dump, parseVoiceStates({ "0": { muted: true } }))
@@ -148,4 +162,54 @@ describe("VSD-D6: то, что СЛЫШНО, и то, что ВИДНО, иду�
       }
     })
   }
+})
+
+describe("publishLoadedScheduleOnce (VSF1.1 / VSF-D2)", () => {
+  const states = parseVoiceStates({ "0": { muted: true } })
+  const schedule = dumpOf(voice(0))
+
+  test("обычный путь: mute протолкнут, публикация ОДНА и несёт подмешанное", () => {
+    const published: unknown[] = []
+    let pushed = 0
+    publishLoadedScheduleOnce(schedule, states, () => { pushed += 1 }, (s) => published.push(s))
+    expect(pushed).toBe(1)
+    expect(published).toHaveLength(1)
+    expect(voicesOf(published[0])[0]!.muted).toBe(true)
+  })
+
+  test("отказ ЗВУКА не стоит картинки: публикация одна и всё равно подмешанная", () => {
+    const published: unknown[] = []
+    publishLoadedScheduleOnce(schedule, states, () => { throw new Error("труба движка молчит") }, (s) => published.push(s))
+    expect(published).toHaveLength(1)
+    expect(voicesOf(published[0])[0]!.muted).toBe(true)
+  })
+
+  test("отказ ПОДМЕШИВАНИЯ не стоит расписания: публикация одна и несёт сырое", () => {
+    // Дамп, на котором подмешивание бросает: getter у voices взрывается уже при чтении.
+    const hostile = { title: "t", get voices(): unknown { throw new Error("дамп с сюрпризом") } }
+    const published: unknown[] = []
+    publishLoadedScheduleOnce(hostile, states, () => undefined, (s) => published.push(s))
+    expect(published).toHaveLength(1)
+    expect(published[0]).toBe(hostile)
+  })
+
+  test("РЕШАЮЩИЙ: падение самой публикации не рождает вторую", () => {
+    // Ровно тот путь, ради которого VSF-D2 переставил порядок. В прежней форме публикация стояла
+    // ВНУТРИ try, а catch публиковал сырое — значит упавшая публикация звала себя второй раз, и
+    // наружу уходило устаревшее расписание ПОСЛЕ правильного, перезатирая его.
+    let calls = 0
+    const publish = (): void => {
+      calls += 1
+      throw new Error("сокет закрылся")
+    }
+    expect(() => publishLoadedScheduleOnce(schedule, states, () => undefined, publish)).toThrow("сокет закрылся")
+    expect(calls).toBe(1)
+  })
+
+  test("падение обоих: публикация всё равно РОВНО ОДНА", () => {
+    const hostile = { title: "t", get voices(): unknown { throw new Error("дамп с сюрпризом") } }
+    const published: unknown[] = []
+    publishLoadedScheduleOnce(hostile, states, () => { throw new Error("и звук тоже") }, (s) => published.push(s))
+    expect(published).toHaveLength(1)
+  })
 })

@@ -1516,6 +1516,34 @@
       ],
       "findings": [],
       "notes": "Приёмочный прогон шага ESD3.1. Соседи, гоняющие движок, взяты в прогон намеренно: exe пересобран целиком, поэтому проверяется не только новый замок."
+    },
+    {
+      "id": "R-2026-08-22-02",
+      "startedAt": "2026-08-22",
+      "finishedAt": "2026-08-22",
+      "profile": "fix-verify",
+      "build": "main с шагами voice-state-followup VSF4.1 (одна реализация цвета голоса), VSF1.1 (ровно одна публикация audio_schedule_loaded), VSF3.1 (color по типу), VSF2.1 (срок не добавлен по измерению). GnauralCore bun test ui server 871/0; MindWaveCore/server bun run test 171/0; vue-tsc чистый; quasar build пересобран перед живыми замками.",
+      "results": [
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "scenario-voice-state-visible: OK — главный замок F-0037 не задет уборкой VSF.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "scenario-voice-state-play-door: OK. Важнее прочего: VSF1.1 перестроил ровно этот путь (порядок публикации), и «пуск» по-прежнему не стирает волю проекта в картинке.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "24/24 — тумблер «Без звука» проходит; тест, с которого началась F-0037, зелен и после уборки.",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
     }
   ]
 }

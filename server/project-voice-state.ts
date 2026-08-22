@@ -18,6 +18,10 @@
 // проваливается в пустоту. Ровно этой трактовке следовал клиентский `mergeVoiceStateIntoSchedule`,
 // с которого правило и переехало сюда.
 
+// VSF1.1 (voice-state-followup, VSF-D2): здесь же живёт и ПОРЯДОК доставки — см.
+// `publishLoadedScheduleOnce` в конце файла. Он вынесен из `server.ts` не ради красоты: `server.ts`
+// поднимает сервер уже при импорте, и запереть юнитом инлайновый блок внутри него нечем.
+
 /** Запись секции `voiceState` для одного голоса. Поля намеренно `unknown`: секция — пользовательский
  *  JSON из проектного хранилища, и решать, что считается значением, — дело правил ниже. */
 export interface ProjectVoiceState {
@@ -96,11 +100,55 @@ export function applyVoiceStateToDump(aDump: unknown, aStates: ReadonlyMap<numbe
     touched = true
     return {
       ...voice,
-      color: state.color !== undefined ? state.color : voice.color,
+      // VSF3.1 (VSF-D4): проверка по ТИПУ, как у hidden/muted ниже, — секция это пользовательский
+      // JSON, и число или объект уехали бы на экран под типом `string | null`. `null` при этом
+      // ЗНАЧЕНИЕ («сбросить в палитру»), а не отсутствие, — на нём стоит отдельный юнит. Формат
+      // (hex) здесь намеренно не проверяется: это правило живёт у потребителей
+      // (GnauralCore/ui/composables/gtrack-voice-color.ts), и вторая копия была бы тем самым
+      // расхождением, от которого уводит VSD-D6.
+      color: typeof state.color === "string" || state.color === null ? state.color : voice.color,
       hidden: typeof state.hidden === "boolean" ? state.hidden : voice.hidden,
       muted: typeof state.muted === "boolean" ? state.muted : voice.muted,
     }
   })
 
   return touched ? { ...dump, voices: merged } : aDump
+}
+
+/**
+ * VSF1.1 (VSF-D2): доставка расписания, загруженного движком, — РОВНО ОДНА публикация на любом пути.
+ *
+ * У события «пуска» два потребителя воли проекта, и оба могут отказать по-своему: `aPushMute` шлёт
+ * mute в живую сессию (труба движка), подмешивание строит картинку. Раньше оба стояли внутри одного
+ * `.then`, а публикация — внутри него же, под общим `.catch(() => publish(сырое))`. Тот `catch` ловил
+ * и падение самой публикации, и тогда наружу уходило устаревшее расписание ПОСЛЕ правильного,
+ * перезатирая его. Вероятность мала, но форма неверна: «опубликовать дважды» должно быть невыразимо,
+ * а не маловероятно.
+ *
+ * Отсюда три правила, и каждое проверено юнитом:
+ *  · отказ звука не стоит картинки — mute обёрнут отдельно, подмешивание идёт следом;
+ *  · отказ подмешивания не стоит расписания — оно уходит сырым, но уходит (ронять его хуже, ровно
+ *    как и в `applyVoiceStateToDump`);
+ *  · публикация стоит ПОСЛЕ обоих и снаружи обоих, поэтому она одна на любом исходе.
+ */
+export function publishLoadedScheduleOnce<TSchedule>(
+  aSchedule: TSchedule,
+  aStates: ReadonlyMap<number, ProjectVoiceState>,
+  aPushMute: (aStates: ReadonlyMap<number, ProjectVoiceState>) => void,
+  aPublish: (aSchedule: TSchedule) => void,
+): void {
+  try {
+    aPushMute(aStates)
+  } catch {
+    // Звук не доехал. Картинку это не отменяет: тумблер обязан показать волю проекта в любом случае.
+  }
+
+  let schedule = aSchedule
+  try {
+    schedule = applyVoiceStateToDump(aSchedule, aStates) as TSchedule
+  } catch {
+    // Воля проекта не легла на дамп — расписание уходит сырым. Не опубликовать его хуже.
+  }
+
+  aPublish(schedule)
 }

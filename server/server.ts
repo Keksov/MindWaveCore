@@ -23,7 +23,7 @@ import { createFsProviderRegistry } from "./fs-browser-provider"
 import { createLocalFsProvider } from "./fs-browser-local"
 import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
-import { applyVoiceStateToDump, parseVoiceStates, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
@@ -2603,23 +2603,42 @@ gnauralSession = createGnauralSession(runtimeDir, {
       // only event whose publish is deferred; nothing downstream orders itself against it (the
       // «loaded» status is published by the session BEFORE this event, and the client's handler only
       // fills the schedule cache and the duration).
+      // VSF1.1 (VSF-D2): порядок доставки — в publishLoadedScheduleOnce, и он там же заперт юнитами.
+      // Здесь остаётся ввод-вывод: прочитать секцию (отказ чтения = пустая карта, дальше как без
+      // воли проекта) и передать два действия — протолкнуть mute и опубликовать.
+      //
+      // VSF2.1 (VSF-D3): срока у этого чтения СОЗНАТЕЛЬНО нет, и вот чем это оплачено. Публикация
+      // расписания ждёт двух вызовов ниже; измерено на секции размера корпуса (31 голос, 50 замеров,
+      // probe-vsf21-section-cost): медиана 0.89 мс, p90 1.22 мс, худшее 2.99 мс. Очереди тут тоже
+      // нет — getSection читает файл напрямую, queues.run стоит только у putSection, — так что за
+      // чужой записью это чтение не встаёт. Срок в таких числах был бы подогнанной константой:
+      // порога, который он охраняет, не существует. Если появится симптом «после пуска расписание
+      // приходит с задержкой» — начинать надо с повторения этого замера, а не с добавления срока.
       const loadedSchedule = aEvent.schedule
-      void projectVoiceStateMap(aEvent.filePath).then((states) => {
-        const muteMap = voiceMuteMapFrom(states)
-        if (muteMap.size > 0 && gnauralSession.getStatus().filePath === aEvent.filePath) {
-          loadedSchedule.voices.forEach((aVoice, aIndex) => {
-            const target = muteMap.get(aVoice.id)
-            if (target !== undefined && target !== aVoice.muted) {
-              gnauralSession.setVoiceMute(aIndex, target)
-            }
-          })
-        }
-
-        publishAudioEvent({
-          ...aEvent,
-          schedule: applyVoiceStateToDump(loadedSchedule, states) as GnauralScheduleData,
+      void projectVoiceStateMap(aEvent.filePath)
+        .catch(() => new Map<number, ProjectVoiceState>())
+        .then((states) => {
+          publishLoadedScheduleOnce(
+            loadedSchedule,
+            states,
+            (aStates) => {
+              const muteMap = voiceMuteMapFrom(aStates)
+              if (muteMap.size === 0 || gnauralSession.getStatus().filePath !== aEvent.filePath) {
+                return
+              }
+              loadedSchedule.voices.forEach((aVoice, aIndex) => {
+                const target = muteMap.get(aVoice.id)
+                if (target !== undefined && target !== aVoice.muted) {
+                  gnauralSession.setVoiceMute(aIndex, target)
+                }
+              })
+            },
+            (aSchedule) => publishAudioEvent({ ...aEvent, schedule: aSchedule }),
+          )
         })
-      }).catch(() => publishAudioEvent(aEvent))
+        // Досюда доходит только падение САМОЙ публикации: гасим, чтобы не было необработанного
+        // отказа промиса, и НЕ публикуем повторно — вторая публикация и была бы находкой.
+        .catch(() => undefined)
       // Публикация этого события уехала внутрь — общий хвост её продублировал бы.
       return
     }
