@@ -74,8 +74,37 @@ try {
   const stillOpenAfterChrome = (await page.locator(".track-editor-view").count()) === 1
   say(`[3] Escape с фокусом на титлбаре: панель ${stillOpenAfterChrome ? "НЕ ЗАКРЫЛАСЬ" : "закрылась"}`)
 
-  // [4] Контроль: тот же Escape из поля самого редактора.
+  // [3b] ЖЕСТ ВЛАДЕЛЬЦА (2026-08-22: «Esc и сейчас работает, даже если кликнуть просто по
+  // заголовку»): сперва поработать ВНУТРИ редактора, и только потом кликнуть по заголовку. Если
+  // фокус при этом не уходит из содержимого, closest() по-прежнему находит маркер на View — и Esc
+  // жив. Тогда оба наблюдения верны, а дефект условен: он проявляется, лишь когда фокус реально
+  // переехал на хром.
   if (!stillOpenAfterChrome) await openEditor()
+  await page.locator(".track-editor-view").waitFor({ timeout: 10_000 })
+  const field = page.locator(".track-editor-view input").first()
+  await field.waitFor({ timeout: 10_000 })
+  await field.click()
+  await page.waitForTimeout(200)
+  const beforeTitle = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.tagName ?? "(нет)")
+  await page.locator(".panel-window:has(.track-editor-view) .panel-window__title").click()
+  await page.waitForTimeout(300)
+  const afterTitle = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null
+    return {
+      tag: el?.tagName ?? "(нет)",
+      cls: el?.className?.toString().slice(0, 40) ?? "",
+      surface: el?.closest<HTMLElement>("[data-hotkey-surface]")?.dataset.hotkeySurface ?? null,
+    }
+  })
+  say(`[3b] жест владельца — сперва поле редактора, потом клик по заголовку:`)
+  say(`     фокус до клика: ${beforeTitle} -> после: ${afterTitle.tag} ${afterTitle.cls} | поверхность: ${JSON.stringify(afterTitle.surface)}`)
+  await page.keyboard.press("Escape")
+  await page.waitForTimeout(700)
+  const closedOwnerGesture = (await page.locator(".track-editor-view").count()) === 0
+  say(`     Escape: панель ${closedOwnerGesture ? "ЗАКРЫЛАСЬ (наблюдение владельца верно)" : "не закрылась"}`)
+
+  // [4] Контроль: тот же Escape из поля самого редактора.
+  if (!closedOwnerGesture) await openEditor()
   await page.locator(".track-editor-view input").first().click()
   await page.waitForTimeout(200)
   await page.keyboard.press("Escape")

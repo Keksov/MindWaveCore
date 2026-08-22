@@ -11,6 +11,7 @@
     :class="modeClass"
     :style="rootStyle"
     tabindex="0"
+    :data-hotkey-surface="hotkeySurface"
     @pointerdown="onRootPointerDown"
   >
     <div class="panel-window__titlebar row items-center no-wrap">
@@ -135,6 +136,18 @@ const props = withDefaults(defineProps<{
   // it can only MOVE within the tree. Both must default to true (absent Boolean prop → false).
   readonly allowClose?: boolean
   readonly allowFloat?: boolean
+  /**
+   * F-0039: the panel's hotkey SURFACE (TE4.6) — put on the chrome root below, so that everything
+   * inside the panel, its titlebar included, classifies as that surface.
+   *
+   * It has to be a declared prop and not a plain attribute: this component's root is a <Teleport>,
+   * and Vue cannot auto-inherit an attribute onto such a root — it drops it and warns
+   * («Extraneous non-props attributes … could not be automatically inherited»). That is exactly what
+   * happened: TrackEditorDialog wrote `data-hotkey-surface="track-editor"` here, the marker never
+   * reached the DOM at all, and the promise made in its own comment («Everything inside this panel
+   * belongs to the track editor») held only for the content, never for the chrome.
+   */
+  readonly hotkeySurface?: string
 }>(), {
   allowDetach: true,
   allowClose: true,
