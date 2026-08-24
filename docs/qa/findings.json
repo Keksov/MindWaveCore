@@ -1709,7 +1709,7 @@
       "title": "Стоп, попавший в окно старта, проглатывается: stop() выставляет idle и выходит, не отменяя уже поставленный в очередь runStart — движок всё равно доходит до playing",
       "area": "движок, транспорт, сессия",
       "severity": "medium",
-      "status": "confirmed",
+      "status": "planned",
       "discoveredAt": "2026-08-24",
       "source": {
         "layer": "analysis",
@@ -1727,7 +1727,7 @@
       "expected": "Стоп отменяет и уже поставленный в очередь запуск: после стопа движок не приходит в playing ни при каком моменте отправки команды.",
       "actual": "GnauralCore/server/gnaural-session.ts:408-414 — ранняя ветка stop() при childProcess === null трогает только поля состояния и publishStatus, а startQueue (:403, this.startQueue.then(runStart, runStart)) остаётся нетронутой. Стоп, попавший в окно старта, проглатывается молча.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/stop-in-start-window/stop-in-start-window-plan.md",
       "regressionTest": null,
       "ownerVerdict": {
         "verdict": "bug",
