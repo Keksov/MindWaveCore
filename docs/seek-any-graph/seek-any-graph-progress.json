@@ -17,7 +17,7 @@
     },
     {
       "id": "SK-D3",
-      "text": "Уборка мёртвой цепочки canSeek идёт ОТДЕЛЬНЫМ шагом и отдельным коммитом. После снятия гейта проп не читает никто: TracksPanel.vue:1151 (проп) ← AudioPage.vue:180 (:can-seek) ← use-audio-transport.ts:43 (computed) ← stores/audio.ts:279 (computed). Смешать починку и уборку в одном коммите нельзя: при откате пришлось бы выбирать между ними. GnauralScheduleView.vue со своим собственным canSeek не смонтирован нигде (мёртвый компонент) и в этом плане не трогается."
+      "text": "Уборка мёртвой цепочки canSeek идёт ОТДЕЛЬНЫМ шагом и отдельным коммитом: смешать починку и уборку нельзя — при откате пришлось бы выбирать между ними. ИСПРАВЛЕНО 2026-08-24 прогоном: цепочка мертва НЕ вся. Убираются проп TracksPanel с локальным алиасом и биндинг :can-seek с разбором в AudioPage; computed в use-audio-transport.ts и в stores/audio.ts ОСТАЮТСЯ — их читает BodyMonitorCore/ui/pages/MonitoringPage.vue (:494 через композабл, :207 в шаблон), который МОНТИРУЕТ GnauralScheduleView и гейтит его жесты этим флагом. Исходная формулировка («GnauralScheduleView не смонтирован нигде, мёртвый компонент») была снята grep-ом по GnauralCore и MindWaveCore/ui — третий репозиторий в тот обзор не попал, и ошибку поймал vue-tsc при удалении. Страница мониторинга в требование владельца 2026-08-22 не входит: её поведение не меняется, вопрос о распространении вынесен на приёмку SK3.1."
     },
     {
       "id": "SK-D4",
@@ -129,8 +129,8 @@
     {
       "id": "SK2.4",
       "phase": "2. Починка",
-      "title": "Убрать мёртвую цепочку canSeek (проп панели → биндинг страницы → композабл → стор)",
-      "status": "pending",
+      "title": "Убрать мёртвую цепочку canSeek (проп панели → биндинг страницы); композабл и стор остаются — их читает MonitoringPage",
+      "status": "done",
       "dependsOn": [
         "SK2.2"
       ],
@@ -140,11 +140,16 @@
         "GnauralCore/ui/composables/use-audio-transport.ts",
         "GnauralCore/ui/stores/audio.ts"
       ],
-      "verify": "отдельный коммит (SK-D3); вместе с пропом удалён локальный const canSeek = computed(() => props.canSeek) (TracksPanel.vue:1172) и мёртвые импорты SpectrogramView/WaveformView в AudioPage.vue:258-259 (в шаблоне не смонтированы, grep 2026-08-24); grep по canSeek / can-seek в GnauralCore/ui и MindWaveCore/ui/src не находит живых чтений, кроме несмонтированного GnauralScheduleView.vue; MindWaveCore/ui bun run typecheck + bun run build; GnauralCore bun test ui server; MindWaveCore/server bun run test",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "отдельный коммит (SK-D3); удалены проп панели с локальным алиасом, биндинг :can-seek и разбор canSeek в AudioPage, плюс мёртвые импорты SpectrogramView/WaveformView; computed композабла и стора СОХРАНЕНЫ вместе с комментарием, называющим их единственного читателя (MonitoringPage); MindWaveCore/ui bun run typecheck + bun run build; GnauralCore bun test ui server; MindWaveCore/server bun run test; замок SK2.1 остаётся зелёным",
+      "startedAt": "2026-08-24",
+      "finishedAt": "2026-08-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "НАХОДКА ШАГА: цепочка оказалась мертва не вся. Удаление computed из use-audio-transport сразу дало ошибку vue-tsc в BodyMonitorCore/ui/pages/MonitoringPage.vue:494 — эта страница читает audioTransport.canSeek и отдаёт его в :can-seek смонтированного там GnauralScheduleView. Посылка SK-D3 («GnauralScheduleView не смонтирован нигде») была выведена grep-ом по двум репозиториям из шести; третий он не видел. Удалённое возвращено в том же шаге, до коммита.",
+        "Убрано (реально мёртвое): проп canSeek в TracksPanel + локальный алиас const canSeek = computed(() => props.canSeek); биндинг :can-seek и разбор canSeek из useAudioTransport в AudioPage; мёртвые импорты SpectrogramView/WaveformView в AudioPage (проверено и в kebab-форме — в шаблоне их нет).",
+        "Оставлено с объяснением на месте: computed в use-audio-transport и в stores/audio. У обоих теперь комментарий, называющий единственного читателя и границу требования, — чтобы следующий уборщик не повторил этот заход.",
+        "Наборы после уборки: MindWaveCore/ui bun run typecheck чист, bun run build успешен; GnauralCore bun test ui server — 871 pass / 0 fail; MindWaveCore/server bun run test — 171 pass / 0 fail; probe-seek-any-graph — все поверхности и соседние жесты зелёные."
+      ]
     },
     {
       "id": "SK3.1",
@@ -156,7 +161,7 @@
         "SK2.3"
       ],
       "artifacts": [],
-      "verify": "полный перезапуск AppCore. Клик по КАЖДОМУ графику (кривая, соло-волна, соло-спектр, общая волна, общий спектр, пустая дорожка) перемещает позицию: до первого запуска, во время проигрывания и после стопа. Кликать после ОТРИСОВКИ графика: у общего спектра окно подготовки (спиннер), в котором клик глотается и после починки — это гейт данных (SK-D8), не возврат дефекта. Слово владельца записано в ledger",
+      "verify": "полный перезапуск AppCore. Клик по КАЖДОМУ графику (кривая, соло-волна, соло-спектр, общая волна, общий спектр, пустая дорожка) перемещает позицию: до первого запуска, во время проигрывания и после стопа. Кликать после ОТРИСОВКИ графика: у общего спектра окно подготовки (спиннер), в котором клик глотается и после починки — это гейт данных (SK-D8), не возврат дефекта. ВОПРОС ВЛАДЕЛЬЦУ тем же чекпоинтом: классический редактор расписания на странице мониторинга (BodyMonitorCore, GnauralScheduleView) остался со старым гейтом canSeek — распространять ли на него «любой график»? Это отдельный шаг: там флаг гейтит не только клик, но и жесты по оси. Слово владельца записано в ledger",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -182,6 +187,11 @@
     }
   ],
   "log": [
+    {
+      "at": "2026-08-24",
+      "step": "SK2.4",
+      "text": "Уборка вскрыла ошибку в собственном решении плана: SK-D3 объявлял всю цепочку canSeek мёртвой, а computed композабла и стора живы — их читает MonitoringPage из BodyMonitorCore, где GnauralScheduleView как раз СМОНТИРОВАН. Поймал vue-tsc на первом же удалении; удалённое возвращено до коммита, оба computed оставлены с комментарием, называющим единственного читателя. Убрано только реально мёртвое: проп панели с алиасом, биндинг страницы с разбором, два мёртвых импорта. Урок для будущих уборок записан в решение: grep по двум репозиториям из шести — это не «нигде». Поведение страницы мониторинга не менялось; вопрос, распространять ли на неё правило «любой график», вынесен владельцу на SK3.1. Фаза 2 закрыта полностью, дальше PAUSE."
+    },
     {
       "at": "2026-08-24",
       "step": "SK2.3",
