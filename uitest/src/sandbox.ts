@@ -8,6 +8,12 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+// VWG3.1 (VWG-D4): импорт РАДИ ПОБОЧНОГО ДЕЙСТВИЯ — ворота на предупреждения консоли. Стоит здесь,
+// потому что sandbox.ts импортирует КАЖДЫЙ прогон: без сервера песочницы прогона не бывает, и
+// поэтому ворота достаются всем сценариям разом, а новый не может забыть их подключить. Подробности
+// и правило падения — в самом console-gate.ts.
+import "./console-gate.ts"
+
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 export const serverDir = resolve(uitestDir, "..", "server")
 const examplesDir = resolve(uitestDir, "..", "..", "GnauralCore", "examples")

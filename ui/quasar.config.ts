@@ -47,6 +47,16 @@ export default function (/* ctx */) {
             ...(viteConf.define ?? {}),
             'process.env.NODE_ENV': JSON.stringify('development')
           }
+          // VWG3.1: метка «это warn-сборка» прямо в index.html. По ней ворота сценарного слоя
+          // (uitest/src/console-gate.ts) отличают сборку, где предупреждения СУЩЕСТВУЮТ, от
+          // обычной, где их вырезали, — и на обычной честно говорят, что ничего не стерегут.
+          viteConf.plugins ??= []
+          viteConf.plugins.push({
+            name: 'mw-warn-build-marker',
+            transformIndexHtml() {
+              return [{ tag: 'script', injectTo: 'head-prepend', children: 'window.__MW_WARN_BUILD__=true' }]
+            }
+          })
         }
 
         viteConf.resolve ??= {}
