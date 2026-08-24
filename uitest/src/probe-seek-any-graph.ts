@@ -26,14 +26,19 @@
 // проба кликает только по ОТРИСОВАННОМУ графику: ждёт исчезновения спиннера подготовки и непустых
 // пикселей канвы. Без этого краснота и зелень мигали бы от гонки с подготовкой анализа.
 //
-// НА НЫНЕШНЕМ КОДЕ проба обязана падать ровно на общей волне, общем спектре и пустой дорожке —
-// и быть зелёной на кривой и соло-подрожках. После SK2.2/SK2.3 зелено всё.
+// НА НЫНЕШНЕМ КОДЕ (до SK2.2/SK2.3) проба обязана падать ровно на общей волне, общем спектре и
+// пустой дорожке — и быть зелёной на кривой и соло-подрожках. После починки зелено всё.
+//
+// Последним разделом идут СОСЕДНИЕ жесты кривой (клик по вершине открывает её диалог; Ctrl- и
+// Shift-клик не перематывают): SK2.3 переставляет гейт hasData ровно в том обработчике, мимо
+// которого они ходят, — починка одной стороны не должна тихо ломать соседнюю.
 //
 // Запуск: node src/probe-seek-any-graph.ts [--headed]   (нужен свежий `bun run build` в MindWaveCore/ui)
 import { chromium, type Locator, type Page } from "playwright"
 
 import { parseTime } from "../../../GnauralCore/ui/composables/time-format.ts"
 import { preloadFixture } from "./app-driver.ts"
+import { findVertex, laneDurationSecFromFile } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -306,8 +311,56 @@ try {
     }
   }
 
+  // --- соседние жесты кривой ---------------------------------------------------------------
+  // SK2.3 переставляет гейт hasData внутри GTrackView.onClick, а мимо этого гейта ходят два других
+  // жеста: клик по вершине (диалог точки) и клик с модификатором (редактирование, не перемотка).
+  // Замок обязан держать и их — иначе починка одной стороны тихо ломает соседнюю.
   say("")
-  say(`ИТОГО: ${failures === 0 ? "все поверхности перематывают" : `не прошло проверок: ${failures}`}`)
+  say("── соседние жесты кривой")
+  // Модификаторы — на ПУСТОЙ дорожке: там нет ни вершин, ни кривых, поэтому жест заведомо ничего не
+  // правит в расписании, а правило то же самое — Ctrl/Shift-клик не перематывает.
+  const emptyCanvas = page.locator("[data-gtrack-lane]").last().locator("canvas.gtrack-view__canvas").first()
+  await emptyCanvas.scrollIntoViewIfNeeded()
+  for (const modifier of ["Control", "Shift"] as const) {
+    await setPositionSec(page, 0)
+    const before = await readPositionSec(page)
+    const box = await emptyCanvas.boundingBox()
+    if (box === null) {
+      check(`${modifier}-клик по графику НЕ перематывает`, false, "канва без геометрии")
+      continue
+    }
+    await emptyCanvas.click({ position: { x: box.width * 0.65, y: box.height * 0.5 }, modifiers: [modifier] })
+    await sleep(400)
+    const after = await readPositionSec(page)
+    check(`${modifier}-клик по графику НЕ перематывает`, Math.abs(after - before) <= 0.01, `${before.toFixed(2)} -> ${after.toFixed(2)}`)
+  }
+
+  // Клик по вершине идёт ПОСЛЕДНИМ: он открывает панель «Параметры точки» (PI2.3 — это @panel, а не
+  // q-dialog), а та занимает место в доке и сдвигает геометрию остальных графиков.
+  const laneCanvas = page.locator("[data-gtrack-lane]").first().locator("canvas.gtrack-view__canvas").first()
+  await laneCanvas.scrollIntoViewIfNeeded()
+  await setPositionSec(page, 0)
+  const beforeVertex = await readPositionSec(page)
+  const panelsBefore = await page.locator(".point-inspector-panel").count()
+  // Где вершина — снова решает приложение (findVertex сканирует колонку и ждёт класса --point).
+  const geometry = { durationSec: await laneDurationSecFromFile(fixture) }
+  const vertex = await findVertex(page, laneCanvas, geometry.durationSec * 0.5, geometry)
+  if (vertex === null) {
+    check("клик по вершине открывает «Параметры точки»", false, "вершина не найдена — проверка не выполнена")
+  } else {
+    await laneCanvas.click({ position: { x: vertex.x, y: vertex.y } })
+    await sleep(900)
+    const panelsAfter = await page.locator(".point-inspector-panel").count()
+    const posAfterVertex = await readPositionSec(page)
+    check(
+      "клик по вершине открывает «Параметры точки» и НЕ перематывает",
+      panelsAfter > panelsBefore && Math.abs(posAfterVertex - beforeVertex) <= 0.01,
+      `вершина ${vertex.timeLabel || "(без подписи)"}, панелей ${panelsBefore} -> ${panelsAfter}, позиция ${beforeVertex.toFixed(2)} -> ${posAfterVertex.toFixed(2)}`,
+    )
+  }
+
+  say("")
+  say(`ИТОГО: ${failures === 0 ? "все поверхности перематывают, соседние жесты целы" : `не прошло проверок: ${failures}`}`)
 } finally {
   await browser.close()
   await sandbox.stop()
