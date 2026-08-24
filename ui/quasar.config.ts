@@ -12,6 +12,11 @@ const toVitePath = (pathValue: string) => pathValue.replace(/\\/g, '/')
 const backendPort = Number(process.env.PORT) || Number(process.env.SERVER_PORT) || 3300
 const proxyTarget = `http://localhost:${backendPort}`
 
+// VWG1.1 (VWG-D2/VWG-D3): warn-сборка — та же `quasar build`, но с ЖИВЫМИ дев-предупреждениями Vue.
+// Нужна сценарному слою: в обычной прод-сборке предупреждения вырезаны, поэтому проверка на них там
+// не «слабая», а невозможная. Флаг ВЫКЛЮЧЕН по умолчанию — боевая сборка обязана остаться боевой.
+const vueWarnBuild = process.env.MW_VUE_WARN === '1'
+
 export default function (/* ctx */) {
   return {
     boot: ['i18n', 'module-plugins'],
@@ -32,6 +37,18 @@ export default function (/* ctx */) {
         '@tooltip': resolve(currentDir, 'src', 'components', 'tooltip')
       },
       extendViteConf(viteConf) {
+        // VWG1.1 (VWG-D2): рычаг предупреждений — НЕ `__DEV__` (слова `__DEV__` в сборках Vue нет
+        // ни разу), а `process.env.NODE_ENV`: в vue.runtime.esm-bundler.js и
+        // @vue/runtime-core/.../runtime-core.esm-bundler.js каждое предупреждение стоит под
+        // `process.env.NODE_ENV !== "production"`. Ставится ПЕРВЫМ делом — ниже по функции есть
+        // ранний return для массива rollup-выходов.
+        if (vueWarnBuild) {
+          viteConf.define = {
+            ...(viteConf.define ?? {}),
+            'process.env.NODE_ENV': JSON.stringify('development')
+          }
+        }
+
         viteConf.resolve ??= {}
 
         const currentAliases = Array.isArray(viteConf.resolve.alias)
