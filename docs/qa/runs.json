@@ -1562,6 +1562,46 @@
       "findings": [
         "F-0040"
       ]
+    },
+    {
+      "id": "R-2026-08-24-02",
+      "startedAt": "2026-08-24",
+      "finishedAt": "2026-08-24",
+      "profile": "fix-verify",
+      "build": "Сборка с воротами на предупреждения консоли (план vue-warn-gate, шаги VWG1.1-VWG4.1): ui/quasar.config.ts — флаг MW_VUE_WARN подставляет define process.env.NODE_ENV=\"development\" и метку __MW_WARN_BUILD__ в index.html; uitest/src/console-gate.ts — общая обвязка, импортируемая из sandbox.ts; uitest/src/warn-lane.ts — полоса warn-сборки; GnauralCore c9d4ab6 — 18 сообщений i18n без угловых скобок. Юниты того же прогона: MindWaveCore/ui typecheck чист, bun test src/components/panel 48/48; MindWaveCore/server bun run test 171/171 (скриптом, F-0012); GnauralCore bun test ui server 871/871.",
+      "results": [
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "Полоса warn-сборки зелёная, 42 с: оба сценария под воротами дали «предупреждений нет», прод-сборка восстановлена и проверена по метке. Краснота доказана отдельно, на воссозданной F-0039: rc=1, поймали ОБА сценария полосы ([Vue warn] Extraneous non-props, 48 и 22 повтора), и прод-сборка вернулась даже при падении — путь возврата проверен именно на нём. После возврата строки полоса снова зелёная.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "24/24 на прод-сборке; ворота честно напечатали «НЕ СТЕРЕЖЁТ». На warn-сборке тот же тест до починки сообщений i18n давал 18 предупреждений [intlify], после починки — 0.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "OK на прод-сборке и на warn-сборке; в полосе T-66 идёт вторым сценарием.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "OK на прод-сборке. В полосу не включён по правилу профиля fast (PVF-D9): нужен живой Gnaural.exe и звуковое устройство.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "Фазз 90 с, seed 1415940097, находок 0. На инвентаризации VWG2.1 по warn-сборке (seed 2077264525) не дал ни одного предупреждения — поэтому в полосу T-66 не включён: 110 с не окупаются добычей.",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
     }
   ]
 }
