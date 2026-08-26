@@ -1,0 +1,109 @@
+{
+ "schemaVersion": 1,
+ "plan": "test-suite-refresh",
+ "planDoc": "docs/test-suite-refresh/test-suite-refresh-plan.md",
+ "title": "test-suite-refresh: ревизия набора тестов после волны исправлений — актуальность, правки, подготовка запуска",
+ "status": "active",
+ "createdAt": "2026-08-26",
+ "updatedAt": "2026-08-26",
+ "decisions": [
+  {
+   "id": "TSR-D1",
+   "text": "Базовый прогон — существующим конвейером night-run.ts --profile=full (verify-команды + корпусный прогон), не самодельным перебором; T-59/T-60 догоняются corpus-runner --only (их отсутствие в full — материал фазы 2); soak (T-05, T-52) в ревизию не входит, только в итоговую инструкцию запуска."
+  },
+  {
+   "id": "TSR-D2",
+   "text": "До PAUSE никаких правок tests.json/findings.json/qa-knowledge.md: в рабочей копии незакоммиченная принятая работа stop-in-start-window (F-0042 fixed, T-68/69/70, F-0043..F-0048); смешивать диффы двух работ нельзя. Судьба той работы — вопрос владельцу на PAUSE."
+  },
+  {
+   "id": "TSR-D3",
+   "text": "Прогон идёт по рабочей копии, а не по HEAD: актуальность проверяется против текущего кода, включая незакоммиченную починку F-0042. Фиксируется в отчёте прогона."
+  }
+ ],
+ "steps": [
+  {
+   "id": "TSR1.1",
+   "phase": "1. Картина",
+   "title": "Базовый прогон: night-run --profile=full + corpus-runner --only=T-59,T-60; по каждому из 70 тестов — зелёный / красный / не запускается (почему)",
+   "status": "active",
+   "dependsOn": [],
+   "artifacts": [],
+   "verify": "есть таблица по всем 70 тестам с исходом; вывод прогона сохранён в uitest/artifacts",
+   "startedAt": "2026-08-26",
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TSR1.2",
+   "phase": "1. Картина",
+   "title": "Сверка каталога: тесты вне профилей, расхождения fast/full/night, устаревшие lastRun, замки без профиля",
+   "status": "pending",
+   "dependsOn": ["TSR1.1"],
+   "artifacts": [],
+   "verify": "список нестыковок каталога с доказательствами (id, где числится, где отсутствует)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TSR2.1",
+   "phase": "2. Триаж",
+   "title": "По одному проблемному тесту — вердикт (а) регрессия-находка / (б) устарел по предпосылке / (в) сломана обвязка, с доказательством",
+   "status": "pending",
+   "dependsOn": ["TSR1.1", "TSR1.2"],
+   "artifacts": [],
+   "verify": "у каждого проблемного теста ровно один вердикт и доказательство (репро-проба или ссылка на решение/коммит)",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TSR2.2",
+   "phase": "2. Триаж",
+   "title": "PAUSE: таблица «тест → вердикт → что меняю» владельцу; судьба незакоммиченной работы stop-in-start-window; состав профилей",
+   "status": "pending",
+   "dependsOn": ["TSR2.1"],
+   "artifacts": [],
+   "verify": "владелец ответил; ответы дословно в log",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TSR3.1",
+   "phase": "3. Исполнение",
+   "title": "Согласованные правки тестов и каталога, атомарные коммиты, validate-qa + validate-ledger",
+   "status": "pending",
+   "dependsOn": ["TSR2.2"],
+   "artifacts": [],
+   "verify": "оба валидатора зелёные; каждый коммит с id шага",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  },
+  {
+   "id": "TSR3.2",
+   "phase": "3. Исполнение",
+   "title": "Контрольный полный прогон, обновление tests.json/runs.json, итоговая сводка и команда регулярного запуска",
+   "status": "pending",
+   "dependsOn": ["TSR3.1"],
+   "artifacts": [],
+   "verify": "контрольный прогон зелёный или каждое падение объяснено находкой; сводка отдана владельцу",
+   "startedAt": null,
+   "finishedAt": null,
+   "blockedReason": null,
+   "evidence": []
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-08-26",
+   "text": "Леджер заведён по слову владельца (дословно в плане, п.1-6). Стартовое состояние: 70 тестов, все lastResult=pass; findings: 36 fixed, 5 rejected, 1 confirmed (F-0039), 6 new (F-0043..F-0048); в рабочей копии незакоммиченная принятая работа stop-in-start-window (docs/qa/*, server/server.ts, server/ui-ws-handler.ts, server/audio-start-cancel.test.ts) — решение TSR-D2."
+  }
+ ]
+}
