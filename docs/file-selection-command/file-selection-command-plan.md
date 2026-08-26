@@ -22,16 +22,16 @@ FS-D5/FS-D7); F-0043 — стоп не ушёл из-за оборванного
 (socket === null — та же строка кода, что при разрыве). Дальше:
 
 - `stopLiveSession()` не смотрит на результат `stopPlayback()`
-  ([use-audio-file-selection.ts:71-74](../../ui/composables/use-audio-file-selection.ts#L71-L74)) —
+  ([use-audio-file-selection.ts:71-74](../../../GnauralCore/ui/composables/use-audio-file-selection.ts#L71-L74)) —
   а `stopPlayback()` и не может ничего сказать: возвращает `void`, выбрасывая boolean
-  ([use-audio-transport.ts:163](../../ui/composables/use-audio-transport.ts#L163)).
+  ([use-audio-transport.ts:163](../../../GnauralCore/ui/composables/use-audio-transport.ts#L163)).
 - Возврат неудачи выбрасывается в ПЯТИ местах: `use-audio-transport.ts:163` (stop), `:146`
   (pause), `:155` (resume), `AudioPage.vue:892`, `:902`. Обработан ровно один — `:189` (seek),
   он откатывает оптимистичную перемотку. Контраст: в `ui/stores/replay.ts` возврат проверяется
   во всех шести местах.
 - Ошибка «Не удалось отправить аудио-команду» выставляется и ТУТ ЖЕ стирается:
   `selectPath`/`selectExternalPath` заканчиваются `clearLocalError()`
-  ([audio.ts:888](../../ui/stores/audio.ts#L888), [:922](../../ui/stores/audio.ts#L922)),
+  ([audio.ts:888](../../../GnauralCore/ui/stores/audio.ts#L888), [:922](../../../GnauralCore/ui/stores/audio.ts#L922)),
   который обнуляет `lastError` — единственное поле, куда пишет `setClientError`. Проверено A/B.
 - Итог: `selectedPath = B`, `displayFilePath = A`, звучит A, `canStop = true`, кнопка «Стоп»,
   отказа на экране нет. Само не лечится: сервер шлёт снимок на каждый open сокета
@@ -170,9 +170,9 @@ UI-сокета (по коду `handleUiClose` сессию не трогает 
 
 ## 6. Ссылки
 
-- [use-audio-file-selection.ts](../../ui/composables/use-audio-file-selection.ts) — общая точка обоих маршрутов выбора, `stopLiveSession`
-- [use-audio-transport.ts](../../ui/composables/use-audio-transport.ts) — `stopPlayback` и четыре соседних выброшенных возврата
-- [audio.ts](../../ui/stores/audio.ts) — `selectPath`/`selectExternalPath`, `clearLocalError`, `displayFilePath`
+- [use-audio-file-selection.ts](../../../GnauralCore/ui/composables/use-audio-file-selection.ts) — общая точка обоих маршрутов выбора, `stopLiveSession`
+- [use-audio-transport.ts](../../../GnauralCore/ui/composables/use-audio-transport.ts) — `stopPlayback` и четыре соседних выброшенных возврата
+- [audio.ts](../../../GnauralCore/ui/stores/audio.ts) — `selectPath`/`selectExternalPath`, `clearLocalError`, `displayFilePath`
 - [ws.ts](../../ui/services/ws.ts) — переподключение 1-2-4-8-10 с
 - [ui-ws-handler.ts](../../server/ui-ws-handler.ts) — снимок статуса на каждый open, `handleUiClose`
 - [qa-knowledge.md § QA-I47](../qa/qa-knowledge.md) — инвариант, FS-D5/FS-D7, устройство T-67
