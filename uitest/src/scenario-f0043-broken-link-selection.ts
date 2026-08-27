@@ -300,25 +300,33 @@ async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
 async function fsBrowserGoTo(aPage: Page, aDir: string): Promise<string> {
   return (await aPage.evaluate(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+    const target = ${JSON.stringify(aDir.toLowerCase())}
     const get = () => {
       const root = document.querySelector('#q-app')
       const pinia = root && root.__vue_app__ && root.__vue_app__.config.globalProperties.$pinia
       return pinia ? pinia._s.get('fs-browser') : undefined
     }
     let store
-    const deadline = Date.now() + 25000
+    const deadline = Date.now() + 30000
     while (!store && Date.now() < deadline) { store = get(); if (!store) await sleep(150) }
     if (!store) return 'нет стора fs-browser'
     while (Date.now() < deadline && store.available !== true) await sleep(150)
     if (store.available !== true) return 'обозреватель недоступен (store.available=false)'
-    const ok = await store.openDir(${JSON.stringify(aDir)})
-    if (ok !== true) return 'openDir вернул ' + String(ok) + '; error=' + String(store.error)
-    const until = Date.now() + 25000
-    while (Date.now() < until) {
-      if (String(store.currentPath || '').toLowerCase() === ${JSON.stringify(aDir.toLowerCase())}) return 'ok'
-      await sleep(150)
+
+    // ЖДЁМ УСЛОВИЯ, А НЕ ОДНОГО ВЫЗОВА. Панель на монтировании зовёт свой init(), а тот — свой
+    // openDir (FB5.3 восстанавливает последний каталог). Наш вызов и её вызов делят один счётчик
+    // openToken: чей начался раньше, того и вытеснят — openDir честно вернёт false с error=null.
+    // Это гонка ОБВЯЗКИ, не продукта, поэтому лечится повтором до нужного каталога, а не правкой
+    // продукта. Так и попались: один прогон прошёл, следующий упал на ровном месте.
+    let lastReturn = '(не звали)'
+    while (Date.now() < deadline) {
+      if (String(store.currentPath || '').toLowerCase() === target) return 'ok'
+      while (Date.now() < deadline && store.loading === true) await sleep(100)
+      lastReturn = String(await store.openDir(${JSON.stringify(aDir)}))
+      if (String(store.currentPath || '').toLowerCase() === target) return 'ok'
+      await sleep(250)
     }
-    return 'currentPath=' + String(store.currentPath)
+    return 'не дошли: currentPath=' + String(store.currentPath) + '; последний openDir вернул ' + lastReturn + '; error=' + String(store.error)
   })()`)) as string
 }
 
