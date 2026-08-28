@@ -37,6 +37,28 @@ import { statSync, openSync, readSync, closeSync } from "node:fs"
 /** Что делать с НОВЫМ апгрейдом на /ws/ui. На уже установленные пары не влияет. */
 export type WsUpgradeMode = "pass" | "hold" | "refuse"
 
+/**
+ * LC1.3 (план liveness-clock, решение LC-D9) — В КАКУЮ СТОРОНУ У ПАРЫ ПЕРЕСТАЛИ ХОДИТЬ БАЙТЫ.
+ *
+ * Было булево `dead`, и оно глушило обе стороны разом. Этого хватало замкам F-0043/F-0045: там
+ * доказывается, что команда не доехала и часы живости в конце концов сработали. Находка F-0049 —
+ * ПРО ДРУГОЕ: канал мёртв ТОЛЬКО в сторону «клиент → сервер», а обратный поток продолжает течь и
+ * гасит часы раньше срока (`ws.ts` останавливает их на ЛЮБОЕ входящее, до JSON.parse). На обоюдном
+ * разрыве эту находку воспроизвести нельзя в принципе — гасить часы там нечем.
+ *
+ * Поэтому вместо флага — режим с явными именами. ОБОЮДНЫЙ РЕЖИМ ОСТАЛСЯ В ТОЧНОСТИ ПРЕЖНИМ: от
+ * него зависят пять принятых замков (T-71…T-75), и правка их не касается.
+ *
+ *   "none"             — пара исправна, байты идут в обе стороны;
+ *   "both"             — чёрная дыра в обе стороны (прежний `dead`, поведение не изменилось);
+ *   "client-to-server" — байты от клиента вычитываются и выбрасываются, а от сервера к клиенту
+ *                        текут КАК ОБЫЧНО. Это и есть F-0049.
+ *
+ * Общее у обоих разрывов: сокеты НЕ закрываются (ни FIN, ни RST), байты от клиента ВЫЧИТЫВАЮТСЯ,
+ * ядро продолжает их подтверждать. У TCP браузера нет ни одного признака беды.
+ */
+export type WsBreakMode = "none" | "both" | "client-to-server"
+
 export interface WsBreakStand {
   readonly port: number
   readonly baseUrl: string
@@ -51,14 +73,37 @@ export interface WsBreakStand {
    * рвать было нечего, и замок обязан на этом упасть).
    */
   blackholeLiveWebSockets(): number
-  /** Сколько вебсокет-пар ещё перекладывают байты. Ноль = канал действительно мёртв. */
+  /**
+   * LC1.3 — ОДНОСТОРОННИЙ разрыв: у всех УЖЕ УСТАНОВЛЕННЫХ вебсокет-пар мертвеет только сторона
+   * «клиент → сервер». Обратный поток (сервер → клиент) продолжает течь без изменений, поэтому
+   * окно продолжает получать `audio_progress`, чужие `audio_status` и всё остальное — ровно то
+   * состояние, в котором живёт F-0049. HTTP и будущие подключения не затрагиваются.
+   *
+   * Возвращает, сколько пар перевели в этот режим (ноль означал бы, что рвать было нечего, и
+   * замок обязан на этом упасть — так же, как у обоюдного разрыва).
+   */
+  blackholeLiveWebSocketsClientToServer(): number
+  /**
+   * Сколько вебсокет-пар ещё перекладывают байты В ОБЕ СТОРОНЫ. Ноль = команда клиента уже не
+   * доедет ни при каком режиме разрыва — именно в этом смысле его читают замки («в момент жеста
+   * связь действительно мертва»). Односторонняя пара сюда НЕ считается: команда через неё не
+   * пройдёт, хотя входящие продолжают идти.
+   */
   liveWebSocketPairs(): number
+  /** LC1.3: сколько пар сейчас в ОДНОСТОРОННЕМ режиме. Отличает его от обоюдного счётом, а не верой. */
+  oneWayWebSocketPairs(): number
   /** Сколько апгрейдов /ws/ui прокси увидел за всё время (считая придержанные и отвергнутые). */
   wsUpgradeCount(): number
   /** Моменты (Date.now) каждого апгрейда — по ним видно лестницу переподключения 1-2-4-8-10 с. */
   wsUpgradeTimes(): readonly number[]
   /** Сколько байт браузер протолкнул в чёрную дыру (все выброшены). Доказательство «в пустоту». */
   bytesSwallowed(): number
+  /**
+   * LC1.3: сколько байт прокси переложил СЕРВЕР → КЛИЕНТ за всё время (по всем парам, включая
+   * односторонне разорванные). Растёт после одностороннего разрыва — этим доказывается, что
+   * обратный поток жив, а не «замок ничего не заметил, потому что стенд убил всё».
+   */
+  bytesForwardedToClient(): number
   close(): Promise<void>
 }
 
@@ -66,7 +111,8 @@ interface Pair {
   readonly client: Socket
   readonly upstream: Socket | null
   readonly isWebSocket: boolean
-  dead: boolean
+  /** LC1.3: было булево `dead`; теперь режим с явными именами (см. WsBreakMode). */
+  brk: WsBreakMode
   closed: boolean
 }
 
@@ -74,14 +120,31 @@ export function startWsBreakStand(aPort: number, aTargetPort: number): Promise<W
   let wsMode: WsUpgradeMode = "pass"
   let upgrades = 0
   let swallowed = 0
+  let forwardedToClient = 0
   const upgradeTimes: number[] = []
   const pairs: Pair[] = []
   const held: { client: Socket; head: Buffer }[] = []
 
+  /**
+   * LC1.3: перевести все ЖИВЫЕ вебсокет-пары в заданный режим разрыва и вернуть их число. Тело
+   * общее у обоюдного и одностороннего разрыва нарочно — так они не могут разъехаться в мелочах
+   * (какие пары считаются живыми, что делать с уже разорванными), а различие остаётся ровно одно:
+   * значение brk.
+   */
+  const breakLiveWebSockets = (aMode: Exclude<WsBreakMode, "none">): number => {
+    let killed = 0
+    for (const pair of pairs) {
+      if (!pair.isWebSocket || pair.brk !== "none" || pair.closed) continue
+      pair.brk = aMode
+      killed += 1
+    }
+    return killed
+  }
+
   const attach = (aClient: Socket, aHead: Buffer, aIsWebSocket: boolean): void => {
     const upstream = connect({ host: "127.0.0.1", port: aTargetPort })
     upstream.setNoDelay(true)
-    const pair: Pair = { client: aClient, upstream, isWebSocket: aIsWebSocket, dead: false, closed: false }
+    const pair: Pair = { client: aClient, upstream, isWebSocket: aIsWebSocket, brk: "none", closed: false }
     pairs.push(pair)
 
     let ready = false
@@ -91,7 +154,8 @@ export function startWsBreakStand(aPort: number, aTargetPort: number): Promise<W
       for (const chunk of pending.splice(0)) upstream.write(chunk)
     })
     aClient.on("data", (aChunk: Buffer) => {
-      if (pair.dead) {
+      // Направление КЛИЕНТ → СЕРВЕР мертво в ОБОИХ режимах разрыва — этим они и одинаковы.
+      if (pair.brk !== "none") {
         // ВЫЧИТЫВАЕМ И ВЫБРАСЫВАЕМ: ядро продолжает подтверждать байты (ACK), у TCP браузера нет
         // ни одного признака беды. Наверх не уходит ничего.
         swallowed += aChunk.length
@@ -101,17 +165,20 @@ export function startWsBreakStand(aPort: number, aTargetPort: number): Promise<W
       else pending.push(aChunk)
     })
     upstream.on("data", (aChunk: Buffer) => {
-      if (pair.dead) return
+      // А вот направление СЕРВЕР → КЛИЕНТ глушит только ОБОЮДНЫЙ разрыв. При одностороннем поток
+      // течёт как обычно — и именно он гасит часы живости раньше срока (F-0049).
+      if (pair.brk === "both") return
+      forwardedToClient += aChunk.length
       aClient.write(aChunk)
     })
-    // Закрытия НЕ пробрасываются на мёртвой паре: середина держит соединение открытым с обеих
-    // сторон — ни клиент, ни сервер не узнают о беде.
+    // Закрытия НЕ пробрасываются на разорванной паре (в любом режиме): середина держит соединение
+    // открытым с обеих сторон — ни клиент, ни сервер не узнают о беде.
     aClient.on("close", () => {
       pair.closed = true
-      if (!pair.dead) upstream.destroy()
+      if (pair.brk === "none") upstream.destroy()
     })
     upstream.on("close", () => {
-      if (!pair.dead) aClient.destroy()
+      if (pair.brk === "none") aClient.destroy()
     })
     aClient.on("error", () => undefined)
     upstream.on("error", () => undefined)
@@ -164,20 +231,17 @@ export function startWsBreakStand(aPort: number, aTargetPort: number): Promise<W
             if (!entry.client.destroyed) attach(entry.client, entry.head, true)
           }
         },
-        blackholeLiveWebSockets: () => {
-          let killed = 0
-          for (const pair of pairs) {
-            if (!pair.isWebSocket || pair.dead || pair.closed) continue
-            pair.dead = true
-            killed += 1
-          }
-          return killed
-        },
+        // Одно тело на оба режима: рвутся они одинаково и различаются ровно значением brk.
+        blackholeLiveWebSockets: () => breakLiveWebSockets("both"),
+        blackholeLiveWebSocketsClientToServer: () => breakLiveWebSockets("client-to-server"),
         liveWebSocketPairs: () =>
-          pairs.filter((aPair) => aPair.isWebSocket && !aPair.dead && !aPair.closed).length,
+          pairs.filter((aPair) => aPair.isWebSocket && aPair.brk === "none" && !aPair.closed).length,
+        oneWayWebSocketPairs: () =>
+          pairs.filter((aPair) => aPair.isWebSocket && aPair.brk === "client-to-server" && !aPair.closed).length,
         wsUpgradeCount: () => upgrades,
         wsUpgradeTimes: () => [...upgradeTimes],
         bytesSwallowed: () => swallowed,
+        bytesForwardedToClient: () => forwardedToClient,
         close: async () => {
           for (const entry of held.splice(0)) entry.client.destroy()
           for (const pair of pairs) {
