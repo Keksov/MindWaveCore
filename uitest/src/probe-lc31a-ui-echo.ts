@@ -283,6 +283,8 @@ const pageB = await contextB.newPage()
 
 const ourIds: string[] = []
 let verdicts: string[] = []
+/** LC3.4: код выхода обязан зависеть от вердиктов — см. комментарий у `process.exit` внизу. */
+let allGreen = false
 
 try {
   say(`песочница: ${sandbox.sandboxDir}`)
@@ -433,7 +435,8 @@ try {
   say(`наших requestId отправлено: ${ourIds.length}; получено в ЧУЖОМ окне B: ${oursInB.length}; ui_echo_ack в B: ${acksInB.length}`)
   say(`вебсокетов в окне A за прогон: ${(await pageA.evaluate(`(window.__lc31a && window.__lc31a.socketsCreated) || 0`)) as number} (переподключений быть не должно: часы этот шаг не трогает)`)
   for (const verdict of verdicts) say(`  ${verdict}`)
-  say(verdicts.every((aVerdict) => aVerdict.includes("OK")) ? "ИТОГ: ВСЕ РАЗДЕЛЫ ЗЕЛЁНЫЕ" : "ИТОГ: ЕСТЬ КРАСНЫЕ РАЗДЕЛЫ — смотри выше")
+  allGreen = verdicts.every((aVerdict) => aVerdict.includes("OK"))
+  say(allGreen ? "ИТОГ: ВСЕ РАЗДЕЛЫ ЗЕЛЁНЫЕ" : "ИТОГ: ЕСТЬ КРАСНЫЕ РАЗДЕЛЫ — смотри выше")
 } finally {
   await contextA.close().catch(() => undefined)
   await contextB.close().catch(() => undefined)
@@ -442,4 +445,9 @@ try {
   say(`песочница осталась на диске: ${sandbox.sandboxDir}`)
 }
 
-process.exit(0)
+// LC3.4: БЫЛО `process.exit(0)` БЕЗУСЛОВНО — то есть проба физически не умела падать. Найдено
+// мутацией M7 (убрана ветка `ui_echo` в `isBrowserMessage`): проба честно напечатала «ЕСТЬ КРАСНЫЕ
+// РАЗДЕЛЫ» и вышла с кодом 0. Тот, кто гоняет её скриптом или занесёт в tests.json, получил бы
+// вечнозелёный замок — ровно та ложная зелень, из-за которой в этой семье уже был ложно-зелёный
+// замок на 60-секундных фикстурах (QA-I47).
+process.exit(allGreen ? 0 : 1)
