@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "plan": "replay-temp-cleanup",
+  "planDoc": "docs/replay-temp-cleanup/replay-temp-cleanup-plan.md",
+  "title": "replay-temp-cleanup: временный файл реплея сносится при любом способе остановки воспроизведения и не переживает закрытие приложения (F-0044)",
+  "status": "active",
+  "createdAt": "2026-08-29",
+  "updatedAt": "2026-08-29",
+  "decisions": [
+    {
+      "id": "RTC-D1",
+      "text": "audioControl выносится из module scope server.ts в отдельный модуль server/replay-audio-control.ts с фабрикой createReplayAudioControl({session, getAccessRoots, tempDir}); токен поколения и путь временного файла — внутреннее состояние модуля. Это цена замка, названная владельцу при триаже F-0044 и принятая вердиктом. Логика F-0042 (путь 5, SSW0) переносится ДОСЛОВНО: она принята владельцем живьём (10 прогонов, файлов после — 0), любое «улучшение» при переносе — риск."
+    },
+    {
+      "id": "RTC-D2",
+      "text": "Пользовательские жесты транспорта отпускают файл ЯВНЫМ вызовом releaseTempFile() (поднять токен + снести записанный файл; сессию метод не трогает), а не подпиской на audio_status. Новое поле replayAudioControl в UiWsContext; вызовы во всех шести пользовательских ветках смены транспорта ui-ws-handler.ts: audio_stop, audio_start, audio_alpha_relaxation_start/stop, audio_sleep_drowse_start/stop. Инвариант владельца — «убирается при прекращении ЛЮБЫМ способом», а запуск другого файла прекращает воспроизведение так же верно, как Стоп. Подписка на статусы отвергнута: они приходят асинхронно и после смены поколения — пришлось бы обороняться от гонки «поздний статус старого поколения сносит файл нового реплея»."
+    },
+    {
+      "id": "RTC-D3",
+      "text": "Файл не переживает штатное закрытие приложения: путь останова сервера (disposeAudioSession / shutdown-обработчики, server.ts:1431) зовёт releaseTempFile() модуля. Закрывает третий шаг репро находки («Закрыть приложение»)."
+    },
+    {
+      "id": "RTC-D4",
+      "text": "Стартовая уборка сирот: при старте сервера удаляются файлы СВОЕГО префикса mindwave-gnaural-replay-* из tmpdir() с mtime старше 24 часов. Только это убирает мусор, уже накопленный на машине владельца, и закрывает kill без shutdown. Порог сутки, а не «все»: песочницы uitest делят с живым приложением настоящий %TEMP% — безусловная уборка при старте песочничного сервера снесла бы файл реплея, играющего в эту минуту у владельца или в параллельном прогоне."
+    },
+    {
+      "id": "RTC-D5",
+      "text": "Замок двухэтажный. (а) uitest/src/scenario-f0044-replay-temp-leak.ts — чёрный ящик на настоящем сервере песочницы: засев сидером lc12-seed-replay-session.ts (под bun), replay_start, дождаться появления файла, обычный audio_stop, дождаться исчезновения; ожидания только по условию, без фиксированных пауз (F-0001); красен до починки, зелен после — регрессионный замок находки (регистрация в tests.json — работа /qa close). (б) юнит в MindWaveCore/server по образцу audio-start-cancel.test.ts (настоящий handleUiMessage, настоящий createGnauralSession, подменён ровно Bun.spawn) — входит в bun run test и работает при каждом verify, в отличие от сценария, запускаемого руками (урок F-0012)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "RTC1.1",
+      "phase": "1. Красный замок",
+      "title": "Сценарий scenario-f0044-replay-temp-leak.ts, красный на нынешнем коде",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "uitest/src/scenario-f0044-replay-temp-leak.ts"
+      ],
+      "verify": "сценарий (node, песочница, засев lc12-seed-replay-session.ts под bun) делает replay_start, дожидается появления mindwave-gnaural-replay-* в %TEMP% по условию, шлёт обычный audio_stop, дожидается исчезновения по условию — и на нынешнем коде КРАСЕН: файл остаётся, краснота доказана выводом прогона. Сравнение по множеству имён до/после, не по счётчику. Пересборка UI перед прогоном (песочница отдаёт server/public)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RTC2.1",
+      "phase": "2. Вынос модуля",
+      "title": "audioControl дословно переезжает в server/replay-audio-control.ts (RTC-D1)",
+      "status": "pending",
+      "dependsOn": [
+        "RTC1.1"
+      ],
+      "artifacts": [
+        "server/replay-audio-control.ts",
+        "server/server.ts"
+      ],
+      "verify": "перенос дословный, поведение не изменилось — доказано тем, что сценарий RTC1.1 ВСЁ ЕЩЁ красен, а MindWaveCore/server bun run test зелен; server.ts больше не держит replayAudioStartToken/replayAudioTempFilePath в module scope",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RTC3.1",
+      "phase": "3. Починка",
+      "title": "releaseTempFile() + шесть вызовов из пользовательских веток транспорта (RTC-D2)",
+      "status": "pending",
+      "dependsOn": [
+        "RTC2.1"
+      ],
+      "artifacts": [
+        "server/replay-audio-control.ts",
+        "server/ui-ws-handler.ts",
+        "server/server.ts"
+      ],
+      "verify": "поле replayAudioControl в UiWsContext, releaseTempFile() зовётся из audio_stop, audio_start, audio_alpha_relaxation_start/stop, audio_sleep_drowse_start/stop; сценарий RTC1.1 ЗЕЛЕНЕЕТ; MindWaveCore/server bun run test зелен",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RTC3.2",
+      "phase": "3. Починка",
+      "title": "Снос при штатном закрытии (RTC-D3) и стартовая уборка сирот старше суток (RTC-D4)",
+      "status": "pending",
+      "dependsOn": [
+        "RTC2.1"
+      ],
+      "artifacts": [
+        "server/replay-audio-control.ts",
+        "server/server.ts"
+      ],
+      "verify": "shutdown-путь зовёт releaseTempFile(); стартовая уборка берёт только свой префикс и только mtime старше 24 ч (порог — юнитом на фабрике с подложенными файлами разного возраста в тестовом каталоге, не в настоящем %TEMP%)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RTC4.1",
+      "phase": "4. Постоянный сторож",
+      "title": "Юнит-замок в MindWaveCore/server по образцу audio-start-cancel.test.ts (RTC-D5б)",
+      "status": "pending",
+      "dependsOn": [
+        "RTC3.1",
+        "RTC3.2"
+      ],
+      "artifacts": [
+        "server/replay-temp-cleanup.test.ts"
+      ],
+      "verify": "настоящий handleUiMessage + настоящий createGnauralSession + настоящий createReplayAudioControl, подменён ровно Bun.spawn: (а) реплейный start кладёт файл, audio_stop сносит; (б) риск 2 плана — пользовательский audio_start во время реплейного аудио не убивает СЛЕДУЮЩИЙ законный запуск реплея (охранники F-0042 целы); юнит входит в штатный bun run test (подхватывается без флагов)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RTC4.2",
+      "phase": "4. Постоянный сторож",
+      "title": "Замок начисто: зелен на правленом коде, красен на коде до починки; полный verify",
+      "status": "pending",
+      "dependsOn": [
+        "RTC4.1"
+      ],
+      "artifacts": [],
+      "verify": "проверка на ловкость: сценарий RTC1.1 прогнан против кода ДО починки (красный, файл остаётся) и против текущего (зелёный, файл исчез) — обе стороны доказаны выводом прогонов; MindWaveCore/server bun run test зелен целиком; MindWaveCore/ui bun run typecheck зелен",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RTC5.1",
+      "phase": "5. Приёмка",
+      "title": "PAUSE: приёмка владельцем живьём",
+      "status": "pending",
+      "dependsOn": [
+        "RTC4.2"
+      ],
+      "artifacts": [],
+      "verify": "владелец живьём: реплей со звуком → обычный Стоп транспорта → %TEMP% чист. Закрытие находки — отдельной сессией /qa close F-0044 (регистрация замка в tests.json, инвариант в qa-knowledge.md, статус находки → fixed)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-29",
+      "step": null,
+      "text": "План заведён из /qa plan F-0044: вердикт владельца bug («F-0044 обязательно нужно исправить, закрывать без починки нельзя»), решения RTC-D1..RTC-D5, семь шагов, PAUSE на приёмке. Исправление идёт отдельной сессией по этому леджеру."
+    }
+  ]
+}
