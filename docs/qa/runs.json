@@ -1620,6 +1620,22 @@
       "findings": [
         "F-0051"
       ]
+    },
+    {
+      "id": "R-2026-08-29-02",
+      "startedAt": "2026-08-29",
+      "finishedAt": "2026-08-29",
+      "profile": "fix-verify",
+      "build": "Починка F-0051: GnauralCore — из FileOpenDialog.vue удалены @keydown на PanelWindow, onKeydown и useFsBrowserStore (хоткей Ctrl+S удалён по слову владельца); MindWaveCore/uitest — из scenario-file-open-dialog.ts убран шаг с Ctrl+S. Юниты того же прогона: GnauralCore bun test ui server 892/892; MindWaveCore/ui vue-tsc чист.",
+      "results": [
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "Полоса зелёная, 40 с: все три сценария под воротами дали «предупреждений нет» (parity 24/24, voice-state OK, file-open-dialog OK), прод-сборка восстановлена и проверена по метке. Красный близнец этого прогона — R-2026-08-29-01 на коде до починки: та же полоса, rc=1 ровно от предупреждения F-0051.",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
     }
   ]
 }

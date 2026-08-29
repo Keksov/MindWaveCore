@@ -6,15 +6,16 @@
 // о которой предупреждал VWG4.1: «видно то, что мы проходим». Этот сценарий добавляет диалог в
 // «то, что мы проходим».
 //
+// НАХОДКА ЗАКРЫТА УДАЛЕНИЕМ: владелец 2026-08-29 — «Ctrl+S в диалоге открытия файла не требуется,
+// удали его». Слушатель @keydown снят с FileOpenDialog целиком, предупреждения больше нет, полоса
+// зелёная. Сценарий остаётся в полосе как замок F-0051: вернись слушатель (или любой другой
+// сквозной атрибут/слушатель на Teleport-корень PanelWindow) — ворота снова уронят прогон.
+//
 // ЧТО ПРОВЕРЯЕТ САМ СЦЕНАРИЙ — только механику, и она обязана быть зелёной на любой сборке:
 //   1. Меню → Файл → Открыть… (настоящий жест владельца, тот же путь, что в scenario-f0043)
 //      открывает панель обозревателя.
-//   2. Ctrl+S нажимается внутри диалога — это покрытие поверхности @keydown, а НЕ проверка фильтра:
-//      сегодня слушатель мёртв (корень PanelWindow — <Teleport>, keydown не наследуется — та самая
-//      находка), и утверждение «фильтр появился» было бы красным на любой сборке. Замок на
-//      работоспособность Ctrl+S придёт вместе с починкой (close находки), здесь — только info-строка.
-//   3. Крестик титлбара закрывает панель (покрывается и размонтирование).
-//   4. Ошибок страницы нет.
+//   2. Крестик титлбара закрывает панель (покрывается и размонтирование).
+//   3. Ошибок страницы нет.
 //
 // ПРЕДУПРЕЖДЕНИЯ — НЕ ЗДЕСЬ. Их стерегут ворота console-gate.ts, которые каждый прогон получает
 // через импорт sandbox.ts (VWG-D4). На warn-сборке (полоса T-66) само открытие диалога рендерит
@@ -34,8 +35,6 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
   console.log(`${aOk ? "PASS" : "FAIL"}: ${aName}${aDetail === "" ? "" : ` — ${aDetail}`}`)
   if (!aOk) failures += 1
 }
-const info = (aLine: string): void => console.log(`  · ${aLine}`)
-
 const sandbox = await startSandboxServer({ port: PORT })
 const browser = await chromium.launch({ headless: !headed })
 const pageErrors: string[] = []
@@ -60,17 +59,7 @@ try {
   await panel.waitFor({ timeout: 25_000 })
   check("диалог «Открыть файл» открылся жестом Меню → Файл → Открыть…", await panel.isVisible())
 
-  // [2] Покрытие поверхности @keydown: Ctrl+S внутри диалога. Без утверждения о фильтре — см. шапку.
-  await panel.click({ timeout: 10_000 })
-  await page.keyboard.press("Control+s")
-  const filterVisible = await page
-    .locator(".file-open-panel input")
-    .first()
-    .isVisible()
-    .catch(() => false)
-  info(`Ctrl+S нажат внутри диалога; поле фильтра видно: ${String(filterVisible)} (info, не проверка)`)
-
-  // [3] Закрытие крестиком титлбара — размонтирование тоже под воротами.
+  // [2] Закрытие крестиком титлбара — размонтирование тоже под воротами.
   const host = page.locator(".panel-window:has(.file-open-panel)").first()
   await host.locator('.panel-window__titlebar .q-btn:has(i:text-is("close"))').first().click({ timeout: 15_000 })
   await panel.waitFor({ state: "hidden", timeout: 15_000 })
