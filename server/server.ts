@@ -25,7 +25,7 @@ import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type Fs
 import { createLogArchiveStore } from "./log-db"
 import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
-import { createReplayAudioControl } from "./replay-audio-control"
+import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
 import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
@@ -1275,6 +1275,21 @@ const replayAudioControl = createReplayAudioControl({
   tempDir: tmpdir(),
 })
 
+// RTC3.2 (replay-temp-cleanup, RTC-D4): стартовая уборка СИРОТ реплея. Единственное, что убирает
+// мусор, уже накопленный на машине, и единственное, что закрывает нештатное завершение (kill), до
+// которого снос на закрытии приложения не дотягивается.
+//
+// Нарочно узкая: только НАША форма имени и только старше суток. %TEMP% у песочницы uitest —
+// настоящий, общий с живым приложением владельца; безусловная уборка при старте песочничного
+// сервера снесла бы файл реплея, играющего в эту минуту у кого-то другого.
+void sweepOrphanReplayTempFiles(tmpdir(), Date.now())
+  .then((aSwept) => {
+    if (aSwept.removed > 0) {
+      console.log(`[replay-temp] collected ${aSwept.removed} orphan replay temp file(s), freed ${Math.round(aSwept.freedBytes / 1024)} KiB`)
+    }
+  })
+  .catch(() => undefined)
+
 const replayManager = createLogReplayManager({
   archiveStore,
   processManager,
@@ -1355,6 +1370,12 @@ const disposeAudioSession = async (): Promise<void> => {
     return audioSessionDisposePromise
   }
 
+  // RTC3.2 (replay-temp-cleanup, RTC-D3), починка F-0044: временный файл реплея не переживает
+  // штатное закрытие приложения. Промис берётся ЗДЕСЬ, а дожидается ниже: сразу за этой функцией
+  // идёт process.exit(), и брошенный без ожидания unlink мог бы не успеть выполниться — а третий
+  // шаг репро находки как раз «закрыть приложение».
+  const replayTempReleased = replayAudioControl.releaseTempFile()
+
   audioSessionDisposePromise = gnauralSession.dispose().catch((error) => {
     const message = error instanceof Error ? error.message : "Failed to dispose audio session"
     console.error(`[server] ${message}`)
@@ -1364,6 +1385,7 @@ const disposeAudioSession = async (): Promise<void> => {
   fsBrowserServer.stop() // FB-D2: tear down the loopback file-browse server on shutdown.
 
   await audioSessionDisposePromise
+  await replayTempReleased
 }
 
 const exitAfterAudioDispose = (aExitCode: number): void => {

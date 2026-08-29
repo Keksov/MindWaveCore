@@ -268,7 +268,7 @@ export const handleUiMessage = async (
       // поколение реплея, а законный следующий запуск снимает свой токен ВНУТРИ start(), то есть
       // уже после подъёма. Заперто юнитом replay-temp-cleanup.test.ts.
       if (parsed.type === "audio_start") {
-        aContext.replayAudioControl.releaseTempFile()
+        void aContext.replayAudioControl.releaseTempFile()
         // F-0042, ПУТЬ 5: снимок поколения — СИНХРОННО, до единственного здесь `await` за корнями
         // доступа. Он и есть окно: getAudioAccessRoots() зовёт listRoots(), а тот делает stat по
         // всем 26 буквам дисков и платит за самую медленную — одна подключённая недоступная
@@ -283,7 +283,7 @@ export const handleUiMessage = async (
       }
 
       if (parsed.type === "audio_stop") {
-        aContext.replayAudioControl.releaseTempFile()
+        void aContext.replayAudioControl.releaseTempFile()
         aContext.audioSession.stop()
         return
       }
@@ -309,25 +309,25 @@ export const handleUiMessage = async (
       }
 
       if (parsed.type === "audio_alpha_relaxation_start") {
-        aContext.replayAudioControl.releaseTempFile()
+        void aContext.replayAudioControl.releaseTempFile()
         await startAlphaRelaxationAudio(aContext, parsed.durationMin)
         return
       }
 
       if (parsed.type === "audio_alpha_relaxation_stop") {
-        aContext.replayAudioControl.releaseTempFile()
+        void aContext.replayAudioControl.releaseTempFile()
         aContext.audioSession.stop()
         return
       }
 
       if (parsed.type === "audio_sleep_drowse_start") {
-        aContext.replayAudioControl.releaseTempFile()
+        void aContext.replayAudioControl.releaseTempFile()
         await startSleepDrowseAudio(aContext, parsed.durationMin)
         return
       }
 
       if (parsed.type === "audio_sleep_drowse_stop") {
-        aContext.replayAudioControl.releaseTempFile()
+        void aContext.replayAudioControl.releaseTempFile()
         aContext.audioSession.stop()
         return
       }

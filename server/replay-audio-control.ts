@@ -19,7 +19,7 @@
 // переменную в момент вызова — как читало и до выноса. Поэтому опция названа `getSession`, а не
 // `session`, хотя RTC-D1 писался с расчётом на второе: имя обязано говорить правду о том, когда
 // значение берётся.
-import { unlink } from "node:fs/promises"
+import { readdir, rm, stat, unlink } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
 import { dirname, join } from "node:path"
 
@@ -51,8 +51,58 @@ export interface ReplayAudioControl {
    *
    * Поднятое поколение НЕ убивает следующий законный запуск реплея: он снимает свой
    * `startToken` в момент вызова `start()`, то есть уже после этого подъёма.
+   *
+   * RTC3.2: возвращает промис, ДОЖИДАЮЩИЙСЯ сноса. Ждать его нужно ровно одному вызывающему —
+   * пути останова сервера (RTC-D3): там сразу после уборки идёт `process.exit()`, и брошенный
+   * без ожидания `unlink` мог бы не успеть выполниться. Шести веткам транспорта ждать нечего:
+   * для них это по-прежнему одна строка, брошенная без присмотра.
    */
-  releaseTempFile(): void
+  releaseTempFile(): Promise<void>
+}
+
+/** Сирота старше суток — это заведомо не файл идущего сейчас реплея (см. RTC-D4). */
+export const ORPHAN_REPLAY_TEMP_MS = 24 * 60 * 60 * 1000
+
+/** Только НАША форма имени: префикс + uuid + .gnaural. */
+const REPLAY_TEMP_NAME = /^mindwave-gnaural-replay-[0-9a-f-]{36}\.gnaural$/iu
+
+export interface SweptReplayTemps {
+  readonly removed: number
+  readonly freedBytes: number
+}
+
+/**
+ * RTC3.2 (RTC-D4) — СТАРТОВАЯ УБОРКА СИРОТ. Убирает из `aTempDir` файлы нашего префикса, которым
+ * больше суток. Зовётся один раз при старте сервера.
+ *
+ * ЗАЧЕМ ВООБЩЕ: только это убирает мусор, УЖЕ накопленный на машине, и закрывает нештатное
+ * завершение (kill), до которого снос на закрытии приложения не дотягивается.
+ *
+ * ПОЧЕМУ ПОРОГ СУТКИ, А НЕ «ВСЕ». `tmpdir()` у песочницы uitest — НАСТОЯЩИЙ %TEMP%, общий с живым
+ * приложением владельца и с параллельным прогоном. Безусловная уборка при старте песочничного
+ * сервера снесла бы файл реплея, играющего в эту минуту у кого-то другого. Сутки — заведомо дольше
+ * любой живой сессии реплея.
+ *
+ * Отказы игнорируются: файл, который не удалось снести, не повод ронять старт сервера.
+ */
+export async function sweepOrphanReplayTempFiles(
+  aTempDir: string,
+  aNowMs: number,
+  aGraceMs: number = ORPHAN_REPLAY_TEMP_MS,
+): Promise<SweptReplayTemps> {
+  let removed = 0
+  let freedBytes = 0
+  for (const name of await readdir(aTempDir).catch(() => [] as string[])) {
+    if (!REPLAY_TEMP_NAME.test(name)) continue
+    const path = join(aTempDir, name)
+    const info = await stat(path).catch(() => null)
+    if (info === null || !info.isFile()) continue
+    if (aNowMs - info.mtimeMs < aGraceMs) continue // моложе суток — может играть прямо сейчас
+    if (!(await rm(path, { force: true }).then(() => true, () => false))) continue
+    removed += 1
+    freedBytes += info.size
+  }
+  return { removed, freedBytes }
 }
 
 /** Префикс временных файлов реплея — он же признак «наше» для уборки. */
@@ -153,11 +203,15 @@ export const createReplayAudioControl = (aOptions: ReplayAudioControlOptions): R
     // gnauralSession.stop(), и этот порядок — часть принятой владельцем живьём логики F-0042.
     // Слить их значило бы переставить строки в коде, который принят прогоном, ради экономии
     // четырёх строк.
-    releaseTempFile(): void {
+    releaseTempFile(): Promise<void> {
       replayAudioStartToken += 1
       const tempPath = replayAudioTempFilePath
       replayAudioTempFilePath = null
-      cleanupReplayAudioTempFile(tempPath)
+      // RTC3.2: снос тот же, но промис возвращается наружу — единственному, кто обязан его
+      // дождаться, пути останова сервера (сразу за уборкой там process.exit).
+      return tempPath === null
+        ? Promise.resolve()
+        : unlink(tempPath).then(() => undefined, () => undefined)
     },
   }
 }
