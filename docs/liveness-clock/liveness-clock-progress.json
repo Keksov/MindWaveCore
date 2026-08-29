@@ -213,7 +213,7 @@
       "id": "LC3.1a",
       "phase": "3. Починка (агент B, строго последовательно)",
       "title": "Ручка ui_echo от края до края: протокол, сервер, отправка из клиента",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "LC3.1"
       ],
@@ -223,8 +223,8 @@
         "ui/services/ws.ts",
         "docs/qa/fix-f0049.md"
       ],
-      "verify": "Шаг заведён ПОСЛЕ выбора владельца (LC-D13) — в исходном плане его не было, потому что форму выбирал владелец. Сделано: тип ui_echo { requestId } и ui_echo_ack { requestId } в SharedPasCore/ts/protocol.ts, проведён через isBrowserMessage (иначе утонет в invalid-message — измерено на кандидатах №3/№4); обработчик в server/ui-ws-handler.ts отвечает ТОМУ ЖЕ сокету через aSocket.send, БЕЗ server.publish. Доказано прогоном: ответ приходит только отправителю (в чужом окне ноль), в лог сервера мусора не добавилось, отклик измерен в простое И при играющем движке. Пингов не заведено, idleTimeout не тронут (F-0026). Verify: bun run test в MindWaveCore/server, bun run typecheck и bun run build в MindWaveCore/ui, bun test ui server в GnauralCore (общий протокол задет — оба репозитория).",
-      "startedAt": null,
+      "verify": "Шаг заведён ПОСЛЕ выбора владельца (LC-D13) — в исходном плане его не было, потому что форму выбирал владелец. Сделано: тип ui_echo { requestId } и ui_echo_ack { requestId } в SharedPasCore/ts/protocol.ts, проведён через isBrowserMessage (иначе утонет в invalid-message — измерено на кандидатах №3/№4); обработчик в server/ui-ws-handler.ts отвечает ТОМУ ЖЕ сокету через aSocket.send, БЕЗ server.publish. Доказано прогоном: ответ приходит только отправителю (в чужом окне ноль), в лог сервера мусора не добавилось, отклик измерен в простое И при играющем движке. Пингов не заведено, idleTimeout не тронут (F-0026). Verify: bun run test в MindWaveCore/server, bun run typecheck и bun run build в MindWaveCore/ui, bun test ui server в GnauralCore (общий протокол задет — оба репозитория). БАЗОВЫЕ ПРОГОНЫ СНЯТЫ КООРДИНАТОРОМ ДО ПРАВКИ: MindWaveCore/server 187 pass / 0 fail; GnauralCore 892 pass / 0 fail — по ним и отличать нашу поломку от чужой.",
+      "startedAt": "2026-08-29",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
