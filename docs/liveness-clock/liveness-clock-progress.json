@@ -245,7 +245,7 @@
       "id": "LC3.2",
       "phase": "3. Починка (агент B, строго последовательно)",
       "title": "Правило гашения часов: гасит только ui_echo_ack с нашим requestId (F-0049)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "LC3.1a"
       ],
