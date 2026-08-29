@@ -3,9 +3,9 @@
   "plan": "access-preset-root",
   "planDoc": "docs/access-preset-root/access-preset-root-plan.md",
   "title": "access-preset-root: главный сервер слушает только 127.0.0.1; по умолчанию чтение/запись любых файлов (права — на ОС), а если задан presetRoot — доступ к аудио/редактору/истории ограничивается этой папкой; механизм ограничения сохраняется",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-20",
-  "updatedAt": "2026-07-20",
+  "updatedAt": "2026-08-29",
   "decisions": [
     {
       "id": "AR-D1",
@@ -102,7 +102,7 @@
       "id": "AR2.2",
       "phase": 2,
       "title": "getAudioAccessRoots → [presetRoot] если задан, иначе unrestricted; прокинуть режим во все 5 точек доступа",
-      "status": "pending",
+      "status": "deferred",
       "dependsOn": ["AR2.1"],
       "artifacts": [
         "server/server.ts",
@@ -112,14 +112,14 @@
       "verify": "bun test server; без presetRoot — доступ к любому файлу; с presetRoot — только внутри. typecheck чист.",
       "startedAt": null,
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "DEFERRED 2026-08-29 (владелец: «Шаги AR2.2–AR3.3 можно перевести в deferred и закрыть план»): от presetRoot отказались, не начав реализацию — в коде его нет ни строки. Достигнутое остаётся: loopback-bind (AR1.1) и режим unrestricted в резолвере (AR2.1). Требование 1 плана (механизм ограничения сохранить в коде) выполнено: restricted-ветка resolveAllowedAudioFilePath жива и покрыта тестами.",
       "evidence": []
     },
     {
       "id": "AR2.3",
       "phase": 2,
       "title": "Согласовать редактор/историю (gnaural-editor-store.ts) с моделью unrestricted/presetRoot — координация с незакоммиченным EH2.1 владельца",
-      "status": "pending",
+      "status": "deferred",
       "dependsOn": ["AR2.2"],
       "artifacts": [
         "../GnauralCore/server/gnaural-editor-store.ts"
@@ -127,14 +127,14 @@
       "verify": "save/autosave/history без presetRoot — любой путь; с presetRoot — только внутри. Согласовано с владельцем (его файл).",
       "startedAt": null,
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "DEFERRED 2026-08-29 вместе с AR2.2 (владелец отказался от presetRoot; причина — в AR2.2).",
       "evidence": []
     },
     {
       "id": "AR3.1",
       "phase": 3,
       "title": "presetRoot в project-settings (log-db) + /api/project-settings (GET/PATCH)",
-      "status": "pending",
+      "status": "deferred",
       "dependsOn": ["AR2.2"],
       "artifacts": [
         "server/log-db.ts",
@@ -143,14 +143,14 @@
       "verify": "PATCH presetRoot сохраняется и читается; пустая строка ⇒ unrestricted. Возможен тип в SharedPasCore/ts.",
       "startedAt": null,
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "DEFERRED 2026-08-29 вместе с AR2.2 (владелец отказался от presetRoot; причина — в AR2.2).",
       "evidence": []
     },
     {
       "id": "AR3.2",
       "phase": 3,
       "title": "Поле presetRoot в Settings UI (GnauralSettingsTab.vue) с выбором папки",
-      "status": "pending",
+      "status": "deferred",
       "dependsOn": ["AR3.1"],
       "artifacts": [
         "../GnauralCore/ui/settings/GnauralSettingsTab.vue"
@@ -158,24 +158,28 @@
       "verify": "ui typecheck + build; поле показывает/меняет presetRoot; очистка ⇒ снова без ограничений.",
       "startedAt": null,
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "DEFERRED 2026-08-29 вместе с AR2.2 (владелец отказался от presetRoot; причина — в AR2.2).",
       "evidence": []
     },
     {
       "id": "AR3.3",
       "phase": 3,
       "title": "PAUSE: владелец гоняет реальное приложение — пусто ⇒ пишу/читаю где угодно; presetRoot задан ⇒ доступ только внутри него, снаружи 403",
-      "status": "pending",
+      "status": "deferred",
       "dependsOn": ["AR3.2"],
       "artifacts": [],
       "verify": "Владелец подтверждает обе ветки на реальных данных.",
       "startedAt": null,
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "DEFERRED 2026-08-29 вместе с AR2.2 (владелец отказался от presetRoot; причина — в AR2.2). Принимать было нечего: настройка не реализована (см. acceptance-backlog).",
       "evidence": []
     }
   ],
   "log": [
+    {
+      "at": "2026-08-29",
+      "text": "ПЛАН ЗАКРЫТ. Владелец (на разборе «откуда снова всплыл presetRoot»): «Шаги AR2.2–AR3.3 можно перевести в deferred и закрыть план». presetRoot (требование 3 от 2026-07-20) снят до начала реализации — в коде его нет ни строки. Остаются в силе и работают: loopback-bind 127.0.0.1 (AR1.1, подтверждён владельцем на AR1.2) и unrestricted-режим резолвера без ловушки пустого списка (AR2.1). Требование 1 (механизм ограничения сохранить) выполнено: restricted-ветка resolveAllowedAudioFilePath жива, покрыта audio-file-utils.test.ts, включается передачей массива корней. Если presetRoot вернётся — стартовать с AR2.2, дизайн в AR-D3/AR-D4 актуален."
+    },
     {
       "at": "2026-07-20",
       "text": "Фича выросла из бага сохранения (403 .history). Корневой фикс isPathInsideBase (корни-диски, async realpath strips 'D:\\'→'D:') уже сделан отдельным коммитом 67fe25d и разблокировал сохранение. Владелец задал целевую модель: (1) механизм ограничения не удалять; (2) дефолт — bind 127.0.0.1 + запись любых файлов (права на ОС); (3) presetRoot задан ⇒ сузить до папки. Ответы: bind только 127.0.0.1 (убрать LAN, разворот AC-D6); presetRoot завести сейчас. Заведён план+леджер (AR0.1). Фаза 1 = bind, фаза 2 = модель доступа, фаза 3 = конфиг presetRoot + UI. Ждём go на AR1.1."
