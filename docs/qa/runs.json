@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-24",
+  "updatedAt": "2026-08-29",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -1602,6 +1602,24 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-08-29-01",
+      "startedAt": "2026-08-29",
+      "finishedAt": "2026-08-29",
+      "profile": "targeted",
+      "build": "Прод-сборка HEAD 478a269 + расширение полосы T-66 (uitest/src/warn-lane.ts: третий сценарий; новый uitest/src/scenario-file-open-dialog.ts). Прогон целевой: проверялась поимка живого предупреждения владельца, не профиль.",
+      "results": [
+        {
+          "test": "T-66",
+          "result": "findings",
+          "detail": "Сценарий отдельно на прод-сборке: 3 PASS, ворота честно «НЕ СТЕРЕЖЁТ». Полоса целиком: probe-track-editor-parity 24/24 и «предупреждений нет», scenario-voice-state-visible OK и «предупреждений нет», scenario-file-open-dialog OK (3 PASS) — но ворота: «ПРЕДУПРЕЖДЕНИЯ КОНСОЛИ: 6 шт., уникальных 1», текст — Extraneous non-emits event listeners (keydown), rc=1, полоса КРАСНАЯ за 46 с. Прод-сборка восстановлена и проверена по метке. Находка — F-0051.",
+          "artifacts": ""
+        }
+      ],
+      "findings": [
+        "F-0051"
+      ]
     }
   ]
 }

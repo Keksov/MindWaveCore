@@ -19,8 +19,10 @@ const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const uiDir = resolve(uitestDir, "..", "ui")
 const indexHtmlPath = resolve(uitestDir, "..", "server", "public", "index.html")
 
-/** Сценарии полосы. Порядок значения не имеет, каждый — отдельный процесс со своими воротами. */
-const SCENARIOS = ["probe-track-editor-parity.ts", "scenario-voice-state-visible.ts"]
+/** Сценарии полосы. Порядок значения не имеет, каждый — отдельный процесс со своими воротами.
+ *  scenario-file-open-dialog.ts добавлен 2026-08-29: владелец увидел глазами предупреждение от
+ *  FileOpenDialog → PanelWindow, которое полоса не ловила — диалог не входил в покрытие. */
+const SCENARIOS = ["probe-track-editor-parity.ts", "scenario-voice-state-visible.ts", "scenario-file-open-dialog.ts"]
 
 function run(aCommand: string, aArgs: readonly string[], aCwd: string, aEnv: NodeJS.ProcessEnv = {}): Promise<number> {
   return new Promise((aResolve) => {
