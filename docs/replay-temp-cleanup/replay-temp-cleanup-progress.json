@@ -76,20 +76,27 @@
       "id": "RTC3.1",
       "phase": "3. Починка",
       "title": "releaseTempFile() + шесть вызовов из пользовательских веток транспорта (RTC-D2)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "RTC2.1"
       ],
       "artifacts": [
         "server/replay-audio-control.ts",
         "server/ui-ws-handler.ts",
-        "server/server.ts"
+        "server/server.ts",
+        "server/audio-start-cancel.test.ts"
       ],
       "verify": "поле replayAudioControl в UiWsContext, releaseTempFile() зовётся из audio_stop, audio_start, audio_alpha_relaxation_start/stop, audio_sleep_drowse_start/stop; сценарий RTC1.1 ЗЕЛЕНЕЕТ; MindWaveCore/server bun run test зелен",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-30",
+      "finishedAt": "2026-08-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ЗАМОК ПОЗЕЛЕНЕЛ: тот же сценарий, тот же стенд, тот же настоящий щелчок по «Стоп» — файл появился за 170 мс, playing за 783 мс, транспорт вернулся в idle за 348 мс, временный файл исчез за 0 мс (первая же проверка после подтверждённого стопа его уже не нашла). Новых файлов mindwave-gnaural-replay-* в %TEMP% на конец прогона нет.",
+        "releaseTempFile() стоит ПЕРВОЙ строкой во всех шести ветках (audio_start, audio_stop, audio_alpha_relaxation_start/stop, audio_sleep_drowse_start/stop) — единообразно, чтобы правило доказывалось чтением, а не разбором порядка в каждой ветке. Сессию метод не трогает: её останавливает или перезапускает сама ветка, как и раньше.",
+        "releaseTempFile() НЕ слит с stop() в общую функцию нарочно: в stop() подъём поколения стоит ПЕРЕД gnauralSession.stop(), и этот порядок — часть принятой владельцем живьём логики F-0042. Слияние переставило бы строки в коде, принятом прогоном, ради экономии четырёх строк.",
+        "MindWaveCore/server bun run test: 187 pass, 0 fail. Стенд F-0042 (audio-start-cancel.test.ts) получил в контекст НАСТОЯЩИЙ createReplayAudioControl со своим каталогом (не %TEMP%): поле обязательное, и без него все пять входов набора падали бы на первой строке обработчика. Утверждения набора не тронуты.",
+        "НАБЛЮДЕНИЕ ДЛЯ ВЛАДЕЛЬЦА (в план не заложено, поэтому НЕ сделано): кроме шести пользовательских веток, аудио запускают и останавливают ещё четыре ветки bodymonitor_request_alpha_relaxation_start/stop и bodymonitor_request_sleep_drowse_start/stop — запросы от BodyMonitor, не жесты пользователя. Инвариант «убирается при прекращении ЛЮБЫМ способом» формально накрывает и их. RTC-D2 перечисляет ровно шесть, поэтому эти четыре оставлены как были; вопрос вынесен на приёмку RTC5.1."
+      ]
     },
     {
       "id": "RTC3.2",
@@ -173,6 +180,11 @@
       "at": "2026-08-30",
       "step": "RTC2.1",
       "text": "audioControl переехал в server/replay-audio-control.ts дословно; server.ts держит только вызов фабрики. Поведение не изменилось — сценарий RTC1.1 после выноса всё ещё красен тем же местом, серверные юниты 187/187. Единственное отступление от буквы RTC-D1 — опция getSession вместо session: gnauralSession в server.ts создаётся ПОЗЖЕ фабрики, значением её передать нельзя."
+    },
+    {
+      "at": "2026-08-30",
+      "step": "RTC3.1",
+      "text": "Замок F-0044 позеленел: обычный «Стоп» транспорта теперь убирает временный файл реплея (исчез за 0 мс после подтверждённого стопа, красный прогон держал его 15 с). Шесть веток отпускают файл явным releaseTempFile(); серверные юниты 187/187. Наблюдение на приёмку: те же действия делают ещё четыре ветки bodymonitor_request_*, которых RTC-D2 не перечисляет — оставлены как были, вопрос владельцу."
     }
   ]
 }

@@ -24,6 +24,7 @@ import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 
 import { handleUiMessage, type UiWsContext } from "./ui-ws-handler"
+import { createReplayAudioControl } from "./replay-audio-control"
 import { createGnauralSession, type GnauralSession } from "../../GnauralCore/server"
 
 const ALPHA_BASE_SCHEDULE = resolve(
@@ -140,6 +141,15 @@ const createHarness = (): Harness => {
     // подменён детерминированным списком: тест про окно отмены, а не про перебор дисков.
     getAudioAccessRoots: async (): Promise<readonly string[]> => [tempRoot],
     replayManager: null,
+    // RTC3.1 (replay-temp-cleanup, F-0044): шесть пользовательских веток транспорта теперь отпускают
+    // временный файл реплея, поэтому в контексте обязан лежать НАСТОЯЩИЙ модуль — иначе стенд
+    // проверял бы отмену запуска на обработчике, который падает на первой же строке. Каталог свой,
+    // не %TEMP%: этому набору реплей не нужен, и класть что-либо в общий %TEMP% ему незачем.
+    replayAudioControl: createReplayAudioControl({
+      getSession: () => session,
+      getAccessRoots: async (): Promise<readonly string[]> => [tempRoot],
+      tempDir: tempRoot,
+    }),
     replayPublisher: null,
     scheduleWatcher: { watch: (): void => {}, unwatch: (): void => {} },
     spectrogramWavCache: null,

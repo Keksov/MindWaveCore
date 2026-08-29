@@ -34,12 +34,25 @@ export interface ReplayAudioControlOptions {
   readonly tempDir: string
 }
 
-/** То, что ждёт от нас `createLogReplayManager({ audioControl })`. */
+/** То, что ждёт от нас `createLogReplayManager({ audioControl })`, плюс RTC3.1 — `releaseTempFile`. */
 export interface ReplayAudioControl {
   start(audioContent: string, positionSec: number): void
   stop(): void
   pause(): void
   resume(): void
+  /**
+   * RTC3.1 (RTC-D2), починка F-0044. ОТПУСТИТЬ ВРЕМЕННЫЙ ФАЙЛ: поднять поколение и снести
+   * записанный за нами файл. Сессию НЕ трогает — её останавливает или перезапускает сам
+   * вызывающий; здесь только уборка за реплеем.
+   *
+   * Зовут его шесть пользовательских веток смены транспорта в ui-ws-handler.ts. Инвариант
+   * владельца — «файл убирается, когда воспроизведение прекращено ЛЮБЫМ способом», а запуск
+   * другого файла прекращает воспроизведение реплейного так же верно, как Стоп.
+   *
+   * Поднятое поколение НЕ убивает следующий законный запуск реплея: он снимает свой
+   * `startToken` в момент вызова `start()`, то есть уже после этого подъёма.
+   */
+  releaseTempFile(): void
 }
 
 /** Префикс временных файлов реплея — он же признак «наше» для уборки. */
@@ -134,6 +147,17 @@ export const createReplayAudioControl = (aOptions: ReplayAudioControlOptions): R
     },
     resume(): void {
       aOptions.getSession().resume()
+    },
+    // RTC3.1: те же четыре действия, что и в stop(), но БЕЗ остановки сессии. Специально НЕ
+    // вынесено в общую функцию, которую звал бы и stop(): в stop() подъём поколения стоит ПЕРЕД
+    // gnauralSession.stop(), и этот порядок — часть принятой владельцем живьём логики F-0042.
+    // Слить их значило бы переставить строки в коде, который принят прогоном, ради экономии
+    // четырёх строк.
+    releaseTempFile(): void {
+      replayAudioStartToken += 1
+      const tempPath = replayAudioTempFilePath
+      replayAudioTempFilePath = null
+      cleanupReplayAudioTempFile(tempPath)
     },
   }
 }

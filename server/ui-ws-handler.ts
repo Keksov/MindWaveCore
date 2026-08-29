@@ -5,6 +5,7 @@ import { prepareAlphaRelaxationSchedule } from "./alpha-relaxation-schedule"
 import { prepareSleepDrowseSchedule } from "./sleep-drowse-schedule"
 import { isAudioBrowserMessage, isBrowserMessage, toJson } from "./protocol"
 import { isLoopbackAddress } from "./fs-browser-server"
+import type { ReplayAudioControl } from "./replay-audio-control"
 import type { AppSession } from "../../BodyMonitorCore/server"
 import {
   resolveAllowedAudioFilePath,
@@ -31,6 +32,10 @@ export interface UiWsContext {
   // presetsRoot as the file-access allow-list.
   readonly getAudioAccessRoots: () => Promise<readonly string[]>
   readonly replayManager: LogReplayManager
+  // RTC3.1 (replay-temp-cleanup, RTC-D2), починка F-0044: аудио реплея играет из временного файла в
+  // %TEMP%, и убрать его умеет только модуль, который его и создал. Поле нужно, чтобы шесть
+  // пользовательских веток смены транспорта ниже могли этот файл отпустить.
+  readonly replayAudioControl: ReplayAudioControl
   readonly replayPublisher: ReplayPublisher
   readonly scheduleWatcher: { watch(filePath: string): void; unwatch(filePath: string): void }
   // wave-spectrum-cache WC1.2 (WC-D4): the persistent (content-hash) disk render cache. Injected into
@@ -246,7 +251,24 @@ export const handleUiMessage = async (
 
   if (isAudioBrowserMessage(parsed)) {
     try {
+      // RTC3.1 (RTC-D2), починка F-0044 — ШЕСТЬ ПОЛЬЗОВАТЕЛЬСКИХ ВЕТОК СМЕНЫ ТРАНСПОРТА ОТПУСКАЮТ
+      // ВРЕМЕННЫЙ ФАЙЛ РЕПЛЕЯ. Ниже `releaseTempFile()` стоит ПЕРВОЙ строкой в каждой из них:
+      // audio_stop, audio_start, audio_alpha_relaxation_start/stop, audio_sleep_drowse_start/stop.
+      //
+      // ПОЧЕМУ ВО ВСЕХ ШЕСТИ, А НЕ ТОЛЬКО В audio_stop. Инвариант, принятый владельцем вместе с
+      // вердиктом по F-0044: файл убирается, когда воспроизведение прекращено ЛЮБЫМ способом. Запуск
+      // другого файла прекращает воспроизведение реплейного так же верно, как Стоп.
+      //
+      // ПОЧЕМУ ЯВНЫМИ ВЫЗОВАМИ, А НЕ ПОДПИСКОЙ НА audio_status. Статусы приходят асинхронно и уже
+      // после смены поколения — событийный снос пришлось бы отдельно оборонять от гонки «поздний
+      // статус старого поколения сносит файл нового реплея». Шесть однострочных вызовов
+      // доказываются чтением.
+      //
+      // ПОЧЕМУ ЭТО НЕ УБИВАЕТ СЛЕДУЮЩИЙ ЗАПУСК РЕПЛЕЯ (риск 2 плана): releaseTempFile() поднимает
+      // поколение реплея, а законный следующий запуск снимает свой токен ВНУТРИ start(), то есть
+      // уже после подъёма. Заперто юнитом replay-temp-cleanup.test.ts.
       if (parsed.type === "audio_start") {
+        aContext.replayAudioControl.releaseTempFile()
         // F-0042, ПУТЬ 5: снимок поколения — СИНХРОННО, до единственного здесь `await` за корнями
         // доступа. Он и есть окно: getAudioAccessRoots() зовёт listRoots(), а тот делает stat по
         // всем 26 буквам дисков и платит за самую медленную — одна подключённая недоступная
@@ -261,6 +283,7 @@ export const handleUiMessage = async (
       }
 
       if (parsed.type === "audio_stop") {
+        aContext.replayAudioControl.releaseTempFile()
         aContext.audioSession.stop()
         return
       }
@@ -286,21 +309,25 @@ export const handleUiMessage = async (
       }
 
       if (parsed.type === "audio_alpha_relaxation_start") {
+        aContext.replayAudioControl.releaseTempFile()
         await startAlphaRelaxationAudio(aContext, parsed.durationMin)
         return
       }
 
       if (parsed.type === "audio_alpha_relaxation_stop") {
+        aContext.replayAudioControl.releaseTempFile()
         aContext.audioSession.stop()
         return
       }
 
       if (parsed.type === "audio_sleep_drowse_start") {
+        aContext.replayAudioControl.releaseTempFile()
         await startSleepDrowseAudio(aContext, parsed.durationMin)
         return
       }
 
       if (parsed.type === "audio_sleep_drowse_stop") {
+        aContext.replayAudioControl.releaseTempFile()
         aContext.audioSession.stop()
         return
       }
