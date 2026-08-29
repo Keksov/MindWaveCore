@@ -152,19 +152,31 @@ const sendAudioError = (aSocket: ServerWebSocket<UiSocketData>, aMessage: string
   )
 }
 
+// F-0042, ПУТЬ 5 (SSW0). Токен поколения снимается ПЕРВОЙ строкой — до `await` за расписанием и за
+// корнями доступа. Раньше снимок брала сама start(), то есть уже ПОСЛЕ этих двух await: стоп,
+// попавший в окно, поколение поднимал, но сверять было не с чем, и запуск доезжал до движка.
+// Это ЕДИНСТВЕННОЕ место, где токен снимается для альфа-релаксации — по тому же принципу, что и
+// sendStartCommand в GnauralSession: одна точка, чтобы штамп нельзя было забыть.
+// УСЛОВИЕ: функцию зовут СИНХРОННО из обработчика сообщения. Появится `await` перед этим вызовом —
+// окно откроется снова, и замок audio-start-cancel.test.ts покраснеет.
 const startAlphaRelaxationAudio = async (aContext: UiWsContext, aDurationMin: number): Promise<void> => {
+  const startToken = aContext.audioSession.beginStart()
   const schedule = await prepareAlphaRelaxationSchedule(aDurationMin)
   await aContext.audioSession.start(
     schedule.filePath,
     [...(await aContext.getAudioAccessRoots()), schedule.rootPath],
+    startToken,
   )
 }
 
+// F-0042, ПУТЬ 5: то же самое и по той же причине, что и в startAlphaRelaxationAudio выше.
 const startSleepDrowseAudio = async (aContext: UiWsContext, aDurationMin: number): Promise<void> => {
+  const startToken = aContext.audioSession.beginStart()
   const schedule = await prepareSleepDrowseSchedule(aDurationMin)
   await aContext.audioSession.start(
     schedule.filePath,
     [...(await aContext.getAudioAccessRoots()), schedule.rootPath],
+    startToken,
   )
 }
 
@@ -235,7 +247,16 @@ export const handleUiMessage = async (
   if (isAudioBrowserMessage(parsed)) {
     try {
       if (parsed.type === "audio_start") {
-        await aContext.audioSession.start(parsed.filePath, await aContext.getAudioAccessRoots())
+        // F-0042, ПУТЬ 5: снимок поколения — СИНХРОННО, до единственного здесь `await` за корнями
+        // доступа. Он и есть окно: getAudioAccessRoots() зовёт listRoots(), а тот делает stat по
+        // всем 26 буквам дисков и платит за самую медленную — одна подключённая недоступная
+        // сетевая буква растягивает окно с долей миллисекунды до секунд (SMB-таймаут).
+        const startToken = aContext.audioSession.beginStart()
+        await aContext.audioSession.start(
+          parsed.filePath,
+          await aContext.getAudioAccessRoots(),
+          startToken,
+        )
         return
       }
 

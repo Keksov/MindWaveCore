@@ -1286,6 +1286,11 @@ const replayManager = createLogReplayManager({
       const startToken = replayAudioStartToken + 1
       replayAudioStartToken = startToken
 
+      // F-0042, ПУТЬ 5 (SSW0). Токен ПОКОЛЕНИЯ СЕССИИ снимается здесь, синхронно, до Bun.write и до
+      // getAudioAccessRoots — двух await ниже. Свой replayAudioStartToken сторожит только
+      // replay-против-replay: пользовательский audio_stop, попавший в это окно, он не видит вовсе.
+      const sessionStartToken = gnauralSession.beginStart()
+
       const tempPath = join(tmpdir(), `mindwave-gnaural-replay-${randomUUID()}.gnaural`)
       const previousTempPath = replayAudioTempFilePath
       replayAudioTempFilePath = tempPath
@@ -1297,11 +1302,34 @@ const replayManager = createLogReplayManager({
           return
         }
 
-        await gnauralSession.start(tempPath, [...(await getAudioAccessRoots()), dirname(tempPath)])
+        await gnauralSession.start(tempPath, [...(await getAudioAccessRoots()), dirname(tempPath)], sessionStartToken)
 
+        // Предохранитель replay-против-replay: ветка идёт ПЕРВОЙ, как и была (агент D прогнал её
+        // живьём — 10 случаев, временных файлов после 0). Единственное добавление — сверка токена
+        // сессии перед stop(): останавливать имеет смысл только тот запуск, который ДО сессии
+        // дошёл. Если токен разошёлся, сессию уже остановил кто-то другой (тем и отменил наш
+        // запуск), и лишний stop() поднял бы поколение и убил СЛЕДУЮЩИЙ, законный запуск.
+        // Снос временного файла — вне условия, как и раньше.
         if (startToken !== replayAudioStartToken) {
-          if (replayAudioTempFilePath === null || replayAudioTempFilePath === tempPath) {
+          if (
+            (replayAudioTempFilePath === null || replayAudioTempFilePath === tempPath)
+            && gnauralSession.beginStart() === sessionStartToken
+          ) {
             gnauralSession.stop()
+          }
+          cleanupReplayAudioTempFile(tempPath)
+          return
+        }
+
+        // F-0042, ПУТЬ 5: сюда попадаем, когда воспроизведение никто не перебивал, но пользователь
+        // нажал Стоп в окне двух await выше. Запуск отменён целиком — движку не ушло ничего, — так
+        // что ни stop(), ни seek() тут не нужны: stop() поднял бы поколение и убил СЛЕДУЮЩИЙ,
+        // законный запуск, а seek припарковал бы курсор в остановленной сессии. Убрать за собой
+        // временный файл — наша обязанность: обычная ветка сноса до него уже не дойдёт.
+        // beginStart() здесь — чистое чтение текущего поколения (так объявлено в GnauralSession).
+        if (gnauralSession.beginStart() !== sessionStartToken) {
+          if (replayAudioTempFilePath === tempPath) {
+            replayAudioTempFilePath = null
           }
           cleanupReplayAudioTempFile(tempPath)
           return
