@@ -273,6 +273,33 @@ function send(msg: BrowserMessage): boolean {
   return true
 }
 
+/**
+ * LC3.1a (план liveness-clock, решение LC-D13 — форма выбрана владельцем 2026-08-29).
+ * ЭХО ЖИВОСТИ КАНАЛА: шлём `ui_echo { requestId }`, сервер отвечает `ui_echo_ack` с ТЕМ ЖЕ
+ * `requestId` и ТОЛЬКО этому сокету (`aSocket.send`, без `publish`).
+ *
+ * ЗАЧЕМ. Замер (LC1.1/LC1.2) показал: корреляции «запрос-ответ» в аудио-протоколе НЕТ ВОВСЕ —
+ * `audio_status` порождают шесть чужих маршрутов, и от ответа на нашу команду чужой статус
+ * неотличим даже по полям. Часы живости выше гасятся сегодня ЛЮБЫМ входящим сообщением, то есть
+ * их гасит и чужой поток. Ответ с НАШИМ `requestId` чужое окно породить не может — вот на нём
+ * правило гашения и будет построено.
+ *
+ * НА ЭТОМ ШАГЕ РУЧКА ТОЛЬКО СУЩЕСТВУЕТ. Часов она НЕ ЗАВОДИТ: `'ui_echo'` не входит в
+ * `ANSWERED_MESSAGE_TYPES`, поэтому `send()` ниже на нём `startDeadChannelWatch()` не зовёт. Ответ
+ * никем не потребляется. Поведение для пользователя не меняется ничем. Правило гашения — LC3.2,
+ * взведение часов выбором файла — LC3.3.
+ *
+ * ЛОВУШКА, НАЗВАННАЯ ДО ПОЧИНКИ (LC-D13 п.4): как только гасить часы будет только `ui_echo_ack`,
+ * КАЖДОЕ взведение часов обязано сопровождаться отправкой эха — иначе часы, заведённые командой из
+ * `ANSWERED_MESSAGE_TYPES`, гасить будет нечем, и мы своими руками сделаем ложный обрыв на здоровом
+ * канале (по слову владельца — исход хуже нераспознанного обрыва).
+ *
+ * Идентификатор задаёт вызывающий: он же и сверяет ответ, поэтому выдумывать его здесь нельзя.
+ */
+function sendUiEcho(aRequestId: string): boolean {
+  return send({ type: 'ui_echo', requestId: aRequestId })
+}
+
 function sendSpectrogram(msg: SpectrogramClientMessage): boolean {
   if (socket === null || socket.readyState !== WebSocket.OPEN) return false
   socket.send(JSON.stringify(msg))
@@ -295,6 +322,8 @@ export const wsService = {
   connectionState,
   registerHandler,
   send,
+  // LC3.1a: ручка эха живости канала (LC-D13). Часов не заводит — см. комментарий у sendUiEcho.
+  sendUiEcho,
   sendSpectrogram,
   onSpectrogram,
   init

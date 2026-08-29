@@ -218,6 +218,18 @@ export const handleUiMessage = async (
     return
   }
 
+  // LC3.1a (план liveness-clock, LC-D13 — форма выбрана владельцем 2026-08-29). ЭХО ЖИВОСТИ.
+  // Принял — ответил, работы никакой. `aSocket.send`, а НЕ `publish("ui")`: в этом весь смысл
+  // выбора — чужое окно ответа с нашим `requestId` породить не может.
+  // Ветка стоит ЗДЕСЬ, а не ниже, по трём проверяемым причинам: эхо не должно (1) доходить до
+  // `replayManager.isActive()` ниже — там любое неузнанное сообщение ОСТАНАВЛИВАЕТ ИДУЩИЙ РЕПЛЕЙ;
+  // (2) попадать в `archiveStore.noteBrowserMessage` — в архивной БД ему не место; (3) писать в
+  // лог: клиент шлёт эхо на каждую команду, а сведений сверх «канал жив» в нём нет (LC-D11).
+  if (parsed.type === "ui_echo") {
+    aSocket.send(toJson({ type: "ui_echo_ack", requestId: parsed.requestId }))
+    return
+  }
+
   console.log(`[ui:ws] ${parsed.type}`)
 
   if (isAudioBrowserMessage(parsed)) {
