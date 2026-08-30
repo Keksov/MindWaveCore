@@ -65,11 +65,11 @@
       "id": "HSL2.1",
       "phase": "2. Приёмка",
       "title": "PAUSE: показать владельцу замок и оба прогона, спросить о закрытии F-0039",
-      "status": "pending",
+      "status": "active",
       "dependsOn": ["HSL1.2"],
       "artifacts": [],
       "verify": "Владельцу показаны красный (на воссозданной находке) и зелёный (на HEAD) прогоны; получен ответ, принимает ли он закрытие F-0039 этим замком. Дальше не идти без ответа",
-      "startedAt": null,
+      "startedAt": "2026-08-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
