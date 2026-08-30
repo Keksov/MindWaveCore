@@ -3,7 +3,7 @@
   "plan": "hotkey-surface-lock",
   "planDoc": "docs/hotkey-surface-lock/hotkey-surface-lock-plan.md",
   "title": "hotkey-surface-lock: регрессионный замок на маркер поверхности хоткеев — контракт «data-hotkey-surface стоит на всей панели» и его действие (закрытие F-0039; сама починка уже сделана: b89ae29 + GnauralCore 265e668)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-30",
   "updatedAt": "2026-08-30",
   "decisions": [
@@ -80,7 +80,7 @@
       "id": "HSL3.1",
       "phase": "3. Закрытие контура",
       "title": "QA-закрытие F-0039: замок в реестр, инвариант, находка в fixed",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["HSL2.1"],
       "artifacts": [
         "MindWaveCore/docs/qa/tests.json",
@@ -88,13 +88,22 @@
         "MindWaveCore/docs/qa/findings.json"
       ],
       "verify": "По подкоманде close: замок в tests.json (id — следующий свободный, на 2026-08-30 это T-87; kind scenario, профиль fast — образец T-85), инвариант HSL-D4 в qa-knowledge.md со строкой «Стережёт», находка F-0039 → fixed с regressionTest и invariant; примечание к T-66 о том, что контрактную половину теперь стережёт новый замок. validate-qa.js и validate-ledger.js чисты",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-30",
+      "finishedAt": "2026-08-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Id сверены с HEAD перед занятием: nextId тестов был 87, последний инвариант — QA-I52; заняты T-87 и QA-I53, nextId → 88.",
+        "T-87 в tests.json: kind scenario, guards [QA-I53], costSec 15, профили fast И full — точно по образцу T-85 (он тоже в обоих); corpusSafe опущен (true по умолчанию — замок ничего не правит в данных). QA-I53 в qa-knowledge.md со строкой «Стережёт: T-87 + T-66»; примечание о разделении труда добавлено в notes T-66. F-0039 → fixed, regressionTest T-87, invariant QA-I53, закрывающая заметка с цитатой приёмки «Принимаю».",
+        "validate-qa.js: OK — 53 инварианта, 87 тестов, 51 находка (44 fixed, 7 rejected), все ссылки разрешаются, 0 находок ждёт починки."
+      ]
     }
   ],
   "log": [
+    {
+      "at": "2026-08-30",
+      "step": "HSL3.1",
+      "text": "Контур закрыт подкомандой qa close: T-87 в реестре (профили fast и full, по образцу T-85), инвариант QA-I53 заведён — впервые правило о САМОМ PanelWindow, а не о воротах предупреждений (HSL-D4), — F-0039 переведена в fixed с цитатой приёмки владельца «Принимаю». Разделение труда между замками записано с обеих сторон: у QA-I53 и в notes T-66. Оба валидатора чисты. План завершён: все 4 шага done."
+    },
     {
       "at": "2026-08-30",
       "step": "HSL1.2",
