@@ -29,16 +29,20 @@
       "id": "HSL1.1",
       "phase": "1. Замок",
       "title": "Сценарий scenario-f0039-hotkey-surface.ts: маркер на панели + Escape с хрома + контроль штатного пути",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "MindWaveCore/uitest/src/scenario-f0039-hotkey-surface.ts"
       ],
       "verify": "Пересобрать UI (MindWaveCore/ui: ../server/bun.exe run build), затем node src/scenario-f0039-hotkey-surface.ts зелёный на HEAD. Порядок проверок: (в) КОНТРОЛЬ — Escape из поля редактора закрывает панель; редактор открыть снова; (а) маркер track-editor на .panel-window:has(.track-editor-view); (б) фокус на кнопке меню дока через focus(), Escape — панель закрылась (HSL-D1, HSL-D2). Целостность файла: 0 NUL-байт (tr -dc, не grep по $'\\x00'), ровные окончания строк",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-30",
+      "finishedAt": "2026-08-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сценарий написан (150 строк CRLF, 0 NUL-байт по tr -dc). UI пересобран (quasar build → server/public) ДО прогона.",
+        "Прогон на HEAD зелёный ТРИЖДЫ подряд, 7/7 PASS каждый раз, rc=0. Состав: (в) контроль — Escape из поля внутри редактора закрыл панель; (а) data-hotkey-surface на .panel-window:has(.track-editor-view) равен \"track-editor\" (измерен getAttribute, не наличие класса); (б) три премисы жеста — фокус реально на .panel-window__dock-menu-btn, closest('[data-hotkey-surface]') под фокусом даёт \"track-editor\", q-menu от focus() НЕ открылось — и сам замок: Escape закрыл панель; ошибок страницы 0.",
+        "Риск «focus() ведёт себя не как у пользователя» не сработал: премиса «q-menu не открылось» зелёная, Tab-обход не понадобился (HSL-D2)."
+      ]
     },
     {
       "id": "HSL1.2",
@@ -85,6 +89,11 @@
     }
   ],
   "log": [
+    {
+      "at": "2026-08-30",
+      "step": "HSL1.1",
+      "text": "Сценарий-замок написан и зелен на HEAD трижды подряд (7/7). Конструкция по HSL-D1/HSL-D2: контроль штатного пути (в) идёт ПЕРВЫМ, чтобы краснота (б) читалась однозначно — контракт маркера, а не сломанный хоткей; жест (б) — locator.focus() на кнопке меню дока с тремя явными премисами (фокус на кнопке, поверхность под фокусом track-editor, q-menu не открылось). Ворота предупреждений подключились сами через импорт sandbox.ts и честно доложили, что на прод-сборке им нечего стеречь — шумную половину стережёт полоса T-66, как и задумано."
+    },
     {
       "at": "2026-08-30",
       "step": "HSL0",
