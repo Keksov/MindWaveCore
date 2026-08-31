@@ -5,7 +5,7 @@
   "title": "gtrack editor: new gnaural-track editor on one form with wave + spectrum",
   "status": "active",
   "createdAt": "2026-07-08T02:30:00Z",
-  "updatedAt": "2026-08-12",
+  "updatedAt": "2026-08-31",
   "decisions": [
     {
       "id": "GT-D1",
@@ -1079,7 +1079,7 @@
       "id": "GT7.4",
       "phase": 7,
       "title": "Cleanup: remove the Tracks WAV decode/fetch-for-display path",
-      "status": "blocked",
+      "status": "active",
       "dependsOn": [
         "GT7.2",
         "GT7.3"
@@ -1090,10 +1090,12 @@
       "verify": "no client decode for Tracks; vue-tsc+build+tests",
       "startedAt": "2026-07-13",
       "finishedAt": null,
-      "blockedReason": "Part2 (удаление store-decode) — после BK8b: main-tab prepare flow остаётся последним потребителем",
+      "blockedReason": null,
       "evidence": [
         "Part1: Tracks spectrogramBuffer refs removed. R2 closed via reloadKey re-open (replaces after-save ensureGnauralSpectrogram). Store decode removal deferred to BK8.",
-        "Part2 (remove store-decode: ensureGnauralSpectrogram/spectrogramBuffer/decode + AudioPage dead computeds/prepare gate) sequenced after BK8b, when the last consumer (the main tab prepare flow) is gone."
+        "Part2 (remove store-decode: ensureGnauralSpectrogram/spectrogramBuffer/decode + AudioPage dead computeds/prepare gate) sequenced after BK8b, when the last consumer (the main tab prepare flow) is gone.",
+        "2026-08-31 (при закрытии BK8b): прежняя причина блокировки — «main-tab prepare flow остаётся последним потребителем» — ОКАЗАЛАСЬ НЕВЕРНОЙ. Вкладка снята ещё 2026-07-18 (62f8025), но поток подготовки её пережил: ensureSpectrogramPrepared() (GnauralCore ui/pages/AudioPage.vue:662) жив, зовётся с :1016 и для локальных wav/flac уходит в audio.ensureLocalAudioReady -> decodeAudioData (ui/stores/audio.ts:784). Второй живой вызов — на выборе файла (:650). Потребители audio.spectrogramBuffer на HEAD: AudioPage.vue:681 плюс объявление и экспорт в сторе.",
+        "Поэтому шаг снят с blocked (ждать больше нечего), но НЕ стал механическим: стор-декод обслуживает локальные wav/flac, а не мёртвую вкладку, и объём GT7.4 нужно переформулировать заново."
       ]
     },
     {
@@ -2047,16 +2049,19 @@
       "id": "BK8",
       "phase": "backlog",
       "title": "Удалить вкладку Воспроизведение",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [],
       "verify": "owner",
       "startedAt": "2026-07-13",
-      "finishedAt": null,
+      "finishedAt": "2026-08-31",
       "blockedReason": null,
       "evidence": [
         "Owner decision 2026-07-13 (Option A): migrate per-voice mute into Треки FIRST, then remove the tab. Scouted: Треки already has full transport + waveform + spectrum + wav/flac; the tab-unique feature was GnauralScheduleView per-voice mute (persisted voice_mute).",
-        "Decomposed: BK8a (mute in Треки) DONE; BK8b (remove Воспроизведение sub-tab + collapse selector) pending; then GT7.4 part2 (remove dead store-decode)."
+        "Decomposed: BK8a (mute in Треки) DONE; BK8b (remove Воспроизведение sub-tab + collapse selector) pending; then GT7.4 part2 (remove dead store-decode).",
+        "Закрыт по слову владельца 2026-08-31 («Закрой BK8 / BK8b»); verify шага — owner. Обе половины декомпозиции закрыты: BK8a (2026-07-13, GnauralCore 6c97dbd + adb877b) и BK8b (доставлено 62f8025 + 6da93f0).",
+        "Вопрос постановки «что перенести (экспорт, локальное wav/flac-воспроизведение) и куда» решился сам: к моменту удаления вкладки «Треки» уже несли полный транспорт, волну, спектр и wav/flac, а экспорт живёт в меню страницы. Отдельного переноса не потребовалось.",
+        "ВНИМАНИЕ: GT7.4 часть 2 (удаление стор-декода) в BK8 не входит и НЕ выполнена — см. исправленную запись GT7.4."
       ]
     },
     {
@@ -2081,16 +2086,22 @@
       "id": "BK8b",
       "phase": "backlog",
       "title": "Remove the Воспроизведение (main) sub-tab + collapse the single-tab selector",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "BK8a"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore ui/pages/AudioPage.vue — ни одного q-tabs/q-tab-panel/q-tab"
+      ],
       "verify": "owner",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-07-18",
+      "finishedAt": "2026-08-31",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Доставлено НЕ этим шагом, а двумя более поздними планами. GnauralCore 62f8025 (2026-07-18, AC1.1+AC1.2 плана audio-panel-cleanup): удалён блок внутренней вкладки плеера «Воспроизведение»/«Расписание» (AudioPage.vue, -265/+31), «Треки» подняты как единственный вид плеера.",
+        "GnauralCore 6da93f0 (2026-07-29, TE1.1 плана track-editor): вместе с общим XML-редактором снята вкладка «Редактор»; «Плеер» остался единственным видом, поэтому одноэлементная полоса q-tabs и разделитель убраны — это и есть вторая половина BK8b («collapse the single-tab selector»).",
+        "Сверка на HEAD 2026-08-31: grep по ui/pages/AudioPage.vue даёт одно вхождение «q-tabs» — в комментарии, объясняющем удаление; grep playerView/playerTab по ui/ пуст. Оставшиеся в i18n строки «Воспроизведение» (hotkeyGroup_transport, hotkey_togglePlay, состояние playing) к удалённой вкладке отношения не имеют."
+      ]
     },
     {
       "id": "R2",
@@ -2950,6 +2961,24 @@
       "step": "GT11.15",
       "event": "done",
       "note": "Beat-band edges on the Base graph now show the point tooltip (owner 2026-07-15). They were the one hoverable thing in the lane with no tooltip: GT11.4 gave them a hover state for the cursor/highlight, but hoverTooltip read hoverPoint only, and the anchor was decided from the vertex hit-test before the edge hit-test even ran. Both fixed; an edge shows the same point readout, since it is that point drawn at base ± beat/2. GnauralCore 725e715."
+    },
+    {
+      "ts": "2026-08-31T00:00:00Z",
+      "step": "BK8b",
+      "event": "done",
+      "note": "Снятие вкладки «Воспроизведение» и одноэлементного селектора уже доставлено более поздними планами: GnauralCore 62f8025 (AC1.1+AC1.2, 2026-07-18) убрал внутреннюю вкладку плеера, 6da93f0 (TE1.1, 2026-07-29) снял вкладку «Редактор» и вместе с ней одноэлементную полосу q-tabs. Проверено на HEAD: в AudioPage.vue не осталось ни одного q-tabs/q-tab-panel/q-tab, grep playerView/playerTab пуст."
+    },
+    {
+      "ts": "2026-08-31T00:01:00Z",
+      "step": "BK8",
+      "event": "done",
+      "note": "Закрыт по слову владельца («Закрой BK8 / BK8b»); verify шага — owner. BK8a + BK8b закрыты, отдельного переноса экспорта и wav/flac-воспроизведения не потребовалось — «Треки» несут их сами."
+    },
+    {
+      "ts": "2026-08-31T00:02:00Z",
+      "step": "GT7.4",
+      "event": "fix",
+      "note": "Причина блокировки исправлена по замеру, а не по памяти: она ссылалась на BK8b, но потребитель стор-декода пережил удаление вкладки — ensureSpectrogramPrepared (AudioPage.vue:662, вызов с :1016) уходит в ensureLocalAudioReady -> decodeAudioData для локальных wav/flac. Шаг снят с blocked в pending; объём части 2 требует переформулировки. Статус — active (часть 1 сдана 2026-07-13, часть 2 открыта): валидатор леджера не допускает pending при заполненных startedAt/evidence."
     }
   ]
 }
