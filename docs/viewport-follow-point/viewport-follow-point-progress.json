@@ -30,6 +30,14 @@
     {
       "id": "VF-D6",
       "text": "Что значит «невидима» и область Phase 1. Причин пять: (1) вне временнóго окна; (2) вне Y-окна графика; (3) стек прокручен; (4) полоса hidden/folded/curvesHidden; (5) у голоса нет видимой полосы. Phase 1 закрывает (1) и (3) — оба механизма уже существуют (followPlayhead; scrollIntoView по [data-gtrack-lane-wrap] / revealFocusedStop) — и отвечает notify на (4)/(5) по образцу navigateToDiagnostic. Пункт (2) — Y-зум — ВНЕ ОБЛАСТИ: yView это локальный ref внутри GTrackView (не поднят, не персистится, наружу не выставлен), плюс одна полоса рисует несколько mode-графиков и неясно, в каком показывать. Подтверждается владельцем на VF0.2."
+    },
+    {
+      "id": "VF-D7",
+      "text": "Set, не тогл (VF0.1b). Действие контракта несёт явное значение — { kind: 'set-follow-viewport', value: boolean }, а не «переключить»: в отсоединённом окне состояние чекбокса — зеркало из снапшота, отстающее на круг моста ПО ПОСТРОЕНИЮ (та же асимметрия, что закрыта rowBufIsPristine, TD3.3), и тогл при двойном клике или повторной доставке флипал бы дважды. Set идемпотентен; применитель сравнивает с текущим и глотает no-op (отказ принадлежит значению)."
+    },
+    {
+      "id": "VF-D8",
+      "text": "Дисциплина notify (VF0.1b). navigateToDiagnostic уведомляет раз на явный клик; наш watch срабатывает на КАЖДУЮ смену селекции — серия Ctrl+Z по точкам скрытого голоса (GT10.36) дала бы тост на каждый шаг. Для reveal защита «no-op, если видно» работает по построению; для notify — нет: скрытая полоса остаётся скрытой. Поэтому notify — только при ВХОДЕ селекции в голос без видимой полосы (причины 4/5 из VF-D6); пока селекция остаётся внутри того же голоса — молчание. Один undo-прогон → один тост. Свои ключи i18n ru/en."
     }
   ],
   "steps": [
@@ -72,13 +80,34 @@
       ]
     },
     {
+      "id": "VF0.1b",
+      "phase": 0,
+      "title": "Вторая ревизия: решения VF-D7 (set, не тогл) и VF-D8 (дисциплина notify); VF1.1 дополнен реактивностью зеркала (ref настройки внутри computed снапшота); VF1.2 переписан на чистый планировщик selection-reveal с юнитами; риск про порядок с point-number-nav усилен",
+      "status": "done",
+      "dependsOn": ["VF0.1a"],
+      "artifacts": [
+        "docs/viewport-follow-point/viewport-follow-point-plan.md",
+        "docs/viewport-follow-point/viewport-follow-point-progress.json"
+      ],
+      "verify": "validate-ledger.js — OK",
+      "startedAt": "2026-08-31",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "VF-D7: снапшот — один computed в use-point-inspector-snapshot.ts, мост (PointInspectorDialog) пушит его реактивно — зеркало чекбокса отстаёт на круг моста по построению, тогл флипал бы дважды; set с явным значением идемпотентен.",
+        "VF-D8: notify по watch без дедупа спамил бы на undo-серии (GT10.36) — уведомление только при входе селекции в голос без видимой полосы.",
+        "VF1.2 получил юнит-замок: чистый планировщик selection-reveal.ts + тесты, watch в TracksPanel лишь применяет план (единственный шаг Phase 1 был без юнита).",
+        "Риск про PN: blur и навигация — один жест; ревизия PN нашла безусловный commitForm на blur (PN-D9/PN1.0) — проба VF1.3 гоняется на сборке с той заплаткой."
+      ]
+    },
+    {
       "id": "VF0.2",
       "phase": 0,
       "title": "PAUSE: владелец утверждает VF-D2 (формулировка + дефолт) и отвечает на разд. 5 плана (место чекбокса, Y-зум вне области, хранение настройки)",
       "status": "pending",
-      "dependsOn": ["VF0.1a"],
+      "dependsOn": ["VF0.1b"],
       "artifacts": [],
-      "verify": "owner: ответы зафиксированы решениями VF-D7+",
+      "verify": "owner: ответы зафиксированы решениями VF-D9+",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -100,11 +129,11 @@
     {
       "id": "VF1.1",
       "phase": 1,
-      "title": "Настройка + чекбокс: синглтон + localStorage в главном окне, зеркальное поле в снапшоте, действие-тогл в контракте и применителе, чекбокс на форме, i18n ru/en (VF-D3)",
+      "title": "Настройка + чекбокс: синглтон + localStorage в главном окне, зеркальное поле в снапшоте (ref настройки ВНУТРИ computed снапшота — иначе пуш моста не среагирует), действие set-follow-viewport с явным значением (VF-D7) в контракте и применителе, чекбокс на форме, i18n ru/en (VF-D3)",
       "status": "pending",
       "dependsOn": ["VF1.0"],
       "artifacts": [],
-      "verify": "bun test ui server (GnauralCore), включая расширенный point-inspector-actions.test.ts; typecheck+build MindWaveCore/ui",
+      "verify": "bun test ui server (GnauralCore), включая расширенный point-inspector-actions.test.ts (в т.ч. no-op на равном значении); typecheck+build MindWaveCore/ui",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -113,11 +142,11 @@
     {
       "id": "VF1.2",
       "phase": 1,
-      "title": "Reveal по смене селекции: watch по идентичности gtracks.selection в TracksPanel — revealSec над spectrogramShared.view (no-op при null) + scrollIntoView полосы; notify для hidden/folded/curvesHidden и голоса без видимой полосы (VF-D5, VF-D6)",
+      "title": "Reveal по смене селекции: чистый планировщик selection-reveal.ts + юниты; watch по идентичности gtracks.selection в TracksPanel лишь применяет план — окно/scrollIntoView/notify при входе в скрытый голос (VF-D5, VF-D6, VF-D8)",
       "status": "pending",
       "dependsOn": ["VF1.1"],
       "artifacts": [],
-      "verify": "живая проба: точка уведена за пределы окна ДО перехода → переход счётчиком → вьюпорт доехал; выключено → окно не изменилось; драг вершины к краю → вьюпорт не убегает",
+      "verify": "bun test ui (GnauralCore): selection-reveal.test.ts — видимая → null, за окном → revealSec-окно, view===null → null, скрытая полоса → notice при входе и молчание при повторе, сброс → null; живая проба: точка уведена за пределы окна ДО перехода → переход счётчиком → вьюпорт доехал; выключено → окно не изменилось; драг вершины к краю → вьюпорт не убегает; undo-серия по скрытому голосу → один тост",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -130,7 +159,7 @@
       "status": "pending",
       "dependsOn": ["VF1.2"],
       "artifacts": [],
-      "verify": "bun test ui server; typecheck+build MindWaveCore/ui; живая проба в обоих окнах со сбросом состояния перед каждой проверкой",
+      "verify": "bun test ui server; typecheck+build MindWaveCore/ui; живая проба в обоих окнах со сбросом состояния перед каждой проверкой; сборка включает заплатку PN про безусловный commitForm на blur (PN-D9/PN1.0) — иначе смазанные значения точки припишут watch-у",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -158,6 +187,10 @@
     {
       "at": "2026-08-31",
       "text": "VF0.1a: постановка выправлена по ревизии кода на HEAD. Механизм reveal уже существует дважды (followPlayhead) — извлекается чистой функцией (VF-D4); вьюпорт живёт в provide-объекте TracksPanel и недостижим из инспектора, поэтому механизм — watch по идентичности селекции в TracksPanel (VF-D5); настройка хранится синглтоном+localStorage, в снапшоте только зеркало (VF-D3, взамен незаверенной заметки первой редакции); «невидима» разложено на пять причин, Y-зум объявлен вне области (VF-D6). Вопросов к владельцу осталось четыре вместо пяти."
+    },
+    {
+      "at": "2026-08-31",
+      "text": "VF0.1b: вторая ревизия. Действие настройки — set с явным значением, не тогл: зеркало в отсоединённом окне отстаёт на круг моста, тогл флипал бы дважды (VF-D7). Notify о скрытом голосе — только при входе селекции, иначе undo-серия спамит тостами (VF-D8). VF1.2 переписан на чистый Vue-free планировщик selection-reveal.ts с юнитами — был единственным шагом Phase 1 без юнит-замка. В VF1.1 закреплено: ref настройки читается внутри computed снапшота, иначе пуш моста молча не среагирует. Риск про PN усилен: blur и навигация — один жест, проба VF1.3 требует заплатки PN-D9/PN1.0."
     }
   ]
 }
