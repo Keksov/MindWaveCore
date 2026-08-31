@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "plan": "lane-side-icons",
+  "planDoc": "docs/lane-side-icons/lane-side-icons-plan.md",
+  "title": "lane-side-icons: рефакторинг иконок слева от графика дорожки (бывший GT11.6)",
+  "status": "active",
+  "createdAt": "2026-08-31",
+  "updatedAt": "2026-08-31",
+  "decisions": [
+    {
+      "id": "SI-D1",
+      "text": "Перенос (2026-08-31). Работа вынесена из плана gtrack-editor (шаг GT11.6, owner 2026-07-14 «Добавь в план» #3) по слову владельца 2026-08-31 («Вынеси работы по GT11.6 в отдельный план работ и закрой текущий план»). В gtrack-editor GT11.6 переведён в deferred с blockedReason-ссылкой сюда (прецедент — BK7 → undo-global-journal); требования процитированы в плане дословно, в двух формулировках того дня (русская из плана, английская из артефакта леджера)."
+    },
+    {
+      "id": "SI-D2",
+      "text": "Сначала ревизия, потом код. Требование 2026-07-14 ставилось против UI, который с тех пор дважды перекроен: глаз ушёл из левой колонки в титул-бар (LS5.6/LS-D1, 2026-08-14) — мини-тулбар (а) [Глаз, Mute] вернул бы его против более позднего решения; видимость индивидуальной волны/спектра доставлена LaneViewDropdown (LS2.1/LS-D3) — мини-тулбар (б) её дублирует; не задет только пункт (в) про грип. Поэтому первый содержательный шаг — PAUSE SI0.2: владелец решает судьбу (а)/(б)/(в) по отдельности, код до паузы не пишется (урок verify-the-load-bearing-premise)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SI0.1",
+      "phase": 0,
+      "title": "План + леджер; в gtrack-editor GT11.6 → deferred со ссылкой сюда, план gtrack-editor закрыт (done)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/lane-side-icons/lane-side-icons-plan.md",
+        "docs/lane-side-icons/lane-side-icons-progress.json",
+        "docs/gtrack-editor/gtrack-editor-progress.json — GT11.6 deferred, plan status done"
+      ],
+      "verify": "validate-ledger.js по обоим леджерам — OK; перекрёстные ссылки на месте",
+      "startedAt": "2026-08-31",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger: lane-side-icons OK; gtrack-editor OK (121 шаг, 114 done / 7 deferred, открытых нет, план done).",
+        "Состояние левой колонки сверено с кодом на HEAD: side-actions в GTrackView.vue = грип drag_indicator + mute (BK8a) + graphic_eq (микс); глаза нет (LS5.6), удаления нет (GT10.44)."
+      ]
+    },
+    {
+      "id": "SI0.2",
+      "phase": 0,
+      "title": "PAUSE: владелец решает судьбу пунктов (а)/(б)/(в) с учётом раздела 2 плана (конфликт (а) с LS-D1, дубль (б) с LaneViewDropdown, (в) не задет)",
+      "status": "pending",
+      "dependsOn": [
+        "SI0.1"
+      ],
+      "artifacts": [],
+      "verify": "owner: по каждому пункту зафиксирован исход (делать / переформулировать / снять) решениями SI-D3+",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SI1.1",
+      "phase": 1,
+      "title": "(в) Грип: три точки по центру цветной полоски (формулировка уточняется на SI0.2 — полоска теперь в титул-баре GT11.5, грип в колонке у графика)",
+      "status": "pending",
+      "dependsOn": [
+        "SI0.2"
+      ],
+      "artifacts": [],
+      "verify": "owner в живом приложении; typecheck+build MindWaveCore/ui; bun test ui server (GnauralCore)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SI2.1",
+      "phase": 2,
+      "title": "(а) Mute → мини-тулбар [Глаз, Mute] — ТОЛЬКО если владелец на SI0.2 подтвердит поверх LS-D1 (глаз сейчас в титул-баре)",
+      "status": "pending",
+      "dependsOn": [
+        "SI0.2"
+      ],
+      "artifacts": [],
+      "verify": "owner в живом приложении; typecheck+build; bun test ui server",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SI3.1",
+      "phase": 3,
+      "title": "(б) Спектр → мини-тулбар [участие в миксе, индив. волна, индив. спектр] — ТОЛЬКО если владелец на SI0.2 подтвердит поверх LaneViewDropdown (LS-D3)",
+      "status": "pending",
+      "dependsOn": [
+        "SI0.2"
+      ],
+      "artifacts": [],
+      "verify": "owner в живом приложении; typecheck+build; bun test ui server",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "ts": "2026-08-31T00:50:00Z",
+      "step": "SI0.1",
+      "event": "plan",
+      "note": "План заведён по слову владельца 2026-08-31: «Вынеси работы по GT11.6 в отдельный план работ и закрой текущий план». GT11.6 был последним открытым шагом gtrack-editor. Раздел 2 плана фиксирует расхождения требования 2026-07-14 с текущим UI (LS-D1, LaneViewDropdown) — отсюда SI-D2 и PAUSE SI0.2 до любого кода."
+    }
+  ]
+}
