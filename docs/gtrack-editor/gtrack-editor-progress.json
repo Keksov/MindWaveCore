@@ -1122,18 +1122,32 @@
       "id": "BK1",
       "phase": 9,
       "title": "Backlog (deferred to last): finish CandyWreck.gnaural (2 voices) click-fix",
-      "status": "deferred",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "2 voices have a run of zero-duration entries before the end -> fade must borrow from the nearest long entry (walk-back donor)",
-        "logic ready in scratchpad/fix_end_clicks.py; final run blocked by permission mode (write outside project into d:/bin/Presets)",
+        "STALE UNTIL 2026-08-31 (kept for the record): 'logic ready in scratchpad/fix_end_clicks.py; final run blocked by permission mode'. Neither half held any more — that scratchpad was wiped with its session, and the walk-back donor has lived in the PRODUCT since GT9.3/GT10.26 (applyEndClickFix: degenerate cluster < 0.02s -> walk back to the last real segment, borrow the fade, zero everything after). The permission wall was the agent's, never the filesystem's: the file carries only attribute A and the folder grants Authenticated Users Modify.",
+        "DONE 2026-08-31. Decision taken from production code: real GTrackModel + real applyEndClickFix, fed a FULL-PRECISION schedule rebuilt from the XML instead of the dump; the two parameters were then read back out of it (voice 0: walk-back point r=2726, donor long enough to split; voice 1: r=261, no split).",
+        "voice 0 (split branch): entry #2725 duration 0.114547 -> 0.014547, a NEW 0.1s entry after it (vol 0.129148/0.203257, base 693.3, beat 18.8631) fades to zero, the two terminal entries zeroed, <entrycount> 2728 -> 2729. Duration preserved exactly: 0.014547 + 0.1 = 0.114547.",
+        "voice 1 (short-tail branch — the tail IS the fade): entry #261 volumes -> 0, one line; the preceding 0.0550314s entry now ramps into silence.",
+        "voice 2 untouched — its July fade was already there.",
+        "The WRITE was a positional span edit at the file's own precision, NOT patchGnauralXml. Two independent reasons the app's own Ctrl+S is wrong for this preset: (a) --dump-schedule quantises every number to 3 decimals (0.0678969 -> 0.068, duration 0.000160621 -> 0) and the serializer drops the file's parent=\"\"/state=\"\" attributes; (b) the model quantises every MUTATED voice to 1e-3 at commit (JF1.1/JF-D2). Measured: a round trip rewrites 2990 of this file's entries and shrinks it 471102 -> 363253 bytes. The July bulk fix hit the same wall and switched to positional spans; voice 2 in this very file is its output.",
+        "result: 471102 -> 471197 bytes, diff is 3 hunks / 6 lines; CRLF preserved, no NUL, no BOM. Backup of the pre-BK1 state: d:/bin/Presets/.clickfix-backup/Soundscapes/CandyWreck.pre-bk1.gnaural (byte-identical copy).",
+        "NOT BK1, found while verifying and left for the owner: the preset STILL clicks at the end, for an unrelated reason. The voices have unequal lengths (79.007 / 78.763 / 78.88) and the synth ends the WHOLE mix as soon as the first voice runs out of entries (GnauralSynth.pas:686-696, inherited Gnaural behaviour). Measured on an offline render: audio stops at 78.7635s = voice 1's end, last frame 0.16 FS then silence, while voices 0 and 2 are still sounding. Consequence: voice 0's new fade at 78.907-79.007 is PAST the cut and never plays — correct in the file and to the lint, inaudible in a render. Fixing it means changing the composition (shortening voice 0 by ~0.24s), which is the owner's call.",
+        "left alone deliberately: <totalentrycount> says 3368 vs an actual 3370 (already stale after the July fix) — the FPC parser never reads that tag and the editor never maintains it; and voice 0 keeps one degenerate-tail diagnostic (two zero-duration terminal entries), which is exactly the shape applyEndClickFix leaves and voice 2 already carries.",
         "backups in d:/bin/Presets/.clickfix-backup"
       ],
       "verify": "CandyWreck voices end at silence; Gnaural.exe --dump-schedule totalTime preserved",
-      "startedAt": null,
-      "finishedAt": null,
-      "blockedReason": "owner: do this LAST, after everything else is done (2026-07-11)",
-      "evidence": []
+      "startedAt": "2026-08-31T13:40:00Z",
+      "finishedAt": "2026-08-31T16:20:00Z",
+      "blockedReason": null,
+      "evidence": [
+        "production lintSchedule over the INSTALLED file: end-click 2 -> 0 (voices 0 and 1 cleared); what remains is the pre-existing zero-runs (328 in voice 0, 11 in voice 2) and one degenerate-tail, all present before",
+        "Gnaural.exe --dump-schedule: totalTimeSec 79.007 -> 79.007; per-voice 79.007 / 78.763 / 78.88 unchanged; voice 0 entryCount 2728 -> 2729",
+        "Gnaural.exe --validate-strict: byte-identical verdict before and after (the same 5 pre-existing -2.55352e-19 denormals in voice 1, nothing new) — which also accepts the rewritten <entrycount>",
+        "offline render before/after: identical up to 78.7084s (voice 1's fade start), then the level over the last 60 ms drops from 0.2036/0.2116/0.2553 to 0.1856/0.1851/0.1847",
+        "no repo code changed — this step edited one file outside the workspace"
+      ]
     },
     {
       "id": "GT9.1",
@@ -3044,6 +3058,12 @@
       "step": null,
       "event": "done",
       "note": "ПЛАН ЗАКРЫТ (owner 2026-08-31). Последний открытый шаг GT11.6 вынесен в lane-side-icons; открытых шагов нет. Итог: 121 шаг — 114 done, 7 deferred (GT5.4, BK1, GT10.15, GT10.18 — «в конце, вместе»; BK7 → undo-global-journal, реализован там; GT11.16 — требование отозвано, GT-D23; GT11.6 → lane-side-icons). Фичи плана доставлены и приняты владельцем по ходу работ."
+    },
+    {
+      "ts": "2026-08-31T16:20:00Z",
+      "step": "BK1",
+      "event": "done",
+      "note": "BK1 закрыт по прямому указанию владельца («Исправь сам CandyWreck.gnaural и запиши исправленный файл», 2026-08-31), уже ПОСЛЕ закрытия плана — итог выше читать как 115 done / 6 deferred, из тройки «в конце, вместе» остались GT10.15 и GT10.18. Запись в шаге про блокировку («логика в scratchpad/fix_end_clicks.py, режим прав») к этому дню протухла целиком: скрипт исчез вместе со своей сессией, а walk-back-donor с GT9.3/GT10.26 живёт в самом продукте (applyEndClickFix). Прав ОС хватало всегда — упиралось в режим прав агента, а не в файловую систему. Правка сделана позиционной правкой span-ов в исходной точности: штатный Ctrl+S тут негоден, потому что модель квантует правленый голос до 1e-3 (JF1.1/JF-D2), а дамп FPC печатает 0.000 — прогон переписал бы 2990 записей и ужал файл 471102 → 363253 байта. Решение (куда ставить фейд) взято у боевой applyEndClickFix, запись — своя. Проверено: end-click 2 → 0, totalTime 79.007 без изменений, validate-strict без новых замечаний. ОТДЕЛЬНО: щелчок в конце пресета этим НЕ снят — голоса разной длины, а движок обрывает всю сборку на первом кончившемся голосе (78.7635 с, GnauralSynth.pas:686); это другой дефект и он меняет композицию, решение за владельцем."
     }
   ]
 }
