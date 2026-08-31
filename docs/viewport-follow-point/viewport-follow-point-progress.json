@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "plan": "viewport-follow-point",
+  "planDoc": "docs/viewport-follow-point/viewport-follow-point-plan.md",
+  "title": "viewport-follow-point: следование вьюпорта за выбранной точкой (чекбокс на форме точки)",
+  "status": "active",
+  "createdAt": "2026-08-31",
+  "updatedAt": "2026-08-31",
+  "decisions": [
+    {
+      "id": "VF-D1",
+      "text": "Отдельный план по слову владельца 2026-08-31 (req 4 обсуждения point-number-nav: «Сразу вынеси это в отдельный файл-план»). point-number-nav ссылается сюда и это поведение не реализует."
+    },
+    {
+      "id": "VF-D2",
+      "text": "Формулировка чекбокса (ПРЕДЛОЖЕНИЕ, утверждается на VF0.2): метка «Следовать за выбранной точкой», тултип «Если выбранная точка вне видимой области графика, вьюпорт сдвигается, чтобы её показать». Альтернативы в плане, разд. 2."
+    },
+    {
+      "id": "VF-D3",
+      "text": "Архитектура заранее: чекбокс в чистой view инспектора, но состояние настройки — на авторитетной стороне (поле в снапшоте + действие-тогл через контракт). Отсоединённое окно — отдельный realm и не владеет localStorage-состоянием (PW-D11)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "VF0.1",
+      "phase": 0,
+      "title": "План + леджер; перекрёстные ссылки с point-number-nav",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/viewport-follow-point/viewport-follow-point-plan.md",
+        "docs/viewport-follow-point/viewport-follow-point-progress.json"
+      ],
+      "verify": "validate-ledger.js — OK; перекрёстные ссылки на месте",
+      "startedAt": "2026-08-31",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "Требование процитировано дословно; формулировка чекбокса предложена (VF-D2), открытые вопросы собраны в разд. 4 плана к PAUSE VF0.2."
+      ]
+    },
+    {
+      "id": "VF0.2",
+      "phase": 0,
+      "title": "PAUSE: владелец утверждает формулировку (VF-D2) и отвечает на вопросы разд. 4 плана (дефолт, охват «виден», характер сдвига, какие смены селекции, хранение)",
+      "status": "pending",
+      "dependsOn": ["VF0.1"],
+      "artifacts": [],
+      "verify": "owner: ответы зафиксированы решениями VF-D4+, шаги Phase 1 детализированы",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VF1.1",
+      "phase": 1,
+      "title": "Настройка + чекбокс: состояние на авторитетной стороне, поле в снапшоте, действие тогла в контракте, чекбокс на форме (эскиз — детализируется после VF0.2)",
+      "status": "pending",
+      "dependsOn": ["VF0.2"],
+      "artifacts": [],
+      "verify": "bun test ui server (GnauralCore); typecheck+build MindWaveCore/ui",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VF1.2",
+      "phase": 1,
+      "title": "Механизм ensure-point-visible: по смене селекции при включённой настройке канва сдвигает вьюпорт до видимости точки (эскиз)",
+      "status": "pending",
+      "dependsOn": ["VF1.1"],
+      "artifacts": [],
+      "verify": "живая проба: точка за экраном + переход счётчиком → вьюпорт доехал; выключено → не доехал",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VF1.3",
+      "phase": 1,
+      "title": "Verify: полный прогон + отсоединённое окно",
+      "status": "pending",
+      "dependsOn": ["VF1.2"],
+      "artifacts": [],
+      "verify": "bun test ui server; typecheck+build; живая проба в обоих окнах",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VF2.1",
+      "phase": 2,
+      "title": "PAUSE: приёмка владельцем в живом приложении",
+      "status": "pending",
+      "dependsOn": ["VF1.3"],
+      "artifacts": [],
+      "verify": "owner: принято / замечания зафиксированы",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-31",
+      "text": "План заведён из req 4 обсуждения point-number-nav (бывший BK6): чекбокс следования вьюпорта за выбранной точкой; формулировка предложена, старт работ — с PAUSE VF0.2."
+    }
+  ]
+}
