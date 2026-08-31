@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30",
+  "updatedAt": "2026-08-31",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -1679,6 +1679,410 @@
           "result": "pass",
           "detail": "Приёмка фазы D journal-first: правка → журнал/график/файл, перемотка и ветки, отсутствие черновиков, переключение трека (после переключения редактор показывает точки своего голоса); ошибок страницы за прогон нет. Артефакты: uitest/artifacts/jf4-2026-08-30T13-44-31.",
           "artifacts": "uitest/artifacts/jf4-2026-08-30T13-44-31"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-08-30-02",
+      "startedAt": "2026-08-30",
+      "finishedAt": "2026-08-30",
+      "profile": "full",
+      "build": "Контрольный полный прогон (материал TSR3.2): night-run --profile=full на рабочей копии, ВКЛЮЧАЯ незакоммиченный состав профилей QA-D2 (fast 40 / full 54) и барьер обвязки T-16 из TSR3.1 (d149fa2) — его первый настоящий серийный прогон, T-16 зелёный. Verify целиком зелёный: vue-tsc, quasar build, ui 72/0, server 199/0, GnauralCore 897/0. Корпус: 53/54 за 3265с, откат корпуса сошёлся у всех. Артефакты: uitest/artifacts/night-2026-08-30-14-08-12.",
+      "results": [
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "5с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "16с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "1с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "1с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "105с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "96с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "18с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "19с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "44с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "49с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "33с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "70с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "34с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "707с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "537с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "43с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "20с; красный 26.08 (гонка обвязки) — сегодня зелёный ПОД СЕРИЙНОЙ НАГРУЗКОЙ: барьер TSR3.1 выдержал первый боевой прогон.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "26с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "25с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "28с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "17с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "31с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "14с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "31с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "16с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "8с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "3с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "26с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "24с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "32с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "127с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-40",
+          "result": "fail",
+          "detail": "16с FAIL в серии: обрыв «Target page, context or browser has been closed» на probe-track-editor-detach.ts:308 (ожидание поля голоса) — упала обвязка, не проверка. В одиночку 3/3 зелёный (см. R-2026-08-30-03). Та же семья, что T-16 26.08 и «no-#q-app» из плана app-driver-preload-barrier: подъём/жизнь браузера под серийной нагрузкой.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "181с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "48с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "56с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "74с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "136с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "67с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "46с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "28с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "57с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "25с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "6с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "17с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "5с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "22с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "125с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "44с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "9с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "30с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "22с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "4с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "15с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "25с",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-08-30-03",
+      "startedAt": "2026-08-30",
+      "finishedAt": "2026-08-30",
+      "profile": "targeted",
+      "build": "Двойное назначение (материал TSR3.2): (1) триаж красного T-40 из R-2026-08-30-02 — три изолированных прогона corpus-runner --only=T-40, все зелёные 19-20с → вердикт «обвязка под серийной нагрузкой, не регрессия»; (2) девять сценариев вне всех профилей (T-60, T-76..T-83) одним серийным конвейером — 9/9 OK, суммарно ~4.2 мин. Реальные цены в 3-12 раз НИЖЕ каталожных costSec (110-190с в каталоге против 9-66с замера) — девятку можно вводить в профили дёшево, costSec править по замеру. Артефакты: forest-2026-08-30-15-04-45/-05-05/-05-25 (T-40), forest-2026-08-30-15-06-04 (девятка).",
+      "results": [
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "3/3 зелёный в одиночку, 19-20с (после FAIL в серии)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "12с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "31с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "29с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "66с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "34с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "29с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "10с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "9с (каталожный costSec завышен)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "29с (каталожный costSec завышен)",
+          "artifacts": ""
         }
       ],
       "findings": []
