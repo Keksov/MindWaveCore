@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "plan": "point-number-nav",
+  "planDoc": "docs/point-number-nav/point-number-nav-plan.md",
+  "title": "point-number-nav: навигация по узлам голоса через редактор номера точки (бывший BK6)",
+  "status": "active",
+  "createdAt": "2026-08-31",
+  "updatedAt": "2026-08-31",
+  "decisions": [
+    {
+      "id": "PN-D1",
+      "text": "Перенос (2026-08-31). Работа вынесена из бэклога плана gtrack-editor (пункт BK6, owner 2026-07-12) в отдельный план при обсуждении реализации; дизайн пересмотрен владельцем 2026-08-31 с двух кнопок-стрелок на редактор номера точки со спиннером. В gtrack-editor BK6 помечен перенесённым со ссылкой сюда (прецедент BK7 → undo-global-journal); требования процитированы в плане дословно."
+    },
+    {
+      "id": "PN-D2",
+      "text": "Редактируется ПОЗИЦИОННЫЙ номер n из «n/N» (1-based, та же нумерация, что в журнале/тултипах) — навигация по порядку точек требует последовательного счётчика. Серийник #s остаётся текстовой меткой личности. Строка: «Голос · Точка #<серийник> [ n ]/<всего>». Подтвердить у владельца на PAUSE PN2.1."
+    },
+    {
+      "id": "PN-D3",
+      "text": "Семантика коммита: клик по нативной стрелке спиннера = немедленный переход (change приходит сразу); набор с клавиатуры = переход по Enter/blur (посимвольный input переходов не делает). min=1/max=N останавливают стрелки; набранное вне диапазона клампится к границе при коммите (owner req 2); пустое/NaN — без перехода, буфер пересеивается. Фактическое поведение событий сверяется пробой в PN1.4."
+    },
+    {
+      "id": "PN-D4",
+      "text": "Навигация — смена селекции, НЕ правка модели: в undo-журнал не пишется. Реализация — targetFor + selectPoint (паттерн намеренного переноса фокуса, PTI-D1/PTI-D2, образец deleteCurrentPointFromDialog). Кламп продублирован guard-ом в композабле: view — удобство, композабл — инвариант."
+    },
+    {
+      "id": "PN-D5",
+      "text": "Хоткеи не нужны (owner req 3, 2026-08-31). Клавиатурное листание бесплатно: фокус в редакторе номера + стрелки вверх/вниз самого числового инпута."
+    },
+    {
+      "id": "PN-D6",
+      "text": "Снапшот не расширяется: pointNumber/pointCount в нём уже есть (PTI-D4/PS-D3). Контракт моста растёт только на действие { kind: 'select-point-number', pointNumber } — дефолты PointInspectorRemote не трогаются."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PN0.1",
+      "phase": 0,
+      "title": "План + леджер; в gtrack-editor BK6 помечен перенесённым; план viewport-follow-point заведён отдельно (owner req 4)",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/point-number-nav/point-number-nav-plan.md",
+        "docs/point-number-nav/point-number-nav-progress.json",
+        "docs/gtrack-editor/gtrack-editor-plan.md — BK6 помечен ПЕРЕНЕСЕНО со ссылкой сюда",
+        "docs/viewport-follow-point/ — отдельный план по req 4"
+      ],
+      "verify": "validate-ledger.js по обоим новым леджерам — OK; перекрёстные ссылки на месте",
+      "startedAt": "2026-08-31",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "Состояние кода сверено на HEAD (разд. 2 плана): чистая view + сериализуемый контракт + применитель; pointNumber/pointCount уже в снапшоте; образец переноса фокуса — deleteCurrentPointFromDialog; спиннеры полей уже нативные (SF16.1)."
+      ]
+    },
+    {
+      "id": "PN1.1",
+      "phase": 1,
+      "title": "Контракт + применитель: действие select-point-number, метод selectPointNumber в PointInspectorApi, ветка в applyPointInspectorAction",
+      "status": "pending",
+      "dependsOn": ["PN0.1"],
+      "artifacts": [],
+      "verify": "bun test ui (GnauralCore) — расширенный point-inspector-actions.test.ts зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PN1.2",
+      "phase": 1,
+      "title": "Композабл: selectPointByNumber(n) в use-point-inspector.ts — guard цель/голос, кламп 1..N, targetFor + selectPoint",
+      "status": "pending",
+      "dependsOn": ["PN1.1"],
+      "artifacts": [],
+      "verify": "юнит-тест на реальных синглтонах (bun test ui): переход, кламп за границами, no-op без цели",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PN1.3",
+      "phase": 1,
+      "title": "View + адаптеры + i18n: номер в строке идентификации становится числовым редактором с нативным спиннером; метод в api-объектах PointInspectorPanel и PointInspectorDialog; ключи ru/en",
+      "status": "pending",
+      "dependsOn": ["PN1.2"],
+      "artifacts": [],
+      "verify": "typecheck+build MindWaveCore/ui; bun test ui server (GnauralCore)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PN1.4",
+      "phase": 1,
+      "title": "Verify: живая проба — спиннер ходит по точкам, селекция на канве следует, кламп набранного номера, blur-коммит недописанного поля ДО перехода, отсоединённое окно (порядок действий в мосте)",
+      "status": "pending",
+      "dependsOn": ["PN1.3"],
+      "artifacts": [],
+      "verify": "проба в живом приложении (оба окна); bun test ui server; typecheck+build",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PN2.1",
+      "phase": 2,
+      "title": "PAUSE: приёмка владельцем в живом приложении; подтверждение PN-D2 (редактируется позиционный номер, серийник — метка)",
+      "status": "pending",
+      "dependsOn": ["PN1.4"],
+      "artifacts": [],
+      "verify": "owner: принято / замечания зафиксированы решениями PN-D7+",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-08-31",
+      "text": "План заведён: BK6 вынесен из gtrack-editor, дизайн пересмотрен владельцем (редактор номера со спиннером вместо кнопок-стрелок); req 4 (следование вьюпорта) вынесен в отдельный план viewport-follow-point."
+    }
+  ]
+}
