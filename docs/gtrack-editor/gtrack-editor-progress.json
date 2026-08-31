@@ -915,7 +915,7 @@
       "id": "GT5.2",
       "phase": 5,
       "title": "Live re-render (I1): edit-pause/explicit, scoped to visible window / soloed voice",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GT5.1"
       ],
@@ -925,16 +925,22 @@
         "'stale / rendering' indicator; evaluate both cadences on real presets"
       ],
       "verify": "editing curves updates wave+spectrum live within the scoped window; long presets stay responsive",
-      "startedAt": null,
-      "finishedAt": null,
-      "blockedReason": "code only after a separate owner go (GT-D7)",
-      "evidence": []
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "Доставлено НЕ этим шагом, а планом incremental-resynth (docs/incremental-resynth/, 2026-07-27..2026-07-29, закрыт bb5a8cd). «Отдельное go» из GT-D7 состоялось в форме этого отдельного плана с его собственными приёмками владельца.",
+        "Живой перерендер реализован через Save, а не через temp .gnaural без Save, как записано в artifacts: график не гаснет при Save и обновляется только изменившийся участок (IR5.1-IR5.4), а с автосохранением по умолчанию (GT10.7) пауза правки и есть Save — поведенчески это задуманный edit-pause re-render.",
+        "Индикатор «устарело/рендерится» сделан: устаревший участок остаётся на экране размытым с зерном, индикация появляется в момент Save по оптимистичной клиентской оценке окон (IR7.1/IR7.4); обе каденции оценены замером стоимости Save на ForestMeditation (IR7.2, IR-D24).",
+        "Живые приёмки владельца: IR1.3, IR4.4, IR5.3 (ForestMeditation и wakeup: Save -> график не гаснет, обновляется только изменившийся участок), IR8.4 (замер времени Save->обновление + экспорт/воспроизведение не изменились).",
+        "Расхождение статуса замечено 2026-08-31: шаг стоял pending c blockedReason GT-D7, потому что в документах IR нет ссылок на GT5/GT-D7 и связь потерялась."
+      ]
     },
     {
       "id": "GT5.3",
       "phase": 5,
       "title": "Pointwise / partial sync (research + impl): re-render only affected fragments",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GT5.2"
       ],
@@ -943,10 +949,15 @@
         "measure render time vs window length; pick the approach"
       ],
       "verify": "an edit re-renders/re-analyzes only the affected fragment; measured faster than whole-file",
-      "startedAt": null,
-      "finishedAt": null,
-      "blockedReason": "code only after a separate owner go (GT-D7); after GT5.2",
-      "evidence": []
+      "startedAt": "2026-07-27",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "Доставлено НЕ этим шагом, а планом incremental-resynth (docs/incremental-resynth/, закрыт bb5a8cd): реализованы оба варианта SPIKE-а. Вариант (a) — диапазонный рендер в Gnaural.exe с точным посевом состояния голоса в t0 (IR2.1, IR-D5), распространён на розовый шум перемоткой генератора за O(log n) (IR9.1/IR9.2); вариант (b) — patch-analysis в воркере SpectrumCore: перезапись только затронутого диапазона FSamples и сброс лишь перекрытых тайлов (IR8.1-IR8.2, IR4.3).",
+        "Затронутый фрагмент вычисляется сервером: diff старого и нового XML при Save -> changedRange {voiceIds, timeStartSec, timeEndSec} (IR3.1, IR-D4); точечный reloadKey переоткрывает только представления изменённых голосов (IR1.2, IR-D3). Неслышимые правки (описание, повторы) вообще не гасят график — план inaudible-edit-resynth (IE4.1 принят владельцем; хвост IE3.1 к этому шагу не относится).",
+        "«Measured faster than whole-file» подтверждено замерами и приёмками: серверные тайминги стоимости Save в общей трассе (IR7.2, IR-D24), приёмка IR9.3 — Save на длинном файле с шумом обновляет график диапазонно, а не полным рендером.",
+        "Расхождение статуса замечено 2026-08-31: шаг стоял pending c blockedReason GT-D7 — см. GT5.2."
+      ]
     },
     {
       "id": "GT5.4",
@@ -2990,6 +3001,18 @@
       "step": "GT7.4",
       "event": "done",
       "note": "Фаза 7 (тонкий клиент) закрыта. Часть 2 оказалась не тем, чем её записали: убирать надо было клиентский БУФЕР спектра, а не декод — декод плана и не касался («декод для локального воспроизведения wav/flac оставить»). Сняты spectrogramBuffer (computed+экспорт) и wavAudioBuffer; гейт подготовки смотрит только на spectrogramLoading, и его вторая половина заодно была неверной (буфер по displayFilePath против готовимого selectedPath). Декод остался ради flac-фолбэка и стартовой длительности. GnauralCore 44350b0; bun test ui server 897/0, vue-tsc+build OK."
+    },
+    {
+      "ts": "2026-08-31T00:04:00Z",
+      "step": "GT5.2",
+      "event": "done",
+      "note": "Закрыт задним числом по слову владельца 2026-08-31: функциональность доставил план incremental-resynth (2026-07-27..29, закрыт bb5a8cd) — «отдельное go» из GT-D7 состоялось в форме этого плана с живыми приёмками (IR5.3, IR8.4). Триггер — Save вместо temp .gnaural без Save, но с автосохранением по умолчанию (GT10.7) это поведенчески и есть перерендер на паузе правки; индикация «устарело/рендерится» — IR7.1/IR7.4."
+    },
+    {
+      "ts": "2026-08-31T00:05:00Z",
+      "step": "GT5.3",
+      "event": "done",
+      "note": "Закрыт задним числом вместе с GT5.2: точечная синхронизация реализована в incremental-resynth — diff XML -> changedRange (IR3.1), диапазонный рендер Gnaural.exe с посевом состояния (IR2.1, IR9.2), patch-analysis только затронутых кадров (IR8.1-8.2); «быстрее полного файла» подтверждено замерами IR7.2 и приёмкой IR9.3. Фаза 5 закрыта целиком: GT5.1/5.2/5.3 done, GT5.4 deferred (отдельное обсуждение)."
     }
   ]
 }
