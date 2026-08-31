@@ -13,11 +13,23 @@
     },
     {
       "id": "VF-D2",
-      "text": "Формулировка чекбокса (ПРЕДЛОЖЕНИЕ, утверждается на VF0.2): метка «Следовать за выбранной точкой», тултип «Если выбранная точка вне видимой области графика, вьюпорт сдвигается, чтобы её показать». Альтернативы в плане, разд. 2."
+      "text": "Формулировка + дефолт (ПРЕДЛОЖЕНИЕ, утверждается на VF0.2): метка «Показывать выбранную точку», тултип «Если выбранная точка вне видимой области, вьюпорт сдвигается к ней»; по умолчанию ВКЛЮЧЕНО (выключенный чекбокс делает счётчик point-number-nav бесполезным на зумированном файле). VF0.1a: прежняя метка «Следовать за выбранной точкой» обещала непрерывное следование, а поведение — «показать, если не видно». Альтернативы в плане, разд. 3."
     },
     {
       "id": "VF-D3",
-      "text": "Архитектура заранее: чекбокс в чистой view инспектора, но состояние настройки — на авторитетной стороне (поле в снапшоте + действие-тогл через контракт). Отсоединённое окно — отдельный realm и не владеет localStorage-состоянием (PW-D11)."
+      "text": "Где живёт состояние (переписано на VF0.1a; первая редакция утверждала «в снапшоте + действие-тогл, как всё остальное» — проверка кодом это не подтвердила: в point-inspector-model.ts настроек нет ни одной, все поля модельные, все действия — мутации модели). Источник истины — модульный синглтон + localStorage в ГЛАВНОМ окне, по образцу use-undo-journal-settings.ts / use-point-table-prefs.ts. В снапшоте инспектора настройка появляется ЗЕРКАЛОМ (иначе отсоединённому окну нечем нарисовать чекбокс), тогл идёт действием через контракт и применяется в главном окне — отсоединённое окно своим localStorage не владеет (PW-D11)."
+    },
+    {
+      "id": "VF-D4",
+      "text": "Характер сдвига — не вопрос, а извлечение. Механизм уже написан дважды байт-в-байт: followPlayhead в GTrackView.vue и SpectrogramView.vue (минимальный panWindow до попадания внутрь окна, поле 10% ширины, мгновенно, «just inside the nearer edge, Audacity-style follow»). VF1.0 извлекает его в чистую revealSec(win, sec, dur, marginFrac) в spectrogram-viewport.ts и переводит на неё обоих старых вызывающих — прецедент GT11.13 (zoomUnitWindow: «the SAME BY CONSTRUCTION rather than a lookalike copy that can drift»)."
+    },
+    {
+      "id": "VF-D5",
+      "text": "Что слушать: watch на gtracks.selection ВНУТРИ TracksPanel — единственное место, где сходятся селекция и окно (spectrogramShared создан в TracksPanel и роздан provide, GT-D10; из use-point-inspector.ts и point-inspector-actions.ts недостижим). Охват выходит сам собой: счётчик, клик в журнале, перенос фокуса на undo (GT10.36), delete, диагностики, и отсоединённое окно (его действия применяются к авторитетным синглтонам в главном окне); клик по видимой точке — no-op по построению. Следим за ИДЕНТИЧНОСТЬЮ селекции, а не за timeSec выбранной точки: иначе при перетаскивании вершины к краю вьюпорт побежит за курсором."
+    },
+    {
+      "id": "VF-D6",
+      "text": "Что значит «невидима» и область Phase 1. Причин пять: (1) вне временнóго окна; (2) вне Y-окна графика; (3) стек прокручен; (4) полоса hidden/folded/curvesHidden; (5) у голоса нет видимой полосы. Phase 1 закрывает (1) и (3) — оба механизма уже существуют (followPlayhead; scrollIntoView по [data-gtrack-lane-wrap] / revealFocusedStop) — и отвечает notify на (4)/(5) по образцу navigateToDiagnostic. Пункт (2) — Y-зум — ВНЕ ОБЛАСТИ: yView это локальный ref внутри GTrackView (не поднят, не персистится, наружу не выставлен), плюс одна полоса рисует несколько mode-графиков и неясно, в каком показывать. Подтверждается владельцем на VF0.2."
     }
   ],
   "steps": [
@@ -40,13 +52,46 @@
       ]
     },
     {
+      "id": "VF0.1a",
+      "phase": 0,
+      "title": "Правка постановки по ревизии кода: раздел «Состояние кода», переписан VF-D3, добавлены VF-D4/VF-D5/VF-D6, вопросы сокращены, шаги Phase 1 переразбиты",
+      "status": "done",
+      "dependsOn": ["VF0.1"],
+      "artifacts": [
+        "docs/viewport-follow-point/viewport-follow-point-plan.md",
+        "docs/viewport-follow-point/viewport-follow-point-progress.json"
+      ],
+      "verify": "validate-ledger.js — OK; каждый факт разд. 2 плана подтверждён чтением файла на HEAD",
+      "startedAt": "2026-08-31",
+      "finishedAt": "2026-08-31",
+      "blockedReason": null,
+      "evidence": [
+        "Проверено чтением на HEAD: followPlayhead существует в GTrackView.vue и SpectrogramView.vue байт-в-байт (VF-D4); spectrogramShared создан в TracksPanel.vue и роздан provide, GT-D10 (VF-D5); в point-inspector-model.ts нет ни одной настройки, а чекбокс «автосохранение» с формы уже удаляли — JF3.5/JF-D6 (VF-D3); yView — локальный ref в GTrackView.vue, не поднят и не персистится (VF-D6); navigateToDiagnostic в TracksPanel.vue — готовый образец notify для скрытого голоса.",
+        "Из пяти вопросов первой редакции три закрыты кодом (характер сдвига, охват смен селекции, часть «что значит невидима»); осталось четыре к PAUSE VF0.2.",
+        "Побочные эффекты вынесены в риски: per-file персист view через bindProjectViewState (секция viewTracks), view === null, две разные длительности, дозагрузка тайлов при пане, порядок приёмки с PN2.1."
+      ]
+    },
+    {
       "id": "VF0.2",
       "phase": 0,
-      "title": "PAUSE: владелец утверждает формулировку (VF-D2) и отвечает на вопросы разд. 4 плана (дефолт, охват «виден», характер сдвига, какие смены селекции, хранение)",
+      "title": "PAUSE: владелец утверждает VF-D2 (формулировка + дефолт) и отвечает на разд. 5 плана (место чекбокса, Y-зум вне области, хранение настройки)",
       "status": "pending",
-      "dependsOn": ["VF0.1"],
+      "dependsOn": ["VF0.1a"],
       "artifacts": [],
-      "verify": "owner: ответы зафиксированы решениями VF-D4+, шаги Phase 1 детализированы",
+      "verify": "owner: ответы зафиксированы решениями VF-D7+",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VF1.0",
+      "phase": 1,
+      "title": "Извлечь reveal в чистую функцию: revealSec(win, sec, dur, marginFrac) в spectrogram-viewport.ts + юнит; followPlayhead в GTrackView.vue и SpectrogramView.vue переведены на неё (VF-D4)",
+      "status": "pending",
+      "dependsOn": ["VF0.2"],
+      "artifacts": [],
+      "verify": "bun test ui (GnauralCore): новые случаи в spectrogram-viewport.test.ts — точка левее окна / правее / внутри (окно то же) / у краёв клипа; клавиатурная навигация обеих канв ведёт себя как раньше",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -55,11 +100,11 @@
     {
       "id": "VF1.1",
       "phase": 1,
-      "title": "Настройка + чекбокс: состояние на авторитетной стороне, поле в снапшоте, действие тогла в контракте, чекбокс на форме (эскиз — детализируется после VF0.2)",
+      "title": "Настройка + чекбокс: синглтон + localStorage в главном окне, зеркальное поле в снапшоте, действие-тогл в контракте и применителе, чекбокс на форме, i18n ru/en (VF-D3)",
       "status": "pending",
-      "dependsOn": ["VF0.2"],
+      "dependsOn": ["VF1.0"],
       "artifacts": [],
-      "verify": "bun test ui server (GnauralCore); typecheck+build MindWaveCore/ui",
+      "verify": "bun test ui server (GnauralCore), включая расширенный point-inspector-actions.test.ts; typecheck+build MindWaveCore/ui",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -68,11 +113,11 @@
     {
       "id": "VF1.2",
       "phase": 1,
-      "title": "Механизм ensure-point-visible: по смене селекции при включённой настройке канва сдвигает вьюпорт до видимости точки (эскиз)",
+      "title": "Reveal по смене селекции: watch по идентичности gtracks.selection в TracksPanel — revealSec над spectrogramShared.view (no-op при null) + scrollIntoView полосы; notify для hidden/folded/curvesHidden и голоса без видимой полосы (VF-D5, VF-D6)",
       "status": "pending",
       "dependsOn": ["VF1.1"],
       "artifacts": [],
-      "verify": "живая проба: точка за экраном + переход счётчиком → вьюпорт доехал; выключено → не доехал",
+      "verify": "живая проба: точка уведена за пределы окна ДО перехода → переход счётчиком → вьюпорт доехал; выключено → окно не изменилось; драг вершины к краю → вьюпорт не убегает",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -81,11 +126,11 @@
     {
       "id": "VF1.3",
       "phase": 1,
-      "title": "Verify: полный прогон + отсоединённое окно",
+      "title": "Verify: полный прогон + отсоединённое окно + длинный файл (дозагрузка тайлов)",
       "status": "pending",
       "dependsOn": ["VF1.2"],
       "artifacts": [],
-      "verify": "bun test ui server; typecheck+build; живая проба в обоих окнах",
+      "verify": "bun test ui server; typecheck+build MindWaveCore/ui; живая проба в обоих окнах со сбросом состояния перед каждой проверкой",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -109,6 +154,10 @@
     {
       "at": "2026-08-31",
       "text": "План заведён из req 4 обсуждения point-number-nav (бывший BK6): чекбокс следования вьюпорта за выбранной точкой; формулировка предложена, старт работ — с PAUSE VF0.2."
+    },
+    {
+      "at": "2026-08-31",
+      "text": "VF0.1a: постановка выправлена по ревизии кода на HEAD. Механизм reveal уже существует дважды (followPlayhead) — извлекается чистой функцией (VF-D4); вьюпорт живёт в provide-объекте TracksPanel и недостижим из инспектора, поэтому механизм — watch по идентичности селекции в TracksPanel (VF-D5); настройка хранится синглтоном+localStorage, в снапшоте только зеркало (VF-D3, взамен незаверенной заметки первой редакции); «невидима» разложено на пять причин, Y-зум объявлен вне области (VF-D6). Вопросов к владельцу осталось четыре вместо пяти."
     }
   ]
 }
