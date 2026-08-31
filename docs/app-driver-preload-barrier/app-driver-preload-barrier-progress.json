@@ -112,30 +112,42 @@
    "id": "ADB2.2",
    "phase": "2. Починка",
    "title": "Прогон представительного поднабора настоящих сценариев: T-16 (scenario-quick-close), T-60 (probe-pcm-audio-ref), probe-panel-dock — регресс общей точки не внесён",
-   "status": "pending",
+   "status": "done",
    "dependsOn": ["ADB2.1"],
-   "artifacts": [],
+   "artifacts": [
+    "uitest/artifacts/adb-preload-barrier/adb22-t16.log",
+    "uitest/artifacts/adb-preload-barrier/adb22-t60.log",
+    "uitest/artifacts/adb-preload-barrier/adb22-panel-dock.log"
+   ],
    "verify": "все три зелены; вывод в uitest/artifacts/adb-*",
-   "startedAt": null,
-   "finishedAt": null,
+   "startedAt": "2026-08-31",
+   "finishedAt": "2026-08-31",
    "blockedReason": null,
-   "evidence": []
+   "evidence": [
+    "T-16 (scenario-quick-close) — OK, exit=0; T-60 (probe-pcm-audio-ref) — OK, exit=0; probe-panel-dock — 53/53 проверок, exit=0. Все на новом драйвере, каждый печатает замер подъёма («... из потолка 60000мс»), здоровые значения 0-217 мс — регресс общей точки не внесён.",
+    "Временные стенды scratch-adb12/adb21 удалены из src; их копии и логи — в uitest/artifacts/adb-preload-barrier/."
+   ]
   },
   {
    "id": "ADB3.1",
    "phase": "3. Приёмка",
    "title": "PAUSE: владелец смотрит диагноз, форму барьера и вывод отказа",
-   "status": "pending",
+   "status": "active",
    "dependsOn": ["ADB2.2"],
    "artifacts": [],
    "verify": "явное «Принято» владельца в чате",
-   "startedAt": null,
+   "startedAt": "2026-08-31",
    "finishedAt": null,
    "blockedReason": null,
    "evidence": []
   }
  ],
  "log": [
+  {
+   "at": "2026-08-31",
+   "step": "ADB3.1",
+   "text": "Фазы 1-2 закрыты одним заходом по слову владельца «Продолжай». Диагноз: «no-#q-app» 30.08 — это «страница не та» (перегруженный сервер ответил не index.html), не медленный бандл; корень статичен, поэтому признак «документ распарсен И корня нет» решает сразу и без константы. Починка: повторный заход (до 3) для «не той страницы», потолок-страховка 60 с (~270× медианы здорового подъёма 224 мс) для медленного JS, реальное время печатается каждым прогоном, отказ честный с полной диагностикой. Ловкость обеими половинами; T-16/T-60/panel-dock зелены. Встали на PAUSE ADB3.1 — приёмка владельцем."
+  },
   {
    "at": "2026-08-30",
    "step": "ADB0.1",
