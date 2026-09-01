@@ -5,7 +5,7 @@
   "title": "point-number-nav: навигация по узлам голоса через редактор номера точки (бывший BK6)",
   "status": "active",
   "createdAt": "2026-08-31",
-  "updatedAt": "2026-08-31",
+  "updatedAt": "2026-09-01",
   "decisions": [
     {
       "id": "PN-D1",
@@ -88,14 +88,20 @@
       "id": "PN1.0",
       "phase": 1,
       "title": "Pristine-guard формы одиночной точки (PN-D9): предикат formBufIsPristine в point-inspector-model.ts (рядом с rowBufIsPristine), commitForm во view не эмитит apply, когда буфер совпадает с моделью — предусловие подвижной цели",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["PN0.1"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/point-inspector-model.ts — formBufIsPristine (рядом с rowBufIsPristine/markRowBufCommitted)",
+        "GnauralCore/ui/components/PointInspectorView.vue — guard в commitForm",
+        "GnauralCore/ui/composables/point-inspector-model.test.ts — describe formBufIsPristine, 5 кейсов"
+      ],
       "verify": "bun test ui (GnauralCore) — юнит в point-inspector-model.test.ts: правленый буфер эмитит apply, нетронутый молчит. Существующего не ломает (сверено): вид не монтируется ни в одном тесте, kind: apply живёт только кейсом применителя. От PN0.2 не зависит, может идти параллельно ожиданию владельца",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-01",
+      "finishedAt": "2026-09-01",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server (GnauralCore) 2026-09-01: 902 pass / 0 fail, 2991 expect, 84 файла — включая новый describe formBufIsPristine (5 кейсов: pristine seed молчит, правка каждого из 5 полей дирти, набор туда-обратно pristine, пересев после Enter pristine (нет двойной отправки Enter→blur), null-форма pristine). Существующие тесты не правились (кроме импорта в point-inspector-model.test.ts) и все зелёные."
+      ]
     },
     {
       "id": "PN1.1",
@@ -183,6 +189,10 @@
     {
       "at": "2026-08-31",
       "text": "PN0.2 закрыт квизом владельца, все четыре ответа по рекомендациям плана: позиционный номер (PN-D2 подтверждён), строка «Точка #7 [3]/12», приёмка без следования вьюпорта (упреждение в PN2.1 выполнено досрочно), кламп + переход (PN-D3). Ответы процитированы в плане как req 3; риск «PN-D2 не подтверждён» снят. Реализация Phase 1 не ждёт ничего."
+    },
+    {
+      "at": "2026-09-01",
+      "text": "PN1.0 done: formBufIsPristine в point-inspector-model.ts (снапшот-форма null → pristine по определению: коммитить некуда), guard в commitForm вида, 5 юнитов. bun test ui server: 902/0."
     }
   ]
 }
