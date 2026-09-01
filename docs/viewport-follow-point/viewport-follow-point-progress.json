@@ -185,14 +185,36 @@
       "id": "VF1.1",
       "phase": 1,
       "title": "Настройка + чекбокс: синглтон + localStorage в главном окне, зеркальное поле в снапшоте (ref настройки ВНУТРИ computed снапшота — иначе пуш моста не среагирует), действие set-follow-viewport с явным значением (VF-D7) в контракте и применителе, чекбокс на форме, i18n ru/en (VF-D3)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["VF1.0"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-follow-viewport.ts",
+        "GnauralCore/ui/composables/use-follow-viewport.test.ts",
+        "GnauralCore/ui/composables/point-inspector-model.ts",
+        "GnauralCore/ui/composables/point-inspector-actions.ts",
+        "GnauralCore/ui/composables/point-inspector-actions.test.ts",
+        "GnauralCore/ui/composables/use-point-inspector-snapshot.ts",
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/components/PointInspectorPanel.vue",
+        "GnauralCore/ui/components/PointInspectorDialog.vue",
+        "GnauralCore/ui/components/PointInspectorRemote.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
       "verify": "bun test ui server (GnauralCore), включая расширенный point-inspector-actions.test.ts (в т.ч. no-op на равном значении); typecheck+build MindWaveCore/ui",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-02",
+      "finishedAt": "2026-09-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Синглтон ui/composables/use-follow-viewport.ts: ref + watch-персист в localStorage главного окна (ключ mindwave-follow-viewport), FOLLOW_VIEWPORT_DEFAULT = true, load() под try/catch — в юнитах localStorage нет (проверено: bun -e 'typeof localStorage' → undefined), поэтому дефолт там детерминирован.",
+        "Контракт вырос ровно на одно поле и одно действие: PointInspectorSnapshot.followViewport (зеркало) и { kind: 'set-follow-viewport', value: boolean } (VF-D7, set а не тогл); PointInspectorApi.setFollowViewport + ветка применителя; api-объекты PointInspectorPanel.vue и PointInspectorDialog.vue берут сеттер прямо из синглтона.",
+        "Реактивность зеркала сделана как требует VF1.1: followViewport.value читается ВНУТРИ computed в use-point-inspector-snapshot.ts. Замок на это есть отдельным тестом (снапшот пересчитывается на смену синглтона) — без него отсоединённый чекбокс протух бы молча (F-0039/F-0051).",
+        "PointInspectorRemote.EMPTY_SNAPSHOT дополнен литералом followViewport: true, а НЕ импортом синглтона: импорт завёл бы второе состояние и второй localStorage в дочернем окне против PW-D11. Заглушка невидима — чекбокс живёт в режиме single, а заглушка это mode 'none'.",
+        "Место чекбокса выбрано против роста «хрома»: он встал в СУЩЕСТВУЮЩУЮ строку действий (.point-inspector-panel__actions — display:flex без wrap, там где до JF3.5 стоял «автосохранение»), dense/size=xs, метка ужимается многоточием (min-width:0 + ellipsis). Отдельная строка подняла бы chromeHeightPx и сдвинула пороги PL7.4 в сторону строчной раскладки против PL-D11 — тот же риск, что PN закрывал решением PN-D8.",
+        "Юниты: 5 новых в use-follow-viewport.test.ts — дефолт ВКЛЮЧЕНО (VF-D9); set(false) будит подписчика РОВНО один раз, повторный set(false) не будит никого (no-op на равном значении, VF-D7), set(true) будит снова; зеркало в снапшоте инспектора ходит за синглтоном в обе стороны. Плюс 2 кейса в point-inspector-actions.test.ts (value:false и value:true → setFollowViewport с тем же значением).",
+        "Прогоны: GnauralCore `bun test ui server` 917 pass / 0 fail / 3028 expect, 86 файлов, 33.9s (+5 юнитов и +2 кейса к 912 после VF1.0 — сходится). MindWaveCore/ui `bun run typecheck` (vue-tsc) чисто, `bun run build` (quasar) собрался.",
+        "НЕ измерено вживую: как чекбокс выглядит и ходит ли он в отсоединённом окне — живая проба обоих показов идёт в VF1.3 (по плану — вместе со вторым показом VF1.1b)."
+      ]
     },
     {
       "id": "VF1.1b",
@@ -271,6 +293,10 @@
     {
       "at": "2026-09-02",
       "text": "VF1.0 сделан: revealSec извлечён в spectrogram-viewport.ts, оба followPlayhead переведены (VF-D4, прецедент GT11.13). Расхождение двух копий — источник длительности — стало аргументом функции; время внутри окна возвращает тот же объект окна, поэтому появившееся безусловное присваивание view.value не триггерит реактивность. 8 юнитов; GnauralCore 912 pass / 0 fail; MindWaveCore/ui typecheck+build чисто. Живая проба канв отложена в VF1.3."
+    },
+    {
+      "at": "2026-09-02",
+      "text": "VF1.1 сделан: синглтон use-follow-viewport (localStorage главного окна, дефолт включено), зеркальное поле в снапшоте инспектора (читается внутри computed), действие set-follow-viewport с явным значением + применитель, чекбокс на форме точки, ключи ru/en. Чекбокс поставлен в существующую строку действий, чтобы не подрастить «хром» панели и не сдвинуть пороги раскладки PL7.4. 917 pass / 0 fail; typecheck+build чисто. Дальше VF1.1b — второй показ того же флага в «Списке треков»."
     }
   ]
 }
