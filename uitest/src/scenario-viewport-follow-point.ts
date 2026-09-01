@@ -10,6 +10,10 @@
 //      VF-D5) → вьюпорт не дёргается;
 //   4. серия undo по голосу без видимых кривых → РОВНО ОДИН тост (VF-D8): watch срабатывает на
 //      каждую смену селекции, а уведомление идёт только при ВХОДЕ в такой голос.
+//   5. ДВА ПОКАЗА одного флага (VF-D10): чекбокс на форме точки и чекбокс в «Списке треков» ходят
+//      вместе в обе стороны — состояние одно, зеркал два;
+//   6. ОТСОЕДИНЁННОЕ окно (PW-D11): переход счётчиком ИЗ РЕБЁНКА двигает вьюпорт в ГЛАВНОМ окне, и
+//      чекбокс ребёнка ходит вместе с чекбоксом «Списка треков» в главном.
 //
 // Окно вьюпорта живёт в объекте spectrogramShared и в DOM не отражается — для проб TracksPanel
 // выставляет на своём корне data-time-view («full» либо «start:end»), как PN1.3 завёл
@@ -61,7 +65,29 @@ const modelNumber = async (aPage: Page): Promise<string> =>
 const numberInput = (aPage: Page): Locator =>
   aPage.locator("input[data-point-number-editor], [data-point-number-editor] input").first()
 const baseInput = (aPage: Page): Locator => aPage.locator('span[data-step-field="baseFreq"] input').first()
+/** Время выбранной точки ПО МОДЕЛИ (поле формы). Числа из фикстуры сюда подставлять нельзя: драг
+ *  выше двигает точки, и «точка №5 = 60с» перестаёт быть правдой на середине сценария. */
+const pointSec = async (aPage: Page): Promise<number> =>
+  Number(await aPage.locator('span[data-step-field="timeSec"] input').first().inputValue())
+const outside = (aView: View | null, aSec: number): boolean =>
+  aView !== null && (aSec < aView.start - 0.001 || aSec > aView.end + 0.001)
+const inside = (aView: View | null, aSec: number): boolean =>
+  aView !== null && aSec >= aView.start - 0.001 && aSec <= aView.end + 0.001
 const followBox = (aPage: Page): Locator => aPage.locator(".point-inspector-panel [data-follow-viewport]").first()
+const listFollowBox = (aPage: Page): Locator => aPage.locator(".track-list-panel [data-follow-viewport]").first()
+const checked = async (aBox: Locator): Promise<string> => (await aBox.getAttribute("aria-checked")) ?? ""
+/**
+ * Переключить чекбокс с КЛАВИАТУРЫ: панели «Параметры точки» и «Список треков» перекрывают друг
+ * друга (плавающее окно инспектора ложится поверх списка треков), и обычный клик мышью в такой
+ * чекбокс перехватывает верхняя панель. Space по сфокусированному role="checkbox" — тот же
+ * пользовательский жест, только без спора за пиксель.
+ */
+const toggleBox = async (aPage: Page, aBox: Locator): Promise<void> => {
+  await aBox.focus()
+  await aPage.keyboard.press(" ")
+  await aPage.waitForTimeout(400)
+}
+
 
 const pollUntil = async <T>(
   aPage: Page,
@@ -254,11 +280,14 @@ try {
     `aria-checked=${await followBox(main).getAttribute("aria-checked")}`)
   const viewBeforeOff = await viewRaw(main)
   const offView = parseView(viewBeforeOff)
-  check("ПРЕДУСЛОВИЕ: точка №5 (t=60) вне окна", offView !== null && offView.end < 60,
-    `окно ${viewBeforeOff}`)
   const numberAt5 = await goToPoint(main, 5)
   check("переход к точке №5 при выключенной настройке состоялся", numberAt5 === "5", `номер ${numberAt5}`)
   await main.waitForTimeout(700)
+  // ПРЕДУСЛОВИЕ сверяется с окном, снятым ДО перехода: время точки переход не меняет, поэтому
+  // читать его можно и после. Числа фикстуры не годятся — драг выше сдвинул точки голоса A.
+  const sec5 = await pointSec(main)
+  check("ПРЕДУСЛОВИЕ: время точки №5 лежит ВНЕ окна, снятого до перехода",
+    outside(offView, sec5), `точка ${sec5.toFixed(3)}с, окно ${viewBeforeOff}`)
   check("настройка выключена → окно НЕ изменилось", (await viewRaw(main)) === viewBeforeOff,
     `было ${viewBeforeOff}, стало ${await viewRaw(main)}`)
 
@@ -269,8 +298,68 @@ try {
   const numberAt4 = await goToPoint(main, 4)
   check("переход к точке №4 состоялся", numberAt4 === "4", `номер ${numberAt4}`)
   const backOn = await pollUntil(main, async () => await viewRaw(main), (aV) => aV !== viewBeforeOff)
+  const sec4 = await pointSec(main)
   check("включённая настройка снова двигает окно — значит окно держала именно она",
-    backOn !== viewBeforeOff, `окно ${backOn}`)
+    backOn !== viewBeforeOff && inside(parseView(backOn), sec4),
+    `точка ${sec4.toFixed(3)}с, окно ${backOn}`)
+
+  // --- 5. Два показа одного флага ходят вместе (VF-D10) -----------------------------------------
+  await main.locator('button[aria-expanded]:has(i:text-is("queue_music"))').first().click()
+  await main.waitForTimeout(900)
+  check("панель «Список треков» открыта и её чекбокс показывает то же значение",
+    (await listFollowBox(main).count()) === 1 && (await checked(listFollowBox(main))) === (await checked(followBox(main))),
+    `список ${await checked(listFollowBox(main))} vs форма ${await checked(followBox(main))}`)
+
+  await toggleBox(main, listFollowBox(main)) // выключаем ИЗ СПИСКА ТРЕКОВ
+  check("переключение в «Списке треков» видно на форме точки",
+    (await checked(followBox(main))) === "false" && (await checked(listFollowBox(main))) === "false",
+    `форма ${await checked(followBox(main))}, список ${await checked(listFollowBox(main))}`)
+  await toggleBox(main, followBox(main)) // включаем обратно С ФОРМЫ
+  check("переключение на форме видно в «Списке треков» (обратное направление)",
+    (await checked(listFollowBox(main))) === "true" && (await checked(followBox(main))) === "true",
+    `список ${await checked(listFollowBox(main))}, форма ${await checked(followBox(main))}`)
+
+  // --- 6. Отсоединённое окно: переход из ребёнка двигает вьюпорт в главном (PW-D11) --------------
+  const panel = main.locator(".panel-window:has(.point-inspector-panel)")
+  await panel.locator(".panel-window__dock-menu-btn").click()
+  await main.locator(".q-menu .panel-minimap").waitFor({ timeout: 5_000 })
+  const [child] = await Promise.all([
+    context.waitForEvent("page"),
+    main.locator('.q-menu .q-item:has-text("Отдельное окно")').click(),
+  ])
+  child.on("pageerror", (aError) => errors.push(`[ребёнок] pageerror: ${String(aError)}`))
+  await child.waitForLoadState()
+  await numberInput(child).waitFor({ timeout: 20_000 })
+  check("инспектор уехал в отдельное окно",
+    (await main.locator(".point-inspector-panel").count()) === 0 && (await modelNumber(child)) !== "",
+    `в ребёнке номер ${await modelNumber(child)}`)
+
+  // Сброс состояния перед проверкой: цель — точка №1 (t=0), окно уводится от неё зумом.
+  await goToPoint(child, 1)
+  await main.waitForTimeout(500)
+  const beforeChild = await viewNow(main)
+  const childAt5 = await goToPoint(child, 5)
+  check("переход счётчиком ИЗ РЕБЁНКА состоялся", childAt5 === "5", `номер ${childAt5}`)
+  const childSec5 = await pointSec(child)
+  check("ПРЕДУСЛОВИЕ: время точки №5 вне окна главного, снятого ДО перехода",
+    outside(beforeChild, childSec5), `точка ${childSec5.toFixed(3)}с, окно ${beforeChild === null ? "?" : `${beforeChild.start.toFixed(3)}:${beforeChild.end.toFixed(3)}`}`)
+  const afterChild = await pollUntil(main, async () => await viewNow(main), (aV) => inside(aV, childSec5))
+  check("вьюпорт ГЛАВНОГО окна доехал по действию из отсоединённого окна",
+    inside(afterChild, childSec5), `точка ${childSec5.toFixed(3)}с, окно ${await viewRaw(main)}`)
+  check("и это по-прежнему пан: ширина окна не изменилась",
+    afterChild !== null && beforeChild !== null && Math.abs(width(afterChild) - width(beforeChild)) < 0.002,
+    `было ${beforeChild === null ? "?" : width(beforeChild).toFixed(3)}, стало ${afterChild === null ? "?" : width(afterChild).toFixed(3)}`)
+
+  // Чекбокс ребёнка — зеркало из снапшота: переключение в нём должно дойти до «Списка треков»
+  // главного окна (действие идёт через мост и применяется к синглтону здесь).
+  await toggleBox(child, followBox(child))
+  const listAfterChild = await pollUntil(main, async () => await checked(listFollowBox(main)), (aV) => aV === "false")
+  check("переключение чекбокса в ОТСОЕДИНЁННОМ окне видно в «Списке треков» главного",
+    listAfterChild === "false", `в списке ${listAfterChild}`)
+  await toggleBox(main, listFollowBox(main)) // и обратно: главное окно → ребёнок
+  const childBack = await pollUntil(child, async () => await checked(followBox(child)), (aV) => aV === "true")
+  check("переключение в главном окне видно в ОТСОЕДИНЁННОМ (зеркало пришло по мосту)",
+    childBack === "true", `в ребёнке ${childBack}`)
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
