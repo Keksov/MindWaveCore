@@ -107,14 +107,20 @@
       "id": "PN1.1",
       "phase": 1,
       "title": "Контракт + применитель: действие select-point-number (абсолютный номер, PN-D10), метод selectPointNumber в PointInspectorApi, ветка в applyPointInspectorAction",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["PN0.2", "PN1.0"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/point-inspector-model.ts — вариант select-point-number в PointInspectorAction",
+        "GnauralCore/ui/composables/point-inspector-actions.ts — selectPointNumber в PointInspectorApi + ветка применителя",
+        "GnauralCore/ui/composables/point-inspector-actions.test.ts — кейс в cases + selectPointNumber в makeApi()"
+      ],
       "verify": "bun test ui (GnauralCore) — в point-inspector-actions.test.ts ДВЕ правки: кейс в таблицу cases и selectPointNumber в записывающий дубль makeApi() (третий реализатор PointInspectorApi — без него красная типизация собственного теста)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-01",
+      "finishedAt": "2026-09-01",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server (GnauralCore) 2026-09-01: 903 pass / 0 fail (+1 кейс select-point-number -> selectPointNumber). Обе правки теста сделаны: кейс в cases и rec('selectPointNumber') в makeApi(). Реальные адаптеры Panel/Dialog допишутся в PN1.3 (typecheck там, по плану)."
+      ]
     },
     {
       "id": "PN1.2",
@@ -193,6 +199,10 @@
     {
       "at": "2026-09-01",
       "text": "PN1.0 done: formBufIsPristine в point-inspector-model.ts (снапшот-форма null → pristine по определению: коммитить некуда), guard в commitForm вида, 5 юнитов. bun test ui server: 902/0."
+    },
+    {
+      "at": "2026-09-01",
+      "text": "PN1.1 done: select-point-number в контракте, selectPointNumber в PointInspectorApi, ветка применителя; обе правки теста (кейс + makeApi). bun test ui server: 903/0."
     }
   ]
 }
