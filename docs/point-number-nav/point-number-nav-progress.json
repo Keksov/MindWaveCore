@@ -126,14 +126,19 @@
       "id": "PN1.2",
       "phase": 1,
       "title": "Композабл: selectPointByNumber(n) в use-point-inspector.ts — guard цель/голос, кламп 1..N, N===0 (замороженная цель GT10.33) → no-op (PN-D4: инвариант держит композабл, не view), targetFor + selectPoint",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["PN1.1"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-point-inspector.ts — selectPointByNumber (после addPointToRight, экспортирован)",
+        "GnauralCore/ui/composables/pn12-select-point-by-number.test.ts — тест на реальных синглтонах (харнесс f0007)"
+      ],
       "verify": "юнит-тест на реальных синглтонах (bun test ui): переход, кламп за границами, no-op без цели и на пустом голосе",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-01",
+      "finishedAt": "2026-09-01",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server (GnauralCore) 2026-09-01: 904 pass / 0 fail, 85 файлов. Новый тест (12 expect, соло и в полном прогоне): переход №3 — цель+селекция на индексе 2 с личностью points[2].id; кламп 99 → последняя и 0 → первая; закрытый инспектор — no-op (цель и селекция null); голос опустошён тремя delete (GT10.33, цель заморожена) — selectPointByNumber(1) возвращает тот же объект цели."
+      ]
     },
     {
       "id": "PN1.3",
@@ -203,6 +208,10 @@
     {
       "at": "2026-09-01",
       "text": "PN1.1 done: select-point-number в контракте, selectPointNumber в PointInspectorApi, ветка применителя; обе правки теста (кейс + makeApi). bun test ui server: 903/0."
+    },
+    {
+      "at": "2026-09-01",
+      "text": "PN1.2 done: selectPointByNumber в композабле (guard цель/голос, кламп 1..N, N===0 → no-op, targetFor + selectPoint); тест на реальных синглтонах по харнессу f0007. bun test ui server: 904/0."
     }
   ]
 }
