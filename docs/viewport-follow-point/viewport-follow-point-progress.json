@@ -5,7 +5,7 @@
   "title": "viewport-follow-point: следование вьюпорта за выбранной точкой (чекбокс на форме точки)",
   "status": "active",
   "createdAt": "2026-08-31",
-  "updatedAt": "2026-08-31",
+  "updatedAt": "2026-09-02",
   "decisions": [
     {
       "id": "VF-D1",
@@ -159,14 +159,27 @@
       "id": "VF1.0",
       "phase": 1,
       "title": "Извлечь reveal в чистую функцию: revealSec(win, sec, dur, marginFrac) в spectrogram-viewport.ts + юнит; followPlayhead в GTrackView.vue и SpectrogramView.vue переведены на неё (VF-D4)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["VF0.2"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/spectrogram-viewport.ts",
+        "GnauralCore/ui/composables/spectrogram-viewport.test.ts",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/SpectrogramView.vue"
+      ],
       "verify": "bun test ui (GnauralCore): новые случаи в spectrogram-viewport.test.ts — точка левее окна / правее / внутри (окно то же) / у краёв клипа; клавиатурная навигация обеих канв ведёт себя как раньше",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-02",
+      "finishedAt": "2026-09-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "revealSec(aWindow, aSec, aDurationSec, aMarginFraction = REVEAL_MARGIN_FRACTION) добавлена в ui/composables/spectrogram-viewport.ts; оба followPlayhead (GTrackView.vue строка ~1285, SpectrogramView.vue строка ~787) свёрнуты в одну строку-вызов. Коммит GnauralCore 59e0fbd, 4 файла, +80/-8.",
+        "Эквивалентность старому поведению — ПО ПОСТРОЕНИЮ, а не по совпадению: перенесены те же выражения в том же порядке (margin = ширина*0.1; sec < startSec → panWindow(win, sec - margin - startSec, dur); sec > endSec → panWindow(win, sec + margin - endSec, dur)), а расхождение двух копий (источник длительности: props.durationSec у канвы против duration.value у спектрограммы) стало аргументом — каждый вызывающий передаёт СВОЮ длительность, ту же самую, что и до правки (видно в диффе).",
+        "Время ВНУТРИ окна возвращает ТОТ ЖЕ объект окна (test: toBe(win), не toEqual). Это не косметика: раньше ветка «видно» не присваивала view.value вовсе, теперь присваивание есть всегда — но Object.is-равное значение ref не триггерит реактивность, значит перерисовки/дозагрузки тайлов не появилось.",
+        "Юниты: 8 новых кейсов в spectrogram-viewport.test.ts (левее окна → {7,17} при окне {10,20} и dur 60; правее → {16,26}; внутри и на обеих кромках → идентичность; ширина сохраняется 10; marginFrac=0 → {8,18} + REVEAL_MARGIN_FRACTION === 0.1; кламп у нуля → {0,10}; кламп у конца → {50,60}; полное окно неподвижно). Файл: 33 pass / 0 fail.",
+        "Полный прогон GnauralCore `bun test ui server`: 912 pass / 0 fail / 3016 expect, 85 файлов, 35.08s (было 904 на HEAD point-number-nav — ровно +8 наших).",
+        "MindWaveCore/ui: `bun run typecheck` (vue-tsc) чисто, `bun run build` (quasar) собрался — обе правленые .vue компилируются в составе хоста.",
+        "НЕ измерено вживую: клавиатурная навигация обеих канв (Home/End/стрелки) прогонялась только юнитами и типами — живая проба этих канв идёт в VF1.3 вместе с пробой reveal по селекции."
+      ]
     },
     {
       "id": "VF1.1",
@@ -254,6 +267,10 @@
     {
       "at": "2026-08-31",
       "text": "VF0.2 пройдена: владелец ответил квизом. Приняты рекомендации по формулировке («Показывать выбранную точку»), дефолту (включено) и хранению (глобально, localStorage главного окна) — VF-D9; Y-зум подтверждён вне области — VF-D11. Не принята рекомендация по месту: чекбокс показывается в ДВУХ местах (VF-D10). Второе место уточнено по коду — блок «Свойства редактора» в TrackListView.vue (рядом с режимом драга и шкалой базы); глобальной «шестерёнки настроек» в TracksPanel не существует. Объём вырос на шаг VF1.1b: второй контракт (track-list) со своим зеркальным полем и своим set-follow-viewport."
+    },
+    {
+      "at": "2026-09-02",
+      "text": "VF1.0 сделан: revealSec извлечён в spectrogram-viewport.ts, оба followPlayhead переведены (VF-D4, прецедент GT11.13). Расхождение двух копий — источник длительности — стало аргументом функции; время внутри окна возвращает тот же объект окна, поэтому появившееся безусловное присваивание view.value не триггерит реактивность. 8 юнитов; GnauralCore 912 pass / 0 fail; MindWaveCore/ui typecheck+build чисто. Живая проба канв отложена в VF1.3."
     }
   ]
 }
