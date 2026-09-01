@@ -220,14 +220,32 @@
       "id": "VF1.1b",
       "phase": 1,
       "title": "Второй показ чекбокса в «Списке треков» (VF-D10): зеркальное поле в TrackListSnapshot, set-follow-viewport в TrackListAction + применитель + тест, чекбокс в блоке «Свойства редактора» TrackListView.vue рядом с режимом драга и шкалой базы, методы в api-объектах панели и диалога",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["VF1.1"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/track-list-model.ts",
+        "GnauralCore/ui/composables/track-list-actions.ts",
+        "GnauralCore/ui/composables/track-list-actions.test.ts",
+        "GnauralCore/ui/composables/use-track-list-snapshot.ts",
+        "GnauralCore/ui/composables/use-follow-viewport.test.ts",
+        "GnauralCore/ui/components/TrackListView.vue",
+        "GnauralCore/ui/components/TrackListPanel.vue",
+        "GnauralCore/ui/components/TrackListDialog.vue",
+        "GnauralCore/ui/components/TrackListRemote.vue"
+      ],
       "verify": "bun test ui server (GnauralCore), включая track-list-actions.test.ts; typecheck+build MindWaveCore/ui; оба показа читают ОДИН синглтон — переключение на форме видно в списке треков и наоборот",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-02",
+      "finishedAt": "2026-09-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Второй контракт вырос ровно как первый: TrackListSnapshot.followViewport (зеркало, читается ВНУТРИ computed в use-track-list-snapshot.ts) + { kind: 'set-follow-viewport', value } в TrackListAction + ветка применителя. Сеттер синглтона попал в TrackListActionContext рядом с toggleVoiceMuted, а не в gtracks/overall: это редакторская настройка, а не свойство файла.",
+        "Место показа — блок «Свойства редактора» TrackListView.vue, внутрь того же v-if по snapshot.isGnaural, сразу под шкалой базы: рядом с режимом драга (set-point-drag-mode) и шкалой (set-base-scale-mode) — единственное место, где у редактора вообще живут глобальные настройки.",
+        "TrackListRemote.EMPTY_SNAPSHOT дополнен литералом followViewport: true — импорт синглтона завёл бы второе состояние в дочернем окне против PW-D11 (то же решение, что в PointInspectorRemote на VF1.1).",
+        "ЗАМОК НА РАССИНХРОН (главный риск VF-D10): тест в use-follow-viewport.test.ts берёт ОБА снапшота — usePointInspectorSnapshot и useTrackListSnapshot — и гоняет флаг синглтона в обе стороны (true→false→true), сверяя оба на каждом шаге. Проверка не проходит «сама собой»: каждое утверждение стоит ПОСЛЕ реальной смены значения, а не рядом с уже истинным состоянием.",
+        "Плюс 2 кейса в track-list-actions.test.ts (value:false / value:true → setFollowViewport с тем же значением) и setFollowViewport в записывающем дубле контекста.",
+        "Прогоны: GnauralCore `bun test ui server` 920 pass / 0 fail / 3034 expect, 86 файлов, 33.3s (+3 к 917 после VF1.1: 1 юнит двух показов и 2 кейса применителя). MindWaveCore/ui typecheck (vue-tsc) чисто, build (quasar) собрался.",
+        "НЕ измерено вживую: как оба чекбокса ведут себя в реальном приложении и в отсоединённых окнах — это проба VF1.3."
+      ]
     },
     {
       "id": "VF1.2",
@@ -297,6 +315,10 @@
     {
       "at": "2026-09-02",
       "text": "VF1.1 сделан: синглтон use-follow-viewport (localStorage главного окна, дефолт включено), зеркальное поле в снапшоте инспектора (читается внутри computed), действие set-follow-viewport с явным значением + применитель, чекбокс на форме точки, ключи ru/en. Чекбокс поставлен в существующую строку действий, чтобы не подрастить «хром» панели и не сдвинуть пороги раскладки PL7.4. 917 pass / 0 fail; typecheck+build чисто. Дальше VF1.1b — второй показ того же флага в «Списке треков»."
+    },
+    {
+      "at": "2026-09-02",
+      "text": "VF1.1b сделан: второй показ того же флага — чекбокс в блоке «Свойства редактора» панели «Список треков» (VF-D10), второй контракт (зеркало в TrackListSnapshot + своё set-follow-viewport + применитель), состояние по-прежнему одно. Замок на рассинхрон двух видов: тест гоняет синглтон в обе стороны и сверяет ОБА снапшота. 920 pass / 0 fail; typecheck+build чисто. Дальше VF1.2 — сам reveal по смене селекции."
     }
   ]
 }
