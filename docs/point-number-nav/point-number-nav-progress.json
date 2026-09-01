@@ -144,14 +144,20 @@
       "id": "PN1.3",
       "phase": 1,
       "title": "View + адаптеры + i18n: номер становится числовым редактором с нативным спиннером — коммит только по @change, пересев буфера сразу после эмита локальным клампом (PN-D3), min=1/max=N/step=1, компактное оформление (PN-D8), разбор ключа gtrackPointNumber (PN-D7), disable при pointCount===1; переверстка сохраняет data-point-number на корне строки и заводит стабильный data-* у редактора (хуки пробы PN1.4); метод в api-объектах PointInspectorPanel и PointInspectorDialog; ключи ru/en",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["PN1.2"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/PointInspectorView.vue — редактор номера (numberBuf, commitPointNumber по @change, пересев blur только пустое/NaN, локальный кламп сразу после эмита; CSS PN-D8: 18px, borderless, спиннер как у полей)",
+        "GnauralCore/ui/components/PointInspectorPanel.vue, PointInspectorDialog.vue — selectPointNumber: inspector.selectPointByNumber",
+        "GnauralCore/ui/i18n/ru.json, en.json — gtrackPointNumberEditor (aria/tooltip); gtrackPointNumber прежний, {n} теперь только серийная часть (PN-D7)"
+      ],
       "verify": "typecheck+build MindWaveCore/ui; bun test ui server (GnauralCore)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-01",
+      "finishedAt": "2026-09-01",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server (GnauralCore) 2026-09-01: 904 pass / 0 fail. MindWaveCore/ui: bun run typecheck (vue-tsc) — чисто; bun run build (quasar) — успех. data-point-number/-serial на корне строки сохранены, data-point-number-editor заведён; disable при pointCount===1; min=1/max=N/step=1; коммит только @change (Event-объект в change отфильтрован typeof-guard-ом, fallback на буфер); PointInspectorRemote не тронут (PN-D6)."
+      ]
     },
     {
       "id": "PN1.4",
@@ -212,6 +218,10 @@
     {
       "at": "2026-09-01",
       "text": "PN1.2 done: selectPointByNumber в композабле (guard цель/голос, кламп 1..N, N===0 → no-op, targetFor + selectPoint); тест на реальных синглтонах по харнессу f0007. bun test ui server: 904/0."
+    },
+    {
+      "at": "2026-09-01",
+      "text": "PN1.3 done: строка идентификации перевёрстана — серийник текстом (ключ gtrackPointNumber прежний, {n} несёт только «#s»), позиционный номер — q-input type=number с локальным буфером, коммит только @change с немедленным локальным пересевом-клампом; адаптеры Panel/Dialog дополнены selectPointNumber; ключи ru/en. bun test ui server 904/0; vue-tsc чисто; quasar build успех."
     }
   ]
 }
