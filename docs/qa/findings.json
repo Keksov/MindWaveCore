@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-09-02",
-  "nextId": 53,
+  "nextId": 54,
   "findings": [
     {
       "id": "F-0017",
@@ -2161,6 +2161,37 @@
         "НАПРАВЛЕНИЕ ПОЧИНКИ (не выполнено, ждёт слова владельца): SpectrumCoreFftwAnalysis.pas:395 и :401 → FSampleRate / FFftLength; проверить заодно :1282,:1284,:1327,:1369 (FWindowSize в бин→Гц у point/area-query) и SpectrumCoreAnalysisConfig.pas:676. Пересобрать воркер И обновить MindWaveCore/server/vendor/spectrumcore/win64/ + манифест (иначе бандлёная копия затенит dev-сборку).",
         "ЗАМОК (обязателен при починке): golden «тон известной частоты → пик тайла на ней» при zeroPad 1/2/4. Без него дефект вернётся незамеченным — существующие эталоны его как раз и закрепляют.",
         "Обходной путь «принудительно zeroPaddingFactor=1» отвергнут: прячет дефект всего продукта и рвёт паритет с Audacity (SF16.5, дефолты Audacity 3.7.8)."
+      ],
+      "updatedAt": "2026-09-02"
+    },
+    {
+      "id": "F-0053",
+      "title": "Кросс-проверки тайлов в SpectrumCore -Suite contract мертвы с SF11.6: харнесс читает tile.frames[0].bins, а воркер с тех пор отдаёт \"frames\":[] и данные в binsB64",
+      "area": "SpectrumCore, приёмочный харнесс run-parity-tests.ps1, контракт воркера",
+      "severity": "medium",
+      "status": "open",
+      "discoveredAt": "2026-09-02",
+      "source": {
+        "layer": "code",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено разведкой инфраструктуры при подготовке плана починки F-0052; подтверждено чтением обеих сторон. Воркер: SpectrumCoreFftwWorkerProbe.pas:812-813 пишет ',\"frames\":[]' и ',\"binsB64\":\"<base64 float32>\"' (изменено коммитом 256086b SF11.6). Харнесс: scripts/run-parity-tests.ps1:342 ($wb = @($tile.frames)[0].bins) и :475 ($pb = @(@($tPitch.frames)[0].bins)) читают старую форму. Затронуты кросс-чеки S1.3 / W2 / W3 / B2.2. Документация контракта тоже отстала: spec/fftw-worker-probe-contract.md:80 описывает frames с bins и про binsB64/peaksB64 не знает."
+      },
+      "repro": [
+        "Прочитать SpectrumCoreFftwWorkerProbe.pas:812-813 — ответ get-tile содержит пустой frames и данные в binsB64.",
+        "Прочитать run-parity-tests.ps1:342 и :475 — обращение к @($tile.frames)[0].bins даёт null.",
+        "Прогнать SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract и посмотреть, что именно проверяют кросс-чеки тайлов."
+      ],
+      "expected": "Кросс-проверки тайлов сравнивают реальные значения тайла с матрицей/одноразовым CLI и краснеют при расхождении.",
+      "actual": "Читается несуществующее поле; сравнивать нечего. Сюита перестала проверять то, ради чего написана, и не сообщает об этом.",
+      "invariant": null,
+      "plan": "spectrum-bin-mapping",
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "СЕМЕЙСТВО F-0012: проверка, которая молча перестала проверять. Именно поэтому дефект F-0052 (сдвиг оси в zeroPaddingFactor раз) прошёл мимо приёмочного харнесса — тайловые кросс-чеки, которые были бы его естественным ловцом, читают null.",
+        "ВАЖНО ДЛЯ ПЛАНА spectrum-bin-mapping: «просто прогнать существующий contract-харнесс» замком для F-0052 быть НЕ может. Либо чинить харнесс (декодировать binsB64), либо строить замок отдельно — решается на BM0.2.",
+        "Заодно устарел spec/fftw-worker-probe-contract.md:80 — привести в соответствие с binsB64/peaksB64 при починке."
       ],
       "updatedAt": "2026-09-02"
     }

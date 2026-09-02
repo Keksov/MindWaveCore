@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-bin-mapping",
+  "planDoc": "docs/spectrum-bin-mapping/spectrum-bin-mapping-plan.md",
+  "title": "spectrum-bin-mapping: починка F-0052 — спектрограмма рисует содержимое на частоте в zeroPaddingFactor раз выше настоящей (дефолт продукта zeroPad=2 => сдвиг ровно вдвое). Прямое отображение Гц->бин делит на FWindowSize, тогда как бины лежат с шагом SampleRate/FFftLength (FFftLength = FWindowSize*FZeroPad), и обратное BinHz это знает. Пять мест правки, инвалидация дискового кэша тайлов, перегенерация трёх zpad-эталонов, собственный замок (существующий харнесс замком быть не может — F-0053). Блокирует фичу spectrum-auto-range.",
+  "status": "active",
+  "createdAt": "2026-09-02",
+  "updatedAt": "2026-09-02",
+  "findings": ["F-0052", "F-0053"],
+  "blocks": ["spectrum-auto-range"],
+  "decisions": [
+    {
+      "id": "BM-D1",
+      "text": "Правило: единственный источник истины для шага бина — FFftLength. Чиним пять мест: SpectrumCoreFftwAnalysis.pas:395 и :401 (определения BinIndexFromFrequency / ClampedBinPositionFromFrequency -> FSampleRate / FFftLength) и :532-533 (DefaultViewBins передаёт FWindowSize в ApplyConfiguredFrequencyBounds — передавать FFftLength). Четыре потребителя (:434 InterpolatedBufferValueAtFrequency — горячий путь всех тайлов; :1243 admPhase; :1274 PointQuery; :1317-1318 AreaQuery) чинятся автоматически через :395/:401. Вызовов сломанных функций вне этого модуля нет. Направление подтверждено донорским исходником Audacity: spec/au3-reference/SpectrogramSettings.h:149 «GetFFTLength() // window size (times zero padding, if STFT)»."
+    },
+    {
+      "id": "BM-D2",
+      "text": "Чтобы не повторилось: переименовать параметр AWindowSize -> AFftLength в ApplyConfiguredFrequencyBounds (SpectrumCoreAnalysisConfig.pas:665-681) и сверить всех вызывающих. Имя и было ловушкой — SpectrumCore.pas:609-610 и SpectrumCoreFftwWorkerProbe.pas:1723-1724 передавали FftLength (верно), а DefaultViewBins передавал FWindowSize (неверно), и подпись это никак не подсвечивала."
+    },
+    {
+      "id": "BM-D3",
+      "text": "FrequencyGainDbOffset (SpectrumCoreAnalysisConfig.pas:735-747, :744 HzPerBin := ASampleRate / AWindowSize; вызовы FftwAnalysis:1281-1284, :1326-1327, :1368-1371) выровнять на FFftLength ради консистентности — ОТДЕЛЬНЫМ шагом и с явной пометкой, что картинку это не двигает: функция выходит рано при FrequencyGain = 0 (продуктовый дефолт), а HzPerBin там лишь нижний зажим частоты. Не смешивать с BM-D1, чтобы не размывать доказательство починки. Объём — открытый вопрос §7.1."
+    },
+    {
+      "id": "BM-D4",
+      "text": "Инвалидация дискового кэша тайлов: поднять BLOB_VERSION 1 -> 2 (SpectrumCoreTileDiskCache.pas:53). Ключ блоба (SpectrumCoreFftwWorkerProbe.pas:539-571) версии кода НЕ содержит, поэтому без инвалидации старые тайлы вернутся со сдвинутой осью и «починка не работает». Механизм готов и проверяется на чтении: :152-153 «if Ver <> BLOB_VERSION then Exit» (проверено чтением). Промах на старом блобе доказать ПРОГОНОМ, а не предположением. Чистку каталога руками не назначаем — это лечение симптома у одной машины."
+    },
+    {
+      "id": "BM-D5",
+      "text": "Эталоны: перегенерировать ТОЛЬКО три zpad-голдена (parity-matrix.json:149,154,155 — m-mt-zpad2, m-sine440-zpad4, m-chirp-fmel-zpad2) прогоном one-shot CLI по их строкам, НЕ через -UpdateGolden на все 47: фильтра по кейсу у флага нет, и он заодно перепишет во всех голденах устаревшее поле inputFile (пути до repo-structure-cleanup) — настоящее изменение утонет в шуме. Остальные 44 кейса (zeroPad=1, где FFftLength == FWindowSize и формулы тождественны) обязаны остаться ПОБАЙТОВО неизменными — это и есть доказательство, что правка не задела путь zeroPad=1. У трёх затронутых ось (binFrequenciesHz) и число бинов уже верны (one-shot CLI передаёт FftLength) — изменятся значения блоба и sha256."
+    },
+    {
+      "id": "BM-D6",
+      "text": "Замок — из ДВУХ слоёв, потому что существующий харнесс замком быть не может (F-0053: tile-кросс-чеки читают tile.frames[0].bins, а воркер с SF11.6 отдаёт frames:[] + binsB64; structural non-blocking и считает частоту жёстко от windowSize; contract B3.2 при zpad=2 проверяет только fftLength/binCount). (1) ЮНИТ: новая Pascal-программа tests/SpectrumCoreBinMappingTests.pas, линкующая SpectrumCoreFftwAnalysis — round-trip BinHz(BinIndexFromFrequency(f)) ~= f и ClampedBinPositionFromFrequency против FFftLength при zeroPad из {1,2,4}; ОБЯЗАТЕЛЬНО включить в run-parity-tests.ps1 -Suite unit, иначе повторит судьбу SpectrumCoreFftTests, который никуда не включён. (2) СКВОЗНОЙ: кейс в parity-matrix.json — тон известной частоты при zeroPad 2 => пик там же; ловит регрессию на реальном пути тайла, а не только в арифметике."
+    },
+    {
+      "id": "BM-D7",
+      "text": "F-0053 — объём: в рамках этой работы чинить только то, что нужно замку. Если сквозной кейс BM-D6 делается на target oneshot/binary (одноразовый CLI), харнесс трогать не нужно вовсе. Полная починка tile-кросс-чеков (декодирование binsB64) и обновление spec/fftw-worker-probe-contract.md:80 — ОТДЕЛЬНОЙ задачей: F-0053 самостоятельный дефект, старше нашего, и смешивание раздует объём. Открытый вопрос §7.3."
+    }
+  ],
+  "steps": [
+    {
+      "id": "BM0.1",
+      "phase": 0,
+      "title": "Разведка (сборка/вендор/эталоны/потребители/ловушки) + план + леджер. Дефект локализован пятью местами, подтверждён чтением исходников и прогонами боевых exe; вскрыта соседняя находка F-0053.",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/spectrum-bin-mapping/spectrum-bin-mapping-plan.md",
+        "docs/spectrum-bin-mapping/spectrum-bin-mapping-progress.json",
+        "docs/qa/findings.json (F-0052 заведена ранее в тот же день; F-0053 заведена этим шагом)"
+      ],
+      "verify": "DONE — §2 плана содержит только факты, проверенные чтением кода с file:line или замером на боевых exe. Лично арбитром перепроверено: расхождение :395/:401 против :1159 и :597-598; BLOB_VERSION читается обратно и при несовпадении блоб отбрасывается (SpectrumCoreTileDiskCache.pas:152-153); воркер действительно пишет frames:[] + binsB64 (SpectrumCoreFftwWorkerProbe.pas:812-813) при том, что харнесс читает frames[0].bins (run-parity-tests.ps1:342,:475).",
+      "startedAt": "2026-09-02",
+      "finishedAt": "2026-09-02",
+      "blockedReason": null,
+      "evidence": [
+        "Владелец 2026-09-02: «Заведи план для починки F-0052»."
+      ]
+    },
+    {
+      "id": "BM0.2",
+      "phase": 0,
+      "title": "PAUSE: владелец утверждает решения BM-D1..D7 и отвечает на §7 плана (объём BM-D3; форма замка BM-D6; держать ли F-0053 за границей; добавлять ли zeroPaddingFactor в манифест матрицы — это сдвинет все 47 голденов; на каком пресете удобна приёмка BM4.2).",
+      "status": "pending",
+      "dependsOn": ["BM0.1"],
+      "artifacts": [],
+      "verify": "Владелец подтвердил решения (или скорректировал — правки внесены в план/леджер до начала фазы 1).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM1.1",
+      "phase": 1,
+      "title": "Доказательство «до»: воспроизводимая проба, печатающая на боевом воркере и one-shot CLI таблицу §2.4 (тон 440 при zeroPad 1/2/4 — point-query, get-tile с декодированием binsB64, DefaultViewBins/sourceBinCount). Вывод сохранить артефактом «до починки».",
+      "status": "pending",
+      "dependsOn": ["BM0.2"],
+      "artifacts": [],
+      "verify": "Проба воспроизводит замеры §2.4 (point-query(440) при zp=2 -> bin 20 / 215.33 Гц; при zp=1 -> 430.66 Гц). Без этого артефакта «зелёное после» ничего не доказывает.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM1.2",
+      "phase": 1,
+      "title": "Юнит-замок (BM-D6, слой 1): tests/SpectrumCoreBinMappingTests.pas + .bat сборки + включение в run-parity-tests.ps1 -Suite unit. Проверяет round-trip BinHz(BinIndexFromFrequency(f)) ~= f и ClampedBinPositionFromFrequency против FFftLength при zeroPad 1/2/4.",
+      "status": "pending",
+      "dependsOn": ["BM0.2"],
+      "artifacts": [],
+      "verify": "Замок КРАСНЫЙ на текущем (непочиненном) коде — это и есть доказательство, что он ловит дефект. Зелёным станет на BM3.3.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM2.1",
+      "phase": 2,
+      "title": "BM-D1: SpectrumCoreFftwAnalysis.pas:395 и :401 -> FSampleRate / FFftLength; :532-533 (DefaultViewBins) -> передавать FFftLength. Пересобрать воркер (scripts/build_fftw_worker_probe_x64.bat) и one-shot CLI (cli/build_x64.bat).",
+      "status": "pending",
+      "dependsOn": ["BM1.1", "BM1.2"],
+      "artifacts": [],
+      "verify": "Проба BM1.1 на пересобранных exe: тон 440 при zeroPad 1/2/4 даёт пик на ~441 Гц во всех трёх; DefaultViewBins при stop=4000/w2048/zp2 даёт sourceBinCount 373, а не 187.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM2.2",
+      "phase": 2,
+      "title": "BM-D2: переименование параметра AWindowSize -> AFftLength в ApplyConfiguredFrequencyBounds + сверка всех вызывающих (SpectrumCore.pas:609-610, SpectrumCoreFftwWorkerProbe.pas:1723-1724, FftwAnalysis:532-533, tests/SpectrumCoreCliTests.pas:256,261).",
+      "status": "pending",
+      "dependsOn": ["BM2.1"],
+      "artifacts": [],
+      "verify": "Сборка чистая; все вызывающие передают длину БПФ; SpectrumCoreCliTests (там window==fftLength при zeroPad=1) остаётся зелёным.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM2.3",
+      "phase": 2,
+      "title": "BM-D4: BLOB_VERSION 1 -> 2 в SpectrumCoreTileDiskCache.pas:53.",
+      "status": "pending",
+      "dependsOn": ["BM2.1"],
+      "artifacts": [],
+      "verify": "ПРОГОНОМ, не предположением: прогреть кэш на старом бинаре, затем на новом убедиться, что старый блоб даёт промах и тайл пересчитывается (иначе картинка останется сдвинутой). Проверить на холодном И на прогретом кэше.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM2.4",
+      "phase": 2,
+      "title": "BM-D3 (если утверждён на BM0.2): FrequencyGainDbOffset -> FFftLength, отдельным коммитом, с пометкой о нулевом влиянии на дефолтах (frequencyGain=0).",
+      "status": "pending",
+      "dependsOn": ["BM2.1"],
+      "artifacts": [],
+      "verify": "Эталоны не сдвинулись (frequencyGain=0 во всех кейсах матрицы) — если сдвинулись, значит эффект не нулевой и это надо объяснить.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM3.1",
+      "phase": 3,
+      "title": "BM-D5: перегенерировать ТОЛЬКО три zpad-голдена (m-mt-zpad2, m-sine440-zpad4, m-chirp-fmel-zpad2) прогоном one-shot CLI по их строкам из parity-matrix.json.",
+      "status": "pending",
+      "dependsOn": ["BM2.1"],
+      "artifacts": [],
+      "verify": "git status: изменены ровно 3 голдена (+ их .bin), остальные 44 побайтово нетронуты; у трёх изменились значения и sha256, а binFrequenciesHz и bins остались прежними (они и были верны).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM3.2",
+      "phase": 3,
+      "title": "BM-D6 (слой 2, сквозной): кейс в parity-matrix.json — тон известной частоты при zeroPad 2, пик на той же частоте; голден к нему. Форма target (oneshot/binary) выбирается так, чтобы не тянуть за собой починку сломанного tile-пути харнесса (BM-D7).",
+      "status": "pending",
+      "dependsOn": ["BM3.1"],
+      "artifacts": [],
+      "verify": "Кейс красный на старом бинаре и зелёный на новом (пара доказана прогонами).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM3.3",
+      "phase": 3,
+      "title": "Прогон пробы BM1.1 «после»: пара «до/после» сведена в один артефакт; юнит-замок BM1.2 позеленел.",
+      "status": "pending",
+      "dependsOn": ["BM2.1", "BM2.2", "BM2.3", "BM3.2"],
+      "artifacts": [],
+      "verify": "Таблица «до/после» показывает снятие сдвига на всех трёх zeroPad; BM1.2 зелёный (был красный на BM1.2).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM4.1",
+      "phase": 4,
+      "title": "Доставка в продукт: scripts/bundle-worker.ps1 — обновить вендорную копию MindWaveCore/server/vendor/spectrumcore/win64/ + манифест.",
+      "status": "pending",
+      "dependsOn": ["BM3.3"],
+      "artifacts": [],
+      "verify": "sha256 в манифесте совпадает с новым exe; в логе бэкенда «[server] spectrogram worker OK: <путь>» указывает на вендорную копию. Помнить: evaluateWorkerBundle сверяет только НАЛИЧИЕ файлов, не хеши — молчание ничего не гарантирует.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM4.2",
+      "phase": 4,
+      "title": "PAUSE (приёмка): владелец в реальном приложении — спектрограмма показывает содержимое на верных частотах при дефолтном zeroPaddingFactor=2 (на пресете, где ожидаемые частоты известны); переключение zeroPadding 1/2/4 больше не двигает картинку по частоте. ПРОГОВОРИТЬ ЗАРАНЕЕ: картинка изменится у всех — это снятие сдвига, а не регресс (R7).",
+      "status": "pending",
+      "dependsOn": ["BM4.1"],
+      "artifacts": [],
+      "verify": "Владелец подтвердил в реальном приложении.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM5.1",
+      "phase": 5,
+      "title": "Полный verify: SpectrumCore run-parity-tests.ps1 -Suite all (+ отдельные build_fft_tests_x64.bat и run_kernel_tests_x64.bat — они в оркестратор не входят, но трогают тот же модуль); все три набора продукта (GnauralCore bun test ui server; MindWaveCore/server bun run test ТОЛЬКО скриптом; MindWaveCore/ui typecheck + build).",
+      "status": "pending",
+      "dependsOn": ["BM4.2"],
+      "artifacts": [],
+      "verify": "Все прогоны зелёные, цифры в артефактах шага. Помнить R4: зелёный харнесс сам по себе починку НЕ доказывает (tile-кросс-чеки мертвы, structural non-blocking) — доказательство даёт пара BM3.3 + замки BM-D6.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BM5.2",
+      "phase": 5,
+      "title": "Закрыть F-0052 в docs/qa/findings.json: status, regressionTest (id замков BM-D6), ownerVerdict, пара «красный до / зелёный после». Снять gatedBy у spectrum-auto-range и разблокировать его фазу 1.",
+      "status": "pending",
+      "dependsOn": ["BM5.1"],
+      "artifacts": [],
+      "verify": "F-0052 закрыта с регрессионным замком (QA-контур: находка не закрывается без замка); spectrum-auto-range разблокирован.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-02",
+      "step": "BM0.1",
+      "text": "План + леджер заведены по слову владельца («Заведи план для починки F-0052») после арбитража spectrum-auto-range, где дефект и был найден. Разведка инфраструктуры дала три вещи, которых не было в исходной формулировке находки. (1) МЕСТ ПРАВКИ ПЯТЬ, а не четыре: помимо :395/:401 и их потребителей, DefaultViewBins (:532-533) передаёт FWindowSize в ApplyConfiguredFrequencyBounds, чей параметр по смыслу — длина БПФ; замерено, что вид по умолчанию урезан вдвое (sourceBinCount 187 вместо 373). Два других вызывающих ту же функцию передают правильно — имя параметра AWindowSize и было ловушкой (BM-D2). (2) ДИСКОВЫЙ КЭШ ТАЙЛОВ ПЕРЕЖИВЁТ ПОЧИНКУ: версии кода в ключе нет, поэтому без BLOB_VERSION старые тайлы вернут сдвинутую ось и починка будет выглядеть неработающей (BM-D4; механизм проверен чтением — SpectrumCoreTileDiskCache.pas:152-153 отбрасывает блоб при несовпадении версии). (3) СУЩЕСТВУЮЩИЙ ХАРНЕСС ЗАМКОМ БЫТЬ НЕ МОЖЕТ — заведена F-0053: tile-кросс-чеки читают tile.frames[0].bins, а воркер с SF11.6 отдаёт frames:[] + binsB64 (обе стороны проверены чтением); плюс structural non-blocking и считает частоту жёстко от windowSize, а contract B3.2 при zpad=2 проверяет лишь fftLength/binCount. Это же объясняет, почему F-0052 прожил незамеченным: его естественный ловец читает null (семейство F-0012). Отсюда собственный двухслойный замок BM-D6 и требование сначала получить артефакт «до» (BM1.1) и красный юнит (BM1.2), а уже потом чинить. Эталонов сдвинется ровно три (кейсы с zero-padding>1); у них ось уже верна, изменятся значения и sha256 — остальные 44 обязаны остаться побайтово нетронутыми, это и есть доказательство, что путь zeroPad=1 не задет. Фаза 1 не начата — ждёт BM0.2."
+    }
+  ]
+}
