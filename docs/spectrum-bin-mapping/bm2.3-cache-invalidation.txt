@@ -1,0 +1,28 @@
+== BM2.3 blob-version invalidation probe ==
+old (vendor) sha256: 529d1a2adc3b
+new (dev)    sha256: 54ac1ddc59ee
+
+-- step 1: OLD worker on cold dir (writes v1 blob, then hits it) --
+old call 1: diskTileCacheHit=False binsSha=ea0ad18afd77
+old call 2: diskTileCacheHit=True binsSha=ea0ad18afd77
+blobs in warm dir: 1
+
+-- step 2: NEW worker on the SAME dir (v1 blob must MISS; recompute; rewrite as v2; then hit) --
+new call 1: diskTileCacheHit=False binsSha=1a61a89755ef
+new call 2: diskTileCacheHit=True binsSha=1a61a89755ef
+
+-- step 3: NEW worker again on same dir (v2 blob must hit at once) --
+new2 call 1: diskTileCacheHit=True binsSha=1a61a89755ef
+new2 call 2: diskTileCacheHit=True binsSha=1a61a89755ef
+
+-- step 4 (control): NEW worker on a cold dir --
+cold call 1: diskTileCacheHit=False binsSha=1a61a89755ef
+cold call 2: diskTileCacheHit=True binsSha=1a61a89755ef
+
+  ok:   old warms then hits its own blob
+  ok:   new MISSES the v1 blob
+  ok:   new values differ from old (axis fixed)
+  ok:   new hits its own rewritten v2 blob
+  ok:   new2 values stable
+  ok:   cold dir: miss then hit
+blob-version probe: 6/6 passed

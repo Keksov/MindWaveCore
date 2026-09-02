@@ -152,15 +152,20 @@
     {
       "id": "BM2.3",
       "phase": 2,
-      "title": "BM-D4: BLOB_VERSION 1 -> 2 в SpectrumCoreTileDiskCache.pas:53.",
-      "status": "pending",
+      "title": "BM-D4: BLOB_VERSION 1 -> 2 в SpectrumCoreTileDiskCache.pas:53 + починка перезаписи протухшего блоба (WriteTileBlob выходил по «файл существует ⇒ уже закэшировано», из-за чего v1-блоб оставался на диске и промахивался ВЕЧНО — перманентный пересчёт у любого прогретого кэша).",
+      "status": "done",
       "dependsOn": ["BM2.1"],
-      "artifacts": [],
-      "verify": "ПРОГОНОМ, не предположением: прогреть кэш на старом бинаре, затем на новом убедиться, что старый блоб даёт промах и тайл пересчитывается (иначе картинка останется сдвинутой). Проверить на холодном И на прогретом кэше.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreTileDiskCache.pas (BLOB_VERSION=2 + перезапись stale-блоба в WriteTileBlob)",
+        "docs/spectrum-bin-mapping/bm2.3-cache-invalidation.txt (прогон пары старый/новый бинарь)"
+      ],
+      "verify": "PASSED ПРОГОНОМ (6/6, артефакт bm2.3-cache-invalidation.txt): (1) старый бинарь (вендорная копия 529d1a2a, v1) на холодном каталоге пишет блоб и хитует его; (2) новый бинарь (v2) на ТОМ ЖЕ каталоге промахивается на v1-блобе, пересчитывает — значения ДРУГИЕ (sha binsB64 ea0ad18a -> 1a61a897, ось починена) — и перезаписывает как v2; (3) повторный запуск нового хитует сразу (прогретый кэш работает); (4) контроль: новый бинарь на холодном каталоге — промах, затем хит. ПО ПУТИ: первый прогон вскрыл, что одного bump-а НЕДОСТАТОЧНО — WriteTileBlob не перезаписывал существующий файл (exists ⇒ cached), и новый воркер промахивался вечно; починено перезаписью (writer зовётся только после промаха чтения — файл на месте при промахе значит «протух»).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bm2.3-cache-invalidation.txt: old miss->hit; new(v2) на v1-блобе: miss + иные значения + rewrite; new2: hit/hit; cold: miss->hit"
+      ]
     },
     {
       "id": "BM2.4",
