@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "plan": "spectrum-auto-range",
   "planDoc": "docs/spectrum-auto-range/spectrum-auto-range-plan.md",
-  "title": "spectrum-auto-range (BK2): автоподбор частотного диапазона Y (кроп startHz/stopHz по аналитическому base±beat/2 всех голосов лейна, per-lane, default ON) и автоокно FFT (минимальное окно с fMin в ≥N бинах, потолок 8192, одноразовый seed при создании спектр-саб-лейна). Повод — голос Nizy Face (subterranean.gnaural, постоянный тон 15.313 Гц), невидимый при окне 2048 на оси 0–20000 mel.",
+  "title": "spectrum-auto-range (BK2): автоподбор частотного диапазона Y (кроп startHz/stopHz по аналитическому base±beat/2 тональных голосов лейна, per-lane, default ON) и автоокно FFT (минимальное окно с fMin в ≥N бинах, потолок 8192, только вверх, одноразовый seed при создании спектр-саб-лейна); фазой 4 — распространение (a) на общий L/R-стек. Повод — голос Nizy Face (subterranean.gnaural, постоянный тон 15.313 Гц), невидимый при окне 2048 на оси 0–20000 mel.",
   "status": "active",
   "createdAt": "2026-09-02",
   "updatedAt": "2026-09-02",
@@ -17,7 +17,7 @@
     },
     {
       "id": "SA-D3",
-      "text": "Union по голосам лейна: min(base−beat/2)/max(base+beat/2) по всем точкам всех незамьюченных голосов; live-модель, не сохранённый файл. Лейн с хотя бы одним широкополосным голосом (noise, PCM) авто-кропу не подлежит (полный диапазон); классификацию типов сверить с GnauralSchedule.pas на SA1.1."
+      "text": "REVISED SA0.2 (owner 2026-09-02): union только по ТОНАЛЬНЫМ незамьюченным голосам лейна (min(base−beat/2)/max(base+beat/2) по всем точкам, live-модель). Широкополосные голоса (noise, PCM) в union НЕ участвуют — выглядят одинаково при любом кропе, ось существует ради кривых расписания. Авто гаснет только на noise-only лейне (полный диапазон). Первая редакция (любой широкополосный голос отключает кроп) отменена. Классификацию типов сверить с GnauralSchedule.pas на SA1.1."
     },
     {
       "id": "SA-D4",
@@ -25,19 +25,19 @@
     },
     {
       "id": "SA-D5",
-      "text": "Флаг spectrumAutoRange?: boolean (default true) — поле GTrackLane (персист с lanes), НЕ внутри laneSpectrum. UI в LaneSpectrumSettingsDialog: тумблер «Авто-диапазон Y» + кнопка «Полный диапазон»; существующий «Сброс» (снять весь override) не трогаем."
+      "text": "REVISED SA0.2 (owner 2026-09-02): UI фичи (a) — ОДИН тумблер «Авто-диапазон Y»; off = падение на глобальные настройки (выбранный владельцем «полный вид»). Кнопка «Полный диапазон (0–Найквист)» отменена: laneSpectrum — whole-object override, кнопка молча отвязала бы лейн и от остальных глобальных настроек; истинный 0–Найквист достижим глобально (stopHz=0) или явным оверрайдом. Флаг spectrumAutoRange?: boolean (default true) — поле GTrackLane (персист с lanes), НЕ внутри laneSpectrum. Существующий «Сброс» диалога не трогаем."
     },
     {
       "id": "SA-D6",
-      "text": "pickAutoWindow(fMin, sampleRate, N=2, ceiling=8192): минимальное окно из SPECTROGRAM_WINDOW_SIZES с fMin/(sampleRate/window) ≥ N, обрезанное потолком. Nizy Face 15.3 Гц / 44.1 кГц / N=2 → 8192 (бин 5.38 Гц ≈ 2.8 бина). N и потолок утверждаются на SA0.2."
+      "text": "Утверждено SA0.2 с оговоркой: pickAutoWindow(fMin, sampleRate, N, ceiling=8192) = минимальное окно из SPECTROGRAM_WINDOW_SIZES с fMin/(sampleRate/window) ≥ N, обрезанное потолком (186 мс — на минутных расписаниях незаметно, для зума есть highZoom; 16384 не нужен). N=2 — гипотеза, не финальная константа (no-unexplained-fitted-constants): финальное N калибруется глазами на SA3.2 («минимальное N, при котором полоса визуально отлипает от нижнего края на реальном пресете»). Nizy Face 15.3 Гц / 44.1 кГц / N=2 → 8192 (бин 5.38 Гц ≈ 2.8 бина)."
     },
     {
       "id": "SA-D7",
-      "text": "(b) — одноразовый seed, не живое правило (window сидит в paramsHash дискового кэша — смена инвалидирует все блобы): при создании спектр-саб-лейна (setLaneSolo → spectrum/both/overlay, override отсутствует) посеять ensureLaneSpectrum с авто-окном. Whole-object семантика override принята (прецедент SG-D8)."
+      "text": "Дополнено SA0.2: (b) — одноразовый seed, не живое правило (window в paramsHash дискового кэша — смена инвалидирует все блобы): при создании спектр-саб-лейна (setLaneSolo → spectrum/both/overlay, override отсутствует) посеять ensureLaneSpectrum с авто-окном. Whole-object семантика принята (прецедент SG-D8). АВТОМАТИКА ОКНО ТОЛЬКО ПОВЫШАЕТ: seed лишь когда авто-окно больше глобального (fMin уже в ≥N бинах при глобальном окне → seed не нужен) — иначе «минимальное окно» на высоком расписании (200 Гц → 512) понизило бы частотное разрешение, регресс без запроса."
     },
     {
       "id": "SA-D8",
-      "text": "Скоуп — только gtrack-саб-лейны. Overall L/R-стек (union по всем голосам файла) — открытый вопрос владельцу на SA0.2, при согласии — отдельной фазой/фичей."
+      "text": "REVISED SA0.2 (owner 2026-09-02): сначала gtrack-саб-лейны (фазы 2–3); overall L/R-стек — ФАЗА 4 этого же леджера, после приёмки (a): union по всем тональным голосам файла (subterranean: микс 15–262 Гц → кроп ~[5…500] вместо 0–20000), ядро общее (композабл SA1.1), проводка своя — поверх пер-канальных overall-оверрайдов. Где живёт флаг авто общего стека (глобальная editor-настройка типа pointDragMode vs пер-файл) — решить на SA4.1, склонность к глобальной."
     }
   ],
   "steps": [
@@ -61,19 +61,23 @@
       "id": "SA0.2",
       "phase": 0,
       "title": "PAUSE: BK2 помечен «кандидат, обсудить» — владелец утверждает решения SA-D1..D8 и открытые вопросы §7 плана (N бинов и потолок; широкополосные лейны; overall-стек; семантика кнопки сброса; порядок сдачи (a)→(b)).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["SA0.1"],
-      "artifacts": [],
-      "verify": "Владелец подтвердил решения (или скорректировал — правки внесены в план/леджер до начала фазы 1).",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "план §3/§4/§7 обновлены: SA-D3 rev (union по тональным, broadband не участвует), SA-D5 rev (один тумблер, кнопки нет), SA-D6 (N=2 гипотеза, калибровка на SA3.2), SA-D7 (окно только вверх), SA-D8 rev (overall-стек = фаза 4); verify переехал в фазу 5"
+      ],
+      "verify": "PASSED — владелец 2026-09-02: «Согласен» по всем пяти рекомендациям сессии. Правки внесены в план и леджер. Фаза 1 по прямому указанию владельца НЕ начата.",
+      "startedAt": "2026-09-02",
+      "finishedAt": "2026-09-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-09-02: «Согласен» (на пять рекомендаций: N=2/потолок 8192 с калибровкой глазами; кроп по тональным; overall-стек фазой 4; тумблер вместо кнопки; порядок (a)→(b)), затем «Внеси правки, но следующую фазу не начинай»."
+      ]
     },
     {
       "id": "SA1.1",
       "phase": 1,
-      "title": "Композабл schedule-freq-range.ts: voiceFreqRange/voicesFreqRange (union base±beat/2, mute-фильтр, классификация тональный/широкополосный — сверить типы с GnauralSchedule.pas), извлечь логику из GnauralScheduleView.vue:889-981 и перевести компонент на композабл; квантование 1-2-5 + паддинг ×0.5/×2. Юниты: Nizy Face 15.313 → квантованный [~7…30], лейн с noise → null, mute исключён.",
+      "title": "Композабл schedule-freq-range.ts: voiceFreqRange/voicesFreqRange (union base±beat/2 по тональным незамьюченным голосам, broadband не участвует — SA-D3 rev; классификацию типов сверить с GnauralSchedule.pas), извлечь логику из GnauralScheduleView.vue:889-981 и перевести компонент на композабл; квантование 1-2-5 + паддинг ×0.5/×2. Юниты: Nizy Face 15.313 → квантованный [~7…30], лейн «тон + noise» → диапазон тона, noise-only лейн → null, mute исключён.",
       "status": "pending",
       "dependsOn": ["SA0.2"],
       "artifacts": [],
@@ -86,7 +90,7 @@
     {
       "id": "SA1.2",
       "phase": 1,
-      "title": "pickAutoWindow(fMin, sampleRate, N=2, ceiling=8192) по SPECTROGRAM_WINDOW_SIZES + юниты (15.3→8192; 200 Гц→512; fMin null/0 → дефолт окна). Найти фактический источник sampleRate на клиенте (не хардкодить 44100).",
+      "title": "pickAutoWindow(fMin, sampleRate, N=2, ceiling=8192) по SPECTROGRAM_WINDOW_SIZES + юниты (15.3 → 8192; 200 Гц → не выше глобального 2048, seed не требуется — SA-D7; fMin null/0 → нет seed). Найти фактический источник sampleRate на клиенте (не хардкодить 44100).",
       "status": "pending",
       "dependsOn": ["SA0.2"],
       "artifacts": [],
@@ -103,7 +107,7 @@
       "status": "pending",
       "dependsOn": ["SA1.1"],
       "artifacts": [],
-      "verify": "vue-tsc 0; bun test ui server зелёный; явный override побеждает авто; лейн с noise-голосом не кропится.",
+      "verify": "vue-tsc 0; bun test ui server зелёный; явный override побеждает авто; noise-only лейн не кропится, лейн «тон + noise» кропится по тону.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -112,7 +116,7 @@
     {
       "id": "SA2.2",
       "phase": 2,
-      "title": "(a) UI: тумблер «Авто-диапазон Y» + кнопка «Полный диапазон» в LaneSpectrumSettingsDialog.vue (+ Remote-двойник при изменении контракта) + i18n ru/en.",
+      "title": "(a) UI: один тумблер «Авто-диапазон Y» в LaneSpectrumSettingsDialog.vue (+ Remote-двойник при изменении контракта) + i18n ru/en. Кнопки «Полный диапазон» нет (SA-D5 rev).",
       "status": "pending",
       "dependsOn": ["SA2.1"],
       "artifacts": [],
@@ -125,7 +129,7 @@
     {
       "id": "SA2.3",
       "phase": 2,
-      "title": "PAUSE (приёмка (a)): владелец на реальном subterranean.gnaural — саб-лейн Nizy Face показывает полосу 15.3 Гц (ось ~7–30 Гц); тумблер/полный диапазон работают; явный override побеждает; драг точки частоты не дёргает reconfigure на каждый пиксель (R2).",
+      "title": "PAUSE (приёмка (a)): владелец на реальном subterranean.gnaural — саб-лейн Nizy Face показывает полосу 15.3 Гц (ось ~7–30 Гц); тумблер работает в обе стороны; явный override побеждает; драг точки частоты не дёргает reconfigure на каждый пиксель (R2).",
       "status": "pending",
       "dependsOn": ["SA2.2"],
       "artifacts": [],
@@ -138,11 +142,11 @@
     {
       "id": "SA3.1",
       "phase": 3,
-      "title": "(b) seed: setLaneSolo (переход в spectrum/both/overlay при отсутствии laneSpectrum[id]) вычисляет pickAutoWindow по union голосов лейна и сеет ensureLaneSpectrum с этим окном (SA-D7).",
+      "title": "(b) seed: setLaneSolo (переход в spectrum/both/overlay при отсутствии laneSpectrum[id]) вычисляет pickAutoWindow по union тональных голосов лейна и сеет ensureLaneSpectrum — только если авто-окно БОЛЬШЕ глобального (SA-D7).",
       "status": "pending",
       "dependsOn": ["SA1.2", "SA2.3"],
       "artifacts": [],
-      "verify": "vue-tsc 0; bun test ui server зелёный; повторное включение саб-лейна с существующим override ничего не пересеивает.",
+      "verify": "vue-tsc 0; bun test ui server зелёный; повторное включение саб-лейна с существующим override ничего не пересеивает; высокое расписание (авто ≤ глобального) не сеется вовсе.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -151,11 +155,11 @@
     {
       "id": "SA3.2",
       "phase": 3,
-      "title": "PAUSE (приёмка (b)): новый саб-лейн Nizy Face получает окно 8192 (видно в пер-лейн настройках, легко переопределить); обычные пресеты (200+ Гц) остаются на 2048; потолок держит; временная ось не размазана сверх ожидания.",
+      "title": "PAUSE (приёмка (b) + калибровка N): новый саб-лейн Nizy Face получает окно 8192 (видно в пер-лейн настройках, легко переопределить); обычные пресеты (200+ Гц) остаются на 2048; потолок держит; временная ось не размазана сверх ожидания. Финальное N — глазами: полоса отлипает от нижнего края → N=2 остаётся, иначе поднять (SA-D6).",
       "status": "pending",
       "dependsOn": ["SA3.1"],
       "artifacts": [],
-      "verify": "Владелец подтвердил в реальном приложении.",
+      "verify": "Владелец подтвердил в реальном приложении; значение N зафиксировано в артефактах шага с происхождением «наблюдение на пресете».",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -164,9 +168,35 @@
     {
       "id": "SA4.1",
       "phase": 4,
+      "title": "(a) на общий L/R-стек (SA-D8 rev): эффективные startHz/stopHz общего стека = union по всем тональным незамьюченным голосам файла (композабл SA1.1) слоем «явный override > авто > глобал» поверх пер-канальных overall-оверрайдов; флаг авто — решить на месте (склонность: глобальная editor-настройка, зеркало pointDragMode), тумблер в UI пер-канальных настроек стека.",
+      "status": "pending",
+      "dependsOn": ["SA2.3"],
+      "artifacts": [],
+      "verify": "vue-tsc 0; bun test ui server зелёный; пер-канальные оверрайды побеждают авто.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SA4.2",
+      "phase": 4,
+      "title": "PAUSE (приёмка overall): общий стек subterranean кропится к ~[5…500] (микс 15–262 Гц); тумблер работает; пер-канальные оверрайды побеждают авто.",
+      "status": "pending",
+      "dependsOn": ["SA4.1"],
+      "artifacts": [],
+      "verify": "Владелец подтвердил в реальном приложении.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SA5.1",
+      "phase": 5,
       "title": "Полный verify: GnauralCore bun test ui server; MindWaveCore/ui bun run typecheck + bun run build.",
       "status": "pending",
-      "dependsOn": ["SA3.2"],
+      "dependsOn": ["SA3.2", "SA4.2"],
       "artifacts": [],
       "verify": "Все прогоны зелёные, цифры в артефактах шага.",
       "startedAt": null,
@@ -180,6 +210,11 @@
       "at": "2026-09-02",
       "step": "SA0.1",
       "text": "План + леджер созданы по просьбе владельца «разобраться и написать план» для BK2. Сверка с леджерами: BK2 verbatim в gtrack-editor-plan.md:736-753 (не начат); GT10.15/GT10.18 — оба отложены владельцем «в конец», BK2 лишь помечен «обсудить вместе с ними»; спектральные фичи (spectrogram-fixes 82/6 pending — только SF24.x аудио-редактор, spectrogram-settings-scope 12/12, spectrum-settings-panel, track-scale-mode, wave-spectrum-cache, spectrum-tile-warm) — done, коллизий нет. Ключевые находки разведки: (1) дефолты теперь SF16.5 mel 0–20000 — посылка BK2 уточнена; (2) startHz/stopHz кропят отображаемый диапазон тайлов (не FFT) — это и есть ось Y, freqView не альтернатива (растягивает битмап, общий на панель); (3) пер-лейн механика готова: laneSpectrum + LaneSpectrumSettingsDialog + мёртвый ensureLaneSpectrum — ровно seed-примитив для (b); (4) union base±beat/2 уже написан в GnauralScheduleView.vue:889-981 (не экспортирован) и в gtrackAxis; (5) кэш-асимметрия: window в paramsHash дискового кэша (дорого, → seed-подход), start/stop в геометрии ключа (дёшево, но reconfigure — → квантование 1-2-5). Факт про повод: Nizy Face — голос в D:\\bin\\Presets\\Soundscapes\\subterranean.gnaural, 2 точки, basefreq 15.313 Гц, beat 0."
+    },
+    {
+      "at": "2026-09-02",
+      "step": "SA0.2",
+      "text": "PAUSE SA0.2 ПРОЙДЕН — владелец «Согласен» по всем пяти рекомендациям сессии: (1) N=2 гипотеза + потолок 8192, финальное N калибруется глазами на SA3.2 (происхождение константы — наблюдение, не документ); (2) кроп по тональным голосам, broadband не участвует в union, авто гаснет только на noise-only лейне (ревизия SA-D3 — первая редакция отключала кроп при любом broadband); (3) overall L/R-стек — да, фазой 4 этого леджера после приёмки (a) (subterranean: микс 15–262 Гц → ~[5…500]); (4) кнопка «Полный диапазон» не нужна — один тумблер, off = глобальные настройки (жёсткий 0–Найквист отвергнут: whole-object override отвязал бы лейн от остальных глобальных настроек молча); (5) порядок (a)→(b) подтверждён. Вытекающее уточнение при правке: SA-D7 дополнен «автоматика окно только повышает» — иначе минимальное окно на высоком расписании (200 Гц → 512) было бы регрессом разрешения; юнит SA1.2 переписан соответственно. Шаги перенумерованы: overall-стек = SA4.x (фаза 4), полный verify = SA5.1 (фаза 5, dependsOn SA3.2+SA4.2). Указание владельца: правки внести, следующую фазу НЕ начинать — фаза 1 ждёт отмашки."
     }
   ]
 }
