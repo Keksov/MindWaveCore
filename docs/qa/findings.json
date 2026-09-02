@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-09-03",
-  "nextId": 55,
+  "nextId": 56,
   "findings": [
     {
       "id": "F-0017",
@@ -2235,6 +2235,38 @@
         "Починка внесена тем же днём (тест-только, три правки: DataMode := admPhase; Batch.EnsureRange(0, FrameCount); EnsureRange в PeakMagFreqHz) — 13/13 зелёный, max diff 0.0E+000. Продуктовый код не менялся.",
         "Закрытие — через /qa close после вердикта владельца; статус оставлен open, чтобы не закрывать находку мимо QA-контура.",
         "regressionTest пока null: закрытие через /qa close потребует T-id в tests.json (кандидат — сам SpectrumCoreStreamTests, снова прогоняемый в -Suite unit) и инварианта в qa-knowledge.md."
+      ],
+      "updatedAt": "2026-09-03"
+    },
+    {
+      "id": "F-0055",
+      "title": "One-shot CLI (SpectrumCore.exe) падает с EAccessViolation на всех magnitude/phase прогонах: ComputeFrameBins читает ленивый анализ без EnsureRange — свежая сборка не переживает ни одного кейса golden-сюиты",
+      "area": "SpectrumCore, one-shot CLI (src/apps/SpectrumCore.pas), golden-сюита",
+      "severity": "high",
+      "status": "triage",
+      "discoveredAt": "2026-09-03",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Вскрыта на BM2.1 (spectrum-bin-mapping): проба BM1.1 после пересборки CLI упала, трейс с -gl указал InterpolatedBufferValueAtFrequency (SpectrumCoreFftwAnalysis.pas:439) <- InterpolatedDataValueAtFrequency <- ComputeFrameBins (SpectrumCore.pas:482) <- EmitAnalysisFrames. Причина: Opt C сделал magnitude/phase-буферы ленивыми (валидны только после EnsureRange), а CLI не делает EnsureRange нигде — крашится и чистый HEAD без правок BM2.1 (проверено stash-ем). Старый SpectrumCore.exe в build/win64 работал, потому что был собран ДО ленивости — все 47 голденов сгенерированы им; с тех пор CLI никто не пересобирал и golden-сюиту не гонял. Pitch (EAC) и reassignment не задеты: их матрицы строятся eagerly в конструкторе."
+      },
+      "repro": [
+        "Удалить build/win64/dcu, собрать cli/build_x64.bat из HEAD (без правок BM2.1).",
+        "SpectrumCore.exe --input tests/fixtures/sine440_1s_mono_44k.wav (любое окно, любой zeroPad, дефолтный режим).",
+        "EAccessViolation (exit 217) после заголовка/первых кадров."
+      ],
+      "expected": "CLI эмитит header + все кадры + footer, exit 0; golden-сюита воспроизводима свежесобранным бинарём.",
+      "actual": "AV на первом же интерполированном чтении; воспроизводимость всех 47 голденов держалась на несобираемом заново старом exe.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "Семейство F-0012/F-0054: та же ленивость Opt C, другой потребитель. Найдено на следующий же день после F-0054 — ленивый контракт EnsureRange не соблюдал НИ ОДИН из внешних потребителей, кроме воркера.",
+        "Починка внесена тем же днём (одна гарда в ComputeFrameBins: EnsureRange(frame,1) для не-eager режимов; SpectrumCore.pas). Проверено: 169 кадров + footer, exit 0; проба BM1.1 на пересобранных exe полная.",
+        "Замок де-факто: golden-сюита run-parity-tests.ps1 (-Suite golden) снова прогоняема свежим бинарём — прогон войдёт в BM5.1; формальный T-id и закрытие — через /qa close.",
+        "Исправление НЕ меняет значения кадров: EnsureRange вычисляет те же STFT-кадры (стриминг==batch побайтово, см. F-0054) — голдены сдвинуться не должны, что и проверит BM3.1 (44 из 47 обязаны остаться нетронутыми)."
       ],
       "updatedAt": "2026-09-03"
     }

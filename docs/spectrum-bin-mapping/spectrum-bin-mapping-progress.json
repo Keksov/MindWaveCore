@@ -116,14 +116,21 @@
       "id": "BM2.1",
       "phase": 2,
       "title": "BM-D1: SpectrumCoreFftwAnalysis.pas:395 и :401 -> FSampleRate / FFftLength; :532-533 (DefaultViewBins) -> передавать FFftLength. Пересобрать воркер (scripts/build_fftw_worker_probe_x64.bat) и one-shot CLI (cli/build_x64.bat).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["BM1.1", "BM1.2"],
-      "artifacts": [],
-      "verify": "Проба BM1.1 на пересобранных exe: тон 440 при zeroPad 1/2/4 даёт пик на ~441 Гц во всех трёх; DefaultViewBins при stop=4000/w2048/zp2 даёт sourceBinCount 373, а не 187.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas (три правки BM-D1)",
+        "docs/spectrum-bin-mapping/bm2.1-after-fix.txt (проба BM1.1 на пересобранных exe)",
+        "SpectrumCore/src/apps/SpectrumCore.pas (попутная починка F-0055 — без неё one-shot не запускается вовсе)"
+      ],
+      "verify": "PASSED — проба BM1.1 на пересобранных exe: point-query(440) даёт binHz 430.664/441.431/441.431 и db −25.15/−24.11/−24.11 при zp=1/2/4 (было 215.332/−95 и 107.666/−105); пик тайла в бине 2 (метка 533, содержимое 440) при ВСЕХ zp — переключение zeroPad больше не двигает картинку; DefaultViewBins при stop=4000/w2048: sourceBinCount 187/373/745 (было 187 везде); area binEnd 186/372/743; one-shot w1024 zp2: пик bin 20 = 430.66 Гц (было bin 40 = 861.33). Sanity: юнит-замок BM1.2 на пересобранном ядре 21/21 зелёный. ПО ПУТИ ВСКРЫТА F-0055: свежесобранный one-shot CLI падал с AV и на HEAD без правки (проверено git stash) — ComputeFrameBins не делал EnsureRange по ленивому анализу (Opt C); починен гардой, 169 кадров + footer, exit 0. Значения кадров починка F-0055 не меняет (EnsureRange считает те же STFT-кадры).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bm2.1-after-fix.txt: полный вывод пробы на пересобранных exe 2026-09-03",
+        "Трейс -gl (F-0055): InterpolatedBufferValueAtFrequency:439 <- InterpolatedDataValueAtFrequency <- ComputeFrameBins SpectrumCore.pas:482"
+      ]
     },
     {
       "id": "BM2.2",
