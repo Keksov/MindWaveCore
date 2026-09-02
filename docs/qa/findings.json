@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30",
-  "nextId": 52,
+  "updatedAt": "2026-09-02",
+  "nextId": 53,
   "findings": [
     {
       "id": "F-0017",
@@ -2127,6 +2127,42 @@
         "В FileOpenDialog.vue оставлен комментарий-предостережение: клавиатура из хрома панели возможна только объявленным контрактом PanelWindow (emit/проп), не сквозным слушателем — третьего повторения ловушки F-0039/F-0051 быть не должно."
       ],
       "updatedAt": "2026-08-29"
+    },
+    {
+      "id": "F-0052",
+      "title": "Спектрограмма рисует контент на частоте в zeroPaddingFactor раз выше настоящей (дефолт продукта zeroPad=2 → ошибка ровно ×2): прямое отображение Гц→бин делит на FWindowSize, а бины лежат с шагом SampleRate/FFftLength",
+      "area": "спектрограмма, SpectrumCore FFTW-воркер, частотная ось",
+      "severity": "high",
+      "status": "open",
+      "discoveredAt": "2026-09-02",
+      "source": {
+        "layer": "code+probe",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено при разборе плана spectrum-auto-range (BK2) двумя независимыми проверяющими агентами и подтверждено чтением исходника арбитром. Расхождение в SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas: FFftLength := FWindowSize * FZeroPad (:597), FSpectrumSize := (FFftLength div 2) + 1 (:598), обратное отображение BinHz делит на FFftLength (:1159) — ВЕРНО, а прямые BinIndexFromFrequency (:395) и ClampedBinPositionFromFrequency (:401) делят на FWindowSize — НЕВЕРНО, ошибка ровно в FZeroPad раз. Та же ошибка в SpectrumCoreAnalysisConfig.pas:676 (HzPerBin := ASampleRate / AWindowSize) при вычислении bin start/count. Путь тайла идёт через сломанную карту: ComputeTileValues → InterpolatedDataValueAtFrequency → InterpolatedBufferValueAtFrequency → ClampedBinPositionFromFrequency."
+      },
+      "repro": [
+        "Синтетическая синусоида известной частоты, 44.1 кГц; окно 2048, fscale=lin, вид 0..4000, zeroPaddingFactor=1 → пик тайла на верной частоте.",
+        "То же с zeroPaddingFactor=2 (ДЕФОЛТ продукта, GnauralCore/ui/composables/spectrogram-settings.ts:62) → пик на удвоенной частоте.",
+        "Замер №1 (тон 440 Гц): zp=1 → 444.4 Гц; zp=2 → 873.0 Гц; на дефолтах продукта (w2048, zp2, mel 0..20000, 512 бинов) → 883.5 Гц.",
+        "Замер №2 (тон 1000 Гц, окно 2048, lin 0..4000): zp=1 → 1000 Гц; zp=2 → 2000 Гц. Воспроизведено и на dev-сборке SpectrumCore/build/win64/SpectrumCoreFftwWorkerProbe.exe, и на ВЕНДОРНОЙ копии MindWaveCore/server/vendor/spectrumcore/win64/ (её и запускает AppCore), и на одноразовом SpectrumCore.exe.",
+        "Сопутствующее: point-query(440 Гц) отвечает binIndex:20, binHz:215.33, db:-83 (смотрит в 215 Гц), тогда как area-query по другому пути корректно даёт peakFreqHz:441.43, maxDb:-12.07."
+      ],
+      "expected": "Тон частоты f отображается на строке тайла с подписью f при любом zeroPaddingFactor: паддинг нулями увеличивает ЧИСЛО интерполяционных бинов, но не сдвигает частоты. Инвариант проговорён в самом коде — SpectrumCore/src/apps/SpectrumCore.pas:605-606: «Values are interpolated onto the map via InterpolatedDataValueAtFrequency, so for lin/full-range they coincide with the raw FFT bins».",
+      "actual": "Строка тайла с подписью f показывает энергию, лежащую на f/zeroPad. Тон f видно на 2f при дефолтном zeroPad=2 и на 4f при zeroPad=4 (SPECTROGRAM_ZERO_PADDING = [1,2,4] — значение меняется владельцем из панели настроек).",
+      "invariant": null,
+      "plan": "spectrum-auto-range",
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "ПОЧЕМУ ДОЖИЛО ДО СЕГОДНЯ: на дефолтной оси mel 0–20000 весь контент реальных пресетов (15–300 Гц) лежит в нижних ~3% высоты, где сдвиг вдвое субпиксельный. Аудит «всех 18 параметров» (docs/spectrogram-fixes/spectrogram-fixes-progress.json:659) проверял, что zeroPaddingFactor ПОТРЕБЛЯЕТСЯ («zeroPaddingFactor (FFftLength)»), а не что потребляется верно. Риск был назван в SpectrumCore/spec/audacity-parity-plan.md:79 («Zero-padding changes bin count (FFTLength ≠ windowSize) → touches SpectrumSize / tile») и не закрыт.",
+        "БЛОКИРУЕТ ФИЧУ spectrum-auto-range: вся она строит кроп оси по аналитически известным частотам расписания, но тайл рисует контент на 2f. Для одиночного тона f кроп [0.5f, 2f] кладёт контент ровно на верхнюю границу; приёмки SA2.3/SA4.2 не могут быть пройдены честно. Заведена фаза 0.5 плана spectrum-auto-range.",
+        "Дефект законсервирован в приёмочных эталонах: SpectrumCore/spec/parity-matrix.json:149,154,155 (m-mt-zpad2, m-sine440-zpad4, m-chirp-fmel-zpad2) уже содержат сдвинутую карту — при починке их надо перегенерировать с явной записью, что они были неверны.",
+        "НАПРАВЛЕНИЕ ПОЧИНКИ (не выполнено, ждёт слова владельца): SpectrumCoreFftwAnalysis.pas:395 и :401 → FSampleRate / FFftLength; проверить заодно :1282,:1284,:1327,:1369 (FWindowSize в бин→Гц у point/area-query) и SpectrumCoreAnalysisConfig.pas:676. Пересобрать воркер И обновить MindWaveCore/server/vendor/spectrumcore/win64/ + манифест (иначе бандлёная копия затенит dev-сборку).",
+        "ЗАМОК (обязателен при починке): golden «тон известной частоты → пик тайла на ней» при zeroPad 1/2/4. Без него дефект вернётся незамеченным — существующие эталоны его как раз и закрепляют.",
+        "Обходной путь «принудительно zeroPaddingFactor=1» отвергнут: прячет дефект всего продукта и рвёт паритет с Audacity (SF16.5, дефолты Audacity 3.7.8)."
+      ],
+      "updatedAt": "2026-09-02"
     }
   ]
 }
