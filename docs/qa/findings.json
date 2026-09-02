@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-02",
-  "nextId": 54,
+  "updatedAt": "2026-09-03",
+  "nextId": 55,
   "findings": [
     {
       "id": "F-0017",
@@ -2133,10 +2133,10 @@
       "title": "Спектрограмма рисует контент на частоте в zeroPaddingFactor раз выше настоящей (дефолт продукта zeroPad=2 → ошибка ровно ×2): прямое отображение Гц→бин делит на FWindowSize, а бины лежат с шагом SampleRate/FFftLength",
       "area": "спектрограмма, SpectrumCore FFTW-воркер, частотная ось",
       "severity": "high",
-      "status": "open",
+      "status": "planned",
       "discoveredAt": "2026-09-02",
       "source": {
-        "layer": "code+probe",
+        "layer": "analysis",
         "run": null,
         "seed": null,
         "detail": "Найдено при разборе плана spectrum-auto-range (BK2) двумя независимыми проверяющими агентами и подтверждено чтением исходника арбитром. Расхождение в SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas: FFftLength := FWindowSize * FZeroPad (:597), FSpectrumSize := (FFftLength div 2) + 1 (:598), обратное отображение BinHz делит на FFftLength (:1159) — ВЕРНО, а прямые BinIndexFromFrequency (:395) и ClampedBinPositionFromFrequency (:401) делят на FWindowSize — НЕВЕРНО, ошибка ровно в FZeroPad раз. Та же ошибка в SpectrumCoreAnalysisConfig.pas:676 (HzPerBin := ASampleRate / AWindowSize) при вычислении bin start/count. Путь тайла идёт через сломанную карту: ComputeTileValues → InterpolatedDataValueAtFrequency → InterpolatedBufferValueAtFrequency → ClampedBinPositionFromFrequency."
@@ -2151,28 +2151,34 @@
       "expected": "Тон частоты f отображается на строке тайла с подписью f при любом zeroPaddingFactor: паддинг нулями увеличивает ЧИСЛО интерполяционных бинов, но не сдвигает частоты. Инвариант проговорён в самом коде — SpectrumCore/src/apps/SpectrumCore.pas:605-606: «Values are interpolated onto the map via InterpolatedDataValueAtFrequency, so for lin/full-range they coincide with the raw FFT bins».",
       "actual": "Строка тайла с подписью f показывает энергию, лежащую на f/zeroPad. Тон f видно на 2f при дефолтном zeroPad=2 и на 4f при zeroPad=4 (SPECTROGRAM_ZERO_PADDING = [1,2,4] — значение меняется владельцем из панели настроек).",
       "invariant": null,
-      "plan": "spectrum-auto-range",
+      "plan": "docs/spectrum-bin-mapping/spectrum-bin-mapping-plan.md",
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-09-02",
+        "note": "Владелец verbatim: «Заведи план для починки F-0052» (после арбитража spectrum-auto-range); решения плана BM утверждены на BM0.2 2026-09-03 («Согласен с твоими рекомендациями»)."
+      },
       "notes": [
         "ПОЧЕМУ ДОЖИЛО ДО СЕГОДНЯ: на дефолтной оси mel 0–20000 весь контент реальных пресетов (15–300 Гц) лежит в нижних ~3% высоты, где сдвиг вдвое субпиксельный. Аудит «всех 18 параметров» (docs/spectrogram-fixes/spectrogram-fixes-progress.json:659) проверял, что zeroPaddingFactor ПОТРЕБЛЯЕТСЯ («zeroPaddingFactor (FFftLength)»), а не что потребляется верно. Риск был назван в SpectrumCore/spec/audacity-parity-plan.md:79 («Zero-padding changes bin count (FFTLength ≠ windowSize) → touches SpectrumSize / tile») и не закрыт.",
         "БЛОКИРУЕТ ФИЧУ spectrum-auto-range: вся она строит кроп оси по аналитически известным частотам расписания, но тайл рисует контент на 2f. Для одиночного тона f кроп [0.5f, 2f] кладёт контент ровно на верхнюю границу; приёмки SA2.3/SA4.2 не могут быть пройдены честно. Заведена фаза 0.5 плана spectrum-auto-range.",
         "Дефект законсервирован в приёмочных эталонах: SpectrumCore/spec/parity-matrix.json:149,154,155 (m-mt-zpad2, m-sine440-zpad4, m-chirp-fmel-zpad2) уже содержат сдвинутую карту — при починке их надо перегенерировать с явной записью, что они были неверны.",
         "НАПРАВЛЕНИЕ ПОЧИНКИ (не выполнено, ждёт слова владельца): SpectrumCoreFftwAnalysis.pas:395 и :401 → FSampleRate / FFftLength; проверить заодно :1282,:1284,:1327,:1369 (FWindowSize в бин→Гц у point/area-query) и SpectrumCoreAnalysisConfig.pas:676. Пересобрать воркер И обновить MindWaveCore/server/vendor/spectrumcore/win64/ + манифест (иначе бандлёная копия затенит dev-сборку).",
         "ЗАМОК (обязателен при починке): golden «тон известной частоты → пик тайла на ней» при zeroPad 1/2/4. Без него дефект вернётся незамеченным — существующие эталоны его как раз и закрепляют.",
-        "Обходной путь «принудительно zeroPaddingFactor=1» отвергнут: прячет дефект всего продукта и рвёт паритет с Audacity (SF16.5, дефолты Audacity 3.7.8)."
+        "Обходной путь «принудительно zeroPaddingFactor=1» отвергнут: прячет дефект всего продукта и рвёт паритет с Audacity (SF16.5, дефолты Audacity 3.7.8).",
+        "2026-09-03: поля приведены к схеме validate-qa.js (арбитраж 51d884f и BM0.1 8eb095c закоммитили находку мимо валидатора: status \"open\", source.layer вне перечня, plan именем фичи вместо пути). Содержание не менялось.",
+        "2026-09-03: план починки — docs/spectrum-bin-mapping (префикс BM); прежнее значение plan \"spectrum-auto-range\" указывало на фичу, где дефект найден, а не на фичу, которая его чинит."
       ],
-      "updatedAt": "2026-09-02"
+      "updatedAt": "2026-09-03"
     },
     {
       "id": "F-0053",
       "title": "Кросс-проверки тайлов в SpectrumCore -Suite contract мертвы с SF11.6: харнесс читает tile.frames[0].bins, а воркер с тех пор отдаёт \"frames\":[] и данные в binsB64",
       "area": "SpectrumCore, приёмочный харнесс run-parity-tests.ps1, контракт воркера",
       "severity": "medium",
-      "status": "open",
+      "status": "confirmed",
       "discoveredAt": "2026-09-02",
       "source": {
-        "layer": "code",
+        "layer": "analysis",
         "run": null,
         "seed": null,
         "detail": "Найдено разведкой инфраструктуры при подготовке плана починки F-0052; подтверждено чтением обеих сторон. Воркер: SpectrumCoreFftwWorkerProbe.pas:812-813 пишет ',\"frames\":[]' и ',\"binsB64\":\"<base64 float32>\"' (изменено коммитом 256086b SF11.6). Харнесс: scripts/run-parity-tests.ps1:342 ($wb = @($tile.frames)[0].bins) и :475 ($pb = @(@($tPitch.frames)[0].bins)) читают старую форму. Затронуты кросс-чеки S1.3 / W2 / W3 / B2.2. Документация контракта тоже отстала: spec/fftw-worker-probe-contract.md:80 описывает frames с bins и про binsB64/peaksB64 не знает."
@@ -2185,15 +2191,52 @@
       "expected": "Кросс-проверки тайлов сравнивают реальные значения тайла с матрицей/одноразовым CLI и краснеют при расхождении.",
       "actual": "Читается несуществующее поле; сравнивать нечего. Сюита перестала проверять то, ради чего написана, и не сообщает об этом.",
       "invariant": null,
-      "plan": "spectrum-bin-mapping",
+      "plan": null,
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-09-03",
+        "note": "BM0.2: «Согласен с твоими рекомендациями» — в т.ч. BM-D7: F-0053 самостоятельный дефект, чинится отдельной задачей за границей spectrum-bin-mapping; до починки tile-кросс-чеки не проверяют ничего."
+      },
       "notes": [
         "СЕМЕЙСТВО F-0012: проверка, которая молча перестала проверять. Именно поэтому дефект F-0052 (сдвиг оси в zeroPaddingFactor раз) прошёл мимо приёмочного харнесса — тайловые кросс-чеки, которые были бы его естественным ловцом, читают null.",
         "ВАЖНО ДЛЯ ПЛАНА spectrum-bin-mapping: «просто прогнать существующий contract-харнесс» замком для F-0052 быть НЕ может. Либо чинить харнесс (декодировать binsB64), либо строить замок отдельно — решается на BM0.2.",
-        "Заодно устарел spec/fftw-worker-probe-contract.md:80 — привести в соответствие с binsB64/peaksB64 при починке."
+        "Заодно устарел spec/fftw-worker-probe-contract.md:80 — привести в соответствие с binsB64/peaksB64 при починке.",
+        "2026-09-03: поля приведены к схеме validate-qa.js (арбитраж 51d884f и BM0.1 8eb095c закоммитили находку мимо валидатора: status \"open\", source.layer вне перечня, plan именем фичи вместо пути). Содержание не менялось.",
+        "2026-09-03: plan снят (был \"spectrum-bin-mapping\"): BM чинит харнесс только в объёме, нужном замку BM-D6 (решение BM-D7/§7.3); полная починка tile-кросс-чеков — отдельная задача без заведённого плана."
       ],
-      "updatedAt": "2026-09-02"
+      "updatedAt": "2026-09-03"
+    },
+    {
+      "id": "F-0054",
+      "title": "SpectrumCoreStreamTests падает с EAccessViolation (exit 217): streaming-vs-batch сравнение читает ленивый TFftwAnalysis без EnsureRange, а фазовые буферы в magnitude-режиме вообще не создаются",
+      "area": "SpectrumCore, юнит-сюита run-parity-tests.ps1 (-Suite unit)",
+      "severity": "medium",
+      "status": "triage",
+      "discoveredAt": "2026-09-03",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Вскрыта при BM1.2 (spectrum-bin-mapping): подключение нового замка в -Suite unit потребовало прогона сюиты, и streaming-vs-batch упал с AV сразу после 'ok: spectrum size match'. Причины две, обе от Opt C (ленивость): (1) tests/SpectrumCoreStreamTests.pas читал Batch.MagnitudeAt/PhaseAt по ВСЕМ кадрам без EnsureRange — TFftwAnalysis.Create в не-reassignment режимах ленивый (SpectrumCoreFftwAnalysis.pas:638 FLazy := not ReassignmentMode), и MagnitudeAt читает биасный range-буфер, валидный только после EnsureRange; (2) фазовые буферы создаются только для phase/uphase режимов (:634-635 NeedPhase), а тест сравнивал фазы при дефолтном magnitude — даже без AV сравнение шло бы с нулями. Тот же паттерн в PeakMagFreqHz (zp-секция теста)."
+      },
+      "repro": [
+        "Удалить build/win64/dcu, собрать scripts/build_stream_tests_x64.bat (HEAD 3b1e3fc).",
+        "Запустить SpectrumCoreStreamTests.exe tests/fixtures/sine440_1s_mono_44k.wav.",
+        "Наблюдать EAccessViolation (exit 217) после 'ok: spectrum size match'."
+      ],
+      "expected": "streaming-vs-batch тест зелёный: стриминговый STFT побайтово совпадает с batch-анализом по магнитуде и обеим фазам.",
+      "actual": "EAccessViolation, exit 217; юнит-сюита красная. До 2026-09-03 это никто не видел — сюиту не запускали с момента появления ленивости (положение F-0012: проверка, не входящая в набираемую команду, не запускается вовсе).",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "Починка внесена тем же днём (тест-только, три правки: DataMode := admPhase; Batch.EnsureRange(0, FrameCount); EnsureRange в PeakMagFreqHz) — 13/13 зелёный, max diff 0.0E+000. Продуктовый код не менялся.",
+        "Закрытие — через /qa close после вердикта владельца; статус оставлен open, чтобы не закрывать находку мимо QA-контура.",
+        "regressionTest пока null: закрытие через /qa close потребует T-id в tests.json (кандидат — сам SpectrumCoreStreamTests, снова прогоняемый в -Suite unit) и инварианта в qa-knowledge.md."
+      ],
+      "updatedAt": "2026-09-03"
     }
   ]
 }
