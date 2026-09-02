@@ -242,14 +242,18 @@
       "id": "BM4.1",
       "phase": 4,
       "title": "Доставка в продукт: scripts/bundle-worker.ps1 — обновить вендорную копию MindWaveCore/server/vendor/spectrumcore/win64/ + манифест.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["BM3.3"],
-      "artifacts": [],
-      "verify": "sha256 в манифесте совпадает с новым exe; в логе бэкенда «[server] spectrogram worker OK: <путь>» указывает на вендорную копию. Помнить: evaluateWorkerBundle сверяет только НАЛИЧИЕ файлов, не хеши — молчание ничего не гарантирует.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "MindWaveCore/server/vendor/spectrumcore/win64/* (exe+DLL обновлены bundle-worker.ps1; в git идёт только manifest.json — бинарники гитигнорены)"
+      ],
+      "verify": "PASSED — bundle-worker.ps1 скопировал 6 файлов и переписал manifest.json; sha256 exe в манифесте b6a6e393… побайтово совпадает с dev-сборкой (проверено Get-FileHash обеих копий). Сервер запущен на чистой машине (никаких bun/AppCore/воркеров не было — проверено списком процессов) и в логе напечатал «[server] spectrogram worker OK: C:\\projects\\KKMindWave\\MindWaveCore\\server\\vendor\\spectrumcore\\win64\\SpectrumCoreFftwWorkerProbe.exe» — берётся именно вендорная копия. Инстанс остановлен по записанному PID 22616, осиротевших процессов не осталось.",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "лог: [server] spectrogram worker OK: …vendor\\spectrumcore\\win64\\SpectrumCoreFftwWorkerProbe.exe; sha dev==vendor b6a6e3938460…"
+      ]
     },
     {
       "id": "BM4.2",
