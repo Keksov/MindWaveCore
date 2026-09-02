@@ -96,15 +96,21 @@
     {
       "id": "BM1.2",
       "phase": 1,
-      "title": "Юнит-замок (BM-D6, слой 1): tests/SpectrumCoreBinMappingTests.pas + .bat сборки + включение в run-parity-tests.ps1 -Suite unit. Проверяет round-trip BinHz(BinIndexFromFrequency(f)) ~= f и ClampedBinPositionFromFrequency против FFftLength при zeroPad 1/2/4.",
-      "status": "pending",
+      "title": "Юнит-замок (BM-D6, слой 1): tests/SpectrumCoreBinMappingTests.pas + .bat сборки + включение в run-parity-tests.ps1 -Suite unit. Проверяет round-trip BinHz(BinIndexFromFrequency(f)) ~= f и ClampedBinPositionFromFrequency против FFftLength при zeroPad 1/2/4 — через публичных потребителей (PointQuery.BinIndex, InterpolatedMagnitudeAtFrequency, AreaQuery.BinEnd, GetTileBounds/DefaultViewBins): сами функции приватные.",
+      "status": "done",
       "dependsOn": ["BM0.2"],
-      "artifacts": [],
-      "verify": "Замок КРАСНЫЙ на текущем (непочиненном) коде — это и есть доказательство, что он ловит дефект. Зелёным станет на BM3.3.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/tests/SpectrumCoreBinMappingTests.pas (21 проверок, ожидания ВЫЧИСЛЯЮТСЯ из FftLength, не написаны от руки)",
+        "SpectrumCore/scripts/build_bin_mapping_tests_x64.bat",
+        "SpectrumCore/scripts/run-parity-tests.ps1 (замок включён в -Suite unit)"
+      ],
+      "verify": "PASSED — замок КРАСНЫЙ на текущем коде: 11/21, падают ровно 10 проверок отображений при zp=2/4 (round-trip 215.332/107.666 вместо 440; db −95/−105; интерполяция читает 1.2e-5/4.9e-6 при пике 6.2e-2; area binEnd 186 вместо 372/743; default view 187 вместо 373/745), zp=1 весь зелёный (контроль), строки «тон присутствует в истинном бине» зелёные при всех zp — замок не проходит сам собой. -Suite unit: 4/5, единственный красный — этот замок (SpectrumCoreCliTests, StreamTests после F-0054, AudioReaderTests зелёные). Ловушка, найденная по пути: PointQuery/AreaQuery делают ClearRange на выходе, ленивые чтения магнитуд требуют явного EnsureRange (см. F-0054).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Прогон 20260903-020221 (build/parity): unit fail 4/5, bin-mapping 11/21; тот же exe напрямую — exit 1."
+      ]
     },
     {
       "id": "BM2.1",
