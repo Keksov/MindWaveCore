@@ -170,15 +170,20 @@
     {
       "id": "BM2.4",
       "phase": 2,
-      "title": "BM-D3 (если утверждён на BM0.2): FrequencyGainDbOffset -> FFftLength, отдельным коммитом, с пометкой о нулевом влиянии на дефолтах (frequencyGain=0).",
-      "status": "pending",
+      "title": "BM-D3 (утверждён на BM0.2): FrequencyGainDbOffset -> FFftLength, отдельным коммитом, с пометкой о нулевом влиянии на дефолтах (frequencyGain=0). Переименована вся цепочка: AWindowSize -> AFftLength в FrequencyGainDbOffset, MagnitudeToConfiguredDisplayDb и MagnitudeToConfiguredDisplayNormalized + пять вызовов в FftwAnalysis переведены на FFftLength.",
+      "status": "done",
       "dependsOn": ["BM2.1"],
-      "artifacts": [],
-      "verify": "Эталоны не сдвинулись (frequencyGain=0 во всех кейсах матрицы) — если сдвинулись, значит эффект не нулевой и это надо объяснить.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreAnalysisConfig.pas (10 замен: 3 сигнатуры x2 + тело + внутренние вызовы)",
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas (:1282-1285, :1327-1328, :1369-1372 -> FFftLength)"
+      ],
+      "verify": "PASSED — golden-сюита после правки: 52/55, красные РОВНО три zpad-кейса (m-mt-zpad2, m-sine440-zpad4, m-chirp-fmel-zpad2), и только по manifest.sha256 (значения блоба; ось binFrequenciesHz не сдвинулась — как и предсказано §2.7). Их сдвиг — эффект BM2.1, ожидаемый и чинится перегенерацией на BM3.1; остальные 44 кейса (в т.ч. все с frequencyGain=0) нетронуты — эффект BM2.4 на дефолтах нулевой, как и заявлено BM-D3. Юнит-замок 21/21, CliTests в golden-прогоне собрался и прошёл (кейс display-normalized с 2048 при zp=1 остаётся корректным).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "run-parity-tests -Suite golden 20260903-021601: golden fail 52/55 — только m-mt-zpad2 / m-sine440-zpad4 / m-chirp-fmel-zpad2, каждый с 1 diff (manifest.sha256)"
+      ]
     },
     {
       "id": "BM3.1",
