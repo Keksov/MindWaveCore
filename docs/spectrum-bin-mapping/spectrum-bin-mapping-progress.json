@@ -136,14 +136,18 @@
       "id": "BM2.2",
       "phase": 2,
       "title": "BM-D2: переименование параметра AWindowSize -> AFftLength в ApplyConfiguredFrequencyBounds + сверка всех вызывающих (SpectrumCore.pas:609-610, SpectrumCoreFftwWorkerProbe.pas:1723-1724, FftwAnalysis:532-533, tests/SpectrumCoreCliTests.pas:256,261).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["BM2.1"],
-      "artifacts": [],
-      "verify": "Сборка чистая; все вызывающие передают длину БПФ; SpectrumCoreCliTests (там window==fftLength при zeroPad=1) остаётся зелёным.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreAnalysisConfig.pas (AWindowSize -> AFftLength + комментарий-ловушка)"
+      ],
+      "verify": "PASSED — параметр переименован в объявлении (:115-117) и реализации (:665-681) + предупреждающий комментарий про F-0052; вызывающие сверены: SpectrumCore.pas:613-614 и SpectrumCoreFftwWorkerProbe.pas:1723-1724 передают FftLength, FftwAnalysis:533 передаёт FFftLength (правка BM2.1), CliTests:256/261 передают 2048 при spectrumSize 1025 (window==fftLength, zp=1 — корректно). Пересборка воркера, CLI и CliTests чистая; SpectrumCoreCliTests 115/115 зелёный.",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "SpectrumCoreCliTests: unit tests 115/115 passed (после переименования)"
+      ]
     },
     {
       "id": "BM2.3",
