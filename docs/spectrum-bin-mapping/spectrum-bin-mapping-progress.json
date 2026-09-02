@@ -225,14 +225,18 @@
       "id": "BM3.3",
       "phase": 3,
       "title": "Прогон пробы BM1.1 «после»: пара «до/после» сведена в один артефакт; юнит-замок BM1.2 позеленел.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["BM2.1", "BM2.2", "BM2.3", "BM3.2"],
-      "artifacts": [],
-      "verify": "Таблица «до/после» показывает снятие сдвига на всех трёх zeroPad; BM1.2 зелёный (был красный на BM1.2).",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "docs/spectrum-bin-mapping/bm3.3-before-after.md (сводная таблица до/после + статусы замков)"
+      ],
+      "verify": "PASSED — таблица показывает снятие сдвига на всех трёх zeroPad (point-query 215/107 -> 441 Гц; пик тайла не двигается при переключении zp; sourceBinCount 187 -> 373/745; one-shot 861.33 -> 430.66) и неизменность контроля zp=1. BM1.2: 11/21 (красный) -> 21/21; -Suite unit pass 5/5 (20260903-022224). BM3.2: 1785 диффов -> golden pass 56/56 (20260903-022131).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "-Suite unit 20260903-022224: pass 5/5 (включая SpectrumCoreBinMappingTests 21/21)"
+      ]
     },
     {
       "id": "BM4.1",
