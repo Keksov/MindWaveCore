@@ -5,7 +5,7 @@
   "title": "spectrum-bin-mapping: починка F-0052 — спектрограмма рисует содержимое на частоте в zeroPaddingFactor раз выше настоящей (дефолт продукта zeroPad=2 => сдвиг ровно вдвое). Прямое отображение Гц->бин делит на FWindowSize, тогда как бины лежат с шагом SampleRate/FFftLength (FFftLength = FWindowSize*FZeroPad), и обратное BinHz это знает. Пять мест правки, инвалидация дискового кэша тайлов, перегенерация трёх zpad-эталонов, собственный замок (существующий харнесс замком быть не может — F-0053). Блокирует фичу spectrum-auto-range.",
   "status": "active",
   "createdAt": "2026-09-02",
-  "updatedAt": "2026-09-02",
+  "updatedAt": "2026-09-03",
   "findings": ["F-0052", "F-0053"],
   "blocks": ["spectrum-auto-range"],
   "decisions": [
@@ -62,11 +62,11 @@
       "id": "BM0.2",
       "phase": 0,
       "title": "PAUSE: владелец утверждает решения BM-D1..D7 и отвечает на §7 плана (объём BM-D3; форма замка BM-D6; держать ли F-0053 за границей; добавлять ли zeroPaddingFactor в манифест матрицы — это сдвинет все 47 голденов; на каком пресете удобна приёмка BM4.2).",
-      "status": "pending",
+      "status": "active",
       "dependsOn": ["BM0.1"],
       "artifacts": [],
       "verify": "Владелец подтвердил решения (или скорректировал — правки внесены в план/леджер до начала фазы 1).",
-      "startedAt": null,
+      "startedAt": "2026-09-03",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
