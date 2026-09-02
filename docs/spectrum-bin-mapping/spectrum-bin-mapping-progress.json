@@ -206,15 +206,20 @@
     {
       "id": "BM3.2",
       "phase": 3,
-      "title": "BM-D6 (слой 2, сквозной): кейс в parity-matrix.json — тон известной частоты при zeroPad 2, пик на той же частоте; голден к нему. Форма target (oneshot/binary) выбирается так, чтобы не тянуть за собой починку сломанного tile-пути харнесса (BM-D7).",
-      "status": "pending",
+      "title": "BM-D6 (слой 2, сквозной): кейс sine440-oneshot-zpad2-peak в parity-matrix.json — тон 440 Гц при zeroPad 2 в кропе 100..1000 Гц, окно 2048, hop 2048 (голден маленький, 23 строки / 18 КБ); target oneshot — харнесс не тронут вовсе (BM-D7).",
+      "status": "done",
       "dependsOn": ["BM3.1"],
-      "artifacts": [],
-      "verify": "Кейс красный на старом бинаре и зелёный на новом (пара доказана прогонами).",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/spec/parity-matrix.json (кейс с note про BM3.2/F-0052)",
+        "SpectrumCore/tests/golden/sine440-oneshot-zpad2-peak.jsonl"
+      ],
+      "verify": "PASSED — пара доказана прогонами: на ядре до починки (git checkout ea5afdd -- SpectrumCoreFftwAnalysis.pas + пересборка CLI) кейс КРАСНЫЙ (1785 диффов, энергия уехала: L1.bins[0] 0.0709 vs 0.0527), на починенном — golden 56/56 зелёный (20260903-022131). Семантика проверена по голдену: 85 бинов 100..1000 Гц, пик кадра в бине 32 = 442.86 Гц. Откат-проба заодно подтвердила и три binary-голдена BM3.1 как замки (на старом ядре они красные по sha256).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "golden на старом ядре: fail 52/56 (три zpad-sha + sine440-oneshot-zpad2-peak 1785 diffs); golden на новом: pass 56/56"
+      ]
     },
     {
       "id": "BM3.3",
