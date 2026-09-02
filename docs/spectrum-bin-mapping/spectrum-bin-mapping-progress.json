@@ -189,14 +189,19 @@
       "id": "BM3.1",
       "phase": 3,
       "title": "BM-D5: перегенерировать ТОЛЬКО три zpad-голдена (m-mt-zpad2, m-sine440-zpad4, m-chirp-fmel-zpad2) прогоном one-shot CLI по их строкам из parity-matrix.json.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["BM2.1"],
-      "artifacts": [],
-      "verify": "git status: изменены ровно 3 голдена (+ их .bin), остальные 44 побайтово нетронуты; у трёх изменились значения и sha256, а binFrequenciesHz и bins остались прежними (они и были верны).",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/tests/golden/m-mt-zpad2.json, m-sine440-zpad4.json, m-chirp-fmel-zpad2.json"
+      ],
+      "verify": "PASSED — git diff --stat: изменены РОВНО 3 голдена, остальные 44 побайтово нетронуты (отдельных .bin у binary-голденов нет — голден это манифест со sha256 блоба). В каждом изменились ровно 2 строки: sha256 (новые значения — снятие сдвига) и inputFile (протухший путь cli\\tests\\fixtures до repo-structure-cleanup — §2.6.3, у этих трёх неизбежно). binFrequenciesHz и frameTimesSec НЕ изменились — ось и была верна (§2.7). Имя blob сохранено в нотации харнесса (mtx_<id>.bin — первая генерация с другой базой дала бы ложный fail по имени, поймано и переделано). Контрольный прогон: -Suite golden 55/55 (20260903-021755).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "golden 20260903-021601 (до): fail 52/55, ровно три zpad-кейса; golden 20260903-021755 (после): pass 55/55",
+        "sha256: m-mt-zpad2 7d5c0dc4->d0e56ae5; m-sine440-zpad4 44626d7e->ada89a6f; m-chirp-fmel-zpad2 b2bbf01b->4da15cd9"
+      ]
     },
     {
       "id": "BM3.2",
