@@ -1,0 +1,40 @@
+== probe-bin-mapping (F-0052) ==
+date       : 2026-09-03 01:47
+fixture    : C:\projects\KKMindWave\SpectrumCore\tests\fixtures\sine440_1s_mono_44k.wav
+workerExe  : C:\projects\KKMindWave\SpectrumCore\build\win64\SpectrumCoreFftwWorkerProbe.exe
+             sha256 529d1a2adc3b29160d112ef3d92dbd65dd93eba7ac03103a8213da8bf5712fd6
+oneShotExe : C:\projects\KKMindWave\SpectrumCore\build\win64\SpectrumCore.exe
+             sha256 09618dc2270fa635a2a2b50e0ef94c057c99bc8236d23460cc97ba51cdfb27ba
+vendorExe  : C:\projects\KKMindWave\MindWaveCore\server\vendor\spectrumcore\win64\SpectrumCoreFftwWorkerProbe.exe
+             sha256 529d1a2adc3b29160d112ef3d92dbd65dd93eba7ac03103a8213da8bf5712fd6
+
+-- worker window=2048 hop=512 stop=4000 zeroPaddingFactor=1 --
+open       : fftLength=2048 binCount=1025 frameCount=83 sampleRate=44100
+point-query(440 @0.5s) : binIndex=20 binHz=430.664 db=-25.15
+get-tile(viewBinCount=16, frame 42) : peakBin=2 labelHz=533.3 (bin centers: 0,267,533,800,1067,1333,1600,1867,2133,2400,2667,2933,3200,3467,3733,4000)
+get-tile(default view)  : binCount=187 sourceBinCount=187
+area-query(0..4000 Hz)  : binStart=0 binEnd=186 peakFreqHz=430.66 maxDb=-25.15
+
+-- worker window=2048 hop=512 stop=4000 zeroPaddingFactor=2 --
+open       : fftLength=4096 binCount=2049 frameCount=83 sampleRate=44100
+point-query(440 @0.5s) : binIndex=20 binHz=215.332 db=-95.03
+get-tile(viewBinCount=16, frame 42) : peakBin=3 labelHz=800.0 (bin centers: 0,267,533,800,1067,1333,1600,1867,2133,2400,2667,2933,3200,3467,3733,4000)
+get-tile(default view)  : binCount=187 sourceBinCount=187
+area-query(0..4000 Hz)  : binStart=0 binEnd=186 peakFreqHz=441.43 maxDb=-24.11
+
+-- worker window=2048 hop=512 stop=4000 zeroPaddingFactor=4 --
+open       : fftLength=8192 binCount=4097 frameCount=83 sampleRate=44100
+point-query(440 @0.5s) : binIndex=20 binHz=107.666 db=-104.61
+get-tile(viewBinCount=16, frame 42) : peakBin=7 labelHz=1866.7 (bin centers: 0,267,533,800,1067,1333,1600,1867,2133,2400,2667,2933,3200,3467,3733,4000)
+get-tile(default view)  : binCount=187 sourceBinCount=187
+area-query(0..4000 Hz)  : binStart=0 binEnd=186 peakFreqHz=441.43 maxDb=-24.11
+
+-- one-shot window=1024 zero-padding=1 --
+header     : binCount=513 sampleRate=44100
+frame 84   : peakBin=10 label=430.66 Hz
+
+-- one-shot window=1024 zero-padding=2 --
+header     : binCount=1025 sampleRate=44100
+frame 84   : peakBin=40 label=861.33 Hz
+
+== done ==

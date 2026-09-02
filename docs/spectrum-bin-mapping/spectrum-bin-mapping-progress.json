@@ -79,14 +79,19 @@
       "id": "BM1.1",
       "phase": 1,
       "title": "Доказательство «до»: воспроизводимая проба, печатающая на боевом воркере и one-shot CLI таблицу §2.4 (тон 440 при zeroPad 1/2/4 — point-query, get-tile с декодированием binsB64, DefaultViewBins/sourceBinCount). Вывод сохранить артефактом «до починки».",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["BM0.2"],
-      "artifacts": [],
-      "verify": "Проба воспроизводит замеры §2.4 (point-query(440) при zp=2 -> bin 20 / 215.33 Гц; при zp=1 -> 430.66 Гц). Без этого артефакта «зелёное после» ничего не доказывает.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "SpectrumCore/scripts/probe-bin-mapping.ps1 (проба; параметризуется путями exe, перезапускается на BM3.3 «после»)",
+        "docs/spectrum-bin-mapping/bm1.1-before.txt (артефакт «до починки»)"
+      ],
+      "verify": "PASSED — проба воспроизводит §2.4 на боевых exe (dev-сборка и вендорная копия побайтово совпадают, sha256 529d1a2a…): point-query(440) при zp=2 -> binIndex 20, binHz 215.332, db −95.03 (мимо тона); zp=1 контроль -> binHz 430.664, db −25.15 ✔; zp=4 -> 107.666/−104.61; тайл 16 бинов 0..4000: пик у метки 533 (zp1, верно для 440) / 800 (zp2, содержимое на ~880) / 1867 (zp4, содержимое на ~1760); DefaultViewBins при stop=4000: sourceBinCount 187 при всех zp (для zp2 должно быть 373, zp4 — 745); area-query 0..4000 отвечает верно (peakFreqHz 441.43 — пик в диапазоне); one-shot w1024: zp1 пик bin 10 = 430.66 ✔, zp2 пик bin 40 = 861.33 (сдвиг x2).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bm1.1-before.txt: полный вывод пробы 2026-09-03, sha256 воркера 529d1a2adc3b2916… (dev == vendor)"
+      ]
     },
     {
       "id": "BM1.2",
