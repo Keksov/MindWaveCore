@@ -1776,3 +1776,30 @@ mtime старше суток — иначе старт песочничного
 (сервер), и по `import.meta.env.DEV` от Vite (клиент). Смысл в безусловности: следующий, кто
 выключит ручную половину после своего разбора, больше не погасит след тому, кто в этот момент
 разрабатывает. Подробности — в `AGENTS.md`, раздел «Journal trail».
+
+### QA-I56 — Шаг бина спектрального анализа — SampleRate/FftLength: каждое отображение Гц→бин обязано быть обратным к BinHz при любом zeroPaddingFactor
+- **Область:** SpectrumCore (`SpectrumCoreFftwAnalysis.pas`, `SpectrumCoreAnalysisConfig.pas`),
+  спектрограммы всех поверхностей продукта (тайлы, point/area-query, вид по умолчанию)
+- **Стережёт:** T-90 (`SpectrumCoreBinMappingTests` в `run-parity-tests.ps1 -Suite unit`:
+  round-trip `BinHz(PointQuery.BinIndex) ≈ f` в полбина, интерполяция магнитуды читает истинный
+  бин, area-query и DefaultViewBins выведены из FftLength — при zeroPad 1/2/4; все ожидания
+  ВЫЧИСЛЯЮТСЯ из FftLength, от руки не написаны) и T-91 (голден `sine440-oneshot-zpad2-peak`
+  в `-Suite golden`: тон 440 Гц при zeroPad 2 пикует на ~440 в эмитированных бинах; плюс три
+  binary-голдена m-*-zpad* держат значения по sha256)
+- **Происхождение:** F-0052 (найдена арбитражем `spectrum-auto-range` 2026-09-02); план
+  `docs/spectrum-bin-mapping` (BM-D1/BM-D6), приёмка владельца 2026-09-03
+- **Родитель:** нет
+
+Бины лежат с шагом `SampleRate/FFftLength`, где `FFftLength = FWindowSize × FZeroPad`, и обратное
+отображение `BinHz` это знает. Прямое (`BinIndexFromFrequency` / `ClampedBinPositionFromFrequency`)
+делило на `FWindowSize` — при дефолте продукта `zeroPaddingFactor: 2` весь контент рисовался ровно
+вдвое выше, а вид по умолчанию был урезан вдвое (`DefaultViewBins` передавал окно вместо длины БПФ
+в `ApplyConfiguredFrequencyBounds`; имя параметра `AWindowSize` и было ловушкой — переименовано в
+`AFftLength`). Дефект прожил незамеченным, потому что его естественный ловец — tile-кросс-чеки
+харнесса — мёртв (F-0053). Смежные правила, вскрытые той же починкой: ключ дискового кэша тайлов
+версии кода НЕ несёт — инвалидация только через `BLOB_VERSION`, и `WriteTileBlob` обязан
+ПЕРЕЗАПИСЫВАТЬ существующий файл (он зовётся только после промаха чтения; «существует ⇒ уже
+закэшировано» оставляло протухший блоб промахиваться вечно); а ленивые буферы `TFftwAnalysis`
+валидны только после `EnsureRange`, и `PointQuery`/`AreaQuery` делают `ClearRange` на выходе —
+внешний потребитель, читающий `MagnitudeAt`/`Interpolated*` без ensure, получает AV или мусор
+(F-0054, F-0055).

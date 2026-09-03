@@ -2133,7 +2133,7 @@
       "title": "Спектрограмма рисует контент на частоте в zeroPaddingFactor раз выше настоящей (дефолт продукта zeroPad=2 → ошибка ровно ×2): прямое отображение Гц→бин делит на FWindowSize, а бины лежат с шагом SampleRate/FFftLength",
       "area": "спектрограмма, SpectrumCore FFTW-воркер, частотная ось",
       "severity": "high",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-09-02",
       "source": {
         "layer": "analysis",
@@ -2150,9 +2150,9 @@
       ],
       "expected": "Тон частоты f отображается на строке тайла с подписью f при любом zeroPaddingFactor: паддинг нулями увеличивает ЧИСЛО интерполяционных бинов, но не сдвигает частоты. Инвариант проговорён в самом коде — SpectrumCore/src/apps/SpectrumCore.pas:605-606: «Values are interpolated onto the map via InterpolatedDataValueAtFrequency, so for lin/full-range they coincide with the raw FFT bins».",
       "actual": "Строка тайла с подписью f показывает энергию, лежащую на f/zeroPad. Тон f видно на 2f при дефолтном zeroPad=2 и на 4f при zeroPad=4 (SPECTROGRAM_ZERO_PADDING = [1,2,4] — значение меняется владельцем из панели настроек).",
-      "invariant": null,
+      "invariant": "QA-I56",
       "plan": "docs/spectrum-bin-mapping/spectrum-bin-mapping-plan.md",
-      "regressionTest": null,
+      "regressionTest": "T-90",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-09-02",
@@ -2166,7 +2166,8 @@
         "ЗАМОК (обязателен при починке): golden «тон известной частоты → пик тайла на ней» при zeroPad 1/2/4. Без него дефект вернётся незамеченным — существующие эталоны его как раз и закрепляют.",
         "Обходной путь «принудительно zeroPaddingFactor=1» отвергнут: прячет дефект всего продукта и рвёт паритет с Audacity (SF16.5, дефолты Audacity 3.7.8).",
         "2026-09-03: поля приведены к схеме validate-qa.js (арбитраж 51d884f и BM0.1 8eb095c закоммитили находку мимо валидатора: status \"open\", source.layer вне перечня, plan именем фичи вместо пути). Содержание не менялось.",
-        "2026-09-03: план починки — docs/spectrum-bin-mapping (префикс BM); прежнее значение plan \"spectrum-auto-range\" указывало на фичу, где дефект найден, а не на фичу, которая его чинит."
+        "2026-09-03: план починки — docs/spectrum-bin-mapping (префикс BM); прежнее значение plan \"spectrum-auto-range\" указывало на фичу, где дефект найден, а не на фичу, которая его чинит.",
+        "2026-09-03: ЗАКРЫТА. Починка — план docs/spectrum-bin-mapping (BM0.1..BM5.2, все шаги done): пять мест правки на FFftLength (BM-D1), переименование параметра-ловушки (BM-D2), цепочка frequencyGain (BM-D3), BLOB_VERSION 1->2 + перезапись протухшего блоба (BM-D4), три zpad-голдена перегенерированы, остальные 44 побайтово нетронуты (BM-D5). Замки: T-90 (юнит, красный 11/21 до / зелёный 21/21 после) + T-91 (сквозной голден, 1785 диффов до / golden 56/56 после); инвариант QA-I56. Приёмка владельца в реальном приложении 2026-09-03: «Проверил. Принял.» Пара «до/после» — docs/spectrum-bin-mapping/bm3.3-before-after.md. Вскрытые попутно F-0054/F-0055 починены, F-0053/F-0056 остаются открытыми (вне объёма BM)."
       ],
       "updatedAt": "2026-09-03"
     },
