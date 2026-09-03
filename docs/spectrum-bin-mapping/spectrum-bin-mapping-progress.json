@@ -273,15 +273,17 @@
     {
       "id": "BM5.1",
       "phase": 5,
-      "title": "Полный verify: SpectrumCore run-parity-tests.ps1 -Suite all (+ отдельные build_fft_tests_x64.bat и run_kernel_tests_x64.bat — они в оркестратор не входят, но трогают тот же модуль); все три набора продукта (GnauralCore bun test ui server; MindWaveCore/server bun run test ТОЛЬКО скриптом; MindWaveCore/ui typecheck + build).",
-      "status": "pending",
+      "title": "Полный verify: SpectrumCore run-parity-tests.ps1 -Suite all (+ отдельные build_fft_tests_x64.bat и run_kernel_tests_x64.bat — они в оркестратор не входят, но трогают тот же модуль); все три набора продукта (GnauralCore bun test ui server; MindWaveCore/server bun run test ТОЛЬКО скриптом; MindWaveCore/ui typecheck + build). Попутно починен путь в run_kernel_tests_x64.bat (протух с C3.3).",
+      "status": "done",
       "dependsOn": ["BM4.2"],
       "artifacts": [],
-      "verify": "Все прогоны зелёные, цифры в артефактах шага. Помнить R4: зелёный харнесс сам по себе починку НЕ доказывает (tile-кросс-чеки мертвы, structural non-blocking) — доказательство даёт пара BM3.3 + замки BM-D6.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "PASSED с двумя оговоренными исключениями — оба ПРЕДСУЩЕСТВУЮЩИЕ открытые находки вне объёма BM, зарегистрированы в QA. Зелёные: parity ledger/unit/golden/structural (unit 5/5 включая замок BM1.2 21/21; golden 56/56 включая сквозной BM3.2 и EQUIV jsonl==binary по всем 7 фикстурам; structural peak sine440 -> 430.7 Гц); build_fft_tests_x64 (TSpecFft OK); GnauralCore bun test ui server 941/0; MindWaveCore/server bun run test 199/0 (скриптом, NO_PROXY); MindWaveCore/ui vue-tsc 0 + quasar build 0. Исключения: (1) -Suite contract падает «Index was outside the bounds of the array» — это F-0053 (StrictMode роняет чтение frames[0] пустого массива; сюита сломана с SF11.6, чинится отдельной задачей — BM-D7, утверждено владельцем); (2) run_kernel_tests_x64.bat не запускался с C3.3 (искал исходник по старому пути — путь починен этим шагом), а после починки пути красный на AVTX IMDCT — заведена F-0056 (AVTX/MDCT не задеты правками BM, латентная поломка).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "parity all 20260903: ledger/unit/golden/structural pass, contract crash = F-0053; GnauralCore 941 pass/0 fail [39.5s]; server 199 pass/0 fail [55.7s]; ui typecheck exit 0, build exit 0; fft regression OK; kernel: F-0056"
+      ]
     },
     {
       "id": "BM5.2",
