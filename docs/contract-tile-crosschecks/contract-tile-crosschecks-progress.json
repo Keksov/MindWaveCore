@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "plan": "contract-tile-crosschecks",
+  "planDoc": "docs/contract-tile-crosschecks/contract-tile-crosschecks-plan.md",
+  "title": "contract-tile-crosschecks: починка F-0053 — tile-кросс-чеки приёмочного харнесса SpectrumCore (S1.3/W2/W3/B2.2) мертвы с SF11.6: читают tile.frames[0].bins, а воркер отдаёт frames:[] + binsB64; под StrictMode -Suite contract падает целиком. Харнесс учится декодировать binsB64 (общий помощник с обязательными проверками), спека контракта догоняет действительность, замок — пара красный/зелёный на самой contract-суите.",
+  "status": "active",
+  "createdAt": "2026-09-03",
+  "updatedAt": "2026-09-03",
+  "findings": [
+    "F-0053"
+  ],
+  "decisions": [
+    {
+      "id": "CT-D1",
+      "text": "Чиним читателя, не формат: binsB64 — намеренное перф-решение SF11.6 (256086b, уйти от FloatToStrF по массиву данных); контракт воркера не откатываем, харнесс декодирует."
+    },
+    {
+      "id": "CT-D2",
+      "text": "Один помощник ConvertFrom-TileBins на все чеки: base64 -> little-endian Float32, row-major [emittedFrameCount][binCount]. Обязательные проверки: binsB64 присутствует, emittedFrameCount>0, binCount>0, число float == emittedFrameCount*binCount; иначе исключение (красный чек). Пустота/смена формата больше никогда не «сравнение null с null» (семейство F-0012). Инвариант-кандидат для qa-knowledge.md при закрытии: кросс-чек, не получивший данных, обязан краснеть."
+    },
+    {
+      "id": "CT-D3",
+      "text": "Времена кадров для W2(a) — формулой воркера (i*hop + window div 2)/sampleRate (SpectrumCoreFftwAnalysis.pas:648) из параметров, которые харнесс сам передал, и sampleRate из open-analysis. Чисел от руки нет (derive-acceptance-numbers); формула сверяется с боевым exe в самом чеке: point-query на вычисленном времени кадра 3 обязан вернуть frameIndex==3 и совпадающий frameTimeSec (1e-6)."
+    },
+    {
+      "id": "CT-D4",
+      "text": "Assert-WorkerResponse для get-tile (run-parity-tests.ps1:331) требует и binsB64; frames остаётся в списке обязательных, пока воркер шлёт поле для старых читателей."
+    },
+    {
+      "id": "CT-D5",
+      "text": "Спека spec/fftw-worker-probe-contract.md приводится к действительности: get-tile — binsB64 (base64 LE Float32, row-major), frames:[] помечен legacy; добавляется раздел get-peaks/peaksB64 (SF24.1). Примеры ответов сняты с боевого exe, не написаны от руки."
+    },
+    {
+      "id": "CT-D6",
+      "text": "Замок — сама contract-суита как QA-тест (кандидат T-94, pwsh run-parity-tests.ps1 -Suite contract, по образцу T-90/T-91). Пара красный/зелёный: дофиксовый харнесс на текущем воркере падает «Index was outside the bounds of the array» (артефакт CT1.1), мутация binsB64->binsB64x в помощнике даёт красную суиту (артефакт CT3.1), починенный харнесс зелёный. Регистрация T-94 в tests.json и инварианта в qa-knowledge.md — на /qa close F-0053."
+    }
+  ],
+  "steps": [
+    {
+      "id": "CT0.1",
+      "phase": 0,
+      "title": "Разведка + план + леджер; F-0053 -> status planned, plan заполнен.",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/contract-tile-crosschecks/contract-tile-crosschecks-plan.md",
+        "docs/contract-tile-crosschecks/contract-tile-crosschecks-progress.json",
+        "docs/qa/findings.json (F-0053: plan/status)"
+      ],
+      "verify": "DONE — §2 плана: только факты с file:line, проверенные чтением обеих сторон (WorkerProbe.pas:797-813, run-parity-tests.ps1:359/381-402/426-444/492, FftwAnalysis.pas:648/774/387-388, WorkerProbe.pas:1655-1694) и прогоном 20260903 (contract красный «Index was outside the bounds», остальные суиты зелёные). validate-ledger.js + validate-qa.js зелёные.",
+      "blockedReason": null,
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Вердикт владельца 2026-09-03 (findings.json F-0053, BM0.2/BM-D7): «F-0053 самостоятельный дефект, чинится отдельной задачей за границей spectrum-bin-mapping».",
+        "Прогон 20260903 suite=all: contract красный «Index was outside the bounds of the array», ledger/unit/golden/structural зелёные (зафиксирован в находке, заметка BM5.1)."
+      ]
+    },
+    {
+      "id": "CT1.1",
+      "phase": 1,
+      "title": "Красный артефакт «до» (пересборка exe от HEAD, -Suite contract -> ct1.1-before.txt) + помощник ConvertFrom-TileBins (CT-D2) + S1.3 на нём + binsB64 в обязательных полях get-tile (CT-D4).",
+      "status": "pending",
+      "dependsOn": [
+        "CT0.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1",
+        "docs/contract-tile-crosschecks/ct1.1-before.txt"
+      ],
+      "verify": "-Suite contract доходит дальше S1.3 (W2/W3/B2.2 ещё красные — ожидаемо); S1.3 сравнивает ненулевые массивы (bin count > 0 в выводе).",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "CT1.2",
+      "phase": 1,
+      "title": "W2 на помощнике: времена кадров формулой + сверка с point-query (CT-D3); zoom-чеки (a)/(b) на декодированных матрицах.",
+      "status": "pending",
+      "dependsOn": [
+        "CT1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
+      "verify": "W2-блок зелёный в -Suite contract; сверка формулы с point-query проходит (frameIndex==3, frameTimeSec в 1e-6).",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "CT1.3",
+      "phase": 1,
+      "title": "W3 и B2.2 на помощнике; grep-свип: в contract-ветке нет чтений .frames у ответов get-tile.",
+      "status": "pending",
+      "dependsOn": [
+        "CT1.2"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
+      "verify": "-Suite contract целиком зелёный; grep по скрипту не находит tile-чтений .frames в contract-блоке.",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "CT1.4",
+      "phase": 1,
+      "title": "Полный прогон -Suite all; вскрытые оживлением НАСТОЯЩИЕ расхождения (если будут) — находки в docs/qa, не маскировать (риск Р1).",
+      "status": "pending",
+      "dependsOn": [
+        "CT1.3"
+      ],
+      "artifacts": [],
+      "verify": "-Suite all зелёный: ledger/unit/golden/structural/contract.",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "CT2.1",
+      "phase": 2,
+      "title": "Спека fftw-worker-probe-contract.md: get-tile под binsB64 (frames:[] legacy), раздел get-peaks/peaksB64; примеры сняты с боевого exe (CT-D5).",
+      "status": "pending",
+      "dependsOn": [
+        "CT1.4"
+      ],
+      "artifacts": [
+        "SpectrumCore/spec/fftw-worker-probe-contract.md"
+      ],
+      "verify": "Примеры вычитаны против реального вывода exe по полям; в спеке не осталось описания кадров с bins в JSON у get-tile.",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "CT3.1",
+      "phase": 3,
+      "title": "Регрессионный замок (CT-D6): пара красный/зелёный — (а) дофиксовый харнесс красный (ct1.1-before.txt), (б) мутация binsB64->binsB64x красная (ct3.1-mutation-red.txt, мутацию откатить), (в) текущий зелёный.",
+      "status": "pending",
+      "dependsOn": [
+        "CT2.1"
+      ],
+      "artifacts": [
+        "docs/contract-tile-crosschecks/ct3.1-mutation-red.txt"
+      ],
+      "verify": "Три артефакта на месте; git status SpectrumCore чист от мутации; -Suite contract зелёный.",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "CT4.1",
+      "phase": 4,
+      "title": "PAUSE — сдача владельцу: живые кросс-чеки, пара красный/зелёный, обновлённая спека. Дальше /qa close F-0053 (T-94, инвариант, профиль fast) в отдельной сессии.",
+      "status": "pending",
+      "dependsOn": [
+        "CT3.1"
+      ],
+      "artifacts": [],
+      "verify": "Владелец принял сдачу; вопросы/правки занесены в леджер.",
+      "blockedReason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-03",
+      "step": "CT0.1",
+      "text": "План заведён по /qa plan F-0053 (вердикт владельца bug от 2026-09-03, BM0.2/BM-D7: самостоятельный дефект за границей spectrum-bin-mapping). Разведка сверх текста находки дала четыре вещи. (1) Симптом уже не «тихий null»: под Set-StrictMode -Version Latest -Suite contract ПАДАЕТ целиком («Index was outside the bounds of the array») сразу после сборки exe — ни один contract-чек не выполняется, включая здоровые W1/B1.2/B3.2/B4 (уточнение BM5.1 в находке, подтверждено прогоном 20260903). (2) Времена кадров в тайле больше не приходят вовсе — W2(a) нечем адресовать по времени; формула воркера (i*hop + window div 2)/sampleRate найдена в FftwAnalysis.pas:648 (ленивый путь :774 эквивалентен), решено вычислять её в харнесе и сверять с боевым point-query внутри самого чека (CT-D3, память derive-acceptance-numbers). (3) get-peaks/peaksB64 (SF24.1, WorkerProbe.pas:1655-1694) в спеке отсутствует как команда — CT2.1 добавляет раздел, не только правит get-tile. (4) Прецедент замка: T-90/T-91 уже заворачивают суиты этого же ps1 в QA-тесты — замок F-0053 идёт тем же путём (T-94-кандидат, -Suite contract), а доказательство ловкости — мутация имени поля в помощнике, которая обязана дать красную суиту (CT-D6). Не задетые чеки перечислены в §2 плана (W1/B1.2/B3.2/B4, structural/equiv one-shot) — чтением кода."
+    }
+  ]
+}

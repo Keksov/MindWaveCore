@@ -2176,7 +2176,7 @@
       "title": "Кросс-проверки тайлов в SpectrumCore -Suite contract мертвы с SF11.6: харнесс читает tile.frames[0].bins, а воркер с тех пор отдаёт \"frames\":[] и данные в binsB64",
       "area": "SpectrumCore, приёмочный харнесс run-parity-tests.ps1, контракт воркера",
       "severity": "medium",
-      "status": "confirmed",
+      "status": "planned",
       "discoveredAt": "2026-09-02",
       "source": {
         "layer": "analysis",
@@ -2192,7 +2192,7 @@
       "expected": "Кросс-проверки тайлов сравнивают реальные значения тайла с матрицей/одноразовым CLI и краснеют при расхождении.",
       "actual": "Читается несуществующее поле; сравнивать нечего. Сюита перестала проверять то, ради чего написана, и не сообщает об этом.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/contract-tile-crosschecks",
       "regressionTest": null,
       "ownerVerdict": {
         "verdict": "bug",
@@ -2205,7 +2205,8 @@
         "Заодно устарел spec/fftw-worker-probe-contract.md:80 — привести в соответствие с binsB64/peaksB64 при починке.",
         "2026-09-03: поля приведены к схеме validate-qa.js (арбитраж 51d884f и BM0.1 8eb095c закоммитили находку мимо валидатора: status \"open\", source.layer вне перечня, plan именем фичи вместо пути). Содержание не менялось.",
         "2026-09-03: plan снят (был \"spectrum-bin-mapping\"): BM чинит харнесс только в объёме, нужном замку BM-D6 (решение BM-D7/§7.3); полная починка tile-кросс-чеков — отдельная задача без заведённого плана.",
-        "2026-09-03 (BM5.1): уточнение симптома — под Set-StrictMode -Version Latest чтение @($tile.frames)[0] пустого массива не даёт null, а РОНЯЕТ весь скрипт: -Suite contract завершается «Index was outside the bounds of the array» сразу после сборки exe, ни один contract-чек не выполняется. Прогон 20260903 (suite=all): ledger/unit/golden/structural зелёные, contract падает этим исключением."
+        "2026-09-03 (BM5.1): уточнение симптома — под Set-StrictMode -Version Latest чтение @($tile.frames)[0] пустого массива не даёт null, а РОНЯЕТ весь скрипт: -Suite contract завершается «Index was outside the bounds of the array» сразу после сборки exe, ни один contract-чек не выполняется. Прогон 20260903 (suite=all): ledger/unit/golden/structural зелёные, contract падает этим исключением.",
+        "2026-09-03: /qa plan — заведена фича contract-tile-crosschecks (CT0.1..CT4.1): харнесс декодирует binsB64 общим помощником с обязательными проверками (пусто = красный чек), W2 адресует время формулой воркера со сверкой через point-query, спека догоняет binsB64/peaksB64, замок — пара красный/зелёный на -Suite contract (T-94-кандидат, регистрация на close). Исправление — /fix contract-tile-crosschecks в новой сессии."
       ],
       "updatedAt": "2026-09-03"
     },
