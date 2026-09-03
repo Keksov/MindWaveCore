@@ -177,18 +177,21 @@
       "id": "CT1.4",
       "phase": 1,
       "title": "W3 и B2.2 на декодере; grep-свип: в contract-ветке нет чтений .frames у ответов get-tile.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT1.3"
       ],
       "artifacts": [
         "SpectrumCore/scripts/run-parity-tests.ps1"
       ],
-      "verify": "-Suite contract целиком зелёный; grep по contract-блоку не находит tile-чтений .frames.",
+      "verify": "DONE — -Suite contract зелёный целиком: «contract pass 35/35», exit 0 (прогон 20260903-171358, SpectrumCore bea8c11). Живые числа в логе всех оживлённых блоков: S1.3 3x1025 бинов max diff ~5e-7; W2a формула/point-query delta 1,13e-7 и 8x24 бина max diff 0; W2b 4 кадра, 24 бина, max diff 5,74e-8; W3 4 кадра x 32 бина max diff 0; B2.2 пик по 64 бинам (max 0,149 >> mean 0,010). Свип grep -n '\\.frames' по харнесу: три оставшихся вхождения — счётчик кадров в ответе export-matrix (:492), поле манифеста бинарного one-shot (:746) и JSONL-кадры one-shot CLI (:735/:841); чтений tile.frames не осталось ни одного.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "W3 был зелёным вхолостую: сравнение шло по @($h0.frames) = пустому массиву, цикл делал 0 итераций и печатал «max diff 0,00e+000». Это второй вид механики F-0053 (первый — исключение StrictMode): мёртвый чек не падает, а РАПОРТУЕТ УСПЕХ. Теперь сверяются формы (4x32) и печатается, сколько значений сравнено.",
+        "Красная сторона этих блоков доказывается не здесь, а в CT4.1 (реплей до-BM2.1 ядра + возмущение значения + мутация имени поля) — зелёный прогон сам по себе ловкости не доказывает."
+      ]
     },
     {
       "id": "CT1.5",
