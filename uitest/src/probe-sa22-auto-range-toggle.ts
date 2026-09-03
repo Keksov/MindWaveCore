@@ -73,6 +73,21 @@ try {
   const sublane = main.locator(".tracks-panel__sublane .spectrogram-view, .tracks-panel__sublane canvas")
   await sublane.first().waitFor({ timeout: 15_000 })
 
+  // SA3.1 (SA-D7 «только вверх»): голоса фикстуры высокие — их минимальная частота укладывается в
+  // >=N бинов уже при глобальном окне, так что включение спектра НЕ должно посеять авто-окно.
+  const windowSeedStore = await main.evaluate(() => {
+    const raw = localStorage.getItem("mindwave-gtrack-lane-spectrum-window")
+    if (raw === null) return "absent"
+    const all = JSON.parse(raw) as Record<string, Record<string, unknown>>
+    const nonEmpty = Object.values(all).filter((m) => Object.keys(m ?? {}).length > 0)
+    return nonEmpty.length === 0 ? "empty" : JSON.stringify(nonEmpty)
+  })
+  check(
+    "высокое расписание не сеет авто-окно (SA3.1: слот laneSpectrumWindow пуст)",
+    windowSeedStore === "absent" || windowSeedStore === "empty",
+    windowSeedStore,
+  )
+
   const sublaneGear = main.locator('.tracks-panel__sublane button:has(i:text-is("settings"))').first()
   await sublaneGear.click({ timeout: 10_000 })
   const panel = main.locator(".panel-window:has(.spectrum-overrides)")

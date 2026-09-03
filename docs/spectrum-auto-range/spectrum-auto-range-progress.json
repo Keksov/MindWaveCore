@@ -186,29 +186,35 @@
       "id": "SA3.1",
       "phase": 3,
       "title": "(b) seed по SA-D7 — У ВЫЗЫВАЮЩИХ setLaneSolo (TracksPanel.vue:2309, :2318), а НЕ внутри композабла (там нет ни sampleRate, ни глобального окна): вычислить pickAutoWindow по union тональных голосов лейна и посеять в УЗКИЙ СЛОТ laneSpectrumWindow: Record<laneId, number> (owner 2026-09-02 — §7б.8: ensureLaneSpectrum не используем, он пишет 20 полей вопреки PR-D13) — только если авто-окно БОЛЬШЕ глобального.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA1.2",
         "SA2.2"
       ],
-      "artifacts": [],
-      "verify": "vue-tsc 0; bun test ui server зелёный; повторное включение саб-лейна с существующим override ничего не пересеивает; высокое расписание (авто ≤ глобального) не сеется вовсе.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (узкий слот laneSpectrumWindow: Record<laneId, number> с персистом localStorage + проектная секция laneSpectrumWindow)",
+        "GnauralCore/ui/components/TracksPanel.vue (maybeSeedLaneAutoWindow у вызывающего setLaneSolo; применение посеянного окна в laneAnalysisParams c пересчётом hop; сев только при mode spectrum/both/overlay)",
+        "MindWaveCore/uitest/src/probe-sa22-auto-range-toggle.ts (+проверка «высокое расписание не сеет»)"
+      ],
+      "verify": "PASSED — vue-tsc 0; bun test ui server 972/0; проба 12/12. Гарды сева: занятый слот не пересеивается; лейн с whole-object laneSpectrum пропускается (его окно — выбор владельца, и посеянное окно к нему не применяется в резолвере); autoWindowSeed сеет только ВВЕРХ (юниты SA1.2); нет тонального контента -> нет fMin -> нет сева. ДОКАЗАНО ПРОБОЙ на собранном приложении: включение спектра на высокой фикстуре оставляет слот laneSpectrumWindow пустым (SA-D7). sampleRate — из живого backendAnalysis, фолбэк 44100 (BB_AUDIOSAMPLERATE); глобальное окно — spectrogramStore.settings.window. hop пересчитывается от посеянного окна по той же формуле, что toAnalysisParams (иначе перекрытие уехало бы). Позитивный сев (15.3 Гц -> 8192) закрыт юнитами SA1.2 и проверяется владельцем на subterranean на SA3.2 — низкочастотной фикстуры в песочнице нет.",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "probe-sa22-auto-range-toggle: 12/12 (в т.ч. слот пуст на высокой фикстуре); bun test 972/0; vue-tsc 0; build 0"
+      ]
     },
     {
       "id": "SA3.2",
       "phase": 3,
       "title": "PAUSE — ЕДИНСТВЕННАЯ приёмка фаз 2-3 (owner 2026-09-02 слил приёмки (a) и (b): (a) в одиночку не даёт картинки, по которой можно судить; шаг SA2.3 упразднён). Владелец на реальном subterranean.gnaural. От (a): ось саб-лейна Nizy Face перемасштабирована к [6.3…31.5] Гц (R10), подписи соответствуют; тумблер «Авто-диапазон Y» работает в обе стороны и в откреплённом окне; введённые вручную start/stop побеждают авто, а правка ЛЮБОГО другого поля формы авто не убивает (SA-D2 rev); драг точки не дёргает reconfigure (R2); поведение Alt+wheel поверх кропа понятно (R8). От (b): саб-лейн получил окно 8192 и тон 15.3 Гц виден ПОЛОСОЙ (а не рампой); обычные пресеты (200+ Гц) остаются на 2048; потолок держит; временная ось не размазана сверх ожидания. Здесь же калибруется N (SA-D6) — на ВЕРНОЙ оси (после сдачи BM), а не поверх дефекта.",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "SA3.1"
       ],
       "artifacts": [],
       "verify": "Владелец подтвердил в реальном приложении; значение N зафиксировано в артефактах шага с происхождением «наблюдение на пресете».",
-      "startedAt": null,
+      "startedAt": "2026-09-03",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
