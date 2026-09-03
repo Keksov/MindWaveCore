@@ -78,14 +78,19 @@
       "id": "SA1.1",
       "phase": 1,
       "title": "Композабл schedule-freq-range.ts на ТОЧЕЧНОЙ модели (GTrackVoice.points): voiceFreqRange / voicesFreqRange(voices, isMuted) — union base±beat/2 по трём категориям SA-D3 rev (переиспользовать TONAL/BROADBAND/WATER_ACTIVITY из GnauralScheduleView.vue:326-338; mute приходит ПАРАМЕТРОМ, в модели его нет), квантование по R10 (§7б.6 решён) + паддинг ×0.5/×2. Юниты: Nizy Face 15.313 → [6.3…31.5] (число выведено из правила SA-D4/R10, не написано от руки); «тон + pcm» → диапазон тона; «тон + waterdrops» → диапазон тона (капли не в union); noise-only → null; замьюченный голос исключён. Миграция GnauralScheduleView на композабл — ОТДЕЛЬНЫМ шагом или не делать вовсе (арбитраж: ядро collectVoiceFrequencyRange:889 замкнуто на scaleMode/frequencyZoom/visibleVoices, которые МЕНЯЮТ результат, и работает на другой модели entries[]; юнитов у компонента нет, verify «поведение не изменилось» нечем подкрепить).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": ["SA0.2"],
-      "artifacts": [],
-      "verify": "bun test (GnauralCore ui) зелёный, включая новые юниты; число [5…50] получено вычислением по правилу SA-D4, а не подставлено.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/schedule-freq-range.ts (voiceFreqRange / voicesFreqRange / quantizeR10Down/Up / autoSpectrumRange; три множества типов повторены дословно из GnauralScheduleView.vue:326-338)",
+        "GnauralCore/ui/composables/schedule-freq-range.test.ts (15 юнитов)"
+      ],
+      "verify": "PASSED — bun test ui server: 956 pass / 0 fail (было 941 — все 15 новых зелёные); vue-tsc 0. Юниты покрывают: union base±beat/2 по точкам; кламп низа в 0; водяные голоса с мусорными числами (beatFreqHalf=250 «капель») и broadband не в union; unknown/пустой -> null; тон+pcm и тон+waterdrops кропятся по тону; noise-only -> null; mute предикатом (в модели его нет); R10 вниз/вверх с точными значениями сетки без float-пыли (6.3*100 -> ровно 630); Nizy Face 15.313 -> [6.3…31.5] и микс 15.313…261.611 -> [6.3…630] (правило SA-D4/R10); stop никогда не 0-сентинель (вырожденный тон 0 Гц -> null).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server: 956 pass, 0 fail [37.8s]; точечный прогон schedule-freq-range.test.ts: 15 pass, 39 expect"
+      ]
     },
     {
       "id": "SA1.2",
