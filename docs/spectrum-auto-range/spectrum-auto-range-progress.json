@@ -5,7 +5,7 @@
   "title": "spectrum-auto-range (BK2): автоподбор частотного диапазона Y (кроп startHz/stopHz по аналитическому base±beat/2 тональных голосов лейна, per-lane, default ON) и автоокно FFT (минимальное окно с fMin в ≥N бинах, потолок 8192, только вверх, одноразовый seed при создании спектр-саб-лейна); фазой 4 — распространение (a) на общий L/R-стек. Повод — голос Nizy Face (subterranean.gnaural, постоянный тон 15.313 Гц), невидимый при окне 2048 на оси 0–20000 mel.",
   "status": "active",
   "createdAt": "2026-09-02",
-  "updatedAt": "2026-09-02",
+  "updatedAt": "2026-09-03",
   "decisions": [
     {
       "id": "SA-D1",
@@ -62,7 +62,9 @@
       "phase": 0,
       "title": "PAUSE: BK2 помечен «кандидат, обсудить» — владелец утверждает решения SA-D1..D8 и открытые вопросы §7 плана (N бинов и потолок; широкополосные лейны; overall-стек; семантика кнопки сброса; порядок сдачи (a)→(b)).",
       "status": "done",
-      "dependsOn": ["SA0.1"],
+      "dependsOn": [
+        "SA0.1"
+      ],
       "artifacts": [
         "план §3/§4/§7 обновлены: SA-D3 rev (union по тональным, broadband не участвует), SA-D5 rev (один тумблер, кнопки нет), SA-D6 (N=2 гипотеза, калибровка на SA3.2), SA-D7 (окно только вверх), SA-D8 rev (overall-стек = фаза 4); verify переехал в фазу 5"
       ],
@@ -79,7 +81,9 @@
       "phase": 1,
       "title": "Композабл schedule-freq-range.ts на ТОЧЕЧНОЙ модели (GTrackVoice.points): voiceFreqRange / voicesFreqRange(voices, isMuted) — union base±beat/2 по трём категориям SA-D3 rev (переиспользовать TONAL/BROADBAND/WATER_ACTIVITY из GnauralScheduleView.vue:326-338; mute приходит ПАРАМЕТРОМ, в модели его нет), квантование по R10 (§7б.6 решён) + паддинг ×0.5/×2. Юниты: Nizy Face 15.313 → [6.3…31.5] (число выведено из правила SA-D4/R10, не написано от руки); «тон + pcm» → диапазон тона; «тон + waterdrops» → диапазон тона (капли не в union); noise-only → null; замьюченный голос исключён. Миграция GnauralScheduleView на композабл — ОТДЕЛЬНЫМ шагом или не делать вовсе (арбитраж: ядро collectVoiceFrequencyRange:889 замкнуто на scaleMode/frequencyZoom/visibleVoices, которые МЕНЯЮТ результат, и работает на другой модели entries[]; юнитов у компонента нет, verify «поведение не изменилось» нечем подкрепить).",
       "status": "done",
-      "dependsOn": ["SA0.2"],
+      "dependsOn": [
+        "SA0.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/schedule-freq-range.ts (voiceFreqRange / voicesFreqRange / quantizeR10Down/Up / autoSpectrumRange; три множества типов повторены дословно из GnauralScheduleView.vue:326-338)",
         "GnauralCore/ui/composables/schedule-freq-range.test.ts (15 юнитов)"
@@ -96,21 +100,30 @@
       "id": "SA1.2",
       "phase": 1,
       "title": "pickAutoWindow(fMin, sampleRate, N=2, ceiling=8192) по SPECTROGRAM_WINDOW_SIZES + юниты (15.3 → 8192; 200 Гц → авто ≤ глобального ⇒ seed не требуется, SA-D7; fMin null/0 → нет seed; zeroPad НЕ влияет на результат — замок против «починки» формулы умножением на zeroPad, SA-D6). sampleRate: для .gnaural истина 44100 (GnauralVoiceSynth.pas:11 BB_AUDIOSAMPLERATE), живой источник — SpectrogramAnalysisInfo.sampleRate (spectrogram-protocol.ts:132, в панели TracksPanel.vue:1417), но в момент сева его ещё нет — передавать параметром.",
-      "status": "pending",
-      "dependsOn": ["SA0.2"],
-      "artifacts": [],
-      "verify": "bun test зелёный, включая юнит «zeroPad не влияет на выбор окна».",
-      "startedAt": null,
-      "finishedAt": null,
+      "status": "done",
+      "dependsOn": [
+        "SA0.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/schedule-freq-range.ts (pickAutoWindow / autoWindowSeed, AUTO_WINDOW_MIN_BINS=2 гипотеза, AUTO_WINDOW_CEILING=8192)",
+        "GnauralCore/ui/composables/schedule-freq-range.test.ts (+6 юнитов)"
+      ],
+      "verify": "PASSED — bun test ui server: 962 pass / 0 fail (6 новых юнитов SA1.2 зелёные). Покрыто: 15.3 Гц @44.1к -> 8192 (нужно >=5765, упирается в потолок); 200 Гц -> 512, авто <= глобального 2048 -> autoWindowSeed null (SA-D7 «только вверх» вынесен в чистое ядро хелпером autoWindowSeed, точка сева у вызывающих остаётся SA3.1); fMin null/0 -> null; замок «zeroPad не входит в формулу» — числовой (умножение разрешения на дефолтный zeroPad=2 уложило бы 15.3 Гц в 4096 и юнит бы упал; N=2 и N=4 для Nizy Face неразличимы — оба в потолок); потолок — жёсткий кап и параметр (1 Гц -> 8192/16384 по капу, поднятый кап не раздувает достаточное окно). sampleRate передаётся параметром (в момент сева анализа ещё нет).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server: 962 pass, 0 fail [37.3s]; точечный: 21 pass, 53 expect"
+      ]
     },
     {
       "id": "SA2.0",
       "phase": 2,
       "title": "НОВЫЙ (арбитраж): миграция флага. spectrumAutoRange при дефолте true ломает соглашение восстановления лейнов — там КАЖДЫЙ булев флаг читается как s.X === true, т.е. дефолт false (use-gtrack-lanes.ts:688-699). Обе наивные ветки плохи: '=== true' молча выключит фичу на всех сохранённых лейнах вопреки SA-D5; '!== false' молча изменит вид ВСЕХ существующих проектов владельца. Решение: хранить spectrumAutoRange?: boolean|undefined и трактовать undefined как «включено» В РЕЗОЛВЕРЕ, ничего не досевая в проект (PR-D13, AGENTS.md:16-17); поле добавить во ВСЕ четыре места (GTrackLane:91-136, StoredLane:205-228, storedLanesSnapshot:526, mapStoredLanes:683-703 — пропуск именно в последнем даёт молчаливый отказ).",
       "status": "pending",
-      "dependsOn": ["SA1.1"],
+      "dependsOn": [
+        "SA1.1"
+      ],
       "artifacts": [],
       "verify": "Юнит на восстановление: лейн без поля → авто включено; лейн с false → выключено; в проектную секцию для нетронутых лейнов ничего не пишется. Владельцу сказано словами, что вид спектр-саб-лейнов в существующих проектах изменится.",
       "startedAt": null,
@@ -123,7 +136,9 @@
       "phase": 2,
       "title": "(a) резолвер: слот laneSpectrumRange + setLaneSpectrumAutoRange в use-gtrack-lanes.ts; TracksPanel.vue — laneSpectrogramAnalysis подменяет start/stop (имена полей в SpectrogramAnalysisParams — start/stop, не startHz/stopHz) авто-значениями по SA-D2 rev/D3/D4. ОБЯЗАТЕЛЬНО кэшируемым computed-Map по лейнам, а не функцией: laneSpectrogramAnalysis (:2039) вызывается из шаблона (строки 340, 353, 426, 457), а родитель перерисовывается с частотой плейхеда (SpectrogramView.vue:1170-1174) — обход всех точек всех голосов на каждом тике (у голоса «Aww, cute!» их 137) недопустим.",
       "status": "pending",
-      "dependsOn": ["SA2.0"],
+      "dependsOn": [
+        "SA2.0"
+      ],
       "artifacts": [],
       "verify": "vue-tsc 0; bun test ui server зелёный; введённые вручную start/stop побеждают авто (пополевой приоритет, SA-D2 rev); правка ЛЮБОГО другого поля в форме авто НЕ убивает; noise-only лейн не кропится; лейн «тон + pcm» и «тон + waterdrops» кропятся по тону; профиль перерисовки на плейхеде не деградирует.",
       "startedAt": null,
@@ -136,7 +151,9 @@
       "phase": 2,
       "title": "(a) UI: тумблер «Авто-диапазон Y» + read-only показ вычисленных частот при активном авто (SA-D2 rev) + i18n ru/en. Кнопки «Полный диапазон» нет (SA-D5 rev). КОНТРАКТ МОСТА ОБЯЗАТЕЛЕН, а не «если понадобится» (арбитраж, R6 переписан): OverridesSnapshot +поле, OverridesAction +вариант set-auto-range (прецедент set-link, overall-spectrum-overrides-model.ts:38-41), далее applyOverridesAction / OverridesActionContext, LaneSpectrumSettingsRemote.vue:22-29, SpectrogramOverridesRemote.vue:24-31 (оба EMPTY_SNAPSHOT), SpectrogramOverridesPanel.vue / use-overrides-snapshot, SpectrogramOverridesView.vue — ~6 файлов. Форма ОБЩАЯ с диалогом общего стека, поэтому тумблер до фазы 4 гейтить (v-if=mono или отдельный проп).",
       "status": "pending",
-      "dependsOn": ["SA2.1"],
+      "dependsOn": [
+        "SA2.1"
+      ],
       "artifacts": [],
       "verify": "vue-tsc 0; quasar build 0; i18n ru+en парсится; тумблер работает в откреплённом окне (доказать пробой, а не рассуждением); в диалоге настроек ОБЩЕГО стека тумблер НЕ появился.",
       "startedAt": null,
@@ -149,7 +166,10 @@
       "phase": 3,
       "title": "(b) seed по SA-D7 — У ВЫЗЫВАЮЩИХ setLaneSolo (TracksPanel.vue:2309, :2318), а НЕ внутри композабла (там нет ни sampleRate, ни глобального окна): вычислить pickAutoWindow по union тональных голосов лейна и посеять в УЗКИЙ СЛОТ laneSpectrumWindow: Record<laneId, number> (owner 2026-09-02 — §7б.8: ensureLaneSpectrum не используем, он пишет 20 полей вопреки PR-D13) — только если авто-окно БОЛЬШЕ глобального.",
       "status": "pending",
-      "dependsOn": ["SA1.2", "SA2.2"],
+      "dependsOn": [
+        "SA1.2",
+        "SA2.2"
+      ],
       "artifacts": [],
       "verify": "vue-tsc 0; bun test ui server зелёный; повторное включение саб-лейна с существующим override ничего не пересеивает; высокое расписание (авто ≤ глобального) не сеется вовсе.",
       "startedAt": null,
@@ -162,7 +182,9 @@
       "phase": 3,
       "title": "PAUSE — ЕДИНСТВЕННАЯ приёмка фаз 2-3 (owner 2026-09-02 слил приёмки (a) и (b): (a) в одиночку не даёт картинки, по которой можно судить; шаг SA2.3 упразднён). Владелец на реальном subterranean.gnaural. От (a): ось саб-лейна Nizy Face перемасштабирована к [6.3…31.5] Гц (R10), подписи соответствуют; тумблер «Авто-диапазон Y» работает в обе стороны и в откреплённом окне; введённые вручную start/stop побеждают авто, а правка ЛЮБОГО другого поля формы авто не убивает (SA-D2 rev); драг точки не дёргает reconfigure (R2); поведение Alt+wheel поверх кропа понятно (R8). От (b): саб-лейн получил окно 8192 и тон 15.3 Гц виден ПОЛОСОЙ (а не рампой); обычные пресеты (200+ Гц) остаются на 2048; потолок держит; временная ось не размазана сверх ожидания. Здесь же калибруется N (SA-D6) — на ВЕРНОЙ оси (после сдачи BM), а не поверх дефекта.",
       "status": "pending",
-      "dependsOn": ["SA3.1"],
+      "dependsOn": [
+        "SA3.1"
+      ],
       "artifacts": [],
       "verify": "Владелец подтвердил в реальном приложении; значение N зафиксировано в артефактах шага с происхождением «наблюдение на пресете».",
       "startedAt": null,
@@ -175,7 +197,9 @@
       "phase": 4,
       "title": "(a) на общий L/R-стек (SA-D8 rev; после единственной приёмки SA3.2): эффективные start/stop общего стека = union по всем тональным незамьюченным голосам файла (композабл SA1.1) ПОПОЛЕВЫМ слоем (SA-D2 rev) поверх пер-канальных overall-оверрайдов; флаг авто — решить на месте (склонность: глобальная editor-настройка, зеркало pointDragMode), тумблер в UI пер-канальных настроек стека (разгейтить общую форму из SA2.2). Механика зеркальна и готова: overall-spectrum-overrides.ts экспортирует ensureChannelOverride / effectiveOverride / setChannelOverride / clearChannelOverride.",
       "status": "pending",
-      "dependsOn": ["SA3.2"],
+      "dependsOn": [
+        "SA3.2"
+      ],
       "artifacts": [],
       "verify": "vue-tsc 0; bun test ui server зелёный; пер-канальные оверрайды побеждают авто.",
       "startedAt": null,
@@ -188,7 +212,9 @@
       "phase": 4,
       "title": "PAUSE (приёмка overall): общий стек subterranean кропится к [6.3…630] (микс 15.313…261.611 Гц; число по правилу SA-D4/R10); тумблер работает; пер-канальные оверрайды побеждают авто.",
       "status": "pending",
-      "dependsOn": ["SA4.1"],
+      "dependsOn": [
+        "SA4.1"
+      ],
       "artifacts": [],
       "verify": "Владелец подтвердил в реальном приложении.",
       "startedAt": null,
@@ -201,7 +227,10 @@
       "phase": 5,
       "title": "Полный verify ВСЕХ ТРЁХ наборов (AGENTS.md, QA п.6 — изъятие любого требует отдельного слова владельца, F-0012; прежняя редакция §6 плана набор MindWaveCore/server не включала): GnauralCore bun test ui server; MindWaveCore/server bun run test (ТОЛЬКО скриптом — он выставляет NO_PROXY до старта процесса); MindWaveCore/ui bun run typecheck + bun run build.",
       "status": "pending",
-      "dependsOn": ["SA3.2", "SA4.2"],
+      "dependsOn": [
+        "SA3.2",
+        "SA4.2"
+      ],
       "artifacts": [],
       "verify": "Все три набора зелёные, цифры в артефактах шага.",
       "startedAt": null,
@@ -214,7 +243,9 @@
       "phase": 5,
       "title": "НОВЫЙ (арбитраж): регрессионные замки на приёмочные пробы — QA п.7 «приёмочная проба фичи это будущий тест: дай ей id в тот же день». Все три PAUSE держатся на глазах владельца, а фича по умолчанию ON и меняет вид существующих проектов — без замка регрессия невидима для всех зелёных прогонов (положение F-0012). Минимум: юнит на резолвер (авто vs явный ввод vs глобал) и uitest-проба на перемасштабирование оси.",
       "status": "pending",
-      "dependsOn": ["SA5.1"],
+      "dependsOn": [
+        "SA5.1"
+      ],
       "artifacts": [],
       "verify": "Замки заведены с id в docs/qa/tests.json, красные до фичи и зелёные после (пара доказана прогонами).",
       "startedAt": null,
