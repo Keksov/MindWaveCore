@@ -134,7 +134,7 @@
       "id": "CT1.2",
       "phase": 1,
       "title": "Общий декодер: Decode-BinsB64 -> scripts/lib/parity-common.ps1 (CT-D8), оба ps1 dot-source; защита присутствия поля (CT-D2); S1.3 на декодере; binsB64 в обязательных полях get-tile (CT-D4).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT1.1"
       ],
@@ -143,11 +143,15 @@
         "SpectrumCore/scripts/run-parity-tests.ps1",
         "SpectrumCore/scripts/probe-bin-mapping.ps1"
       ],
-      "verify": "-Suite contract доходит дальше S1.3 (W2/W3/B2.2 ещё красные — ожидаемо); S1.3 сравнивает ненулевые массивы; probe-bin-mapping.ps1 зелёный.",
+      "verify": "DONE — S1.3 ожил и сравнивает реальные числа: три чека (кадры 0/42/82) печатают «1025 bins compared, max diff 4,99e-007 / 4,99e-007 / 4,98e-007» — до CT1.2 в этом месте суита падала (ct1.1-before.txt, ноль выполненных чеков). Суита теперь доходит до W2 и падает уже там (:381, @($tileF.frames) — ожидаемо, чинится в CT1.3): exit 1. probe-bin-mapping.ps1 зелёный (exit 0) и его вывод ПОБАЙТНО совпал с прогоном версии из HEAD на тех же exe/фикстуре — единственная строка расхождения vendorExe отличается регистром буквы диска (копия HEAD запускалась из scratchpad и взяла жёсткий фолбэк-путь), все измерения (zp=1/2/4: fftLength 2048/4096/8192, binCount 1025/2049/4097, point-query binIndex 20/41/82, peakBin=2, sourceBinCount 187/373/745; one-shot 513/1025) идентичны.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Decode-BinsB64 перенесён без изменения тела в scripts/lib/parity-common.ps1; оба скрипта dot-source-ят его. Третьей реализации не появилось (CT-D2/CT-D8).",
+        "Дельта поверх переноса — только защиты (CT-D2): пустой/отсутствующий binsB64, emittedFrameCount<=0, binCount<=0 и несовпадение длины блоба бросают исключение с внятным текстом; Read-TileMatrix превращает его в ОДИН красный чек ($fail), а не в обрыв суиты и не в «сравнение null с null».",
+        "Assert-WorkerResponse для get-tile больше не требует 'frames' (CT-D4/CT-D9), требует binsB64+emittedFrameCount+binFrequenciesHz+binCount — этот чек прошёл на живом воркере от HEAD b47096c."
+      ]
     },
     {
       "id": "CT1.3",
