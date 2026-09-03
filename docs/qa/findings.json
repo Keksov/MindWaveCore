@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-03",
+  "updatedAt": "2026-09-04",
   "nextId": 58,
   "findings": [
     {
@@ -2292,7 +2292,7 @@
       "title": "Kernel-тесты SpectrumCore не запускались с переезда C3.3 (run_kernel_tests_x64.bat смотрел на старый путь), а будучи запущены — падают на AVTX IMDCT (output[0] не совпадает с прямой формулой, delta 0.98)",
       "area": "SpectrumCore, tests/kernel + scripts/run_kernel_tests_x64.bat (AVTX-мост)",
       "severity": "medium",
-      "status": "triage",
+      "status": "fixed",
       "discoveredAt": "2026-09-03",
       "source": {
         "layer": "analysis",
@@ -2306,19 +2306,25 @@
       ],
       "expected": "Kernel-тесты запускаемы штатным батом и зелёные.",
       "actual": "До 2026-09-03 бат падал «Test source not found»; после починки пути — красный AVTX IMDCT. После починки формулы теста (см. notes) оба режима бата зелёные.",
-      "invariant": null,
+      "invariant": "QA-I61",
       "plan": null,
-      "regressionTest": null,
-      "ownerVerdict": null,
+      "regressionTest": "T-96",
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-09-04",
+        "quote": "A: FFmpeg full[N/2+n]",
+        "comment": "Вердикт выбором варианта A из трёх предложенных (после разбора влияния: на отображение спектра не влияет — спектральные пути идут через FFTW; это контракт на будущий ресинтез). Семантика полудлинного IMDCT моста avtx — FFmpeg full[N/2+n] — задумана (by-design); дефект находки — тестовая оснастка: протухший путь бата с C3.3 плюс формула прямой проверки, неверная с рождения."
+      },
       "notes": [
         "Семейство F-0012 (тест, который никто не запускал) — третий случай за два дня (F-0054, F-0055, F-0056). Общий корень: проверки вне команды, которую кто-то реально набирает.",
         "Диагностику самого IMDCT-расхождения (мост avtx против прямой формулы) не проводил — за границей spectrum-bin-mapping; нужен отдельный разбор (возможно, тест отстал от смены API моста avtx-bridge-tx-subset-3).",
         "Разбор 2026-09-03: МОСТ ВЕРЕН, неверна была прямая формула ТЕСТА. Полудлинный IMDCT по контракту FFmpeg AV_TX_FLOAT_MDCT (vendor/avtx/tx/UPSTREAM.md, pin n6.1) отдаёт средний срез полного выхода: output[n] = full[N/2+n]; CalcMdctInverseExpected же считал full[n] без смещения. Численно сходится точно: ожидаемое тестом 0.0277 = full[0], фактическое -0.9534 = full[2] (N=4) — ровно наблюдавшаяся delta 0.981. Авторитет — parity-сюита против НАСТОЯЩЕГО FFmpeg: avtx_bridge_vectors.tsv vs ffmpeg_tx_vectors.tsv, imdct-half len 4/8/16 maxdelta ~1.5e-8 (сверено пробником по обоим TSV). Гипотеза «тест отстал от смены API subset-3» не подтвердилась: формула родилась неверной в b5433b5 (2026-06-02) и не менялась, а смещение N/2 есть уже в pristine-базе вендора (видно по контексту patches/avtx/0001) — native-link прогон значений не был зелёным НИКОГДА, ничего не регрессировало. Продуктовый код полудлинным IMDCT не пользуется (воркер берёт только koMdctInverseFull) — продуктового бага нет.",
         "Починка тест-только: CalcMdctInverseFullExpected стал базовой формулой, CalcMdctInverseExpected = full(n + N div 2) (SpectrumCore ece4b73). Оба режима run_kernel_tests_x64.bat зелёные после clean.",
         "Попутная ловушка: build\\win64\\dcu может держать PPU от сборок с -dSPECTRUMCORE_ENABLE_NATIVE_LINK (общий -FU в fpc-x64.cfg у соседних батов; FPC не пересобирает юнит при смене -d) — тогда ДЕФОЛТНЫЙ прогон падает на TestBindingSurfaceMatchesCurrentMode с FFTWF_BINDING_AVAILABLE=true. Лечится run_kernel_tests_x64.bat clean; воспроизводилось в этом разборе.",
-        "Закрытие — через /qa close после вердикта владельца (кандидат замка: прогон run_kernel_tests_x64.bat в обоих режимах; кандидат инварианта: полудлинный IMDCT моста обязан следовать FFmpeg-семантике full[N/2+n], стережётся parity-сюитой + kernel-тестом)."
+        "Закрытие — через /qa close после вердикта владельца (кандидат замка: прогон run_kernel_tests_x64.bat в обоих режимах; кандидат инварианта: полудлинный IMDCT моста обязан следовать FFmpeg-семантике full[N/2+n], стережётся parity-сюитой + kernel-тестом).",
+        "Закрыта /qa close 2026-09-04: замок T-96 (run-kernel-locks.ps1: clean + оба режима линковки, профили fast/full), инвариант QA-I61. Красный на до-фиксовом коде доказан откатом tests/kernel/SpectrumCoreKernelTests.pas на ece4b73^ — native-link RED с исходным сообщением (Delta=0.981), дефолтный режим при этом зелёный (значения AVTX сверяются только в native-link); зелёный на HEAD — оба режима OK. Обе половины находки стережёт один прогон: путь бата — самим фактом запуска, семантика IMDCT — прямыми формулами теста."
       ],
-      "updatedAt": "2026-09-03"
+      "updatedAt": "2026-09-04"
     },
     {
       "id": "F-0057",

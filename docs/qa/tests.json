@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-03",
-  "nextId": 96,
+  "updatedAt": "2026-09-04",
+  "nextId": 97,
   "profiles": {
     "fast": [
       "T-85",
@@ -50,7 +50,8 @@
       "T-90",
       "T-92",
       "T-94",
-      "T-95"
+      "T-95",
+      "T-96"
     ],
     "full": [
       "T-85",
@@ -123,7 +124,8 @@
       "T-92",
       "T-93",
       "T-94",
-      "T-95"
+      "T-95",
+      "T-96"
     ],
     "soak": [
       "T-05",
@@ -1842,6 +1844,22 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён на /qa close F-0054 + F-0055 (вердикт владельца bug, 2026-09-03). Скрипт сам пересобирает оба FPC-exe (build_stream_tests_x64.bat + cli/build_x64.bat) — протухший до-ленивый бинарь и был механизмом, спрятавшим обе находки. Ловкость доказана двумя откатами источника: (1) src/apps/SpectrumCore.pas от ea5afdd^ (до гарды в ComputeFrameBins) -> RED, one-shot exit 217 на magnitude и uphase (phase на до-фиксовом коде проходит — режим не дискриминатор, ловят два других); (2) tests/SpectrumCoreStreamTests.pas от e56d9c7^ -> RED, StreamTests exit 217 с трейсом AV. Зелёный на текущем HEAD: stream 13/13, one-shot 3 режима по 83 кадра + футер, exit 0. Запуск из корня KKMindWave, ~15-20 с (две FPC-сборки + 4 прогона)."
+    },
+    {
+      "id": "T-96",
+      "title": "Замок F-0056: kernel-тесты SpectrumCore запускаемы штатным батом и зелёные в обоих режимах линковки; half-IMDCT моста avtx держит FFmpeg-семантику full[N/2+n]",
+      "file": "../SpectrumCore/scripts/run-kernel-locks.ps1",
+      "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-kernel-locks.ps1",
+      "kind": "unit",
+      "guards": [
+        "QA-I61"
+      ],
+      "costSec": 30,
+      "state": "enabled",
+      "lastRun": "2026-09-04",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён на /qa close F-0056 (вердикт владельца 2026-09-04: вариант A — half-IMDCT обязан следовать FFmpeg-семантике full[N/2+n]). Гоняет run_kernel_tests_x64.bat: clean + дефолтный + native-link прогоны; сборка из исходников самим батом, замок меряет живой код. clean обязателен: build\\win64\\dcu разделяется соседними батами, а FPC не пересобирает юнит при смене -d — протухший PPU с чужим режимом даёт ложный красный дефолтного прогона на TestBindingSurfaceMatchesCurrentMode (наблюдалось в разборе). Ловкость доказана откатом tests/kernel/SpectrumCoreKernelTests.pas на ece4b73^ (до починки формулы): native-link RED с исходным сообщением «AVTX IMDCT output[0]... Delta=0.981», дефолтный режим при этом зелёный — значения AVTX сверяются только под SPECTRUMCORE_ENABLE_NATIVE_LINK=1, красноту ловит именно native-link плечо. Зелёный на HEAD: оба режима OK. Вторая половина находки (протухший путь бата, «Test source not found» до 545216d) стережётся самим фактом прогона. Запуск из корня KKMindWave, ~20-30 с (clean + две FPC-сборки + 2 прогона)."
     }
   ]
 }
