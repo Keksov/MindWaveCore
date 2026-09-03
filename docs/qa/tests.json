@@ -47,7 +47,8 @@
       "T-73",
       "T-81",
       "T-82",
-      "T-90"
+      "T-90",
+      "T-92"
     ],
     "full": [
       "T-85",
@@ -116,7 +117,9 @@
       "T-88",
       "T-89",
       "T-90",
-      "T-91"
+      "T-91",
+      "T-92",
+      "T-93"
     ],
     "soak": [
       "T-05",
@@ -1770,6 +1773,38 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён шагом BM3.2 (кейс в parity-matrix.json, target oneshot — харнесс не тронут, BM-D7). Красный на ядре до починки доказан откат-пробой (git checkout ea5afdd -- SpectrumCoreFftwAnalysis.pas + пересборка CLI: 1785 диффов, энергия на метках ~880); зелёный на текущем: golden 56/56 (20260903-022131). Кроп 100..1000 Гц + hop=window держат голден в 18 КБ. Регрессию отображения ловят и три перегенерированных binary-голдена m-*-zpad* (sha256 значений). Требует живого one-shot CLI (F-0055 починена — без EnsureRange он падал на любом прогоне)."
+    },
+    {
+      "id": "T-92",
+      "title": "Замки spectrum-auto-range (юнит): union/R10/приоритет manual>auto>унаследованное/трисостояние флага/pickAutoWindow — ядро и модель лейнов",
+      "file": "../GnauralCore/ui/composables/schedule-freq-range.test.ts",
+      "cmd": "bun test ui/composables/schedule-freq-range.test.ts ui/composables/gtrack-lanes-auto-range-flag.test.ts (из GnauralCore)",
+      "kind": "unit",
+      "guards": [
+        "QA-I57"
+      ],
+      "costSec": 5,
+      "state": "enabled",
+      "lastRun": "2026-09-03",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён SA5.2 (QA п.7: приёмочная проба фичи — будущий тест). 31 тест в двух файлах (второй — gtrack-lanes-auto-range-flag.test.ts, восстановление/снапшот трисостояния). КРАСНОТА ДОКАЗАНА МУТАЦИЯМИ на правленом дереве: (1) инверсия приоритета в resolveRangeFields (auto бьёт manual) и (2) наивное lane.spectrumAutoRange === true в резолвере — 4 падения; откат — 31/31. Ключевые числа выведены правилом, не написаны от руки: Nizy Face 15.313 -> [6.3…31.5], микс subterranean -> [6.3…630], 15.3 Гц/44.1к -> окно 8192."
+    },
+    {
+      "id": "T-93",
+      "title": "Замок spectrum-auto-range (сквозной): проба тумблера «Авто-диапазон Y» на собранном приложении — саб-лейн, детач-мост, общий стек, гашение при раздельных каналах",
+      "file": "uitest/src/probe-sa22-auto-range-toggle.ts",
+      "cmd": "node src/probe-sa22-auto-range-toggle.ts",
+      "kind": "scenario",
+      "guards": [
+        "QA-I57"
+      ],
+      "costSec": 90,
+      "state": "enabled",
+      "lastRun": "2026-09-03",
+      "lastResult": "pass",
+      "flaky": 1,
+      "notes": "Заведён SA2.2, расширялся на SA3.1/SA4.1/SA4.2 до 19 проверок: тумблер саб-лейна + подпись вычисленных границ (63–500 Гц по union фикстуры); off/on-круг: false в mindwave-gtrack-lanes / ключ исчезает (PR-D13); детач lane-spectrum-settings — жест ребёнка меняет главный и снапшот возвращается (обе стороны); высокая фикстура не сеет laneSpectrumWindow; тумблер общего стека пишет глобальную mindwave-overall-spectrum-auto-range; при выключенном «Применить к обоим каналам» тумблер aria-disabled. КРАСНОТА ДОКАЗАНА мутационной сборкой (те же две мутации, что у T-92): 3+ падений (подпись гаснет, off не пишется, мост «работает» вхолостую); восстановленная сборка — 19/19. flaky=1: один прогон упал на анимации меню Quasar (клик ждал stable) — добавлено ожидание стабилизации + force-фолбэк; плюс разово мешали 25 осиротевших playwright-хромов от УПАВШИХ прогонов (смётены по командной строке ms-playwright). Требует свежего bun run build."
     }
   ]
 }
