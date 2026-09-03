@@ -140,16 +140,23 @@
       "id": "SA2.1",
       "phase": 2,
       "title": "(a) резолвер: слот laneSpectrumRange + setLaneSpectrumAutoRange в use-gtrack-lanes.ts; TracksPanel.vue — laneSpectrogramAnalysis подменяет start/stop (имена полей в SpectrogramAnalysisParams — start/stop, не startHz/stopHz) авто-значениями по SA-D2 rev/D3/D4. ОБЯЗАТЕЛЬНО кэшируемым computed-Map по лейнам, а не функцией: laneSpectrogramAnalysis (:2039) вызывается из шаблона (строки 340, 353, 426, 457), а родитель перерисовывается с частотой плейхеда (SpectrogramView.vue:1170-1174) — обход всех точек всех голосов на каждом тике (у голоса «Aww, cute!» их 137) недопустим.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA2.0"
       ],
-      "artifacts": [],
-      "verify": "vue-tsc 0; bun test ui server зелёный; введённые вручную start/stop побеждают авто (пополевой приоритет, SA-D2 rev); правка ЛЮБОГО другого поля в форме авто НЕ убивает; noise-only лейн не кропится; лейн «тон + pcm» и «тон + waterdrops» кропятся по тону; профиль перерисовки на плейхеде не деградирует.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (узкий слот laneSpectrumRange: Record<laneId,{startHz?,stopHz?}> с персистом localStorage + проектная секция laneSpectrumRange, санитайзером и пополевыми сеттерами; setLaneSpectrumAutoRange: on -> undefined (дефолт, PR-D13), off -> false)",
+        "GnauralCore/ui/composables/schedule-freq-range.ts (resolveRangeFields — пополевой приоритет manual > auto > inherited, чистая функция)",
+        "GnauralCore/ui/components/TracksPanel.vue (кэшируемые computed-Map laneAutoRanges + laneAnalysisParams; laneSpectrogramAnalysis стал O(1)-чтением Map)",
+        "GnauralCore/ui/composables/schedule-freq-range.test.ts (+4 юнита resolveRangeFields)"
+      ],
+      "verify": "PASSED — vue-tsc 0 (после починки: start/stop в SpectrogramAnalysisParams опциональны, подставлены сентинели ?? 0); bun test ui server 972 pass / 0 fail. Пополевой приоритет закрыт юнитами resolveRangeFields: авто перекрывает унаследованные; введённый владельцем bound бьёт авто ПО ПОЛЮ (start отдельно от stop); manual startHz=0 — настоящее значение, не «отсутствует»; auto off + manual работает поверх унаследованных. «Правка любого другого поля формы авто не убивает» — по построению: авто применяется ПОВЕРХ базы (laneSpectrum whole-object ИЛИ глобальные), а слот manual заполняется только явным вводом границ (SA2.2); set-field других полей слот не трогает. Noise-only/тон+pcm/тон+waterdrops — юниты SA1.1. Перерисовка на плейхеде: laneAutoRanges/laneAnalysisParams — computed-Map (пересчёт только при смене модели/лейнов/mute), laneSpectrogramAnalysis из шаблона — чтение Map; обход точек на тике невозможен по построению; живой профиль — на приёмке SA3.2. EOL TracksPanel.vue сверен побайтово: 4339 CRLF, 0 одиноких LF (R1).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server: 972 pass, 0 fail [32.7s]; vue-tsc: 0 ошибок; CRLF-проверка: lone LF = 0"
+      ]
     },
     {
       "id": "SA2.2",
