@@ -1,0 +1,36 @@
+CT4.1 (3/3) — МУТАЦИЯ ИМЕНИ ПОЛЯ: защита декодера и учёта блоков
+Снято: 2026-09-03T14:38:14Z (UTC), SpectrumCore HEAD b68a5fd
+
+== Постановка ==
+Слабейший из трёх слоёв, но он проверяет то, чего не проверяют первые два: что
+будет, когда воркер В СЛЕДУЮЩИЙ РАЗ переименует или уберёт поле с данными — то есть
+повторится ровно сценарий F-0053 (SF11.6 переименовала payload, читатель остался).
+
+Мутация (откачена): в общем декодере scripts/lib/parity-common.ps1 имя читаемого
+поля binsB64 заменено на binsB64x — и в списке обязательных полей, и при чтении.
+
+== Результат: КРАСНАЯ, exit 1 ==
+contract    fail     24/38
+    - crosscheck frame 0: tile response missing 'binsB64x'
+    - crosscheck frame 42: tile response missing 'binsB64x'
+    - crosscheck frame 82: tile response missing 'binsB64x'
+    - W2a: full-res tile: tile response missing 'binsB64x'
+    - W3: warm tile: tile response missing 'binsB64x'
+    - W3: recomputed tile: tile response missing 'binsB64x'
+    - B2.2: pitch tile: tile response missing 'binsB64x'
+    - Z2: zpad2 tile: tile response missing 'binsB64x'
+    - Z2: zpad2 tone tile: tile response missing 'binsB64x'
+    - Z2: zpad2 frame 0: tile response missing 'binsB64x'
+    - Z2: zpad2 frame 42: tile response missing 'binsB64x'
+    - Z2: zpad2 frame 82: tile response missing 'binsB64x'
+    - Z2: no zpad2 frame was compared against the one-shot
+    - block accounting: declared but never executed: S1.3, W2a, W2b
+
+== Что доказано ==
+1. Исчезновение поля с данными = 12 красных чеков с внятной причиной («tile response
+   missing binsB64x»), а НЕ тихое сравнение пустоты с пустотой и не обрыв суиты
+   исключением StrictMode, как было до CT1.2.
+2. Сработал учёт исполненности (CT-D10) в своём главном сценарии: S1.3, W2a и W2b
+   не дошли до вердикта и попали в «declared but never executed». Даже если бы
+   кто-то заглушил их провалы, суита осталась бы красной.
+3. Сработал и защитный чек Z2 «сравнили ноль кадров».

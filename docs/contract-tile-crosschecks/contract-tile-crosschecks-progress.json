@@ -307,7 +307,7 @@
       "id": "CT4.1",
       "phase": 4,
       "title": "Замок (CT-D6): (1) реплей — worktree SpectrumCore на 0c9de42^, сборка воркера, Z2 красный -> ct4.1-replay-red.txt; (2) возмущение значения -> ct4.1-perturb-red.txt; (3) мутация binsB64x -> ct4.1-mutation-red.txt; (4) текущий код зелёный.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT3.2"
       ],
@@ -316,11 +316,15 @@
         "docs/contract-tile-crosschecks/ct4.1-perturb-red.txt",
         "docs/contract-tile-crosschecks/ct4.1-mutation-red.txt"
       ],
-      "verify": "Четыре доказательства на месте (три красных артефакта + зелёный прогон); мутации откачены, worktree удалён, git status SpectrumCore чист; замер времени суиты для §7.3 снят.",
+      "verify": "DONE — все четыре доказательства сняты. (1) РЕПЛЕЙ: worktree на ea5afdd (= 0c9de42^, до починки BM2.1), туда подложены только два файла харнесса с HEAD, суита сама собрала старые воркер и one-shot -> «contract fail 35/41», Z2 красный шестью строками, в т.ч. «tile tone peak bin 41 = 882.861328 Hz, off 440 by 442.861328 > one bin (10.7666015625 Hz)» (ровно двукратная растяжка оси) и «tile binCount 1025 != analysis binCount 2049». (2) ВОЗМУЩЕНИЕ: порча ОДНОГО декодированного значения в S1.3 и в Z2(c) -> «contract fail 37/41», четыре строки с max diff 1,0000005 > 1e-4. (3) МУТАЦИЯ имени поля binsB64->binsB64x в общем декодере -> «contract fail 24/38», 12 чеков «tile response missing 'binsB64x'» плюс «declared but never executed: S1.3, W2a, W2b». (4) ЗЕЛЁНЫЙ на текущем коде: -Suite all exit 0 — ledger 4/4, unit 5/5, golden 56/56, structural 4/4, contract 41/41, blocks 10/10; probe-bin-mapping.ps1 exit 0. Мутации откачены копиями файлов (не checkout-ом), worktree и junction удалены, git status SpectrumCore чист, worktree list пуст, сборка FFTW на месте.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "ГЛАВНОЕ ПОБОЧНОЕ: в реплее на дефектном воркере ВСЕ остальные девять блоков (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4) зелёные. Это инструментальное подтверждение посылки плана v2: живые tile-кросс-чеки не поймали бы F-0052 — настоящей дырой была F-0057, и закрывает её ровно Z2.",
+        "Реплей заодно показал учёт блоков в ещё одном сценарии: когда сборка воркера в worktree упала (не была подключена гитигнорённая сборка FFTW), суита не отчиталась «pass 1/1», а выдала «declared but never executed» по всем десяти блокам.",
+        "Замер §7.3 (подряд, тёплая сборка): -Suite unit (замок T-90, профиль fast) 2549/2039 мс; -Suite contract (кандидат T-94) 2910/2817 мс — дороже в 1,3-1,4 раза, тот же порядок. По критерию владельца «сравнимо с T-90» T-94 идёт в fast; регистрация — на /qa close. Для контекста: -Suite all 22,2 с."
+      ]
     },
     {
       "id": "CT5.1",
