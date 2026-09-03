@@ -265,29 +265,31 @@
       "id": "SA5.1",
       "phase": 5,
       "title": "Полный verify ВСЕХ ТРЁХ наборов (AGENTS.md, QA п.6 — изъятие любого требует отдельного слова владельца, F-0012; прежняя редакция §6 плана набор MindWaveCore/server не включала): GnauralCore bun test ui server; MindWaveCore/server bun run test (ТОЛЬКО скриптом — он выставляет NO_PROXY до старта процесса); MindWaveCore/ui bun run typecheck + bun run build.",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "SA3.2",
         "SA4.2"
       ],
       "artifacts": [],
-      "verify": "Все три набора зелёные, цифры в артефактах шага.",
+      "verify": "PASSED — все три набора зелёные (2026-09-03, после финальной правки SA4.2): GnauralCore bun test ui server 972 pass / 0 fail [32.3s]; MindWaveCore/server bun run test (скриптом, NO_PROXY до старта) 199 pass / 0 fail [28.6s]; MindWaveCore/ui vue-tsc 0 ошибок + quasar build exit 0. server/public пересобран той же сборкой.",
       "startedAt": "2026-09-03",
-      "finishedAt": null,
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 972/0; server 199/0; vue-tsc 0; build 0"
+      ]
     },
     {
       "id": "SA5.2",
       "phase": 5,
       "title": "НОВЫЙ (арбитраж): регрессионные замки на приёмочные пробы — QA п.7 «приёмочная проба фичи это будущий тест: дай ей id в тот же день». Все три PAUSE держатся на глазах владельца, а фича по умолчанию ON и меняет вид существующих проектов — без замка регрессия невидима для всех зелёных прогонов (положение F-0012). Минимум: юнит на резолвер (авто vs явный ввод vs глобал) и uitest-проба на перемасштабирование оси.",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "SA5.1"
       ],
       "artifacts": [],
       "verify": "Замки заведены с id в docs/qa/tests.json, красные до фичи и зелёные после (пара доказана прогонами).",
-      "startedAt": null,
+      "startedAt": "2026-09-03",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
