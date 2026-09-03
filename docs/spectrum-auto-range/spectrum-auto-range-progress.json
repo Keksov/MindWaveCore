@@ -120,16 +120,21 @@
       "id": "SA2.0",
       "phase": 2,
       "title": "НОВЫЙ (арбитраж): миграция флага. spectrumAutoRange при дефолте true ломает соглашение восстановления лейнов — там КАЖДЫЙ булев флаг читается как s.X === true, т.е. дефолт false (use-gtrack-lanes.ts:688-699). Обе наивные ветки плохи: '=== true' молча выключит фичу на всех сохранённых лейнах вопреки SA-D5; '!== false' молча изменит вид ВСЕХ существующих проектов владельца. Решение: хранить spectrumAutoRange?: boolean|undefined и трактовать undefined как «включено» В РЕЗОЛВЕРЕ, ничего не досевая в проект (PR-D13, AGENTS.md:16-17); поле добавить во ВСЕ четыре места (GTrackLane:91-136, StoredLane:205-228, storedLanesSnapshot:526, mapStoredLanes:683-703 — пропуск именно в последнем даёт молчаливый отказ).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA1.1"
       ],
-      "artifacts": [],
-      "verify": "Юнит на восстановление: лейн без поля → авто включено; лейн с false → выключено; в проектную секцию для нетронутых лейнов ничего не пишется. Владельцу сказано словами, что вид спектр-саб-лейнов в существующих проектах изменится.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (поле в GTrackLane и StoredLane; резолвер isLaneSpectrumAutoRangeOn; пер-лейновые storedLaneSnapshot/mapStoredLane извлечены чистыми экспортами — прежние inline-мапы делегируют)",
+        "GnauralCore/ui/composables/gtrack-lanes-auto-range-flag.test.ts (6 юнитов)"
+      ],
+      "verify": "PASSED — bun test ui server: 968 pass / 0 fail; vue-tsc 0. Юниты: лейн без поля -> undefined -> резолвер true; stored false -> off, true -> on; мусор в поле -> undefined (дефолт ON), не false; JSON-снапшот нетронутого лейна вообще не содержит ключа spectrumAutoRange (PR-D13 — ничего не досеивается: undefined выпадает при сериализации); false/true круговой снапшот->restore; остальные булевы сохранили историческую запись дефолта false (поведение не изменилось). Извлечение mapStoredLane/storedLaneSnapshot — ровно прежние выражения, сверено построчно; полный набор зелёный. ВЛАДЕЛЬЦУ СКАЗАНО СЛОВАМИ (итоговый доклад 2026-09-03): вид спектр-саб-лейнов в существующих проектах изменится, когда SA2.1 начнёт применять авто-диапазон — фича по умолчанию ON.",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test ui server: 968 pass, 0 fail [33.2s]; точечный: 6 pass, 14 expect; vue-tsc exit 0"
+      ]
     },
     {
       "id": "SA2.1",
