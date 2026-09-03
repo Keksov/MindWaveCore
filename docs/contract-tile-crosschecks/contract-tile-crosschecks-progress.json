@@ -197,18 +197,24 @@
       "id": "CT1.5",
       "phase": 1,
       "title": "Исполненность чек-блоков (CT-D10): объявленный список против выполненных, расхождение = провал; шапка суит выправлена («seeded empty» протух).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT1.4"
       ],
       "artifacts": [
-        "SpectrumCore/scripts/run-parity-tests.ps1"
+        "SpectrumCore/scripts/run-parity-tests.ps1",
+        "SpectrumCore/scripts/lib/parity-common.ps1",
+        "docs/contract-tile-crosschecks/ct1.5-block-accounting-probe.txt"
       ],
-      "verify": "Проба ловкости: временно выключенный чек-блок даёт красную суиту (вывод сохранить в лог шага, правку откатить); -Suite contract зелёный.",
+      "verify": "DONE — проба ловкости пройдена (артефакт ct1.5-block-accounting-probe.txt, SpectrumCore 021ffe1). Красная сторона: блок B2.2 закомментирован целиком (строки 531..545, вместе с его Complete-Block) -> «contract fail 33/34», причина «block accounting: declared but never executed: B2.2», exit 1. Зелёная сторона после отката мутации: «blocks executed: 9/9 declared (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4)», «contract pass 36/36», exit 0; строки вывода побайтно совпали с прогоном до пробы (diff пуст). Шапка скрипта выправлена: у structural снято протухшее «seeded empty» (чеки существуют, :812-832) и оставлено точное «non-blocking в смысле кода возврата»; у contract описан новый инвариант.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Механизм без подгоняемых чисел (no-unexplained-fitted-constants): суита объявляет список чек-блоков, блок отмечает себя ПО ДОСТИЖЕНИИ ВЕРДИКТА (зелёного или красного), Assert-BlocksExecuted сверяет два списка в обе стороны (объявленный-но-неисполненный и исполненный-но-необъявленный) и отдельно ловит опустошение самой декларации.",
+        "Z2 в декларацию пока не внесён — блок появляется в CT2.1 вместе со своей реализацией (иначе CT1.5 был бы красным по собственному инварианту). CT-D10 перечисляет его в итоговом списке из десяти.",
+        "Процедурная заметка: откат пробы через `git checkout -- scripts/run-parity-tests.ps1` снёс и незакоммиченные правки самого шага — правки пришлось нанести заново, и совпадение восстановленного состояния с до-пробным доказано diff-ом вывода. Для мутаций CT4.1 откат делать копией файла, а не checkout-ом."
+      ]
     },
     {
       "id": "CT1.6",

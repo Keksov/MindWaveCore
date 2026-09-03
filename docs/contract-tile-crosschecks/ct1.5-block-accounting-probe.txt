@@ -1,0 +1,55 @@
+CT1.5 — проба ловкости учёта чек-блоков (CT-D10)
+Снято: 2026-09-03T14:17:48Z (UTC), SpectrumCore bea8c11 + правки CT1.5
+
+Мутация: блок B2.2 целиком закомментирован (строки 531..545 run-parity-tests.ps1,
+включая его Complete-Block) — имитация «чек перестал выполняться».
+До CT-D10 такая суита рапортовала бы pass: статус зависит только от числа провалов,
+а невыполненный чек провалов не даёт.
+
+== КРАСНЫЙ прогон (блок выключен) ==
+  S1.3 crosscheck frame 0: worker get-tile == one-shot frame (1025 bins compared, max diff 4,99e-007)
+  S1.3 crosscheck frame 42: worker get-tile == one-shot frame (1025 bins compared, max diff 4,99e-007)
+  S1.3 crosscheck frame 82: worker get-tile == one-shot frame (1025 bins compared, max diff 4,98e-007)
+  W2a: frame-time formula (i*512 + 1024)/44100 agrees with the worker (frame 3 -> 0,058050 s, point-query frameIndex 3, delta 1,13e-007)
+  W2a: get-tile by time [0,023220..0,104490] s @zoom0 == frame-range tile (8 frames x 24 bins, max diff 0,00e+000)
+  W2b: get-tile @zoom1 = max-pool pairs (4 frames; frame0 = max of full 0,1 over 24 bins, max diff 5,74e-008)
+  W3: repeat get-tile -> tileCacheHit true
+  W3: budget enforced (evictions=4, bytes=1024 <= 1024)
+  W3: evicted tile recomputed identically (4 frames x 32 bins compared, max diff 0,00e+000)
+  W1: export-matrix blob == one-shot binary (sha256 cc19f46918ac..., 83 frames x 1025 bins)
+  B1.2: worker fscale=mel binFrequenciesHz monotone; mid 2�226 Hz < linear mid 5�050 Hz
+  B3.2: worker zeroPaddingFactor=2 -> fftLength 4096, binCount 2049
+  B4 flac: open ok (rate 44100, 83 frames); 440 Hz tone peak 430,7 Hz
+  B4 mp3: open ok (rate 44100, 83 frames); 440 Hz tone peak 430,7 Hz
+  B4 opus: open ok (rate 48000, 90 frames); 440 Hz tone peak 445,3 Hz
+SpectrumCore parity harness - 20260903-171643 (suite=contract)
+contract    fail     33/34
+    - block accounting: declared but never executed: B2.2
+exit code: 1
+
+== ЗЕЛЁНЫЙ прогон (мутация откачена) ==
+  S1.3 crosscheck frame 0: worker get-tile == one-shot frame (1025 bins compared, max diff 4,99e-007)
+  S1.3 crosscheck frame 42: worker get-tile == one-shot frame (1025 bins compared, max diff 4,99e-007)
+  S1.3 crosscheck frame 82: worker get-tile == one-shot frame (1025 bins compared, max diff 4,98e-007)
+  W2a: frame-time formula (i*512 + 1024)/44100 agrees with the worker (frame 3 -> 0,058050 s, point-query frameIndex 3, delta 1,13e-007)
+  W2a: get-tile by time [0,023220..0,104490] s @zoom0 == frame-range tile (8 frames x 24 bins, max diff 0,00e+000)
+  W2b: get-tile @zoom1 = max-pool pairs (4 frames; frame0 = max of full 0,1 over 24 bins, max diff 5,74e-008)
+  W3: repeat get-tile -> tileCacheHit true
+  W3: budget enforced (evictions=4, bytes=1024 <= 1024)
+  W3: evicted tile recomputed identically (4 frames x 32 bins compared, max diff 0,00e+000)
+  W1: export-matrix blob == one-shot binary (sha256 cc19f46918ac..., 83 frames x 1025 bins)
+  B1.2: worker fscale=mel binFrequenciesHz monotone; mid 2�226 Hz < linear mid 5�050 Hz
+  B2.2: worker data=pitch EAC tile has a dominant peak over 64 bins (max 0,149 >> mean 0,010)
+  B3.2: worker zeroPaddingFactor=2 -> fftLength 4096, binCount 2049
+  B4 flac: open ok (rate 44100, 83 frames); 440 Hz tone peak 430,7 Hz
+  B4 mp3: open ok (rate 44100, 83 frames); 440 Hz tone peak 430,7 Hz
+  B4 opus: open ok (rate 48000, 90 frames); 440 Hz tone peak 445,3 Hz
+  blocks executed: 9/9 declared (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4)
+SpectrumCore parity harness - 20260903-171729 (suite=contract)
+contract    pass     36/36
+exit code: 0
+
+== Что доказано ==
+Выключение одного чек-блока превращает суиту из pass 36/36 в fail 33/34 с внятной
+причиной «block accounting: declared but never executed: B2.2». Никаких магических
+минимальных чисел: сверяются два списка — объявленный и фактически исполненный.
