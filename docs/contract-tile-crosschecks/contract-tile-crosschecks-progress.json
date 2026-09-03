@@ -220,16 +220,19 @@
       "id": "CT1.6",
       "phase": 1,
       "title": "Полный прогон -Suite all; вскрытые оживлением НАСТОЯЩИЕ расхождения (если будут) — находки в docs/qa, не маскировать (Р1).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT1.5"
       ],
       "artifacts": [],
-      "verify": "-Suite all зелёный: ledger/unit/golden/structural/contract.",
+      "verify": "DONE — прогон 20260903-171840 `-Suite all`, exit 0, 34 с целиком: ledger pass 4/4, unit pass 5/5, golden pass 56/56, structural pass 4/4 (non-blocking), contract pass 36/36 с «blocks executed: 9/9 declared». Ни одна суита не красная и ни одна не пустая.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Риск Р1 не реализовался: оживление S1.3/W2/W3/B2.2 не вскрыло ни одного расхождения воркера с one-shot — S1.3 max diff ~5e-7 при допуске 1e-4, W2a по времени 0, W2b 5,74e-8, W3 0. Новых находок в docs/qa заводить нечего; маскировать тоже нечего.",
+        "34 с на -Suite all — грубый ориентир для §7.3 (профиль T-94); официальный замер именно contract-суиты снимается в CT4.1."
+      ]
     },
     {
       "id": "CT2.1",
