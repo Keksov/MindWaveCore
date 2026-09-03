@@ -157,18 +157,21 @@
       "id": "CT1.3",
       "phase": 1,
       "title": "W2 на декодере: времена кадров формулой + сверка с point-query (CT-D3); zoom-чеки (a)/(b) на декодированных матрицах.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT1.2"
       ],
       "artifacts": [
         "SpectrumCore/scripts/run-parity-tests.ps1"
       ],
-      "verify": "W2-блок зелёный в -Suite contract; сверка формулы с point-query проходит (frameIndex==3, frameTimeSec в 1e-6).",
+      "verify": "DONE — прогон -Suite contract: блок W2 зелёный целиком (SpectrumCore 51dc01e). Сверка формулы с боевым воркером: «W2a: frame-time formula (i*512 + 1024)/44100 agrees with the worker (frame 3 -> 0,058050 s, point-query frameIndex 3, delta 1,13e-007)» — frameIndex ровно 3, |frameTimeSec - формула| = 1,13e-7 < 1e-6. W2a: тайл по времени [0,023220..0,104490] с @zoom0 == тайл по кадрам, 8 кадров x 24 бина, max diff 0,00e+000. W2b: @zoom1 = max-pool пар, 4 кадра, кадр0 = max(кадр0,кадр1) по 24 бинам, max diff 5,74e-008. Суита идёт дальше и падает уже на B2.2 (:492) — ожидаемо, чинится в CT1.4.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Ни одного числа от руки (CT-D3): hop/window/sampleRate берутся из ответа open-analysis самого воркера (hopSize добавлен в обязательные поля Assert-WorkerResponse), время кадра считается формулой (i*hop + window div 2)/sampleRate, и формула проверяется живым point-query ДО того, как ею адресуют тайлы.",
+        "Побочно вскрылось, что W3 «зелёный» вхолостую: его сравнение крутится на @($h0.frames) — пустом массиве, и печатает «max diff 0,00e+000», ничего не сравнив (0 элементов). Это ровно механика F-0053 и предмет CT1.4; отмечено здесь, чтобы зелёная строка W3 в этом прогоне не читалась как доказательство."
+      ]
     },
     {
       "id": "CT1.4",
