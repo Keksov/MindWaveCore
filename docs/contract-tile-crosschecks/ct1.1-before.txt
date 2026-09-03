@@ -1,0 +1,32 @@
+CT1.1 — красный артефакт «до» (F-0053: мёртвые tile-кросс-чеки -Suite contract)
+Снят: 2026-09-03T14:05:32Z (UTC)
+
+== Штамп сборки ==
+SpectrumCore HEAD: b47096c22053a1c14cdb8da094821f45a265fa29 — F-0056: вернуть CRLF в run_kernel_tests_x64.bat (сменился EOL при правке пути)
+git status SpectrumCore (до прогона, правок кода нет):
+  <чисто>
+
+Пересборка обоих exe от HEAD (stale-build-baseline):
+  scripts/build_fftw_worker_probe_x64.bat -> Build succeeded: build/win64/SpectrumCoreFftwWorkerProbe.exe (exit 0)
+  cli/build_x64.bat                       -> Build succeeded: build/win64/SpectrumCore.exe (exit 0)
+  -rwxr-xr-x 1 1 197121 2064542 2026-09-03T17:05:10 build/win64/SpectrumCore.exe
+  -rwxr-xr-x 1 1 197121 2610758 2026-09-03T17:05:10 build/win64/SpectrumCoreFftwWorkerProbe.exe
+
+== Прогон ==
+Команда: pwsh -NoProfile -File scripts/run-parity-tests.ps1 -Suite contract
+Код возврата: 1 (blocking suite failed)
+
+-- stdout/stderr (дословно, ANSI-последовательности сняты) --
+
+=== suite: contract ===
+Build succeeded: ..\build\win64\SpectrumCoreFftwWorkerProbe.exe
+Build succeeded: ..\build\win64\SpectrumCore.exe
+run-parity-tests.ps1: Index was outside the bounds of the array.
+-- конец вывода --
+
+== Что доказывает артефакт ==
+Суита contract умирает на первом же tile-чтении: под Set-StrictMode -Version Latest
+выражение @($tile.frames)[0].bins над ответом воркера с frames:[] бросает
+"Index was outside the bounds of the array" — это НЕ провал одного чека, а обрыв
+всей суиты: ни один contract-чек (включая здоровые W1/B1.2/B3.2/B4) не выполнен.
+Первое такое чтение — run-parity-tests.ps1:359 (S1.3), $wb = @($tile.frames)[0].bins.

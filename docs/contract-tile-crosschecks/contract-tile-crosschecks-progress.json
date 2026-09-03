@@ -114,18 +114,21 @@
       "id": "CT1.1",
       "phase": 1,
       "title": "Красный артефакт «до»: пересборка обоих exe от HEAD, прогон -Suite contract, вывод «Index was outside the bounds» -> ct1.1-before.txt. Без правок кода.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT0.3"
       ],
       "artifacts": [
         "docs/contract-tile-crosschecks/ct1.1-before.txt"
       ],
-      "verify": "Артефакт содержит именно это исключение и штамп сборки/коммита; рабочее дерево SpectrumCore без правок.",
+      "verify": "DONE — оба exe пересобраны от HEAD b47096c (worker + one-shot, exit 0, штампы 2026-09-03T17:05:10), git status SpectrumCore чист (правок кода нет). Прогон `pwsh -NoProfile -File scripts/run-parity-tests.ps1 -Suite contract`: exit 1, вывод — три строки (шапка суиты + два «Build succeeded») и обрыв «run-parity-tests.ps1: Index was outside the bounds of the array». Ни один contract-чек не выполнен: до первого Write-Host чека («  crosscheck frame 0: ...») дело не доходит. Точка обрыва подтверждена grep-ом: первое tile-чтение старой формы — run-parity-tests.ps1:359 ($wb = @($tile.frames)[0].bins, S1.3); дальше по файлу ещё четыре (:381, :385, :402, :492).",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "ct1.1-before.txt: exit 1; вывод суиты contract целиком = «=== suite: contract ===» + 2 строки сборки + исключение StrictMode. Ноль строк результатов чеков — обрыв, а не провал отдельного чека.",
+        "Assert-WorkerResponse для get-tile проходит (frames:[] непустой ключ и не null) — суита падает уже на индексации пустого массива, что и делает мёртвые чеки невидимыми в статистике (0 выполненных)."
+      ]
     },
     {
       "id": "CT1.2",
