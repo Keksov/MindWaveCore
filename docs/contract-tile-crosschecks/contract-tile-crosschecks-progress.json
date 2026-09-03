@@ -6,7 +6,10 @@
   "status": "active",
   "createdAt": "2026-09-03",
   "updatedAt": "2026-09-03",
-  "findings": ["F-0053", "F-0057"],
+  "findings": [
+    "F-0053",
+    "F-0057"
+  ],
   "decisions": [
     {
       "id": "CT-D1",
@@ -75,7 +78,9 @@
       "phase": 0,
       "title": "Переоценка плана: посылка v1 опровергнута инструментально, заведена F-0057, корректирующая заметка в F-0053, план v2 (CT-D7..D10), sweep экосистемы контракта.",
       "status": "done",
-      "dependsOn": ["CT0.1"],
+      "dependsOn": [
+        "CT0.1"
+      ],
       "artifacts": [
         "docs/contract-tile-crosschecks/contract-tile-crosschecks-plan.md (v2)",
         "docs/qa/findings.json (F-0057 заведена; F-0053 корректирующая заметка)"
@@ -92,22 +97,30 @@
       "id": "CT0.3",
       "phase": 0,
       "title": "PAUSE — три вопроса владельцу (§7): объём Z2 (F-0057 в этой фиче или отдельно), судьба frames:[] (убирать из воркера + frames? в типах или оставить), профиль T-94 (fast/full/по замеру).",
-      "status": "pending",
-      "dependsOn": ["CT0.2"],
+      "status": "done",
+      "dependsOn": [
+        "CT0.2"
+      ],
       "artifacts": [],
-      "verify": "Ответы владельца занесены в леджер (log + evidence) и в объём шагов CT2.1/CT3.2; findings.json F-0057 при включении в объём получает plan.",
+      "verify": "DONE — ответы занесены в §7 плана (v2), F-0057: plan=docs/contract-tile-crosschecks, status=planned; объём CT2.1/CT3.2 зафиксирован; validate-ledger.js + validate-qa.js зелёные.",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Владелец 2026-09-03, три ответа на PAUSE CT0.3 (все — рекомендованные варианты): §7.1 «Да, в этой фиче»; §7.2 «Убрать из воркера»; §7.3 «По замеру на CT4.1»."
+      ]
     },
     {
       "id": "CT1.1",
       "phase": 1,
       "title": "Красный артефакт «до»: пересборка обоих exe от HEAD, прогон -Suite contract, вывод «Index was outside the bounds» -> ct1.1-before.txt. Без правок кода.",
       "status": "pending",
-      "dependsOn": ["CT0.3"],
-      "artifacts": ["docs/contract-tile-crosschecks/ct1.1-before.txt"],
+      "dependsOn": [
+        "CT0.3"
+      ],
+      "artifacts": [
+        "docs/contract-tile-crosschecks/ct1.1-before.txt"
+      ],
       "verify": "Артефакт содержит именно это исключение и штамп сборки/коммита; рабочее дерево SpectrumCore без правок.",
       "blockedReason": null,
       "startedAt": null,
@@ -119,7 +132,9 @@
       "phase": 1,
       "title": "Общий декодер: Decode-BinsB64 -> scripts/lib/parity-common.ps1 (CT-D8), оба ps1 dot-source; защита присутствия поля (CT-D2); S1.3 на декодере; binsB64 в обязательных полях get-tile (CT-D4).",
       "status": "pending",
-      "dependsOn": ["CT1.1"],
+      "dependsOn": [
+        "CT1.1"
+      ],
       "artifacts": [
         "SpectrumCore/scripts/lib/parity-common.ps1",
         "SpectrumCore/scripts/run-parity-tests.ps1",
@@ -136,8 +151,12 @@
       "phase": 1,
       "title": "W2 на декодере: времена кадров формулой + сверка с point-query (CT-D3); zoom-чеки (a)/(b) на декодированных матрицах.",
       "status": "pending",
-      "dependsOn": ["CT1.2"],
-      "artifacts": ["SpectrumCore/scripts/run-parity-tests.ps1"],
+      "dependsOn": [
+        "CT1.2"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
       "verify": "W2-блок зелёный в -Suite contract; сверка формулы с point-query проходит (frameIndex==3, frameTimeSec в 1e-6).",
       "blockedReason": null,
       "startedAt": null,
@@ -149,8 +168,12 @@
       "phase": 1,
       "title": "W3 и B2.2 на декодере; grep-свип: в contract-ветке нет чтений .frames у ответов get-tile.",
       "status": "pending",
-      "dependsOn": ["CT1.3"],
-      "artifacts": ["SpectrumCore/scripts/run-parity-tests.ps1"],
+      "dependsOn": [
+        "CT1.3"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
       "verify": "-Suite contract целиком зелёный; grep по contract-блоку не находит tile-чтений .frames.",
       "blockedReason": null,
       "startedAt": null,
@@ -162,8 +185,12 @@
       "phase": 1,
       "title": "Исполненность чек-блоков (CT-D10): объявленный список против выполненных, расхождение = провал; шапка суит выправлена («seeded empty» протух).",
       "status": "pending",
-      "dependsOn": ["CT1.4"],
-      "artifacts": ["SpectrumCore/scripts/run-parity-tests.ps1"],
+      "dependsOn": [
+        "CT1.4"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
       "verify": "Проба ловкости: временно выключенный чек-блок даёт красную суиту (вывод сохранить в лог шага, правку откатить); -Suite contract зелёный.",
       "blockedReason": null,
       "startedAt": null,
@@ -175,7 +202,9 @@
       "phase": 1,
       "title": "Полный прогон -Suite all; вскрытые оживлением НАСТОЯЩИЕ расхождения (если будут) — находки в docs/qa, не маскировать (Р1).",
       "status": "pending",
-      "dependsOn": ["CT1.5"],
+      "dependsOn": [
+        "CT1.5"
+      ],
       "artifacts": [],
       "verify": "-Suite all зелёный: ledger/unit/golden/structural/contract.",
       "blockedReason": null,
@@ -188,8 +217,13 @@
       "phase": 2,
       "title": "Zpad=2-чек значений Z2 (CT-D7, F-0057): tile против one-shot --zero-padding 2 + пиковый чек тона на tile-пути. Объём — по ответу CT0.3 §7.1.",
       "status": "pending",
-      "dependsOn": ["CT1.6", "CT0.3"],
-      "artifacts": ["SpectrumCore/scripts/run-parity-tests.ps1"],
+      "dependsOn": [
+        "CT1.6",
+        "CT0.3"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
       "verify": "-Suite contract зелёный с Z2 в списке исполненных (CT-D10); числа сравнения в логе суиты, не голый ok (Р7: сравнение по явному viewBinCount/полным бинам или binFrequenciesHz, числа вычислены).",
       "blockedReason": null,
       "startedAt": null,
@@ -201,8 +235,12 @@
       "phase": 3,
       "title": "Спека fftw-worker-probe-contract.md: get-tile -> binsB64 (судьба frames по CT0.3 §7.2), раздел get-peaks/peaksB64; примеры сняты с боевого exe (CT-D5).",
       "status": "pending",
-      "dependsOn": ["CT2.1"],
-      "artifacts": ["SpectrumCore/spec/fftw-worker-probe-contract.md"],
+      "dependsOn": [
+        "CT2.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/spec/fftw-worker-probe-contract.md"
+      ],
       "verify": "Примеры вычитаны против реального вывода exe по полям; у get-tile не осталось описания кадров с bins в JSON.",
       "blockedReason": null,
       "startedAt": null,
@@ -214,7 +252,10 @@
       "phase": 3,
       "title": "Типы spectrogram-protocol.ts выправлены (CT-D5/CT-D9); при решении «убирать» — воркер перестаёт слать frames:[]. Объём — по ответу CT0.3 §7.2.",
       "status": "pending",
-      "dependsOn": ["CT3.1", "CT0.3"],
+      "dependsOn": [
+        "CT3.1",
+        "CT0.3"
+      ],
       "artifacts": [
         "SharedPasCore/ts/spectrogram-protocol.ts",
         "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas (по решению CT-D9)"
@@ -230,7 +271,9 @@
       "phase": 4,
       "title": "Замок (CT-D6): (1) реплей — worktree SpectrumCore на 0c9de42^, сборка воркера, Z2 красный -> ct4.1-replay-red.txt; (2) возмущение значения -> ct4.1-perturb-red.txt; (3) мутация binsB64x -> ct4.1-mutation-red.txt; (4) текущий код зелёный.",
       "status": "pending",
-      "dependsOn": ["CT3.2"],
+      "dependsOn": [
+        "CT3.2"
+      ],
       "artifacts": [
         "docs/contract-tile-crosschecks/ct4.1-replay-red.txt",
         "docs/contract-tile-crosschecks/ct4.1-perturb-red.txt",
@@ -247,7 +290,9 @@
       "phase": 5,
       "title": "PAUSE — сдача владельцу: что снова проверяется, пара красный/зелёный, контракт в трёх местах (воркер/спека/типы). Дальше /qa close F-0053 и F-0057 в новой сессии.",
       "status": "pending",
-      "dependsOn": ["CT4.1"],
+      "dependsOn": [
+        "CT4.1"
+      ],
       "artifacts": [],
       "verify": "Владелец принял сдачу; вопросы/правки занесены в леджер.",
       "blockedReason": null,
@@ -266,6 +311,11 @@
       "at": "2026-09-03",
       "step": "CT0.2",
       "text": "ПЕРЕОЦЕНКА ПЛАНА по просьбе владельца («Оцени план») с инструментальной проверкой каждой претензии; владелец согласился с шестью находками и переработкой («Согласен. Продолжай»). ГЛАВНОЕ — ПОСЫЛКА v1 ЛОЖНА: «мёртвые tile-чеки — естественный ловец F-0052» не выдержало пробы. Живая проба воркера, пересобранного от HEAD b47096c: open-analysis БЕЗ zeroPaddingFactor даёт zpad=1 и fftLength==windowSize==2048 — в этой конфигурации ошибка «делили на windowSize вместо fftLength» не имеет эффекта по построению; в харнесе zeroPaddingFactor встречается ровно один раз (B3.2, :501, только метаданные), все четыре tile-чека и one-shot сторона S1.3 работают при zpad=1; единственный zpad=2-замок значений — голден BM3.2 — target:oneshot (parity-matrix.json:160). Значит, живые S1.3/W2/W3/B2.2 не поймали бы F-0052; настоящая причина — дыра покрытия, заведена F-0057 (вердикт bug тем же «Согласен»), в F-0053 добавлена корректирующая заметка (журнал BM-леджера не переписывается — история). Остальные пять находок оценки: (2) мутация binsB64x доказывает защиту декодера, не живость сравнений — замок усилен реплеем до-BM2.1 ядра (0c9de42^) и возмущением значения (CT-D6 v2); (3) декодер уже существует ДВАЖДЫ (Decode-BinsB64 probe-bin-mapping.ps1:62-70, tileBinsFloat32 spectrogram-render.ts:213-221) — третий не пишем, выносим первый в scripts/lib (CT-D2/D8); (4) типы protocol.ts:181-182 перевёрнуты (binsB64? необязателен, frames обязателен) — контракт догоняется в обоих языках (CT-D5 v2), с типами verify тянет оба UI-хоста (Р6); (5) frames:[] можно убирать — оба живых читателя терпят отсутствие (session.ts:170 guard, UI-fallback только без binsB64, кормится юнитами рендера) — решение владельца, §7.2; (6) «0/0 = pass» (:539-540) — двигатель F-0012, закрывается сверкой объявленных чек-блоков с исполненными (CT-D10), моя же формулировка про structural уточнена: «seeded empty» — протухшая шапка, structural-чеки существуют (:812-832), non-blocking подтверждён (:848). Побочно: 4 NUL-байта в spectrogram-session.ts — намеренные разделители cache-key (~:524), grep только с --text; sweep из корня workspace слеп (корневой gitignore прячет продуктовые репо) — сохранено в память. Шаги перенумерованы (CT0.3 PAUSE до фазы 1; CT1.1 артефакт «до» отделён от первой правки по образцу BM1.1/BM1.2)."
+    },
+    {
+      "at": "2026-09-03",
+      "step": "CT0.3",
+      "text": "PAUSE ПРОЙДЕН — владелец ответил на все три вопроса объёма, во всех трёх выбраны рекомендованные варианты. (1) Z2 в этой фиче: фаза 2 остаётся, F-0057 переведена в planned с plan=docs/contract-tile-crosschecks — фича закрывает обе находки. (2) frames:[] убрать из воркера: CT3.2 в полном объёме (воркер перестаёт слать поле, frames? в типах становится необязательным, UI-fallback остаётся — его кормят юниты рендера spectrogram-render.test.ts:91,113); CT-D9 принят как предложено, требование frames из Assert-WorkerResponse снимается (уточнение CT-D4). (3) Профиль T-94 — по замеру на CT4.1: сравнимо с T-90 (unit, уже в fast) -> fast, иначе full; замер — обязательная часть verify CT4.1. Фаза 1 разблокирована; исполнение — /fix contract-tile-crosschecks в новой сессии."
     }
   ]
 }
