@@ -238,7 +238,7 @@
       "id": "CT2.1",
       "phase": 2,
       "title": "Zpad=2-чек значений Z2 (CT-D7, F-0057): tile против one-shot --zero-padding 2 + пиковый чек тона на tile-пути. Объём — по ответу CT0.3 §7.1.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CT1.6",
         "CT0.3"
@@ -246,11 +246,15 @@
       "artifacts": [
         "SpectrumCore/scripts/run-parity-tests.ps1"
       ],
-      "verify": "-Suite contract зелёный с Z2 в списке исполненных (CT-D10); числа сравнения в логе суиты, не голый ok (Р7: сравнение по явному viewBinCount/полным бинам или binFrequenciesHz, числа вычислены).",
+      "verify": "DONE — прогон 20260903-172302: «contract pass 41/41», «blocks executed: 10/10 declared (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2)», exit 0 (SpectrumCore 4d19c94). Три строки Z2 с числами, а не голое ok: (a) «zpad2 tile axis == i*44100/4096 = 10,766602 Hz/bin over 2049 bins (worst delta 5,00e-007 Hz <= tol 5,26e-003)»; (b) «zpad2 tile tone peaks at bin 41 = 441,431 Hz (off 440 by 1,431 Hz <= one bin 10,767 Hz)»; (c) «zpad2 worker tiles == one-shot --zero-padding 2 (3 frames, 6147 bins compared, max diff 4,99e-007)».",
       "blockedReason": null,
-      "startedAt": null,
-      "finishedAt": null,
-      "evidence": []
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
+      "evidence": [
+        "Р7 снят не хитростью с видом, а измерением: при zpad=2 дефолтный вид тайла отдаёт ПОЛНУЮ ось (binCount тайла 2049 == binCount анализа, sourceBinCount 2049, viewStopHz 22050) — проверено пробой обоих путей до написания чека, поэтому сравнение идёт по сырым бинам напрямую, как в S1.3, и дополнительно закреплено требованием binCount(tile) == binCount(analysis): усечённый вид красный, а не «сравнили 16 бинов и молодцы».",
+        "Числа приёмки выведены, не написаны (derive-acceptance-numbers): допуск оси = 2 * 2^-23 * Nyquist (два шага мантиссы float32 на верхней частоте) = 5,26e-3 Гц; допуск тона = один бин = sampleRate/fftLength = 10,767 Гц; допуск значений 1e-4 — тот же, что у S1.3. Все три берутся из ответа open-analysis в рантайме.",
+        "Чек (a) бьёт ровно в механику F-0052: деление на windowSize вместо fftLength растягивает ось ровно в zeroPaddingFactor раз, что при zpad=1 неотличимо, а здесь даёт промах до 11 кГц при допуске 5e-3 Гц. Красная сторона доказывается реплеем в CT4.1."
+      ]
     },
     {
       "id": "CT3.1",
