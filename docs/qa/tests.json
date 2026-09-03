@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-01",
-  "nextId": 90,
+  "updatedAt": "2026-09-03",
+  "nextId": 95,
   "profiles": {
     "fast": [
       "T-85",
@@ -48,7 +48,8 @@
       "T-81",
       "T-82",
       "T-90",
-      "T-92"
+      "T-92",
+      "T-94"
     ],
     "full": [
       "T-85",
@@ -119,7 +120,8 @@
       "T-90",
       "T-91",
       "T-92",
-      "T-93"
+      "T-93",
+      "T-94"
     ],
     "soak": [
       "T-05",
@@ -1805,6 +1807,23 @@
       "lastResult": "pass",
       "flaky": 1,
       "notes": "Заведён SA2.2, расширялся на SA3.1/SA4.1/SA4.2 до 19 проверок: тумблер саб-лейна + подпись вычисленных границ (63–500 Гц по union фикстуры); off/on-круг: false в mindwave-gtrack-lanes / ключ исчезает (PR-D13); детач lane-spectrum-settings — жест ребёнка меняет главный и снапшот возвращается (обе стороны); высокая фикстура не сеет laneSpectrumWindow; тумблер общего стека пишет глобальную mindwave-overall-spectrum-auto-range; при выключенном «Применить к обоим каналам» тумблер aria-disabled. КРАСНОТА ДОКАЗАНА мутационной сборкой (те же две мутации, что у T-92): 3+ падений (подпись гаснет, off не пишется, мост «работает» вхолостую); восстановленная сборка — 19/19. flaky=1: один прогон упал на анимации меню Quasar (клик ждал stable) — добавлено ожидание стабилизации + force-фолбэк; плюс разово мешали 25 осиротевших playwright-хромов от УПАВШИХ прогонов (смётены по командной строке ms-playwright). Требует свежего bun run build."
+    },
+    {
+      "id": "T-94",
+      "title": "Замки F-0053 и F-0057: суита contract приёмочного харнесса SpectrumCore — десять чек-блоков сверяются с исполненными, tile читается декодером binsB64, Z2 держит значения tile-пути при zeroPaddingFactor=2",
+      "file": "../SpectrumCore/scripts/run-parity-tests.ps1",
+      "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract",
+      "kind": "unit",
+      "guards": [
+        "QA-I58",
+        "QA-I59"
+      ],
+      "costSec": 60,
+      "state": "enabled",
+      "lastRun": "2026-09-03",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён на /qa close F-0053 + F-0057 по плану docs/contract-tile-crosschecks (CT-D6). 41 проверка, «blocks executed: 10/10 declared», 2,8 с (для сравнения: -Suite unit с замком T-90 — 2,0-2,5 с; отсюда профиль fast по критерию владельца §7.3 «сравнимо с T-90»). Суита сама собирает оба FPC-exe (воркер + one-shot), поэтому измеряет ЖИВОЙ код, а не вчерашний бинарник. КРАСНОТА ДОКАЗАНА ТРЕМЯ НЕЗАВИСИМЫМИ СПОСОБАМИ, артефакты в docs/contract-tile-crosschecks/: (1) реплей ct4.1-replay-red.txt — воркер, собранный от 0c9de42^ (до починки F-0052), под нынешним харнессом даёт contract fail 35/41, Z2 краснеет шестью строками, в т.ч. тон 440 Гц на 882,861 Гц и binCount 1025 вместо 2049; (2) возмущение ct4.1-perturb-red.txt — порча ОДНОГО декодированного значения в S1.3 и Z2(c) даёт fail 37/41, max diff 1,0000005 > 1e-4; (3) мутация ct4.1-mutation-red.txt — переименование читаемого поля binsB64->binsB64x даёт fail 24/38, 12 чеков «tile response missing» плюс «declared but never executed: S1.3, W2a, W2b». Плюс ct1.1-before.txt: на харнесе ДО починки суита не отдавала fail, а обрывалась исключением StrictMode, не выполнив ни одного чека. Проба ловкости учёта блоков — ct1.5-block-accounting-probe.txt (выключенный блок B2.2 -> fail 33/34)."
     }
   ]
 }
