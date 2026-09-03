@@ -162,6 +162,19 @@ try {
   await overallToggle.click()
   const onOverall = await pollUntil(main, overallFlag, (v) => v === "true")
   check("включение записало true (глобальная настройка, зеркало pointDragMode)", onOverall === "true", onOverall)
+
+  // owner на SA4.2 (2026-09-03): при выключенном «Применить к обоим каналам» авто к одному каналу
+  // не применяется по тех. причинам — тумблер «Авто-диапазон Y» обязан ГАСНУТЬ.
+  const autoToggleDisabled = async (): Promise<boolean> =>
+    ((await overallToggle.getAttribute("aria-disabled")) ?? "") === "true"
+  check("при включённой связке тумблер авто активен", !(await autoToggleDisabled()))
+  const linkToggle = overallPanel.locator('.q-toggle:has-text("Применить к обоим каналам")').first()
+  await linkToggle.click()
+  const disabledAfter = await pollUntil(main, autoToggleDisabled, (v) => v)
+  check("связка каналов выключена -> тумблер авто ЗАБЛОКИРОВАН", disabledAfter)
+  await linkToggle.click()
+  const enabledBack = await pollUntil(main, autoToggleDisabled, (v) => !v)
+  check("связка возвращена -> тумблер авто снова активен", !enabledBack)
 } finally {
   await browser.close()
   await sandbox.stop()
