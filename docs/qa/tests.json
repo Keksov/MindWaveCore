@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-09-03",
-  "nextId": 95,
+  "nextId": 96,
   "profiles": {
     "fast": [
       "T-85",
@@ -49,7 +49,8 @@
       "T-82",
       "T-90",
       "T-92",
-      "T-94"
+      "T-94",
+      "T-95"
     ],
     "full": [
       "T-85",
@@ -121,7 +122,8 @@
       "T-91",
       "T-92",
       "T-93",
-      "T-94"
+      "T-94",
+      "T-95"
     ],
     "soak": [
       "T-05",
@@ -1824,6 +1826,22 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён на /qa close F-0053 + F-0057 по плану docs/contract-tile-crosschecks (CT-D6). 41 проверка, «blocks executed: 10/10 declared», 2,8 с (для сравнения: -Suite unit с замком T-90 — 2,0-2,5 с; отсюда профиль fast по критерию владельца §7.3 «сравнимо с T-90»). Суита сама собирает оба FPC-exe (воркер + one-shot), поэтому измеряет ЖИВОЙ код, а не вчерашний бинарник. КРАСНОТА ДОКАЗАНА ТРЕМЯ НЕЗАВИСИМЫМИ СПОСОБАМИ, артефакты в docs/contract-tile-crosschecks/: (1) реплей ct4.1-replay-red.txt — воркер, собранный от 0c9de42^ (до починки F-0052), под нынешним харнессом даёт contract fail 35/41, Z2 краснеет шестью строками, в т.ч. тон 440 Гц на 882,861 Гц и binCount 1025 вместо 2049; (2) возмущение ct4.1-perturb-red.txt — порча ОДНОГО декодированного значения в S1.3 и Z2(c) даёт fail 37/41, max diff 1,0000005 > 1e-4; (3) мутация ct4.1-mutation-red.txt — переименование читаемого поля binsB64->binsB64x даёт fail 24/38, 12 чеков «tile response missing» плюс «declared but never executed: S1.3, W2a, W2b». Плюс ct1.1-before.txt: на харнесе ДО починки суита не отдавала fail, а обрывалась исключением StrictMode, не выполнив ни одного чека. Проба ловкости учёта блоков — ct1.5-block-accounting-probe.txt (выключенный блок B2.2 -> fail 33/34)."
+    },
+    {
+      "id": "T-95",
+      "title": "Замки F-0054 и F-0055: ленивый контракт EnsureRange у внешних потребителей TFftwAnalysis — StreamTests зелёный и one-shot CLI переживает magnitude/phase/uphase, оба exe пересобираются из исходников",
+      "file": "../SpectrumCore/scripts/run-ensure-range-locks.ps1",
+      "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-ensure-range-locks.ps1",
+      "kind": "unit",
+      "guards": [
+        "QA-I60"
+      ],
+      "costSec": 30,
+      "state": "enabled",
+      "lastRun": "2026-09-03",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён на /qa close F-0054 + F-0055 (вердикт владельца bug, 2026-09-03). Скрипт сам пересобирает оба FPC-exe (build_stream_tests_x64.bat + cli/build_x64.bat) — протухший до-ленивый бинарь и был механизмом, спрятавшим обе находки. Ловкость доказана двумя откатами источника: (1) src/apps/SpectrumCore.pas от ea5afdd^ (до гарды в ComputeFrameBins) -> RED, one-shot exit 217 на magnitude и uphase (phase на до-фиксовом коде проходит — режим не дискриминатор, ловят два других); (2) tests/SpectrumCoreStreamTests.pas от e56d9c7^ -> RED, StreamTests exit 217 с трейсом AV. Зелёный на текущем HEAD: stream 13/13, one-shot 3 режима по 83 кадра + футер, exit 0. Запуск из корня KKMindWave, ~15-20 с (две FPC-сборки + 4 прогона)."
     }
   ]
 }

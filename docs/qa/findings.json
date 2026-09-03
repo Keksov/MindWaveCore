@@ -2217,7 +2217,7 @@
       "title": "SpectrumCoreStreamTests падает с EAccessViolation (exit 217): streaming-vs-batch сравнение читает ленивый TFftwAnalysis без EnsureRange, а фазовые буферы в magnitude-режиме вообще не создаются",
       "area": "SpectrumCore, юнит-сюита run-parity-tests.ps1 (-Suite unit)",
       "severity": "medium",
-      "status": "triage",
+      "status": "fixed",
       "discoveredAt": "2026-09-03",
       "source": {
         "layer": "analysis",
@@ -2232,14 +2232,20 @@
       ],
       "expected": "streaming-vs-batch тест зелёный: стриминговый STFT побайтово совпадает с batch-анализом по магнитуде и обеим фазам.",
       "actual": "EAccessViolation, exit 217; юнит-сюита красная. До 2026-09-03 это никто не видел — сюиту не запускали с момента появления ленивости (положение F-0012: проверка, не входящая в набираемую команду, не запускается вовсе).",
-      "invariant": null,
+      "invariant": "QA-I60",
       "plan": null,
-      "regressionTest": null,
-      "ownerVerdict": null,
+      "regressionTest": "T-95",
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-09-03",
+        "quote": "Это bug. Нужно закерпить тесты, напиши их. Тоже самое относиться и к F-0054",
+        "comment": "Вердикт на пару с F-0055 («Тоже самое относиться и к F-0054»): ленивый контракт обязан соблюдаться потребителем; починка тест-только принята."
+      },
       "notes": [
         "Починка внесена тем же днём (тест-только, три правки: DataMode := admPhase; Batch.EnsureRange(0, FrameCount); EnsureRange в PeakMagFreqHz) — 13/13 зелёный, max diff 0.0E+000. Продуктовый код не менялся.",
         "Закрытие — через /qa close после вердикта владельца; статус оставлен open, чтобы не закрывать находку мимо QA-контура.",
-        "regressionTest пока null: закрытие через /qa close потребует T-id в tests.json (кандидат — сам SpectrumCoreStreamTests, снова прогоняемый в -Suite unit) и инварианта в qa-knowledge.md."
+        "regressionTest пока null: закрытие через /qa close потребует T-id в tests.json (кандидат — сам SpectrumCoreStreamTests, снова прогоняемый в -Suite unit) и инварианта в qa-knowledge.md.",
+        "Закрыта /qa close 2026-09-03: замок T-95 (run-ensure-range-locks.ps1, профили fast/full), инвариант QA-I60. Красный на до-фиксовом тесте доказан откатом tests/SpectrumCoreStreamTests.pas на e56d9c7^ — exit 217 с трейсом AV; зелёный на текущем HEAD — 13/13."
       ],
       "updatedAt": "2026-09-03"
     },
@@ -2248,7 +2254,7 @@
       "title": "One-shot CLI (SpectrumCore.exe) падает с EAccessViolation на всех magnitude/phase прогонах: ComputeFrameBins читает ленивый анализ без EnsureRange — свежая сборка не переживает ни одного кейса golden-сюиты",
       "area": "SpectrumCore, one-shot CLI (src/apps/SpectrumCore.pas), golden-сюита",
       "severity": "high",
-      "status": "triage",
+      "status": "fixed",
       "discoveredAt": "2026-09-03",
       "source": {
         "layer": "analysis",
@@ -2263,15 +2269,21 @@
       ],
       "expected": "CLI эмитит header + все кадры + footer, exit 0; golden-сюита воспроизводима свежесобранным бинарём.",
       "actual": "AV на первом же интерполированном чтении; воспроизводимость всех 47 голденов держалась на несобираемом заново старом exe.",
-      "invariant": null,
+      "invariant": "QA-I60",
       "plan": null,
-      "regressionTest": null,
-      "ownerVerdict": null,
+      "regressionTest": "T-95",
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-09-03",
+        "quote": "Это bug. Нужно закерпить тесты, напиши их. Тоже самое относиться и к F-0054",
+        "comment": "Вердикт владельца на /qa status 2026-09-03; исправление (гарда EnsureRange в ComputeFrameBins, ea5afdd) уже было в коде и принято."
+      },
       "notes": [
         "Семейство F-0012/F-0054: та же ленивость Opt C, другой потребитель. Найдено на следующий же день после F-0054 — ленивый контракт EnsureRange не соблюдал НИ ОДИН из внешних потребителей, кроме воркера.",
         "Починка внесена тем же днём (одна гарда в ComputeFrameBins: EnsureRange(frame,1) для не-eager режимов; SpectrumCore.pas). Проверено: 169 кадров + footer, exit 0; проба BM1.1 на пересобранных exe полная.",
         "Замок де-факто: golden-сюита run-parity-tests.ps1 (-Suite golden) снова прогоняема свежим бинарём — прогон войдёт в BM5.1; формальный T-id и закрытие — через /qa close.",
-        "Исправление НЕ меняет значения кадров: EnsureRange вычисляет те же STFT-кадры (стриминг==batch побайтово, см. F-0054) — голдены сдвинуться не должны, что и проверит BM3.1 (44 из 47 обязаны остаться нетронутыми)."
+        "Исправление НЕ меняет значения кадров: EnsureRange вычисляет те же STFT-кадры (стриминг==batch побайтово, см. F-0054) — голдены сдвинуться не должны, что и проверит BM3.1 (44 из 47 обязаны остаться нетронутыми).",
+        "Закрыта /qa close 2026-09-03: замок T-95 (run-ensure-range-locks.ps1, профили fast/full), инвариант QA-I60. Красный на до-фиксовом ядре доказан откатом src/apps/SpectrumCore.pas на ea5afdd^ — one-shot exit 217 на magnitude и uphase (phase на до-фиксовом коде проходил — не дискриминатор); зелёный на текущем HEAD — 3 ленивых режима по 83 кадра + футер, exit 0."
       ],
       "updatedAt": "2026-09-03"
     },
