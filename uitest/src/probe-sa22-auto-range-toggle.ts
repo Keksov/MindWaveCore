@@ -68,7 +68,13 @@ try {
   // --- 1. Спектр-саб-лейн + его «Параметры» ------------------------------------------------------
   await main.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
   await main.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
-  await main.locator(".lane-view__menu .lane-view__chip", { hasText: "Спектр" }).first().click()
+  await main.waitForTimeout(500) // дать меню доехать (анимация Quasar — иначе клик ждёт «stable» вечно)
+  const spectrumChip = main.locator(".lane-view__menu .lane-view__chip", { hasText: "Спектр" }).first()
+  try {
+    await spectrumChip.click({ timeout: 5000 })
+  } catch {
+    await spectrumChip.click({ timeout: 10_000, force: true })
+  }
   await main.keyboard.press("Escape")
   const sublane = main.locator(".tracks-panel__sublane .spectrogram-view, .tracks-panel__sublane canvas")
   await sublane.first().waitFor({ timeout: 15_000 })
@@ -131,14 +137,31 @@ try {
   check("обратное включение из ребёнка тоже прошло мостом", childOn === "absent", childOn)
   await child.close()
 
-  // --- 4. Общий стек: тумблера НЕТ ----------------------------------------------------------------
-  const overallGear = main.locator('.audio-page__spectrogram-track button:has(i:text-is("settings")), .spectrogram-view button:has(i:text-is("settings"))').first()
-  await overallGear.click({ timeout: 10_000 })
-  await main.waitForTimeout(1200)
-  const overallToggles = await main
-    .locator('.panel-window:not(:has(.lane-spectrum-dialog__body)) .q-toggle:has-text("Авто-диапазон Y")')
-    .count()
-  check("в настройках ОБЩЕГО стека тумблера «Авто-диапазон Y» нет (гейт фазы 4)", overallToggles === 0, `найдено: ${overallToggles}`)
+  // --- 4. Общий стек (SA4.1, фаза 4 разгейчена): тумблер ЕСТЬ и пишет глобальную настройку --------
+  // Шестерёнка общего спектр-стека сидит в шапке с data-focus-stop="overall:spectrum"
+  // (заголовок «Общий спектр») — лейновые шестерёнки живут в шапках лейнов и открывают другое.
+  const clicked = await main.evaluate(() => {
+    const header = document.querySelector<HTMLElement>('[data-focus-stop="overall:spectrum"]')
+    const gear = header?.querySelector<HTMLElement>("button.tracks-panel__gtrack-header-gear") ?? null
+    if (gear === null) return false
+    gear.click()
+    return true
+  })
+  check("шестерёнка общего спектр-стека найдена и нажата", clicked)
+  const overallPanel = main.locator(".panel-window:has(.spectrum-settings-dialog__body)")
+  await overallPanel.waitFor({ timeout: 15_000 })
+  const overallToggle = overallPanel.locator('.q-toggle:has-text("Авто-диапазон Y")').first()
+  const overallToggles = await overallPanel.locator('.q-toggle:has-text("Авто-диапазон Y")').count()
+  check("в настройках ОБЩЕГО стека тумблер «Авто-диапазон Y» появился (SA4.1)", overallToggles === 1, `найдено: ${overallToggles}`)
+  const overallFlag = async (): Promise<string> =>
+    await main.evaluate(() => localStorage.getItem("mindwave-overall-spectrum-auto-range") ?? "absent")
+  check("до жеста глобальная настройка не записана (дефолт ON)", (await overallFlag()) === "absent")
+  await overallToggle.click()
+  const offOverall = await pollUntil(main, overallFlag, (v) => v === "false")
+  check("выключение записало глобальную editor-настройку false", offOverall === "false", offOverall)
+  await overallToggle.click()
+  const onOverall = await pollUntil(main, overallFlag, (v) => v === "true")
+  check("включение записало true (глобальная настройка, зеркало pointDragMode)", onOverall === "true", onOverall)
 } finally {
   await browser.close()
   await sandbox.stop()

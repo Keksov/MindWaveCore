@@ -225,28 +225,36 @@
       "id": "SA4.1",
       "phase": 4,
       "title": "(a) на общий L/R-стек (SA-D8 rev; после единственной приёмки SA3.2): эффективные start/stop общего стека = union по всем тональным незамьюченным голосам файла (композабл SA1.1) ПОПОЛЕВЫМ слоем (SA-D2 rev) поверх пер-канальных overall-оверрайдов; флаг авто — решить на месте (склонность: глобальная editor-настройка, зеркало pointDragMode), тумблер в UI пер-канальных настроек стека (разгейтить общую форму из SA2.2). Механика зеркальна и готова: overall-spectrum-overrides.ts экспортирует ensureChannelOverride / effectiveOverride / setChannelOverride / clearChannelOverride.",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA3.2"
       ],
-      "artifacts": [],
-      "verify": "vue-tsc 0; bun test ui server зелёный; пер-канальные оверрайды побеждают авто.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/stores/overall-spectrum-overrides.ts (флаг autoRange + setAutoRange — ГЛОБАЛЬНАЯ editor-настройка mindwave-overall-spectrum-auto-range, зеркало pointDragMode, дефолт ON; решение «на месте» из SA-D8 rev принято по заявленной склонности)",
+        "GnauralCore/ui/composables/use-overrides-snapshot.ts (snapshot.autoRange: union по ВСЕМ тональным незамьюченным голосам файла; ctx.setAutoRange)",
+        "GnauralCore/ui/components/SpectrogramOverridesView.vue (патч показываемых границ только для скоупов БЕЗ своего оверрайда на общем стеке; mono-лейн патчится всегда — там хост считает эффективные)",
+        "GnauralCore/ui/components/TracksPanel.vue (overallAutoRange computed; overallSpectrumAnalysis: канал со своим оверрайдом игнорирует авто целиком — SA4.2)",
+        "MindWaveCore/uitest/src/probe-sa22-auto-range-toggle.ts (секция общего стека переписана под фазу 4 + стабилизация кликов)"
+      ],
+      "verify": "PASSED — vue-tsc 0; bun test ui server 972/0; quasar build 0; проба 16/16 на собранном приложении: тумблер появился в настройках общего стека (ровно 1); до жеста глобальная настройка не записана (дефолт ON); off/on пишут false/true в mindwave-overall-spectrum-auto-range; вся лейновая секция пробы осталась зелёной (регрессии фазы 2-3 нет). Приоритет «пер-канальные оверрайды побеждают авто» — по построению (ветка override в overallSpectrumAnalysis возвращается до применения авто) и остаётся на глазах владельца в SA4.2. Детач общего стека едет тем же снапшотом (SpectrumSettingsDialog использует useOverridesSnapshot/useApplyOverridesAction — сверено по коду). Два флейка прогона пробы разобраны: анимация меню Quasar (добавлено ожидание стабилизации) и 25 осиротевших playwright-хромов от упавших прогонов (сметены по командной строке ms-playwright, браузеры владельца не тронуты).",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "probe-sa22-auto-range-toggle: 16/16; bun test 972/0; vue-tsc 0; build 0"
+      ]
     },
     {
       "id": "SA4.2",
       "phase": 4,
       "title": "PAUSE (приёмка overall): общий стек subterranean кропится к [6.3…630] (микс 15.313…261.611 Гц; число по правилу SA-D4/R10); тумблер работает; пер-канальные оверрайды побеждают авто.",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "SA4.1"
       ],
       "artifacts": [],
       "verify": "Владелец подтвердил в реальном приложении.",
-      "startedAt": null,
+      "startedAt": "2026-09-03",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
