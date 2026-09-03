@@ -1,0 +1,135 @@
+// spectrum-auto-range SA2.2 — приёмочная проба тумблера «Авто-диапазон Y» в собранном приложении.
+//
+// Что доказывается (реальными жестами, по кругу — как probe-track-editor-detach):
+//   1. У спектр-саб-лейна в его «Параметрах» появился тумблер «Авто-диапазон Y» с подписью
+//      вычисленных границ (SA-D5/SA-D2 rev).
+//   2. Тумблер работает в ГЛАВНОМ окне: off пишет spectrumAutoRange:false в сохранённый лейн,
+//      on ВОЗВРАЩАЕТ отсутствие ключа (трисостояние, PR-D13 — дефолт не досеивается).
+//   3. Тумблер работает в ОТКРЕПЛЁННОМ окне (R6: контракт моста, а не fallthrough): жест ребёнка
+//      меняет сохранённый лейн главного окна, и новый снапшот возвращается в ребёнка.
+//   4. В настройках ОБЩЕГО стека тумблера НЕТ (гейт присутствием snapshot.autoRange — фаза 4).
+//
+// Запуск: node src/probe-sa22-auto-range-toggle.ts   (раннер node, не bun; нужен свежий build)
+import { chromium, type Page } from "playwright"
+
+import { preloadFixture } from "./app-driver.ts"
+import { startSandboxServer } from "./sandbox.ts"
+
+const checks: Array<{ name: string; ok: boolean; detail: string }> = []
+const check = (aName: string, aOk: boolean, aDetail = ""): void => {
+  checks.push({ name: aName, ok: aOk, detail: aDetail })
+  console.log(`${aOk ? "ПРОШЛО " : "НЕ ПРОШЛО"}  ${aName}${aDetail !== "" ? ` — ${aDetail}` : ""}`)
+}
+
+const pollUntil = async <T>(
+  aPage: Page,
+  aRead: () => Promise<T>,
+  aMatches: (aValue: T) => boolean,
+  aTimeoutMs = 8000,
+): Promise<T> => {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    const value = await aRead()
+    if (aMatches(value) || Date.now() >= deadline) return value
+    await aPage.waitForTimeout(150)
+  }
+}
+
+// Флаг лейна из сохранённого снапшота (localStorage — синхронное зеркало проектной секции).
+const storedAutoFlag = async (aPage: Page): Promise<string> =>
+  await aPage.evaluate(() => {
+    const raw = localStorage.getItem("mindwave-gtrack-lanes")
+    if (raw === null) return "no-store"
+    const all = JSON.parse(raw) as Record<string, Array<Record<string, unknown>>>
+    const key = Object.keys(all).find((k) => (all[k] ?? []).length > 0)
+    if (key === undefined) return "no-file"
+    const lane = (all[key] ?? [])[0]
+    if (lane === undefined) return "no-lane"
+    return "spectrumAutoRange" in lane ? String(lane["spectrumAutoRange"]) : "absent"
+  })
+
+const sandbox = await startSandboxServer({})
+const browser = await chromium.launch({ headless: true })
+const errors: string[] = []
+try {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
+  const watch = (aPage: Page, aTag: string): void => {
+    aPage.on("pageerror", (aError) => errors.push(`[${aTag}] pageerror: ${String(aError)}`))
+  }
+  const main = await context.newPage()
+  watch(main, "main")
+  await main.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await main.waitForTimeout(1000)
+  const fixture = sandbox.fixturePaths[0]
+  if (fixture === undefined) throw new Error("нет фикстур в песочнице")
+  await preloadFixture(main, fixture)
+  await main.waitForTimeout(1500)
+
+  // --- 1. Спектр-саб-лейн + его «Параметры» ------------------------------------------------------
+  await main.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
+  await main.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  await main.locator(".lane-view__menu .lane-view__chip", { hasText: "Спектр" }).first().click()
+  await main.keyboard.press("Escape")
+  const sublane = main.locator(".tracks-panel__sublane .spectrogram-view, .tracks-panel__sublane canvas")
+  await sublane.first().waitFor({ timeout: 15_000 })
+
+  const sublaneGear = main.locator('.tracks-panel__sublane button:has(i:text-is("settings"))').first()
+  await sublaneGear.click({ timeout: 10_000 })
+  const panel = main.locator(".panel-window:has(.spectrum-overrides)")
+  await panel.waitFor({ timeout: 15_000 })
+  const toggle = panel.locator('.q-toggle:has-text("Авто-диапазон Y")')
+  check("тумблер «Авто-диапазон Y» есть в параметрах саб-лейна", (await toggle.count()) === 1)
+  const caption = (await panel.locator(".spectrum-overrides__auto-caption").innerText().catch(() => "")).trim()
+  check("подпись «авто» показывает вычисленные границы (…Гц)", /Гц$/u.test(caption), caption)
+
+  // --- 2. Круг в главном окне: off -> false, on -> ключ исчезает (PR-D13) -------------------------
+  check("до жеста флаг в сохранённом лейне ОТСУТСТВУЕТ (дефолт ON без досева)", (await storedAutoFlag(main)) === "absent")
+  await toggle.click()
+  const offFlag = await pollUntil(main, () => storedAutoFlag(main), (v) => v === "false")
+  check("выключение записало spectrumAutoRange:false", offFlag === "false", offFlag)
+  await toggle.click()
+  const onFlag = await pollUntil(main, () => storedAutoFlag(main), (v) => v === "absent")
+  check("включение ВЕРНУЛО отсутствие ключа (трисостояние, ничего не досеяно)", onFlag === "absent", onFlag)
+
+  // --- 3. Открепление: жест ребёнка -> главный writer -> снапшот назад ----------------------------
+  await panel.locator(".panel-window__dock-menu-btn").click()
+  const detachItem = main.locator('.q-menu .q-item:has-text("Отдельное окно")')
+  await detachItem.waitFor({ timeout: 5000 })
+  const [child] = await Promise.all([context.waitForEvent("page"), detachItem.click()])
+  watch(child, "child")
+  await child.waitForLoadState()
+  check("дочернее окно на /panel/lane-spectrum-settings", child.url().includes("/panel/lane-spectrum-settings"), child.url())
+  const childToggle = child.locator('.q-toggle:has-text("Авто-диапазон Y")')
+  await childToggle.waitFor({ timeout: 15_000 })
+  check("тумблер отрисован в откреплённом окне", (await childToggle.count()) === 1)
+  await childToggle.click()
+  const childOff = await pollUntil(main, () => storedAutoFlag(main), (v) => v === "false")
+  check("жест ребёнка дошёл до главного окна (spectrumAutoRange:false)", childOff === "false", childOff)
+  const childAria = await pollUntil(
+    child,
+    async () => (await childToggle.getAttribute("aria-checked")) ?? "?",
+    (v) => v === "false",
+  )
+  check("новый снапшот вернулся в ребёнка (aria-checked=false — круг замкнулся)", childAria === "false", childAria)
+  await childToggle.click()
+  const childOn = await pollUntil(main, () => storedAutoFlag(main), (v) => v === "absent")
+  check("обратное включение из ребёнка тоже прошло мостом", childOn === "absent", childOn)
+  await child.close()
+
+  // --- 4. Общий стек: тумблера НЕТ ----------------------------------------------------------------
+  const overallGear = main.locator('.audio-page__spectrogram-track button:has(i:text-is("settings")), .spectrogram-view button:has(i:text-is("settings"))').first()
+  await overallGear.click({ timeout: 10_000 })
+  await main.waitForTimeout(1200)
+  const overallToggles = await main
+    .locator('.panel-window:not(:has(.lane-spectrum-dialog__body)) .q-toggle:has-text("Авто-диапазон Y")')
+    .count()
+  check("в настройках ОБЩЕГО стека тумблера «Авто-диапазон Y» нет (гейт фазы 4)", overallToggles === 0, `найдено: ${overallToggles}`)
+} finally {
+  await browser.close()
+  await sandbox.stop()
+}
+
+const failed = checks.filter((c) => !c.ok)
+if (errors.length > 0) console.log(`ошибки страниц:\n${errors.join("\n")}`)
+console.log(`итог: ${checks.length - failed.length}/${checks.length} прошло`)
+process.exit(failed.length > 0 || errors.length > 0 ? 1 : 0)

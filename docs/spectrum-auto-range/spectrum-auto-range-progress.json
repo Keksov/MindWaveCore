@@ -162,16 +162,25 @@
       "id": "SA2.2",
       "phase": 2,
       "title": "(a) UI: тумблер «Авто-диапазон Y» + read-only показ вычисленных частот при активном авто (SA-D2 rev) + i18n ru/en. Кнопки «Полный диапазон» нет (SA-D5 rev). КОНТРАКТ МОСТА ОБЯЗАТЕЛЕН, а не «если понадобится» (арбитраж, R6 переписан): OverridesSnapshot +поле, OverridesAction +вариант set-auto-range (прецедент set-link, overall-spectrum-overrides-model.ts:38-41), далее applyOverridesAction / OverridesActionContext, LaneSpectrumSettingsRemote.vue:22-29, SpectrogramOverridesRemote.vue:24-31 (оба EMPTY_SNAPSHOT), SpectrogramOverridesPanel.vue / use-overrides-snapshot, SpectrogramOverridesView.vue — ~6 файлов. Форма ОБЩАЯ с диалогом общего стека, поэтому тумблер до фазы 4 гейтить (v-if=mono или отдельный проп).",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SA2.1"
       ],
-      "artifacts": [],
-      "verify": "vue-tsc 0; quasar build 0; i18n ru+en парсится; тумблер работает в откреплённом окне (доказать пробой, а не рассуждением); в диалоге настроек ОБЩЕГО стека тумблер НЕ появился.",
-      "startedAt": null,
-      "finishedAt": null,
+      "artifacts": [
+        "GnauralCore/ui/composables/overall-spectrum-overrides-model.ts (OverridesSnapshot += autoRange?; OverridesAction += set-auto-range; OverridesActionContext += setAutoRange?; applyOverridesAction)",
+        "GnauralCore/ui/components/SpectrogramOverridesView.vue (тумблер + подпись вычисленных границ; форма показывает эффективные Нач./Кон. при активном авто)",
+        "GnauralCore/ui/components/LaneSpectrumSettingsDialog.vue (snapshot.autoRange c эффективными границами; перехват set-field startHz/stopHz при активном авто -> узкий слот; ctx.setAutoRange)",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (включение тумблера чистит ручные границы — жест «довериться авто заново»)",
+        "GnauralCore/ui/i18n/ru.json + en.json (audio.spectrumAutoRange, spectrumAutoRangeHzUnit)",
+        "MindWaveCore/uitest/src/probe-sa22-auto-range-toggle.ts (приёмочная проба, 11 проверок)"
+      ],
+      "verify": "PASSED — vue-tsc 0; bun test ui server 972/0; quasar build 0; i18n ru+en распарсились сборкой. Гейт общей формы — ПРИСУТСТВИЕМ snapshot.autoRange (объявленный контракт, не v-if=mono): хост общего стека поля не даёт — тумблер там физически не рендерится. ДОКАЗАНО ПРОБОЙ probe-sa22-auto-range-toggle (11/11 на собранном приложении): тумблер в параметрах саб-лейна с подписью вычисленных границ («63–500 Гц» по union голосов фикстуры); off пишет spectrumAutoRange:false в сохранённый лейн, on ВОЗВРАЩАЕТ отсутствие ключа (PR-D13, ничего не досеяно); в ОТКРЕПЛЁННОМ окне жест ребёнка доходит до главного (флаг флипается) и новый снапшот возвращается (aria-checked круг), в обе стороны; в настройках ОБЩЕГО стека тумблера нет (0 совпадений). Ремоуты не менялись: autoRange — опциональные данные снапшота, едут существующим мостом. Уточнение семантики (задокументировано в коде): при активном авто поля Нач./Кон. показывают ЭФФЕКТИВНЫЕ границы и остаются редактируемыми — ввод значения пишется в узкий слот (manual, бьёт авто); повторное включение тумблера чистит ручные границы.",
+      "startedAt": "2026-09-03",
+      "finishedAt": "2026-09-03",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "probe-sa22-auto-range-toggle: 11/11; bun test 972/0; vue-tsc 0; build 0"
+      ]
     },
     {
       "id": "SA3.1",
