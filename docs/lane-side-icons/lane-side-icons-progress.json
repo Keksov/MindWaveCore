@@ -130,16 +130,25 @@
       "id": "SI3.1",
       "phase": 3,
       "title": "(б) graphic_eq («отображать в общем спектре/волне») → трекбар, левее шестерёнки настроек (SI-D3); иконка из боковой колонки уходит; LaneViewDropdown не трогается",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SI0.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue — кнопка graphic_eq в баре непосредственно левее шестерёнки, чипом .tracks-panel__gtrack-header-act; привязки :in-mix/@toggle-in-mix сняты",
+        "GnauralCore/ui/components/GTrackView.vue — кнопка микса, проп inMix и эмит toggle-in-mix удалены; боковая колонка осталась пустой (её сносит SI4.1)"
+      ],
       "verify": "owner в живом приложении; typecheck+build; bun test ui server",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-04",
+      "finishedAt": "2026-09-04",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "probe-si-trackbar-icons: 12/12 (было 9/9 — включились проверки SI3.1). Из живого DOM: микс.лево=1448, шестерёнка.лево=1471 — иконка непосредственно левее шестерёнки; порядок кнопок бара volume_off | expand_more | edit_note | visibility | arrow_drop_down | graphic_eq | settings.",
+        "Живой клик, оба направления: цвет иконки rgb(226,232,240) → rgb(117,117,117) (grey-7 = исключено из микса) и обратно; ошибок страницы 0.",
+        "Левая колонка графика теперь ПУСТА: «иконок в колонке: нет» (16 пустых контейнеров — их сносит SI4.1).",
+        "Регрессия соседней пробы проверена, а не предположена: probe-lane-solo-eye 43/43 — она кликает шестерёнку через .last() по классу --gear, поэтому новая кнопка намеренно получила класс --act, а не --gear; глаз с кареткой остались левее шестерёнки.",
+        "Verify по плану: bun test ui server — 954 pass / 13 skip / 0 fail (39.11s); vue-tsc — чисто; quasar build — Build succeeded."
+      ]
     },
     {
       "id": "SI4.1",
