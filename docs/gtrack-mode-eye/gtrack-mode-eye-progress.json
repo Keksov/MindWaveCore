@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "plan": "gtrack-mode-eye",
+  "planDoc": "docs/gtrack-mode-eye/gtrack-mode-eye-plan.md",
+  "title": "gtrack-mode-eye: иконка-глаз на каждом графике расписания (base/beat/volume/balance)",
+  "status": "active",
+  "createdAt": "2026-09-04",
+  "updatedAt": "2026-09-04",
+  "decisions": [
+    {
+      "id": "ME-D1",
+      "text": "Размещение — как у волны/спектра (прецедент LS-D10): в GTrackView.vue заводится блок .gtrack-view__actions, копия .waveform-view__actions по позиции и стилям (правый верхний угол, absolute right:4px top:2px, z-index:5, приглушён до hover), внутри одна кнопка visibility_off с тултипом и @click.stop → эмит hide. Шестерёнки в блоке нет — у графиков расписания она в трекбаре (VS1.1). SI-D5 не нарушается: то решение про ЛЕВУЮ колонку графика."
+    },
+    {
+      "id": "ME-D2",
+      "text": "Единый источник истины — никакого нового флага: глаз графика режима зовёт тот же toggleLaneMode(lane.id, gmode, false), которым управляет чекбокс режима в LaneViewDropdown (блок «Gnaural расписание»). Скрыть глазом = снять чекбокс; чекбокс гаснет сам (читает lane.modes), возврат графика — этим же чекбоксом. Параллельный флаг вида modeHidden дал бы рассинхрон и новую персистенцию (урок R4 lane-side-icons). Высоты переживают скрытие: modeHeights ключуются по режиму."
+    },
+    {
+      "id": "ME-D3",
+      "text": "Последний график: скрытие глазом последнего оставшегося режима опустошает lane.modes — дорожка целиком уходит в «Скрытые дорожки» (существующее правило VS-D5; setLaneHidden(false) пересеивает режим по умолчанию). Это ровно поведение снятия последнего чекбокса, специального запрета на глаз не вводим; при возражении владельца правится на приёмке ME2.1 (риск R3)."
+    },
+    {
+      "id": "ME-D4",
+      "text": "Подпись — новый ключ i18n audio.gtrackGraphHide: ru «Скрыть график», en \"Hide this graph\". Существующий trackHide («Скрыть дорожку») для графика режима лжёт — дорожка остаётся на экране (кроме случая ME-D3)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "ME0.1",
+      "phase": 0,
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/gtrack-mode-eye/gtrack-mode-eye-plan.md",
+        "docs/gtrack-mode-eye/gtrack-mode-eye-progress.json"
+      ],
+      "verify": "validate-ledger.js — OK",
+      "startedAt": "2026-09-04",
+      "finishedAt": "2026-09-04",
+      "blockedReason": null,
+      "evidence": [
+        "Контекст плана (раздел 2) сверен с кодом на HEAD: у GTrackView оверлея действий нет (только __label-overlay z-index:4 и бейдж preparse); образец .waveform-view__actions — WaveformView.vue:37-56 + стили :730-737; видимость режимов сегодня только через toggleLaneMode (use-gtrack-lanes.ts:2424-2433); пустой modes = дорожка в «Скрытых» (VS-D5, :534-543, re-seed :2548-2553); GTrackView монтируется только в TracksPanel.vue (в GnauralScheduleView — лишь упоминание в комментарии)."
+      ]
+    },
+    {
+      "id": "ME1.1",
+      "phase": 1,
+      "title": "Глаз на графике режима: .gtrack-view__actions с visibility_off в GTrackView (ME-D1), @hide → gtracks.toggleLaneMode(lane.id, gmode, false) в TracksPanel (ME-D2), ключи gtrackGraphHide в ru/en (ME-D4); приёмочная проба probe-gtrack-mode-eye.ts",
+      "status": "pending",
+      "dependsOn": [
+        "ME0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue — блок .gtrack-view__actions (кнопка visibility_off, эмит hide, стили копией волновых)",
+        "GnauralCore/ui/components/TracksPanel.vue — @hide на GTrackView (строки 418-452)",
+        "GnauralCore/ui/i18n/{ru,en}.json — ключ audio.gtrackGraphHide",
+        "MindWaveCore/uitest/src/probe-gtrack-mode-eye.ts — приёмочная проба (новая)"
+      ],
+      "verify": "проба probe-gtrack-mode-eye зелёная (глаз на каждом графике; скрытие одного режима гасит его чекбокс, соседи остаются, высота возвращается; клик по канве мимо кнопки не перехвачен — R2; последний график уводит дорожку в «Скрытые» и возврат работает — ME-D3); bun test ui server (GnauralCore); typecheck+build MindWaveCore/ui",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ME2.1",
+      "phase": 2,
+      "title": "PAUSE: приёмка владельцем в живом приложении — отдельно показать ME-D3 (глаз на последнем графике прячет дорожку в «Скрытые») и подтвердить ME-D2 (возврат графика — чекбоксом в выпадашке)",
+      "status": "pending",
+      "dependsOn": [
+        "ME1.1"
+      ],
+      "artifacts": [],
+      "verify": "owner: приёмка в живом приложении; исходы по ME-D2/ME-D3 зафиксированы (принято / правка)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "ts": "2026-09-04T12:00:00Z",
+      "step": "ME0.1",
+      "event": "plan",
+      "note": "План заведён по слову владельца 2026-09-04: иконка-глаз в каждом типе графика (Базовая частота, Частота биений, Баланс, Громкость) — как у волны и спектра внутри трека. Ключевые решения: глаз рисуется на графике справа сверху по образцу LS-D10 (ME-D1) и зовёт существующий toggleLaneMode — тот же механизм, что чекбоксы режимов в LaneViewDropdown, без нового флага (ME-D2). Краевой случай последнего графика отдан существующему правилу VS-D5 (ME-D3) и вынесен на приёмку ME2.1."
+    }
+  ]
+}
