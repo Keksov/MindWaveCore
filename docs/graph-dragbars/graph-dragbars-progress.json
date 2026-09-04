@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "plan": "graph-dragbars",
+  "planDoc": "docs/graph-dragbars/graph-dragbars-plan.md",
+  "title": "graph-dragbars: драгбар-полоска у каждого графика, перетаскивание в пределах трека, стеки среди дорожек",
+  "status": "active",
+  "createdAt": "2026-09-04",
+  "updatedAt": "2026-09-04",
+  "decisions": [
+    {
+      "id": "GD-D1",
+      "text": "Терминология и границы жестов: блок = gtrack-дорожка | стек «Общая волна» | стек «Общий спектр»; график = кривая режима / соло-волна / соло-спектр внутри дорожки; канал = L/R внутри стека. Драгбар графика двигает график только внутри своего блока (req 2), увод наружу — тихий no-op (GD-D8). Полоска ШАПКИ блока двигает блок целиком по единому вертикальному списку блоков: трекбар дорожки как сейчас, шапки двух стеков становятся такими же грипами (ответ владельца «свободно среди треков»)."
+    },
+    {
+      "id": "GD-D2",
+      "text": "Модель порядка — чистый модуль graph-order с юнитами: blockOrder (lane:<id> | overall-wave | overall-spectrum), laneGraphOrder per lane (свободное перемешивание кривых и аудио; дефолт = сегодняшний: GTRACK_MODES, волна, спектр), channelOrder per стек (поглощает trackOrder). Move = swap-through как у лейнов. Персист per-file через существующий persist() (ответ владельца «настройки файла»); отсутствие поля = канонический дефолт; channelOrder переезжает из localStorage mindwave-tracks-track-layout в файл, hiddenTracks остаётся в localStorage (видимость — не порядок)."
+    },
+    {
+      "id": "GD-D3",
+      "text": "Рендер: DOM-порядок = модельный. TracksPanel — один v-for по blockOrder (ветки по типу блока из существующих кусков шаблона), внутри дорожки v-for по laneGraphOrder. CSS order отвергнут: расходится с DOM, а DOM читают фокус-обход AH2.1, uitest-пробы и скринридер. Resize-ручка графика рендерится в паре с ним в той же итерации."
+    },
+    {
+      "id": "GD-D4",
+      "text": "Визуал грипа графика: полоска слева на всю высоту, базовая ширина 4px, три точки d=3px колонкой 18px по вертикальному центру графика, видны ВСЕГДА (ответ владельца). Hover: расширение до 10px (размер трекбарного грипа) absolute-оверлеем ПОВЕРХ графика — ширина холста не меняется, никакого reflow/перерисовки канвы. «Рука» = grab/grabbing (как у трекбарного грипа); если владелец имел в виду pointer — правка в одну строку на GD5.2."
+    },
+    {
+      "id": "GD-D5",
+      "text": "Цвет полоски графика повторяет цвет полоски шапки своего блока (ответ «всегда цвет трека»): дорожка — laneHeaderColor (accent голоса или #64748b), общая волна — wfColor(0), общий спектр — #64748b. Существующие частичные полоски — gtrack-view__accent и 3px-бордер саб-лейна — заменяются новой полоской (слева не должно быть двух полос)."
+    },
+    {
+      "id": "GD-D6",
+      "text": "Единая механика жеста — композабл use-reorder-drag: порог старта ~4px (клик по полоске остаётся фокусом дорожки, AH2.1), hit-test elementFromPoint по data-атрибуту цели, swap-through, Esc — откат к снимку порядка на pointerdown, автопрокрутка скроллера у краёв, grab/grabbing. Существующие жесты (лейны SI1.1, каналы SF28.3) переводятся на композабл — третьей копии window-слушателей не заводим."
+    },
+    {
+      "id": "GD-D7",
+      "text": "Снос SF28.4: иконки drag_indicator, эмиты reorder-grip и стили __grip/__side-actions уходят из WaveformView/SpectrogramView. Неработающий свап каналов не чинится и не диагностируется — заменяется полоской."
+    },
+    {
+      "id": "GD-D8",
+      "text": "Запрет наружу: график, уведённый за пределы своего блока, цели не находит — порядок не меняется, подсветка --dragging остаётся. Без предупреждений и анимаций запрета."
+    },
+    {
+      "id": "GD-D9",
+      "text": "Верхняя ось времени, inline-подложка соло-звука и нижняя ось привязываются к первому/последнему ВИДИМОМУ элементу по модели порядка, а не к шаблонным индексам mi===0 / index===last. Inline-подложка живёт в первой по порядку видимой кривой дорожки и сама не перетаскивается (ответ владельца)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "GD0.1",
+      "phase": 0,
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "docs/graph-dragbars/graph-dragbars-plan.md",
+        "docs/graph-dragbars/graph-dragbars-progress.json"
+      ],
+      "verify": "validate-ledger.js — OK",
+      "startedAt": "2026-09-04",
+      "finishedAt": "2026-09-04",
+      "blockedReason": null,
+      "evidence": [
+        "Раздел 2 плана сверен с кодом на HEAD: рабочий грип трекбара TracksPanel.vue:251-258 (жест :2209-2232, стили :4151-4190); сломанный SF28.4-грип волны/спектра WaveformView.vue:19-29 / SpectrogramView.vue:69-83 → onTrackGripDown :2005-2011; порядок блоков и графиков зашит в шаблоне (:222-537 дорожки, :557-682 волна, :699-809 спектр; кривые :377-467, саб-лейны :469-535); привязки к «первому» — :385-417 (подложка mi===0), :397/415/430 (ось), :771 (нижняя ось); персист конфига дорожек per-file (use-gtrack-lanes.ts:629), а trackOrder каналов — localStorage mindwave-tracks-track-layout (TracksPanel.vue:1920-1958); канонический порядок режимов use-gtrack-lanes.ts:594-596.",
+        "Требования зафиксированы дословно + 7 ответов владельца на уточняющие вопросы (выбор из вариантов, 2026-09-04): внутри дорожки всё свободно; трекбар как есть; стеки свободно среди треков; подложку не трогаем; персист в настройках файла; точки всегда видны; цвет полоски = цвет трека."
+      ]
+    },
+    {
+      "id": "GD1.1",
+      "phase": 1,
+      "title": "Модуль graph-order + юниты: blockOrder / laneGraphOrder / channelOrder, move swap-through, дефолты = сегодняшний порядок, фильтрация пропавших id (GD-D2); grep потребителей lane.modes/GTRACK_MODES (R3)",
+      "status": "pending",
+      "dependsOn": [
+        "GD0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/graph-order.ts (новый)",
+        "GnauralCore/ui/composables/graph-order.test.ts (новый)"
+      ],
+      "verify": "bun test ui (GnauralCore) зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD1.2",
+      "phase": 1,
+      "title": "Персист порядков per-file через persist(); чтение с каноническими дефолтами; channelOrder переезжает из localStorage в файл, hiddenTracks остаётся (GD-D2, R5); юнит на round-trip",
+      "status": "pending",
+      "dependsOn": [
+        "GD1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts — секция persist",
+        "GnauralCore/ui/composables/graph-order.test.ts — round-trip"
+      ],
+      "verify": "bun test ui; typecheck MindWaveCore/ui",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD2.1",
+      "phase": 2,
+      "title": "TracksPanel рендерит из модели порядка: один v-for по blockOrder, внутри дорожки v-for по laneGraphOrder (GD-D3); ось/подложка/нижняя ось по GD-D9; фокус-стопы AH2.1 из модели. Порядок дефолтный — приложение выглядит РОВНО как до шага (R1)",
+      "status": "pending",
+      "dependsOn": [
+        "GD1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue — реструктуризация шаблона"
+      ],
+      "verify": "соседние uitest-пробы зелёные (probe-gtrack-mode-eye, probe-lane-solo-eye, probe-si-trackbar-icons, probe-seek-any-graph); bun test ui server; typecheck+build MindWaveCore/ui",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD2.2",
+      "phase": 2,
+      "title": "PAUSE: владелец смотрит живое приложение после реструктуризации рендера (страховка R1 — дальше всё строится на этой основе)",
+      "status": "pending",
+      "dependsOn": [
+        "GD2.1"
+      ],
+      "artifacts": [],
+      "verify": "owner: живое приложение выглядит и ведёт себя как до реструктуризации",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD3.1",
+      "phase": 3,
+      "title": "Полоска-грип у каждого графика (GD-D4/GD-D5: точки по центру всегда, hover-расширение оверлеем до 10px, цвет шапки блока; заменяет gtrack-view__accent и 3px-бордер саб-лейна) + шапки стеков получают --grip + снос drag_indicator/reorder-grip из WaveformView и SpectrogramView (GD-D7). Полоски пока инертны — жест в Phase 4",
+      "status": "pending",
+      "dependsOn": [
+        "GD2.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue — полоски графиков, грипы шапок стеков",
+        "GnauralCore/ui/components/GTrackView.vue — снос/замена __accent",
+        "GnauralCore/ui/components/WaveformView.vue — снос __grip/__side-actions",
+        "GnauralCore/ui/components/SpectrogramView.vue — снос __grip/__side-actions"
+      ],
+      "verify": "typecheck+build; bun test ui server; визуальный снимок: точки по центру каждого графика, hover расширяет оверлеем, ширина холста в devtools не меняется (R2)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD4.1",
+      "phase": 4,
+      "title": "Композабл use-reorder-drag (порог ~4px, Esc-откат к снимку, автоскролл у краёв, hit-test — GD-D6) + перевод существующих жестов лейнов и каналов на него; поведение трекбарного жеста не меняется; юниты на чистую часть",
+      "status": "pending",
+      "dependsOn": [
+        "GD3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-reorder-drag.ts (новый)",
+        "GnauralCore/ui/composables/use-reorder-drag.test.ts (новый)",
+        "GnauralCore/ui/components/TracksPanel.vue — перевод onGtrackGrip*/onTrackGrip*"
+      ],
+      "verify": "bun test ui; трекбарный жест вживую цел",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD4.2",
+      "phase": 4,
+      "title": "Подключение новых жестов: полоска графика → реордер внутри блока (laneGraphOrder / channelOrder), запрет наружу (GD-D8); полоска шапки стека → реордер блоков (blockOrder); персист на конец жеста, не на каждый swap-through; оверлей pointer-events:none в драге (R4/R6)",
+      "status": "pending",
+      "dependsOn": [
+        "GD4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue — привязка жестов к модели"
+      ],
+      "verify": "bun test ui server; typecheck+build MindWaveCore/ui",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD5.1",
+      "phase": 5,
+      "title": "Приёмочная проба probe-graph-dragbars: полоска с точками у КАЖДОГО графика; драг соло-волны выше кривой — порядок меняется и переживает перезагрузку; драг на чужую дорожку — no-op; свап L↔R в общей волне работает (бывшая поломка); драг стека спектра между дорожками; Esc откатывает; seek у левого края цел (R4). Драги со scrollIntoView (probe-drag-needs-scroll)",
+      "status": "pending",
+      "dependsOn": [
+        "GD4.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-graph-dragbars.ts (новый)"
+      ],
+      "verify": "проба зелёная; полный bun test ui server; typecheck+build; соседние пробы из GD2.1 зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GD5.2",
+      "phase": 5,
+      "title": "PAUSE: приёмка владельцем в живом приложении — отдельно подтвердить «рука»=grab (GD-D4), тихий no-op при уводе наружу (GD-D8), полоска вместо старых accent/бордеров (GD-D5), стеки среди дорожек",
+      "status": "pending",
+      "dependsOn": [
+        "GD5.1"
+      ],
+      "artifacts": [],
+      "verify": "owner: приёмка в живом приложении; исходы по GD-D4/GD-D5/GD-D8 зафиксированы (принято / правка)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "ts": "2026-09-04T16:00:00Z",
+      "step": "GD0.1",
+      "event": "plan",
+      "note": "План заведён по слову владельца 2026-09-04 (3 требования дословно) + 7 ответов на уточняющие вопросы выбором из вариантов: внутри дорожки графики перемешиваются свободно, стеки общей волны/спектра ходят среди дорожек, персист per-file, точки всегда видны, цвет полоски = цвет трекбара, подложку не трогаем, трекбар как есть. Ключевые решения: единая модель порядка graph-order с рендером по DOM (не CSS order) — GD-D2/GD-D3; hover-расширение полоски оверлеем без reflow канвы — GD-D4; сломанный SF28.4-свап каналов не чинится, а заменяется — GD-D7. Главный риск — реструктуризация шаблона TracksPanel (R1), под неё отдельный шаг «рендер без смены порядка» и промежуточная PAUSE GD2.2."
+    }
+  ]
+}
