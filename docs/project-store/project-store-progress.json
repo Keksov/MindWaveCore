@@ -3,9 +3,9 @@
   "plan": "project-store",
   "planDoc": "docs/project-store/project-store-plan.md",
   "title": "Project entity: per-file editor data (curve colours, waves, undo journal) in a per-project folder (.scp.json) -- service class + API first",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-07-15",
-  "updatedAt": "2026-08-12",
+  "updatedAt": "2026-09-04",
   "decisions": [
     {
       "id": "PR-D1",
@@ -502,8 +502,8 @@
     {
       "id": "PR6.1",
       "phase": 6,
-      "title": "Кеш пиков волновой формы в центральном кеше (tmp/ + манифест; req 11)",
-      "status": "pending",
+      "title": "Кеш пиков волновой формы в центральном кеше — СНЯТ (owner 2026-09-04: реализовано иначе — SF24.1 + wave-spectrum-cache)",
+      "status": "deferred",
       "dependsOn": [
         "PR0.2"
       ],
@@ -512,11 +512,14 @@
         "MindWaveCore/server/audio-cache-manifest.ts",
         "MindWaveCore/server/server.ts"
       ],
-      "verify": "bun test; manual: reopening a large file is visibly faster; cache invalidated after the source changes; peaks cache visible in the cache-management UI",
+      "verify": "n/a -- step dropped; verify of the dead-code removal: GnauralCore bun test ui server + MindWaveCore/ui vue-tsc",
       "startedAt": null,
-      "finishedAt": null,
-      "blockedReason": null,
-      "evidence": []
+      "finishedAt": "2026-09-04",
+      "blockedReason": "Written 2026-07-15 against client-side peaks (computePeaks over a decoded AudioBuffer in audio-model.ts). Superseded: SF24.1 (spectrogram-fixes) moved peaks to the SpectrumCore worker (get-peaks over the PCM shared with the spectrogram); wave-spectrum-cache (done 2026-08-12) persists the WAV render + overview tiles on disk keyed by content hash (WC-D2) and deliberately does not persist the PCM decode (WC-D3). A separate peaks cache would save one linear pass over PCM the worker decodes anyway and would add a third path+size+mtime key next to the content-hash ones. Owner agreed 2026-09-04 to drop the step.",
+      "evidence": [
+        "GnauralCore: dead client-side peaks code removed (computePeaks, sampleAt, AudioModelInfo in ui/composables/audio-model.ts; ui/composables/use-audio-model.ts deleted; tests trimmed) -- nothing imported it since SF24.1 (grep over all six repos).",
+        "Plan status -> done: 20 steps done, PR6.1 + PR6.2 dropped by owner decision."
+      ]
     },
     {
       "id": "PR6.2",
@@ -556,6 +559,10 @@
     {
       "at": "2026-07-15",
       "text": "Plan + ledger created for the Project entity (owner req. 2026-07-15): per-file editor data -- curve colours, waves, undo journal -- moves into a per-project folder under a configurable user-data root; main file project.scp.json, everything text except bin under cache/; cache data lives in the project folder too. Survey found today's state scattered: voice colours are written INTO the .gnaural, lanes/solo live in per-file localStorage keys, undo and zoom are memory-only and lost on reload, caches are central under server/tmp. Full function set planned (open/sections/undo/cache/list/relink/delete/import/export/settings), with the service class + API first (PR-D5, Phase 1). Decisions PR-D1..D12 proposed; five owner questions (default data folder, fate of in-file voice colours, export format, render-cache move, per-file waveform colours) queued at the PR0.2 PAUSE."
+    },
+    {
+      "at": "2026-09-04",
+      "text": "PR6.1 dropped (owner): the step predates SF24.1 (backend peaks) and wave-spectrum-cache (disk cache of WAV render + overview tiles by content hash); a peaks cache would gain one linear PCM pass and add a stale path+size+mtime key. Dead client-side peaks code removed in GnauralCore. Feature closed: status done (20 done, 2 dropped)."
     }
   ]
 }
