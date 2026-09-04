@@ -149,13 +149,13 @@
       "id": "GD2.2",
       "phase": 2,
       "title": "PAUSE: владелец смотрит живое приложение после реструктуризации рендера (страховка R1 — дальше всё строится на этой основе)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "GD2.1"
       ],
       "artifacts": [],
       "verify": "owner: живое приложение выглядит и ведёт себя как до реструктуризации",
-      "startedAt": null,
+      "startedAt": "2026-09-05",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
