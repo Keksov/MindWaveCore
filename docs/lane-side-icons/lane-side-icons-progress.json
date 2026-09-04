@@ -3,7 +3,7 @@
   "plan": "lane-side-icons",
   "planDoc": "docs/lane-side-icons/lane-side-icons-plan.md",
   "title": "lane-side-icons: рефакторинг иконок слева от графика дорожки (бывший GT11.6)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-31",
   "updatedAt": "2026-09-04",
   "decisions": [
@@ -154,18 +154,27 @@
       "id": "SI4.1",
       "phase": 4,
       "title": "Левая колонка чистая (SI-D5): опустевшая side-actions колонка (showSideActions / gtrack-view__side-actions) удаляется вместе с мёртвым кодом и стилями; освободившаяся ширина отходит графику",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SI1.1",
         "SI2.1",
         "SI3.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue — контейнер .gtrack-view__side-actions, проп showSideActions и три правила стилей удалены; на их месте комментарий с картой переездов (куда ушёл каждый житель колонки)",
+        "GnauralCore/ui/components/TracksPanel.vue — привязка :show-side-actions снята, комментарий VS4.3 о «первом графике стека» поправлен"
+      ],
       "verify": "owner в живом приложении; typecheck+build MindWaveCore/ui; bun test ui server (GnauralCore)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-04",
+      "finishedAt": "2026-09-04",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "probe-si-trackbar-icons: 13/13 — впервые без пропусков, включилась последняя проверка «левая колонка графика убрана целиком»: .gtrack-view__side-actions в живом DOM 0 штук (было 16 пустых).",
+        "Регрессии соседей проверены прогоном, а не рассуждением: probe-si11-stripe-grip 16/16 (драг за полоску и на свёрнутую дорожку по-прежнему переставляют), probe-lane-solo-eye 43/43.",
+        "Verify по плану: bun test ui server — 954 pass / 13 skip / 0 fail (41.53s); vue-tsc — чисто; quasar build — Build succeeded.",
+        "Снимок итогового вида: бар = широкая полоска с тремя точками → mute → шеврон → название → edit_note, глаз с кареткой, graphic_eq, шестерёнка; поле графика слева чистое.",
+        "УТОЧНЕНИЕ к формулировке шага: «освободившаяся ширина отходит графику» — неточность плана. Колонка была position:absolute поверх канвы (left:2px, top:2px, z-index:5) и layout-ширины у графика НЕ занимала; освободился верхний левый угол поля графика, и произошло это на SI2.1/SI3.1, когда ушли сами кнопки. SI4.1 — снос мёртвого контейнера, пропа и стилей."
+      ]
     }
   ],
   "log": [
@@ -186,6 +195,12 @@
       "step": "SI1.1",
       "event": "note",
       "note": "Цель драга на баре получила ОТДЕЛЬНЫЙ атрибут data-gtrack-lane-bar, а не второй data-gtrack-lane: пробы probe-f0041-repro и probe-seek-any-graph считают [data-gtrack-lane] дорожками и берут canvas ВНУТРИ найденного элемента — второй носитель на лейн удвоил бы счёт и подсунул бы им бар без canvas. Бар нужен как цель потому, что у СВЁРНУТОЙ дорожки графика на экране нет вовсе, а бар — есть, и грип теперь на нём."
+    },
+    {
+      "ts": "2026-09-04T02:00:00Z",
+      "step": "SI4.1",
+      "event": "done",
+      "note": "План закрыт: требование владельца 2026-09-04 выполнено целиком — трекбар несёт полоску-грип с тремя точками, mute левее шеврона и graphic_eq левее шестерёнки, левая колонка графика снесена. Итоговый порядок бара: полоска → mute → шеврон → название → edit_note → глаз с кареткой → graphic_eq → шестерёнка. Приёмка владельцем в живом приложении остаётся за ним; открытым остаётся один вопрос трактовки SI-D6 (риск R5): «тогл-кнопка трека» прочитана как fold-шеврон."
     }
   ]
 }
