@@ -104,16 +104,27 @@
       "id": "SI2.1",
       "phase": 2,
       "title": "(а) Mute → трекбар, левее fold-шеврона (SI-D3/SI-D6): состояние и обработчик прокидываются из GTrackView в строку трекбара TracksPanel (единый источник истины, риск R4); иконка из боковой колонки уходит",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "SI0.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue — кнопка mute в баре между полоской и шевроном, чипом .tracks-panel__gtrack-header-act (LS4.3); привязки :muted/@toggle-mute к GTrackView сняты",
+        "GnauralCore/ui/components/GTrackView.vue — кнопка mute, проп muted и эмит toggle-mute удалены",
+        "MindWaveCore/uitest/src/probe-si-trackbar-icons.ts — приёмочная проба переезда (новая, растёт по шагам SI3.1/SI4.1)"
+      ],
       "verify": "owner в живом приложении; typecheck+build; bun test ui server",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-04",
+      "finishedAt": "2026-09-04",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "probe-si-trackbar-icons: 9/9 на собранном приложении. Порядок из живого DOM первого бара: полоска.право=13 → mute.лево=15 → шеврон.лево=39, то есть mute действительно ЛЕВЕЕ тогл-кнопки трека; кнопки бара volume_off | expand_more | edit_note | visibility | arrow_drop_down | settings.",
+        "R4 снят конструктивно, а не проверкой: бар зовёт те же laneMuted/onToggleLaneMuted, которые TracksPanel раньше отдавал колонке пропом и эмитом — второго носителя состояния не появилось, пропа muted и эмита toggle-mute в GTrackView больше нет.",
+        "Живой клик, оба направления: исходное состояние ПРОЧИТАНО (volume_off — корпус пришёл замьюченным с прежних прогонов), клик дал volume_up, повторный вернул volume_off; глиф ведёт себя как отражение стора (иконка считает isVoiceMuted после круга на сервер), ошибок страницы 0.",
+        "Иконки звука в левой колонке графика не осталось (в ней сейчас только graphic_eq ×16 — уедет на SI3.1).",
+        "Verify по плану: bun test ui server — 954 pass / 13 skip / 0 fail (967 тестов, 40.09s); vue-tsc — чисто; quasar build — Build succeeded.",
+        "Пробы на mute не сломаны по конструкции: probe-f0038-lane-mute-forest и probe-temp-project ищут кнопку глобально (button[aria-label]:has(i:text-is(\"volume_up\"))), а бар стоит в DOM ПЕРЕД графиком — .first() указывает на ту же дорожку; поэтому кнопка осталась q-btn с :icon и :aria-label, а не стала q-icon."
+      ]
     },
     {
       "id": "SI3.1",
