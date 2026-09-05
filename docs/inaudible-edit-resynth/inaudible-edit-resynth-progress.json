@@ -3,9 +3,9 @@
   "plan": "inaudible-edit-resynth",
   "planDoc": "docs/inaudible-edit-resynth/inaudible-edit-resynth-plan.md",
   "title": "Правка, не меняющая звук, не пересчитывает спектрограмму (починка F-0009)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-08-08",
-  "updatedAt": "2026-08-10",
+  "updatedAt": "2026-09-05",
   "decisions": [
     {
       "id": "IE-D1",
@@ -134,17 +134,19 @@
       "id": "IE3.1",
       "phase": "3. Проверка",
       "title": "bun test, сборка UI, пробник на корпусе, выборка сценариев + откат",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "IE1.2",
         "IE2.1"
       ],
       "artifacts": [],
       "verify": "пробник: нет declined по метаданным и нового acquire; сценарии зелёные; откат сошёлся",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-08-08",
+      "finishedAt": "2026-08-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Verify выполнен прогоном R-2026-08-08-01 (docs/qa/runs.json): юниты GnauralCore 729/0 (+28 новых замков T-18), пробник probe-spectrum-metadata-edit на корпусе ForestMeditation даёт «NOTHING AUDIBLE» вместо declined+полный рендер, сценарии T-04/T-08/T-11 зелёные, откат сошёлся. Статус шага в леджере закрыт задним числом 2026-09-05 — поле осталось pending при закрытии IE4.1 (тот же провал, что описан в AGENTS.md про validate-ledger)."
+      ]
     },
     {
       "id": "IE4.1",
@@ -169,6 +171,11 @@
       "at": "2026-08-08",
       "step": "IE0.1",
       "note": "Владелец: «чини оба». Ловушка найдена ДО правки: у PCM-голоса <description> — путь к wav (GnauralSchedule.pas:790), а таких голосов в ForestMeditation 30 из 31; канонизация имени голоса огулом отдавала бы чужой звук из кэша."
+    },
+    {
+      "at": "2026-09-05",
+      "step": "IE3.1",
+      "note": "Уборка леджера: IE3.1 закрыт по факту прогона R-2026-08-08-01, план переведён в done. Работа завершена и принята владельцем 2026-08-10 (IE4.1, П1, F-0009 fixed)."
     }
   ]
 }
