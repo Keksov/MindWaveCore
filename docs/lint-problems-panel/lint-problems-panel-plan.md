@@ -225,7 +225,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
   переключает `panel.open`. Verify: typecheck+build; в живом приложении на DrivingTriplets бейдж
   открывает панель в правом доке, меню титлбара докует влево/вниз и отпускает плавать, перезагрузка
   сохраняет место.
-- [ ] **LP1.2 — Снос флайаута + BK3-поведение.** Удалить `<aside>`, бэкдроп, transition, CSS
+- [x] **LP1.2 — Снос флайаута + BK3-поведение.** Удалить `<aside>`, бэкдроп, transition, CSS
   `.tracks-panel__voices-panel`, `diagnosticsOpen`; `navigateToDiagnostic` больше не закрывает
   (LP-D4); Escape → `panel.open = false` (LP-D5); ревизия `--tp-*` по LP-D6 (grep, удалить или
   записать потребителя). Verify: typecheck+build; `bun test ui server`; живой прогон — клик по строке

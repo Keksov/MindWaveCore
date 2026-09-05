@@ -140,7 +140,7 @@
       "id": "LP1.2",
       "phase": 1,
       "title": "Снос флайаута (<aside>, бэкдроп, transition, CSS, diagnosticsOpen); navigateToDiagnostic не закрывает (LP-D4); Escape → panel.open=false (LP-D5); ревизия --tp-* по LP-D6",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LP1.1"
       ],
@@ -148,10 +148,15 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "typecheck+build; bun test ui server (GnauralCore); grep --tp-/overlayFrame/anyOverlayOpen — результат записан в LP-D6; живой прогон: клик по строке выделяет точку, список на месте, Escape закрывает, повторный Escape отдаёт цепочку инспектору",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "typecheck + build (MindWaveCore/ui) чисто; bun test ui server (GnauralCore) 1007 pass / 0 fail / 13 skip, 92 файла.",
+        "LP-D6 закрыт ЗАМЕРОМ, а не по памяти: grep по --tp-top/left/right/bottom, overlayFrame, anyOverlayOpen, measureOverlayFrame по всему GnauralCore/ui показал единственными потребителями два CSS-блока сносимого флайаута (.audio-page__spectrogram-settings-backdrop и .tracks-panel__voices-panel). Инспектор точки, вопреки комментарию в CSS, --tp-* не читает — он PanelWindow с PI2.4. Поэтому снято всё: :style=\"overlayFrame\" с корня, overlayFrame/anyOverlayOpen/measureOverlayFrame, watch и слушатели resize/scroll (в т.ч. в onBeforeUnmount), пять CSS-блоков. rootEl оставлен — по нему ищут скроллер и фокус-стопы (три места).",
+        "Живой прогон пробой в песочнице, 21/21 ПРОШЛО. Наведение на точку меряется по КАНВЕ (DOM-признака у выделения нет): суммы яркости по колонкам до и после клика, центр тяжести изменений. Клик по zero-run у точки 0 даёт центр на 4.2% ширины (начало дорожки), следующий клик по loop-click у точки 42 переносит его на 65.1% (конец) — то есть подсветка встаёт ИМЕННО на проблемную точку, а не просто «что-то перерисовалось». Список при обоих кликах остаётся открытым — суть BK3.",
+        "Escape: первым срабатывает звено списка проблем (окно закрылось, окно инспектора на месте). ВТОРОЕ звено цепочки, closeInspector, гасит ЦЕЛЬ ИНСПЕКЦИИ (guard inspectorMode !== none), а не окно панели: выделение на канве цели не ставит (её ставит только setTarget с двойного клика), поэтому окно инспектора остаётся открытым. Замерено; формулировка шага «повторный Escape отдаёт цепочку инспектору» была ожиданием пробы, а не контрактом приложения — поведение звена не менялось."
+      ]
     },
     {
       "id": "LP1.3",
