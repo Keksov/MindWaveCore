@@ -74,6 +74,10 @@
     {
       "id": "LP-D17",
       "text": "Уточнение LP-D14 по замеру (2026-09-05, исполнение LP1.3): фикстура лежит в uitest/fixtures/lint/driving-triplets.gnaural и копируется в песочницу САМОЙ пробой, а НЕ в общем uitest/fixtures/. Причина: sandbox.copyFixtures перекладывает из общего каталога всё подряд в порядке readdir (алфавит), а fixturePaths[0] — цель правок у слоя 2 и адресат probe-panel-dock (fixturePaths[0]/[1]); «driving-triplets» встал бы ПЕРЕД «points» и молча переадресовал бы чужие тесты на другой файл. Подкаталог невидим для copyFixtures (фильтр по суффиксу .gnaural на именах верхнего уровня) — проверено: список общих фикстур остался [points.gnaural]."
+    },
+    {
+      "id": "LP-D18",
+      "text": "ДЕФЕКТ, найденный замером на LP3.1 (2026-09-05), и его починка. Правило loop-click судит о шве по ЭФФЕКТИВНОМУ концу голоса (последняя точка настоящего сегмента; за ней стоят структурные терминалы, зеркалящие point[0] — GT10.21), а applyLoopClickFix писал в ПОСЛЕДНЮЮ точку. На «Manatee’s digress» из DrivingTriplets (46 точек, эффективный конец 42) это была запись 0.72 поверх 0.72: функция возвращала true, модель грязнилась, уведомление говорило «Исправлено», а диагностика оставалась — измерено на настоящем пресете через Gnaural.exe --dump-schedule + GTrackModel + lintSchedule. Починено введением ОДНОГО источника истины: helper effectiveEndIndex(points, eps), которым теперь пользуются и правило, и оба фикса шва; расхождение больше не может возникнуть молча. Замок — юнит «конец → к началу: диагностика РЕАЛЬНО уходит на голосе со структурными терминалами». Дефект пред-существовал (GT9.3/GT10.26) и к правкам этого плана отношения не имеет, но живёт ровно в том коде, который BK5 переделывает, поэтому чинится здесь, а не отдельной находкой QA."
     }
   ],
   "steps": [
@@ -250,19 +254,24 @@
       "id": "LP3.1",
       "phase": 3,
       "title": "applyLoopClickFixReverse (LP-D8) + filterIgnored (LP-D11) + юниты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LP0.2"
       ],
       "artifacts": [
-        "GnauralCore/ui/composables/gtrack-lint.ts",
+        "GnauralCore/ui/composables/gtrack-lint.ts — effectiveEndIndex, applyLoopClickFixReverse, filterIgnored/isDiagnosticIgnored/GTrackLintIgnore",
         "GnauralCore/ui/composables/gtrack-lint.test.ts"
       ],
       "verify": "bun test ui: зеркальный шов убирает loop-click и грязнит модель; filterIgnored вычитает по (voiceId, rule), пустой список — тождество",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test composables/gtrack-lint.test.ts — 26 pass / 0 fail (+5 кейсов к 21). Полный набор GnauralCore: 1030 тестов, 0 fail. vue-tsc чисто.",
+        "LP-D18 (см. решения): найден и починен пред-существующий дефект фикса шва — писал не в ту точку, рапортуя об успехе. До правки замер на настоящем пресете давал «loop-click ПОСЛЕ фикса: 1» при возврате true; после правки — 0.",
+        "Зеркальный фикс (LP-D8) проверен тремя кейсами: диагностика уходит; первая точка получает громкость эффективного конца; два направления дают РАЗНЫЕ уровни шва (0.72 против 0.85) — потому и предлагаются на выбор, а не решаются за автора.",
+        "filterIgnored: скрытие адресует голос+правило (соседний голос с тем же правилом остаётся видимым), пустой список — тождество, сам lintSchedule о скрытиях не знает и продолжает возвращать всё."
+      ]
     },
     {
       "id": "LP3.2",
