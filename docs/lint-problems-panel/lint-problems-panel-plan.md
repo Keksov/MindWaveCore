@@ -218,7 +218,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
 
 ### Phase 1 — BK3: панель как PanelWindow
 
-- [ ] **LP1.1 — Стор + обёртка + хост.** `stores/lint-problems-panel.ts`, `LintProblemsPanel.vue`
+- [x] **LP1.1 — Стор + обёртка + хост.** `stores/lint-problems-panel.ts`, `LintProblemsPanel.vue`
   (список из `<aside>` как есть: иконка severity, текст, кнопка), `LintProblemsDialog.vue`
   (PanelWindow, `icon="report_problem"`, `:allow-detach="false"`), AudioPage: импорт, `layout.init`,
   `allDockablePanels`, `<LintProblemsDialog v-if="lintProblemsPanel.open" />`. Бейдж в TracksPanel

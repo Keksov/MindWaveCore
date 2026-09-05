@@ -99,7 +99,9 @@
       "phase": 0,
       "title": "PAUSE: владелец утверждает план (решения LP-D2…LP-D16; отдельно — LP-D4 «авто-репозиция не реализуется», LP-D9 подписи кнопок, LP-D12 серый бейдж при «только скрытые»)",
       "status": "done",
-      "dependsOn": ["LP0.1"],
+      "dependsOn": [
+        "LP0.1"
+      ],
       "artifacts": [],
       "verify": "owner: план утверждён / замечания внесены решениями",
       "startedAt": "2026-09-05",
@@ -113,8 +115,10 @@
       "id": "LP1.1",
       "phase": 1,
       "title": "Стор lint-problems-panel.ts + LintProblemsPanel.vue + LintProblemsDialog.vue (PanelWindow, allow-detach=false) + хост в AudioPage (layout.init, allDockablePanels, v-if); бейдж TracksPanel переключает panel.open",
-      "status": "pending",
-      "dependsOn": ["LP0.2"],
+      "status": "done",
+      "dependsOn": [
+        "LP0.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/stores/lint-problems-panel.ts",
         "GnauralCore/ui/components/LintProblemsPanel.vue",
@@ -123,17 +127,23 @@
         "GnauralCore/ui/components/TracksPanel.vue — бейдж"
       ],
       "verify": "typecheck+build (MindWaveCore/ui); живой прогон на DrivingTriplets: бейдж открывает панель в правом доке, меню титлбара докует влево/вниз и отпускает плавать, reload сохраняет место",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "typecheck (vue-tsc) и build (quasar) в MindWaveCore/ui — чисто, 2026-09-05.",
+        "Живой прогон дымовой пробой в песочнице (node, headless, копия DrivingTriplets), 11/11 ПРОШЛО: бейдж виден, счётчик 26; ДО клика ячейки [data-panel-cell=\"lint-problems\"] в доке нет (предусловие сброшено явно), после клика есть и PanelWindow в неё телепортирован; строк в списке 26; панель справа от дорожек (x=1160 при правом крае дорожек 1154), ширина 340; минимап переносит её ПОД дорожки (y=560>87); reload сохраняет и панель, и нижнее место.",
+        "Панель хостится в AudioPage (layout.init + allDockablePanels + v-if), бейдж TracksPanel переключает panel.open общего usePanelWindowState; detach выключен явно (LP-D3)."
+      ]
     },
     {
       "id": "LP1.2",
       "phase": 1,
       "title": "Снос флайаута (<aside>, бэкдроп, transition, CSS, diagnosticsOpen); navigateToDiagnostic не закрывает (LP-D4); Escape → panel.open=false (LP-D5); ревизия --tp-* по LP-D6",
       "status": "pending",
-      "dependsOn": ["LP1.1"],
+      "dependsOn": [
+        "LP1.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
@@ -148,7 +158,9 @@
       "phase": 1,
       "title": "Проба probe-lint-problems.ts + фикстура driving-triplets.gnaural: бейдж 26 → панель в доке → клик по строке выделяет точку при открытой панели → док вниз → Escape → reload",
       "status": "pending",
-      "dependsOn": ["LP1.2"],
+      "dependsOn": [
+        "LP1.2"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/fixtures/driving-triplets.gnaural",
         "MindWaveCore/uitest/src/probe-lint-problems.ts"
@@ -164,7 +176,9 @@
       "phase": 1,
       "title": "PAUSE: приёмка формы владельцем в живом приложении на DrivingTriplets; решение про док справа по умолчанию и Escape на докованной панели (LP-D5)",
       "status": "pending",
-      "dependsOn": ["LP1.3"],
+      "dependsOn": [
+        "LP1.3"
+      ],
       "artifacts": [],
       "verify": "owner: принято / замечания зафиксированы решениями LP-D17+",
       "startedAt": null,
@@ -177,7 +191,9 @@
       "phase": 2,
       "title": "applyZeroRunFix + removePoint в GTrackFixTarget + 5 юнитов на реальной GTrackModel (кластер у начала формы Manatee, в середине, у конца → false, неправимый голос → false, undo возвращает)",
       "status": "pending",
-      "dependsOn": ["LP0.2"],
+      "dependsOn": [
+        "LP0.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/gtrack-lint.ts",
         "GnauralCore/ui/composables/gtrack-lint.test.ts"
@@ -193,7 +209,10 @@
       "phase": 2,
       "title": "fixZeroRun в use-gtrack-lanes + кнопка у zero-run (isDiagFixable, fixDiagnostic передаёт pointIndex)",
       "status": "pending",
-      "dependsOn": ["LP2.1", "LP1.2"],
+      "dependsOn": [
+        "LP2.1",
+        "LP1.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts",
         "GnauralCore/ui/components/LintProblemsPanel.vue"
@@ -209,7 +228,9 @@
       "phase": 3,
       "title": "applyLoopClickFixReverse (LP-D8) + filterIgnored (LP-D11) + юниты",
       "status": "pending",
-      "dependsOn": ["LP0.2"],
+      "dependsOn": [
+        "LP0.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/gtrack-lint.ts",
         "GnauralCore/ui/composables/gtrack-lint.test.ts"
@@ -225,7 +246,9 @@
       "phase": 3,
       "title": "Скрытия в композабле + секция проекта lintIgnores (LP-D10/D11): ignoredRules, diagnostics отфильтрованы, ignoredDiagnostics, ignore/unignore, сброс и перечитывание на смене файла",
       "status": "pending",
-      "dependsOn": ["LP3.1"],
+      "dependsOn": [
+        "LP3.1"
+      ],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
@@ -240,7 +263,10 @@
       "phase": 3,
       "title": "LintFixDialog.vue (q-dialog) + проводка кнопок «Исправить…»/«Скрыть…» + i18n ru/en (LP-D9/D16); прямой fixDiagnostic уходит внутрь диалога",
       "status": "pending",
-      "dependsOn": ["LP3.2", "LP2.2"],
+      "dependsOn": [
+        "LP3.2",
+        "LP2.2"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/LintFixDialog.vue",
         "GnauralCore/ui/components/LintProblemsPanel.vue",
@@ -258,7 +284,9 @@
       "phase": 3,
       "title": "Шапка панели и бейдж (LP-D12): «Показать скрытые (N)», «Вернуть», серый бейдж при «только скрытые», нет бейджа на чистом файле",
       "status": "pending",
-      "dependsOn": ["LP3.3"],
+      "dependsOn": [
+        "LP3.3"
+      ],
       "artifacts": [
         "GnauralCore/ui/components/LintProblemsPanel.vue",
         "GnauralCore/ui/components/TracksPanel.vue — бейдж"
@@ -274,7 +302,10 @@
       "phase": 3,
       "title": "Проба расширена (фикс zero-run 26→25→undo 26; диалог loop-click, зеркальный фикс; скрыть degenerate-tail → reload → вернуть) + замок в docs/qa/tests.json + инвариант в qa-knowledge.md",
       "status": "pending",
-      "dependsOn": ["LP3.4", "LP1.3"],
+      "dependsOn": [
+        "LP3.4",
+        "LP1.3"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/probe-lint-problems.ts",
         "MindWaveCore/docs/qa/tests.json",
@@ -291,7 +322,10 @@
       "phase": 4,
       "title": "PAUSE: приёмка владельцем всех трёх сюжетов на DrivingTriplets (+ CandyWreck как стресс списка на 340 строк)",
       "status": "pending",
-      "dependsOn": ["LP3.5", "LP1.4"],
+      "dependsOn": [
+        "LP3.5",
+        "LP1.4"
+      ],
       "artifacts": [],
       "verify": "owner: принято / замечания → решения LP-D17+",
       "startedAt": null,
