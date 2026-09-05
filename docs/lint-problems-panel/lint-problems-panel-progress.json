@@ -203,7 +203,7 @@
       "id": "LP2.1",
       "phase": 2,
       "title": "applyZeroRunFix + removePoint в GTrackFixTarget + 5 юнитов на реальной GTrackModel (кластер у начала формы Manatee, в середине, у конца → false, неправимый голос → false, undo возвращает)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LP0.2"
       ],
@@ -212,10 +212,15 @@
         "GnauralCore/ui/composables/gtrack-lint.test.ts"
       ],
       "verify": "bun test ui (GnauralCore) зелёный, +5 кейсов; длительность голоса после фикса неизменна, диагностика zero-run ушла",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bun test composables/gtrack-lint.test.ts — 21 pass / 0 fail (было 16, +5 кейсов). Полные наборы: GnauralCore bun test ui server — 1012 pass / 0 fail / 13 skip (было 1007); MindWaveCore/server bun run test — 199 pass / 0 fail; MindWaveCore/ui bun test src/components/panel — 48 pass / 0 fail; vue-tsc чисто.",
+        "Кейсы: кластер у начала (форма Manatee — 4 РАЗНЫХ точки с биением 29.5→19.6→14.7→12.3 внутри 8.5 мс) схлопывается в одну со временем первой и значениями последней, длительность голоса цела, undo возвращает и точки, и диагностику; кластер в середине — соседи по времени не двигаются; кластер у конца → false и модель не тронута; нет кластера под индексом → false; preparse-голос → false.",
+        "Числа в кейсах ВЫВЕДЕНЫ, а не написаны: размер кластера берётся из messageParams.count самой диагностики (N сегментов = N+1 точка), а сравнения времён идут через настоящую quantizeGnauralValue. Обе поправки пришли из красных: сперва ожидал «4 точки стали одной» вместо 5, потом ждал неквантованный хвост 20.00844 против фактических 20.008 — модель квантует правленый голос до 1e-3 на коммите (JF1.1/JF-D2), и это касается всего голоса, а не только правленых полей.",
+        "GTrackFixTarget расширен removePoint(voiceId, index) — у модели метод был с самого начала (gtrack-model.ts:1568), просто не объявлялся в контракте фиксов."
+      ]
     },
     {
       "id": "LP2.2",

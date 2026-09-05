@@ -247,7 +247,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
 
 ### Phase 2 — BK4: фикс zero-run
 
-- [ ] **LP2.1 — `applyZeroRunFix` + `removePoint` в `GTrackFixTarget` + юниты.** Кейсы в
+- [x] **LP2.1 — `applyZeroRunFix` + `removePoint` в `GTrackFixTarget` + юниты.** Кейсы в
   `gtrack-lint.test.ts` на реальной `GTrackModel` (как существующие фикс-тесты): кластер у начала
   (форма Manatee: 4 сегмента 0.44/2.2/2.9/2.9 мс, разные частоты) → одна точка t=0 со значениями
   четвёртой, длительность голоса прежняя, диагностика ушла; кластер в середине → то же, соседи не
