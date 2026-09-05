@@ -70,6 +70,10 @@
     {
       "id": "LP-D16",
       "text": "i18n ru/en: заголовок панели — существующий audio.gtrackProblems; новые ключи — подписи кнопок («Исправить…», «Скрыть…», «Вернуть», «Показать скрытые ({n})»), заголовок и варианты диалога с описаниями, уведомление о скрытии. Формат как у соседних gtrackDiag* (ru.json:274-281)."
+    },
+    {
+      "id": "LP-D17",
+      "text": "Уточнение LP-D14 по замеру (2026-09-05, исполнение LP1.3): фикстура лежит в uitest/fixtures/lint/driving-triplets.gnaural и копируется в песочницу САМОЙ пробой, а НЕ в общем uitest/fixtures/. Причина: sandbox.copyFixtures перекладывает из общего каталога всё подряд в порядке readdir (алфавит), а fixturePaths[0] — цель правок у слоя 2 и адресат probe-panel-dock (fixturePaths[0]/[1]); «driving-triplets» встал бы ПЕРЕД «points» и молча переадресовал бы чужие тесты на другой файл. Подкаталог невидим для copyFixtures (фильтр по суффиксу .gnaural на именах верхнего уровня) — проверено: список общих фикстур остался [points.gnaural]."
     }
   ],
   "steps": [
@@ -162,19 +166,23 @@
       "id": "LP1.3",
       "phase": 1,
       "title": "Проба probe-lint-problems.ts + фикстура driving-triplets.gnaural: бейдж 26 → панель в доке → клик по строке выделяет точку при открытой панели → док вниз → Escape → reload",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LP1.2"
       ],
       "artifacts": [
-        "MindWaveCore/uitest/fixtures/driving-triplets.gnaural",
+        "MindWaveCore/uitest/fixtures/lint/driving-triplets.gnaural (LP-D17: подкаталог, не общий fixtures/)",
         "MindWaveCore/uitest/src/probe-lint-problems.ts"
       ],
       "verify": "node src/probe-lint-problems.ts — все проверки ПРОШЛО; перед каждой проверкой противоположное состояние зафиксировано явно",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "node src/probe-lint-problems.ts — 21/21 ПРОШЛО. Покрыто: бейдж и счётчик 26; ячейка дока отсутствует ДО клика и появляется после (предусловие сброшено явно); PanelWindow телепортирован; 26 строк; панель справа от дорожек, ширина 340; клик по строке не закрывает список и наводит на нужную точку (центр изменений канвы 4.2% для проблемы у точки 0 и 65.1% для проблемы у точки 42); Escape закрывает список, окно инспектора остаётся; док вниз через меню титлбара; reload сохраняет место.",
+        "Регрессия соседей: node src/probe-panel-dock.ts — 53/53 прошло (правки TracksPanel и layout.init дока не задели).",
+        "LP-D17 (см. решения): фикстура вынесена в fixtures/lint/, иначе она встала бы первой в fixturePaths и переадресовала бы чужие тесты; проверено — общий список фикстур остался [points.gnaural]."
+      ]
     },
     {
       "id": "LP1.4",

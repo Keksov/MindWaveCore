@@ -206,6 +206,13 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
   заголовок и варианты диалога с описаниями, уведомление о скрытии. Формат — как соседние ключи
   `gtrackDiag*` (`i18n/ru.json:274-281`).
 
+- **LP-D17 — уточнение LP-D14 (2026-09-05, по замеру на LP1.3): фикстура живёт в
+  `uitest/fixtures/lint/`, а в песочницу её копирует сама проба.** В общем `uitest/fixtures/`
+  её класть нельзя: `sandbox.copyFixtures` перекладывает оттуда всё подряд в порядке readdir, а
+  `fixturePaths[0]` — цель правок слоя 2 и адресат `probe-panel-dock`. «driving-triplets» встал бы
+  перед «points» и молча переадресовал бы чужие тесты. Подкаталог для копира невидим (фильтр по
+  суффиксу на именах верхнего уровня) — проверено, общий список остался `[points.gnaural]`.
+
 ## 4. Шаги
 
 ### Phase 0 — постановка
@@ -230,7 +237,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
   (LP-D4); Escape → `panel.open = false` (LP-D5); ревизия `--tp-*` по LP-D6 (grep, удалить или
   записать потребителя). Verify: typecheck+build; `bun test ui server`; живой прогон — клик по строке
   выделяет точку, список на месте, Escape закрывает, повторный Escape отдаёт цепочку инспектору.
-- [ ] **LP1.3 — Проба + фикстура.** `uitest/fixtures/driving-triplets.gnaural`, `src/probe-lint-problems.ts`:
+- [x] **LP1.3 — Проба + фикстура.** `uitest/fixtures/driving-triplets.gnaural`, `src/probe-lint-problems.ts`:
   (1) бейдж виден, счётчик 26; (2) клик по бейджу — панель в доке; (3) клик по строке — точка выделена
   (селекция в модели через `useSharedGtrackLanes`, как в probe-panel-dock читают состояние),
   панель открыта; (4) док вниз через меню титлбара — панель под дорожками; (5) Escape — закрыта;
