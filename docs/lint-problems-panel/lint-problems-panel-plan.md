@@ -1,7 +1,8 @@
 # lint-problems-panel — панель «Проблемы расписания»: PanelWindow, фикс zero-run, диалог вариантов (бывшие BK3, BK4, BK5)
 
 Дата: 2026-09-05. Леджер: [lint-problems-panel-progress.json](lint-problems-panel-progress.json)
-(авторитетный статус — там). Методология Plan+Ledger: atomic per-step commits (префикс id шага),
+(авторитетный статус — там). **ПЛАН ЗАКРЫТ 2026-09-05** — владелец принял все три сюжета
+(«Проверил. Принято.»); 14 шагов, все done. Методология Plan+Ledger: atomic per-step commits (префикс id шага),
 verify перед done, пауза на owner-чекпоинтах.
 
 Происхождение: три пункта бэклога плана [gtrack-editor](../gtrack-editor/gtrack-editor-plan.md)
@@ -250,7 +251,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
   (селекция в модели через `useSharedGtrackLanes`, как в probe-panel-dock читают состояние),
   панель открыта; (4) док вниз через меню титлбара — панель под дорожками; (5) Escape — закрыта;
   (6) reload — место дока пережило. Verify: `node src/probe-lint-problems.ts` — все проверки ПРОШЛО.
-- [ ] **LP1.4 — PAUSE: приёмка формы владельцем** в живом приложении на DrivingTriplets. Здесь же
+- [x] **LP1.4 — PAUSE: приёмка формы владельцем** в живом приложении на DrivingTriplets. Здесь же
   владелец решает, годится ли док справа по умолчанию.
 
 ### Phase 2 — BK4: фикс zero-run
@@ -293,7 +294,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
 
 ### Phase 4 — приёмка
 
-- [ ] **LP4.1 — PAUSE: приёмка владельцем** всех трёх сюжетов на DrivingTriplets (и CandyWreck как
+- [x] **LP4.1 — PAUSE: приёмка владельцем** всех трёх сюжетов на DrivingTriplets (и CandyWreck как
   стресс длинного списка: 340 строк). Замечания → решения LP-D17+.
 
 ## 5. Риски
