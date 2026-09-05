@@ -226,7 +226,7 @@
       "id": "LP2.2",
       "phase": 2,
       "title": "fixZeroRun в use-gtrack-lanes + кнопка у zero-run (isDiagFixable, fixDiagnostic передаёт pointIndex)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LP2.1",
         "LP1.2"
@@ -236,10 +236,15 @@
         "GnauralCore/ui/components/LintProblemsPanel.vue"
       ],
       "verify": "живой прогон на DrivingTriplets: у zero-run кнопка; фикс Manatee убирает строку, Ctrl+Z возвращает, Ctrl+S + переоткрытие — не вернулась; бейдж −1",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "typecheck + build чисто. Живой прогон в песочнице на копии DrivingTriplets — 10/10 ПРОШЛО.",
+        "Кнопок «Исправить» в списке стало 23 из 26 (было 3): loop-click 3 + zero-run 20; три degenerate-tail остались без кнопки, как и задумано. Строка про кластер у точки 0 голоса «Manatee’s digress» несёт кнопку.",
+        "Сюжет req 70 плана gtrack-editor пройден целиком: правка → счётчик 26→25 и строка исчезла; Ctrl+Z → 26; повтор правки → 25; Ctrl+S, перезагрузка страницы и переоткрытие файла → счётчик остался 25, то есть исправление реально осело в файле, а не только в модели.",
+        "fixZeroRun в композабле отличается от соседей вторым аргументом: правило zero-run срабатывает у голоса по нескольку раз, поэтому чинится конкретный кластер по pointIndex диагностики, а не «голос»."
+      ]
     },
     {
       "id": "LP3.1",

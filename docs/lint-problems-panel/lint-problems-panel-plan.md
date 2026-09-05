@@ -253,7 +253,7 @@ uitest: фикстур одна (`uitest/fixtures/points.gnaural`), проб п�
   четвёртой, длительность голоса прежняя, диагностика ушла; кластер в середине → то же, соседи не
   сдвинулись; кластер у конца → `false`, точки нетронуты; неправимый голос → `false`; undo возвращает
   все точки и диагностику. Verify: `bun test ui` (GnauralCore) зелёный, +5 кейсов.
-- [ ] **LP2.2 — Композабл + кнопка.** `fixZeroRun(voiceId, pointIndex)` в `use-gtrack-lanes.ts`
+- [x] **LP2.2 — Композабл + кнопка.** `fixZeroRun(voiceId, pointIndex)` в `use-gtrack-lanes.ts`
   (обёртка как `fixEndClick`), `isDiagFixable` знает `zero-run`, `fixDiagnostic` передаёт
   `d.pointIndex`. Verify: живой прогон на DrivingTriplets — у строк zero-run появилась кнопка, фикс
   Manatee убирает строку, Ctrl+Z возвращает, Ctrl+S + переоткрытие — строка не вернулась (сюжет req 70
