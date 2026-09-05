@@ -12,6 +12,12 @@
 //   4. Escape закрывает список; следующее звено цепочки (closeInspector) гасит ЦЕЛЬ инспекции,
 //      а не окно, — цели нет, поэтому окно инспектора остаётся (замер, не ожидание).
 //   5. Док вниз через меню титлбара и перезагрузка: место панели переживает и жест, и reload.
+//   6. BK4: у кластера нулевых сегментов появилась кнопка; исправление снимает строку, Ctrl+Z
+//      возвращает её.
+//   7. BK5: кнопка открывает ДИАЛОГ вариантов — у стыка цикла их три, у нечинибельного правила
+//      один («скрыть»); зеркальный фикс снимает строку.
+//   8. BK5: скрытие переживает перезагрузку и переоткрытие файла, «Вернуть» возвращает строку, а
+//      бейдж при нуле видимых проблем сереет и показывает число скрытых, а не исчезает.
 //
 // Фикстура (LP-D17) лежит в fixtures/lint/ и копируется в песочницу ЭТОЙ пробой. В общий
 // fixtures/ её класть нельзя: sandbox.copyFixtures перекладывает оттуда всё подряд по алфавиту, а
@@ -63,7 +69,8 @@ try {
   check("после клика ячейка панели в доке есть", (await cell.count()) === 1)
   check("PanelWindow телепортирован в ячейку", (await cell.locator(".panel-window").count()) === 1)
 
-  const rows = cell.locator(".q-item")
+  // Только ВИДИМЫЕ строки: у раздела скрытых свои .q-item, и общий селектор смешал бы их.
+  const rows = cell.locator(".lint-problems__body > .q-list > .q-item")
   check("строк проблем в списке = 26", (await rows.count()) === 26, `${await rows.count()}`)
 
   const tracks = page.locator(".panel-dock__cell--tracks")
@@ -195,6 +202,96 @@ try {
     const t = await rectOf(page.locator(".panel-dock__cell--tracks"))
     check("после reload она всё ещё под дорожками", r.y > t.y, `y=${Math.round(r.y)} > ${Math.round(t.y)}`)
   }
+  // --- 6. BK4: схлопывание кластера нулевых сегментов ------------------------------------------
+  const badgeCount = async (): Promise<string> => (await badge.locator(".q-badge").innerText()).trim()
+  const dialog = page.locator(".lint-fix-dialog")
+  const dialogOptions = dialog.locator(".q-list .q-item")
+  const openPanel = async (): Promise<void> => {
+    // Панель переживает reload, поэтому открываем ПО СОСТОЯНИЮ: слепой клик закрыл бы открытую.
+    if ((await cell.count()) === 0) {
+      await badge.click()
+      await page.waitForTimeout(600)
+    }
+  }
+  await openPanel()
+  check("исходно 26 проблем", (await badgeCount()) === "26", await badgeCount())
+  // Чинибельны loop-click (3) + zero-run (20); три degenerate-tail — без автофикса.
+  const fixable = cell.locator('.lint-problems__body > .q-list > .q-item button:has-text("Исправить")')
+  check("кнопок «Исправить…» — 23 из 26", (await fixable.count()) === 23, `${await fixable.count()}`)
+
+  const zeroRunRow = rows.filter({ hasText: "возле точки 0" }).first()
+  check("строка про кластер у точки 0 есть", (await zeroRunRow.count()) === 1)
+  await zeroRunRow.locator("button").click()
+  await page.waitForTimeout(400)
+  check("диалог у zero-run: два варианта (схлопнуть / скрыть)", (await dialogOptions.count()) === 2, `${await dialogOptions.count()}`)
+  await dialogOptions.nth(0).click()
+  await page.waitForTimeout(800)
+  check("после схлопывания 25", (await badgeCount()) === "25", await badgeCount())
+  check("строка про точку 0 ушла", (await rows.filter({ hasText: "возле точки 0" }).count()) === 0)
+
+  // Хоткей висит на окне (surfaces: MAIN_SURFACE), поэтому переводить фокус кликом не нужно —
+  // и НЕЛЬЗЯ: к этому месту панель уже стоит внизу, и клик по прежним координатам дорожек не
+  // попадает никуда.
+  await page.keyboard.press("Control+z")
+  await page.waitForTimeout(800)
+  check("Ctrl+Z вернул 26", (await badgeCount()) === "26", await badgeCount())
+
+  // --- 7. BK5: диалог вариантов у стыка цикла --------------------------------------------------
+  await openPanel()
+  const seamRow = rows.filter({ hasText: "не совпадает с началом" }).first()
+  await seamRow.locator("button").click()
+  await page.waitForTimeout(400)
+  check("диалог у loop-click: три варианта", (await dialogOptions.count()) === 3, `${await dialogOptions.count()}`)
+  const seamOptions = (await dialogOptions.allInnerTexts()).join(" | ").replace(/\s+/g, " ")
+  check(
+    "оба направления шва названы",
+    seamOptions.includes("Подтянуть конец к началу") && seamOptions.includes("Подтянуть начало к концу"),
+    seamOptions.slice(0, 100),
+  )
+  await dialogOptions.nth(1).click() // зеркальный: начало → к концу
+  await page.waitForTimeout(800)
+  check("зеркальный фикс снял строку (26 → 25)", (await badgeCount()) === "25", await badgeCount())
+
+  // --- 8. BK5: скрытие, его стойкость и бейдж при нуле видимых ---------------------------------
+  const tailRow = rows.filter({ hasText: "нулевой длительности (" }).first()
+  const tailLabel = (await tailRow.locator("button").innerText()).trim()
+  check("у нечинибельной строки кнопка «Скрыть…»", tailLabel.startsWith("Скрыть"), tailLabel)
+  await tailRow.locator("button").click()
+  await page.waitForTimeout(400)
+  check("у нечинибельного правила единственный вариант", (await dialogOptions.count()) === 1, `${await dialogOptions.count()}`)
+  await dialogOptions.nth(0).click()
+  await page.waitForTimeout(800)
+  const hiddenCount = await badgeCount()
+  check("скрытие убрало строку из видимых", Number(hiddenCount) < 25, `25 → ${hiddenCount}`)
+  check("появился раздел скрытых", (await cell.locator(".lint-problems__hidden").count()) === 1)
+
+  await page.reload({ waitUntil: "load" })
+  await page.locator(".panel-dock__cell--tracks").waitFor({ timeout: 30_000 })
+  await preloadFixture(page, fixture)
+  await page.waitForTimeout(2000)
+  check("скрытие пережило перезагрузку", (await badgeCount()) === hiddenCount, `${hiddenCount} → ${await badgeCount()}`)
+  await openPanel()
+  check("раздел скрытых на месте после reload", (await cell.locator(".lint-problems__hidden").count()) === 1)
+  await cell.locator(".lint-problems__hidden .q-item").first().click()
+  await page.waitForTimeout(400)
+  await cell.locator('.lint-problems__hidden button:has-text("Вернуть")').first().click()
+  await page.waitForTimeout(800)
+  check("«Вернуть» подняло строку обратно", (await badgeCount()) === "25", await badgeCount())
+
+  // Скрываем всё подряд: бейдж — единственная дорога к панели, он обязан остаться.
+  for (let guard = 0; guard < 40; guard += 1) {
+    if ((await rows.count()) === 0) break
+    await rows.nth(0).locator("button").click()
+    await page.waitForTimeout(250)
+    const opts = await dialogOptions.count()
+    await dialogOptions.nth(opts - 1).click() // «Скрыть» всегда последний вариант
+    await page.waitForTimeout(300)
+  }
+  check("видимых строк не осталось", (await rows.count()) === 0, `${await rows.count()}`)
+  check("бейдж НЕ исчез при нуле видимых", (await badge.count()) === 1)
+  const badgeClass = (await badge.locator(".q-badge").getAttribute("class")) ?? ""
+  check("бейдж серый", badgeClass.includes("bg-grey"), badgeClass.includes("bg-grey") ? "" : badgeClass)
+  check("на бейдже число скрытых", (await badgeCount()) === "25", await badgeCount())
 } finally {
   await browser.close()
   await sandbox.stop()

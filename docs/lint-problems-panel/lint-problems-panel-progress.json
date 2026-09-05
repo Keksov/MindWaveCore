@@ -349,21 +349,26 @@
       "id": "LP3.5",
       "phase": 3,
       "title": "Проба расширена (фикс zero-run 26→25→undo 26; диалог loop-click, зеркальный фикс; скрыть degenerate-tail → reload → вернуть) + замок в docs/qa/tests.json + инвариант в qa-knowledge.md",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LP3.4",
         "LP1.3"
       ],
       "artifacts": [
-        "MindWaveCore/uitest/src/probe-lint-problems.ts",
-        "MindWaveCore/docs/qa/tests.json",
-        "MindWaveCore/docs/qa/qa-knowledge.md"
+        "MindWaveCore/uitest/src/probe-lint-problems.ts (42 проверки)",
+        "MindWaveCore/docs/qa/tests.json — T-97",
+        "MindWaveCore/docs/qa/qa-knowledge.md — QA-I62"
       ],
       "verify": "node src/probe-lint-problems.ts — ПРОШЛО целиком; validate-qa.js OK",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-05",
+      "finishedAt": "2026-09-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "node src/probe-lint-problems.ts — 42/42 ПРОШЛО. К прежним 21 добавлены: 23 кнопки «Исправить…» из 26 строк; диалог zero-run с двумя вариантами, схлопывание 26→25 и уход строки; Ctrl+Z возвращает 26; диалог loop-click с тремя вариантами и обоими названными направлениями, зеркальный фикс 26→25; «Скрыть…» у нечинибельного правила с единственным вариантом; скрытие переживает reload; «Вернуть» поднимает строку; после скрытия ВСЕХ 25 бейдж не исчез, стал серым и показывает 25.",
+        "validate-qa.js — OK: 62 инварианта, 97 тестов, все ссылки резолвятся. Замок зарегистрирован как T-97 (kind scenario, costSec 150), инвариант — QA-I62.",
+        "Идентификатор инварианта пришлось сменить: сперва взял QA-I60, а он занят (как и QA-I61) — поймал валидатор. Счётчика у инвариантов нет, в отличие от nextId у тестов, так что свободный номер проверяется грепом ПЕРЕД записью.",
+        "Две поправки в самой пробе, обе про предусловие, а не про продукт: панель переживает reload, поэтому открывать её нужно ПО СОСТОЯНИЮ (слепой клик по бейджу закрывал уже открытую), и клик по прежним координатам дорожек невозможен после переноса панели вниз — Ctrl+Z и так доходит, хоткей висит на окне."
+      ]
     },
     {
       "id": "LP4.1",

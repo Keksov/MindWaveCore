@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-04",
-  "nextId": 97,
+  "updatedAt": "2026-09-05",
+  "nextId": 98,
   "profiles": {
     "fast": [
       "T-85",
@@ -1860,6 +1860,22 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён на /qa close F-0056 (вердикт владельца 2026-09-04: вариант A — half-IMDCT обязан следовать FFmpeg-семантике full[N/2+n]). Гоняет run_kernel_tests_x64.bat: clean + дефолтный + native-link прогоны; сборка из исходников самим батом, замок меряет живой код. clean обязателен: build\\win64\\dcu разделяется соседними батами, а FPC не пересобирает юнит при смене -d — протухший PPU с чужим режимом даёт ложный красный дефолтного прогона на TestBindingSurfaceMatchesCurrentMode (наблюдалось в разборе). Ловкость доказана откатом tests/kernel/SpectrumCoreKernelTests.pas на ece4b73^ (до починки формулы): native-link RED с исходным сообщением «AVTX IMDCT output[0]... Delta=0.981», дефолтный режим при этом зелёный — значения AVTX сверяются только под SPECTRUMCORE_ENABLE_NATIVE_LINK=1, красноту ловит именно native-link плечо. Зелёный на HEAD: оба режима OK. Вторая половина находки (протухший путь бата, «Test source not found» до 545216d) стережётся самим фактом прогона. Запуск из корня KKMindWave, ~20-30 с (clean + две FPC-сборки + 2 прогона)."
+    },
+    {
+      "id": "T-97",
+      "title": "Приёмка панели «Проблемы расписания» (bk3/bk4/bk5): окно @panel, наведение по канве, фикс кластера, диалог вариантов, скрытия",
+      "file": "uitest/src/probe-lint-problems.ts",
+      "cmd": "node src/probe-lint-problems.ts",
+      "kind": "scenario",
+      "guards": [
+        "QA-I62"
+      ],
+      "costSec": 150,
+      "state": "enabled",
+      "lastRun": "2026-09-05",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "42/42 при сдаче LP3.5 (план lint-problems-panel). Фикстура — fixtures/lint/driving-triplets.gnaural, копия реального пресета с 26 диагностиками трёх видов; лежит в ПОДКАТАЛОГЕ и копируется в песочницу самой пробой (LP-D17): в общем fixtures/ она встала бы первой в fixturePaths и переадресовала бы слой 2 и probe-panel-dock. Наведение на точку меряется по канве (у выделения вершины нет DOM-признака): суммы яркости по колонкам и центр тяжести изменений — 4.2% ширины для проблемы у точки 0 против 65.1% для проблемы у точки 42. Панель переживает reload, поэтому проба открывает её ПО СОСТОЯНИЮ, а не кликом вслепую."
     }
   ]
 }
