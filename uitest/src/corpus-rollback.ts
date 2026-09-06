@@ -14,15 +14,33 @@
 // Попутно: счистка копий model-fuzz (points-run*.gnaural и их проектов) и строка метрик роста
 // журнала в corpus/forest/metrics.jsonl — измерительная база долгой дистанции.
 //
+// CP2.1 (corpus-persist-seed, F-0058): третий вход сценария — персист настроек проекта
+// (`project.scp.json`: раскладка дорожек, вид графиков, окно времени). Он переживал сценарии и
+// становился невидимым входом следующего: шесть красных R-2026-09-06-01 не воспроизводились в
+// изоляции именно поэтому. Теперь ПОСЛЕ остановки песочницы (собственное открытие Forest здесь тоже
+// пишет секции) файл каждого посеянного проекта сверяется с посевом ПО СЕКЦИЯМ и при расхождении
+// заменяется посевным байт в байт; журнал, тень и кэши не трогаются (CP-D4). Расхождение — не
+// ошибка, а метрика `persistDrift` (сценарии законно меняют раскладку); ошибка — отсутствие посева
+// (CP-D5): без него откат вернул бы только расписание и журнал и молча оставил дыру.
+//
 // Запуск: node src/corpus-rollback.ts [--label=T-xx] [--headed]
 import { createHash } from "node:crypto"
-import { appendFile, readdir, readFile, rm, stat } from "node:fs/promises"
+import { appendFile, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { corpusDir, corpusGnauralPath, readCorpusMeta } from "./corpus-seed.ts"
+import {
+  corpusDir,
+  corpusGnauralPath,
+  listCorpusProjects,
+  persistSectionDiff,
+  persistSeedDir,
+  PROJECT_FILE_NAME,
+  readCorpusMeta,
+  type ProjectPersistFile,
+} from "./corpus-seed.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -34,6 +52,69 @@ const sha256 = (aBuf: Uint8Array): string => createHash("sha256").update(aBuf).d
 const meta = await readCorpusMeta()
 const gnauralPath = await corpusGnauralPath()
 const projectsDir = join(corpusDir, "localappdata", "KKSoundCore", "projects")
+
+// CP-D5: посев персиста обязателен. Проверка до отмотки — не тратить полминуты, чтобы потом
+// сообщить, что сверять не с чем.
+const persistSeed = meta.persist
+if (persistSeed === undefined) {
+  console.error(
+    "[rollback] ПОСЕВА ПЕРСИСТА НЕТ: initial-meta.json без блока persist — откат вернул бы только расписание и журнал, " +
+      "а раскладка проекта осталась бы неизвестным входом следующего сценария (F-0058). " +
+      "Снять посев: node src/corpus-seed-persist.ts --yes --reason=…",
+  )
+  process.exit(1)
+}
+
+interface PersistRestoreReport {
+  /** Папка проекта → секции, которыми диск разошёлся с посевом (перед восстановлением). */
+  readonly drift: Record<string, string[]>
+  /** Проекты на диске, которых нет в посеве: восстанавливать нечем, только показать. */
+  readonly unknown: string[]
+  /** Посеянные проекты, которых на диске больше нет: сценарий унёс папку целиком (с журналом). */
+  readonly missing: string[]
+  readonly restored: number
+  /** После восстановления каждый посеянный проект равен посеву по секциям. */
+  readonly ok: boolean
+}
+
+/**
+ * Восстановление персиста из посева — только `project.scp.json`, только у разошедшихся проектов,
+ * только при остановленном сервере (CP-D4). Файл заменяется посевным байт в байт: тогда sha256 из
+ * `initial-meta.json` — прямая проверка, а не «почти то же».
+ */
+async function restorePersist(): Promise<PersistRestoreReport> {
+  const drift: Record<string, string[]> = {}
+  const unknown: string[] = []
+  let restored = 0
+  const onDisk = await listCorpusProjects()
+  for (const project of onDisk) {
+    if (persistSeed.projects[project.folder] === undefined) {
+      unknown.push(project.folder)
+      continue
+    }
+    const seedRaw = await readFile(join(persistSeedDir, project.folder, PROJECT_FILE_NAME))
+    const seedData = JSON.parse(seedRaw.toString("utf8")) as ProjectPersistFile
+    const diff = persistSectionDiff(seedData.sections, project.data.sections)
+    if (diff.length === 0) continue
+    drift[project.folder] = diff
+    await writeFile(project.filePath, seedRaw)
+    restored += 1
+  }
+  const present = new Set(onDisk.map((aP) => aP.folder))
+  const missing = Object.keys(persistSeed.projects).filter((aFolder) => !present.has(aFolder))
+  // Контроль после записи — по тем же отпечаткам, что и сверка: восстановление обязано сойтись.
+  let ok = missing.length === 0
+  for (const project of await listCorpusProjects()) {
+    const seeded = persistSeed.projects[project.folder]
+    if (seeded === undefined) continue
+    const raw = await readFile(project.filePath)
+    if (sha256(raw) !== seeded.sha256) {
+      const seedData = JSON.parse((await readFile(join(persistSeedDir, project.folder, PROJECT_FILE_NAME))).toString("utf8")) as ProjectPersistFile
+      if (persistSectionDiff(seedData.sections, project.data.sections).length > 0) ok = false
+    }
+  }
+  return { drift, unknown, missing, restored, ok }
+}
 
 /** Рабочие копии сценариев, которым место в их собственной песочнице, а не в корне корпуса. */
 const SCENARIO_LITTER = new Set(["backup.gnaural", "staged.gnaural"])
@@ -198,6 +279,15 @@ let headAfter: string | null = null
   }
 }
 
+// Персист — после остановки песочницы: хвостовой PUT её собственного открытия иначе перепишет
+// восстановленный файл.
+const persist = await restorePersist()
+for (const [folder, sections] of Object.entries(persist.drift)) {
+  console.log(`[rollback] персист ${folder}: дрейф [${sections.join(", ")}] — восстановлен из посева`)
+}
+for (const folder of persist.unknown) console.log(`[rollback] персист ${folder}: проекта нет в посеве — оставлен как есть`)
+for (const folder of persist.missing) console.log(`[rollback] персист ${folder}: посеянного проекта нет на диске — унесён целиком, с журналом`)
+
 const ok = shaAfter === meta.gnauralSha256
 const metrics = await journalMetrics()
 const line = {
@@ -212,6 +302,11 @@ const line = {
   shaSeed: meta.gnauralSha256.slice(0, 12),
   headBefore,
   headAfter,
+  persistDrift: persist.drift,
+  persistUnknown: persist.unknown,
+  persistMissing: persist.missing,
+  persistRestored: persist.restored,
+  persistOk: persist.ok,
   durationMs: Date.now() - startedAt,
   ...metrics,
 }
@@ -219,5 +314,9 @@ await appendFile(join(corpusDir, "metrics.jsonl"), `${JSON.stringify(line)}\n`)
 console.log(`[rollback] ${JSON.stringify(line)}`)
 if (!ok) {
   console.error(`[rollback] ОТКАТ НЕ СОШЁЛСЯ: файл ${shaAfter.slice(0, 12)}… != посев ${meta.gnauralSha256.slice(0, 12)}… — это находка, разбирать, не подчищать`)
+  process.exit(1)
+}
+if (!persist.ok) {
+  console.error(`[rollback] ПЕРСИСТ НЕ СОШЁЛСЯ С ПОСЕВОМ после восстановления (пропавшие: [${persist.missing.join(", ")}]) — это находка, разбирать, не подчищать`)
   process.exit(1)
 }

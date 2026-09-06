@@ -128,7 +128,7 @@
       "id": "CP2.1",
       "phase": "2. Откат и раннер",
       "title": "corpus-rollback.ts: сверка секций с посевом, persistDrift в метрики, восстановление файлов после остановки песочницы, exit 1 без посева",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CP1.2"
       ],
@@ -136,10 +136,14 @@
         "MindWaveCore/uitest/src/corpus-rollback.ts"
       ],
       "verify": "Ручная порча персиста (curvesHidden на дорожке голоса 0, folded на дорожке 1) → откат: persistDrift называет gtrackLanes, после отката секции равны посеву, sha расписания равен посеву, undo-log/ и тень не тронуты. Временно убранный блок persist из initial-meta.json → exit 1 с текстом.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-06",
+      "finishedAt": "2026-09-06",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Отрава как на корпусе (gtrackLanes: дорожка голоса 0 folded+curvesHidden; viewTracks 100..200) → откат --label=CP2.1-poison: «дрейф [gtrackLanes, viewTracks] — восстановлен из посева», строка метрик persistDrift {forestmeditation-26e357ef: [gtrackLanes, viewTracks]}, persistRestored 1, persistOk true, ok true (sha расписания 4b9b5c72d516 = посев), 8604 мс; после отката sha256 файла равен sha256 посева из initial-meta.json (байт в байт).",
+        "Журнал и тень не тронуты: shadow 161632 → 161632, undo-log 1135866 → 1135866 байт (Ctrl+Z ушёл в пустоту: head smsqfmt27-base до и после).",
+        "Без блока persist в initial-meta.json: «ПОСЕВА ПЕРСИСТА НЕТ … Снять посев: corpus-seed-persist.ts», exit 1 до подъёма песочницы; блок возвращён из копии."
+      ]
     },
     {
       "id": "CP2.2",
