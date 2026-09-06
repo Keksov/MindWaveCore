@@ -42,6 +42,19 @@ export interface CorpusMeta {
    */
   readonly rebaselinedAt?: string
   readonly rebaselineReason?: string
+  /**
+   * Посев персиста настроек проекта (corpus-persist-seed, F-0058): третий вход сценария рядом с
+   * файлом расписания и журналом. Снимается `corpus-seed-persist.ts`, восстанавливается откатом.
+   * Отсутствие блока — ошибка отката, а не «нечего восстанавливать» (CP-D5).
+   */
+  readonly persist?: CorpusPersistSeed
+}
+
+export interface CorpusPersistSeed {
+  readonly seededAt: string
+  readonly reason: string
+  /** Папка проекта → sha256 посеянного файла и отсортированный список его секций. */
+  readonly projects: Readonly<Record<string, { readonly sha256: string; readonly sections: readonly string[] }>>
 }
 
 const sha256 = (aBuf: Uint8Array): string => createHash("sha256").update(aBuf).digest("hex")
@@ -112,6 +125,107 @@ export async function readCorpusMeta(): Promise<CorpusMeta> {
 export async function corpusGnauralPath(): Promise<string> {
   const meta = await readCorpusMeta()
   return join(corpusDir, "files", basename(meta.source), meta.gnauralName)
+}
+
+// --- Персист настроек проекта (corpus-persist-seed, F-0058) ---------------------------------------
+//
+// `project.scp.json` каждого проекта корпуса — штатный продуктовый персист (PR-D4): раскладка
+// дорожек, вид графиков, окно времени, состояние голосов. Он переживает сценарии, и до F-0058 его
+// никто не сеял и не восстанавливал — шесть красных полного прогона R-2026-09-06-01 объяснялись
+// именно им. Посев лежит в `seed-persist/<папка>/project.scp.json`, сверка идёт ПО СЕКЦИЯМ (CP-D5):
+// `updatedAt` файла меняется при каждой записи и байтовое равенство недостижимо.
+
+export const corpusProjectsDir = join(corpusDir, "localappdata", "KKSoundCore", "projects")
+export const persistSeedDir = join(corpusDir, "seed-persist")
+export const PROJECT_FILE_NAME = "project.scp.json"
+
+/**
+ * Секции, которые посев НЕ нормализует (владелец, 2026-09-06): mute голоса 0 и исключения из микса —
+ * предпосылки аудио-сценариев, а не дрейф раскладки. Всё остальное снимается, и приложение само
+ * материализует дефолты при одном открытии (CP-D3).
+ */
+export const PERSIST_KEEP_SECTIONS: ReadonlySet<string> = new Set(["voiceState", "mixExcluded"])
+
+export interface ProjectPersistFile {
+  readonly [extra: string]: unknown
+  readonly source?: { readonly path?: string }
+  readonly sections: Record<string, unknown>
+}
+
+export interface CorpusProject {
+  readonly folder: string
+  readonly dir: string
+  readonly filePath: string
+  readonly data: ProjectPersistFile
+}
+
+/** Проекты корпуса, у которых есть `project.scp.json`, в порядке имён папок. */
+export async function listCorpusProjects(): Promise<CorpusProject[]> {
+  const projects: CorpusProject[] = []
+  for (const folder of (await readdir(corpusProjectsDir).catch(() => [] as string[])).sort()) {
+    const dir = join(corpusProjectsDir, folder)
+    const filePath = join(dir, PROJECT_FILE_NAME)
+    const raw = await readFile(filePath, "utf8").catch(() => null)
+    if (raw === null) continue
+    const data = JSON.parse(raw) as ProjectPersistFile
+    if (typeof data.sections !== "object" || data.sections === null) continue
+    projects.push({ folder, dir, filePath, data })
+  }
+  return projects
+}
+
+/** Тот же формат, что у сервера (writeJsonFileAtomic): отступ 2, перевод строки в конце. */
+export async function writeProjectPersist(aFilePath: string, aData: ProjectPersistFile): Promise<void> {
+  await writeFile(aFilePath, `${JSON.stringify(aData, null, 2)}\n`)
+}
+
+/** JSON с отсортированными ключами — чтобы отпечаток секции не зависел от порядка записи. */
+export function canonicalJson(aValue: unknown): string {
+  if (Array.isArray(aValue)) return `[${aValue.map(canonicalJson).join(",")}]`
+  if (aValue !== null && typeof aValue === "object") {
+    const entries = Object.entries(aValue as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`
+  }
+  return JSON.stringify(aValue)
+}
+
+/** Секция → sha256 канонического JSON (12 hex). */
+export function sectionFingerprints(aSections: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const name of Object.keys(aSections).sort()) {
+    out[name] = createHash("sha256").update(canonicalJson(aSections[name])).digest("hex").slice(0, 12)
+  }
+  return out
+}
+
+/** Имена секций, которыми два персиста различаются (нет с одной стороны — тоже различие). */
+export function persistSectionDiff(aLeft: Record<string, unknown>, aRight: Record<string, unknown>): string[] {
+  const left = sectionFingerprints(aLeft)
+  const right = sectionFingerprints(aRight)
+  const names = new Set([...Object.keys(left), ...Object.keys(right)])
+  return [...names].filter((aName) => left[aName] !== right[aName]).sort()
+}
+
+/** Короткое описание секций для evidence: дорожки, скрытое, mute — то, из-за чего родилась F-0058. */
+export function describePersistSections(aSections: Record<string, unknown>): string {
+  const parts: string[] = []
+  const lanes = aSections["gtrackLanes"]
+  if (Array.isArray(lanes)) {
+    const ids = (aKey: string): number[] =>
+      lanes.filter((l) => (l as Record<string, unknown>)[aKey] === true).map((l) => (l as { id: number }).id)
+    parts.push(`gtrackLanes: дорожек ${lanes.length}, folded [${ids("folded")}], hidden [${ids("hidden")}], curvesHidden [${ids("curvesHidden")}]`)
+  }
+  const voiceState = aSections["voiceState"]
+  if (voiceState !== null && typeof voiceState === "object") {
+    const muted = Object.entries(voiceState as Record<string, { muted?: boolean }>).filter(([, v]) => v?.muted === true).map(([k]) => k)
+    parts.push(`voiceState: голосов ${Object.keys(voiceState as object).length}, muted [${muted}]`)
+  }
+  if ("mixExcluded" in aSections) parts.push(`mixExcluded: ${JSON.stringify(aSections["mixExcluded"])}`)
+  const rest = Object.keys(aSections).filter((k) => !["gtrackLanes", "voiceState", "mixExcluded"].includes(k)).sort()
+  if (rest.length > 0) parts.push(`прочие: ${rest.join(", ")}`)
+  return parts.join("; ")
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

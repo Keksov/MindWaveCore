@@ -89,24 +89,30 @@
       "id": "CP1.1",
       "phase": "1. Посев персиста",
       "title": "corpus-seed-persist.ts: снять секции кроме voiceState/mixExcluded, открыть проект один раз, снимок в seed-persist/, запись persist в initial-meta.json",
-      "status": "pending",
-      "dependsOn": ["CP0.1"],
+      "status": "done",
+      "dependsOn": [
+        "CP0.1"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/corpus-seed-persist.ts",
         "MindWaveCore/uitest/src/corpus-seed.ts"
       ],
       "verify": "Без --yes/--reason скрипт ничего не делает (exit 2). С ключами: seed-persist/<папка>/project.scp.json для каждой папки projects/*, в initial-meta.json блок persist (seededAt, reason, projects: папка → sha256 + секции).",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-06",
+      "finishedAt": "2026-09-06",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Без ключей: «нужны --yes и --reason=…», exit 2, корпус не тронут. С ключами: driving-triplets-5c285b37 — снято [waveform, viewTracks, panelLayout, lintIgnores], оставлено [voiceState]; forestmeditation-26e357ef — снято [waveform, viewTracks, gtrackLanes, graphLayout], оставлено [voiceState, mixExcluded]; открытие каждого настоящим клиентом, покой записи через 4099 / 4599 мс; снимки в seed-persist/<папка>/project.scp.json; блок persist в initial-meta.json (seededAt 2026-09-06T20:29:47Z, причина, папка → sha256 + секции). Общие функции в corpus-seed.ts: listCorpusProjects, writeProjectPersist, canonicalJson, sectionFingerprints, persistSectionDiff, describePersistSections."
+      ]
     },
     {
       "id": "CP1.2",
       "phase": "1. Посев персиста",
       "title": "Снятие посева на корпусе: прогон CP1.1, состав посева в evidence",
       "status": "pending",
-      "dependsOn": ["CP1.1"],
+      "dependsOn": [
+        "CP1.1"
+      ],
       "artifacts": [],
       "verify": "В посеве Forest: дорожек по числу голосов (31), ни одной folded/hidden/curvesHidden, voiceState голос 0 muted:true, mixExcluded []. Тень и undo-log/ не тронуты (размеры до/после равны).",
       "startedAt": null,
@@ -119,7 +125,9 @@
       "phase": "2. Откат и раннер",
       "title": "corpus-rollback.ts: сверка секций с посевом, persistDrift в метрики, восстановление файлов после остановки песочницы, exit 1 без посева",
       "status": "pending",
-      "dependsOn": ["CP1.2"],
+      "dependsOn": [
+        "CP1.2"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/corpus-rollback.ts"
       ],
@@ -134,7 +142,9 @@
       "phase": "2. Откат и раннер",
       "title": "corpus-runner.ts: пре-ролл перед серией, отпечаток входа перед каждым тестом",
       "status": "pending",
-      "dependsOn": ["CP2.1"],
+      "dependsOn": [
+        "CP2.1"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/corpus-runner.ts"
       ],
@@ -149,7 +159,9 @@
       "phase": "3. Замок",
       "title": "scenario-corpus-persist-rollback.ts + T-102 (guards QA-I63, профили fast/full/night); красный до CP2.1, зелёный после",
       "status": "pending",
-      "dependsOn": ["CP2.2"],
+      "dependsOn": [
+        "CP2.2"
+      ],
       "artifacts": [
         "MindWaveCore/uitest/src/scenario-corpus-persist-rollback.ts",
         "MindWaveCore/docs/qa/tests.json",
@@ -166,7 +178,9 @@
       "phase": "4. Приёмка",
       "title": "PAUSE: полный прогон full на посевном входе — шесть красных R-2026-09-06-01; владелец принимает",
       "status": "pending",
-      "dependsOn": ["CP3.1"],
+      "dependsOn": [
+        "CP3.1"
+      ],
       "artifacts": [],
       "verify": "night-run --profile=full: T-11..T-14, T-38, T-93 зелёные; persistDrift в метриках показывает, кто трогает раскладку. Выживший красный — новая находка о продукте (канва 1x1), не растягивать F-0058. Закрытие — /qa close F-0058 после слова владельца.",
       "startedAt": null,
