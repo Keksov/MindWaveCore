@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-06",
+  "updatedAt": "2026-09-07",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -2537,6 +2537,424 @@
         "F-0058",
         "F-0059"
       ]
+    },
+    {
+      "id": "R-2026-09-07-01",
+      "startedAt": "2026-09-06",
+      "finishedAt": "2026-09-07",
+      "profile": "full",
+      "build": "Приёмка CP4.1 плана docs/corpus-persist-seed на HEAD c91b2a5: corpus-runner --profile=full (без verify-части: сборка server/public от 22:17 06.09 свежее последнего коммита UI 16:12; юниты SpectrumCore идут шагами night-run и здесь не гонялись). Первый прогон, где ВХОД каждого корпусного теста записан в лог: у всех 65 корпусных «расписание 4b9b5c72d516 = посев; корень files/ чист; персист forestmeditation-26e357ef = посев (4 секций)»; пре-ролл перед серией сошёлся. Корпус 66/68 за ~62 мин. Шесть красных R-2026-09-06-01: T-11, T-12, T-13, T-14, T-38 зелёные; T-93 красный по новой причине (предпосылка сценария на посевном входе). T-40 — флак клика под нагрузкой. Оба разобраны в том же проходе и починены как дефекты тестов (CP4.4): T-40 4/4 зелёных в серии, T-93 2/2 (18–24 с против 45–136). Дрейф персиста, снятый откатом: T-01 mixExcluded (фазз исключил голос из микса), T-08/T-35/T-38/T-93 gtrackLanes — ровно тот класс входа, из-за которого родилась F-0058. Артефакты: uitest/artifacts/forest-2026-09-06-21-52-27; повторы — forest-2026-09-06-23-00-30 (T-40,T-93 ×2 до починки), -23-04-50 (после ожидания подписи), -23-12-xx (T-93 ×2 после предпосылки).",
+      "results": [
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-40",
+          "result": "fail",
+          "detail": "клик по полю названия голоса в детач-окне ждал «visible, enabled and stable» 30 с; в изоляции 4/4 зелёных — флак под нагрузкой, починен CP4.4 (короткий клик + force-фолбэк)",
+          "artifacts": "uitest/artifacts/forest-2026-09-06-21-52-27/T-40.log"
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-93",
+          "result": "fail",
+          "detail": "подпись «авто» пуста: единственный голос дефолтной дорожки замьючен проектом, авто-диапазон по незамьюченным = null; в изоляции 2/2 красных — предпосылка сценария, починен CP4.4 (проба сама размьючивает дорожку)",
+          "artifacts": "uitest/artifacts/forest-2026-09-06-21-52-27/T-93.log"
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-102",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
     }
   ]
 }

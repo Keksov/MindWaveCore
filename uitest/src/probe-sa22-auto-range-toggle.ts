@@ -65,6 +65,23 @@ try {
   await preloadFixture(main, fixture)
   await main.waitForTimeout(1500)
 
+  // --- 0. Предпосылка (CP4.4, F-0058/CP-D2): авто-диапазон считается ТОЛЬКО по незамьюченным
+  // голосам лейна (laneAutoRanges → autoSpectrumRange(…, isVoiceMuted)). На посевном входе корпуса
+  // единственный голос дефолтной дорожки Forest замьючен проектом (владелец: voiceState «как есть»),
+  // и подпись «авто» законно пуста. Раньше проба наследовала чужую раскладку с незамьюченными
+  // голосами; теперь предпосылку ставит сама — размьючивает дорожку кнопкой её бара, а откат
+  // корпуса возвращает mute вместе с персистом.
+  {
+    const header = main.locator(".tracks-panel__gtrack-header").first()
+    const muteBtn = header.locator('.tracks-panel__gtrack-header-act:has(i:text-is("volume_off"))')
+    if ((await muteBtn.count()) > 0) {
+      await muteBtn.first().click({ timeout: 10_000 })
+      await header.locator('.tracks-panel__gtrack-header-act:has(i:text-is("volume_up"))').first().waitFor({ timeout: 10_000 })
+      await main.waitForTimeout(500)
+      console.log("  · дорожка была замьючена проектом — размьючена для предпосылки авто-диапазона")
+    }
+  }
+
   // --- 1. Спектр-саб-лейн + его «Параметры» ------------------------------------------------------
   await main.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
   await main.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
@@ -100,7 +117,15 @@ try {
   await panel.waitFor({ timeout: 15_000 })
   const toggle = panel.locator('.q-toggle:has-text("Авто-диапазон Y")')
   check("тумблер «Авто-диапазон Y» есть в параметрах саб-лейна", (await toggle.count()) === 1)
-  const caption = (await panel.locator(".spectrum-overrides__auto-caption").innerText().catch(() => "")).trim()
+  // CP4.4 (F-0058/CP-D2): подпись рождается из вычисленного авто-диапазона, а он приходит асинхронно
+  // из спектра саб-лейна. На дрейфовавшем корпусе кэш был тёплым и подпись стояла к моменту чтения;
+  // на посевном входе (дефолтная раскладка, холодный спектр Forest на 1500 с) читать сразу — читать
+  // пустоту. Ждём условие, а не паузу; время ожидания печатается.
+  const captionLocator = panel.locator(".spectrum-overrides__auto-caption")
+  const captionWaitStart = Date.now()
+  await captionLocator.filter({ hasText: /Гц$/u }).first().waitFor({ timeout: 30_000 }).catch(() => undefined)
+  const caption = (await captionLocator.innerText().catch(() => "")).trim()
+  console.log(`  · подпись «авто» появилась через ${Date.now() - captionWaitStart} мс: «${caption}»`)
   check("подпись «авто» показывает вычисленные границы (…Гц)", /Гц$/u.test(caption), caption)
 
   // --- 2. Круг в главном окне: off -> false, on -> ключ исчезает (PR-D13) -------------------------

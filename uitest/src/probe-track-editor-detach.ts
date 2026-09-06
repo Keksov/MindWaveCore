@@ -144,7 +144,14 @@ try {
     `${edited} → ${afterUndo}`,
   )
   // Хоткей в РЕАЛМЕ РЕБЁНКА (TD-D4: слушатель во View, поэтому он там же, где и вид).
-  await childName.click()
+  // CP4.4: в полном прогоне R-2026-09-07 клик ждал «visible, enabled and stable» все 30 с и упал —
+  // поле в детач-окне под нагрузкой не стабилизируется вовремя; в изоляции 2/2 зелёных. Нужен
+  // только фокус для хоткея, поэтому короткий обычный клик и принудительный запасной.
+  try {
+    await childName.click({ timeout: 10_000 })
+  } catch {
+    await childName.click({ force: true })
+  }
   await child.keyboard.press("Control+y")
   const afterRedo = await pollUntil(child, async () => await childBase.inputValue(), (aV) => aV === edited)
   // Проверка не должна проходить сама собой: если undo не сработал, значение УЖЕ равно edited.
