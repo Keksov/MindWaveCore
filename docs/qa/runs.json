@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31",
+  "updatedAt": "2026-09-06",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -2086,6 +2086,457 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-09-06-01",
+      "startedAt": "2026-09-06",
+      "finishedAt": "2026-09-06",
+      "profile": "full",
+      "build": "Полный прогон по требованию владельца («Начинай full тест») на HEAD 015a0b8/cd096c3 — первый full после 30.08 (R-2026-08-30-02) и первый на исправленных профилях QA-D2 (fast 51 / full 73). Verify целиком зелёный: vue-tsc 17 с, quasar build 16 с, ui 72/0 (181 проверка), server 199/0 (6151), GnauralCore 1033/0 (3188, включая новый замок QA-I08). Корпус: 61/67 за 3214 с, откат корпуса сошёлся у всех шести красных (sha и голова журнала на месте). Итого 55 минут — каталожные costSec по-прежнему завышены. Шесть красных — материал F-0058 (все шесть по сроку на видимости канвы/подформы; в изоляции зелёные; мутацией доказано, что исход правит неоткатываемый персист настроек корпуса). Пять замков профиля не исполнялись вовсе — материал F-0059. Артефакты: uitest/artifacts/night-2026-09-06-13-22-59, forest-2026-09-06-13-24-42; пробы сужения — forest-2026-09-06-14-19-42 (T-11 один), -14-23-58 (T-10,T-11), -14-29-15 (T-12 один при folded=true), -14-35-24 (блок T-08..T-14), -14-58-17 (мутация curvesHidden=true).",
+      "results": [
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-11",
+          "result": "fail",
+          "detail": "Красный по сроку: ждал видимости канвы трека — canvas.gtrack-view__canvas в DOM, 1x1, скрыта, 52 опроса за 25 с. В изоляции зелёный. Материал F-0058.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-12",
+          "result": "fail",
+          "detail": "Красный по сроку: ждал видимости канвы трека — canvas.gtrack-view__canvas в DOM, 1x1, скрыта, 52 опроса за 25 с. В изоляции зелёный. Материал F-0058.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-13",
+          "result": "fail",
+          "detail": "Красный по сроку: ждал видимости канвы трека — canvas.gtrack-view__canvas в DOM, 1x1, скрыта, 52 опроса за 25 с. В изоляции зелёный. Материал F-0058.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-14",
+          "result": "fail",
+          "detail": "Красный по сроку: ждал видимости канвы трека — canvas.gtrack-view__canvas в DOM, 1x1, скрыта, 52 опроса за 25 с. В изоляции зелёный. Материал F-0058.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-38",
+          "result": "fail",
+          "detail": "Красный по сроку: .tracks-panel__sublane .waveform-view__actions .q-btn не дождался (52 с). Шёл сразу за T-37, который пишет раскладку панелей на файл. Материал F-0058.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-93",
+          "result": "fail",
+          "detail": "Красный по сроку: .tracks-panel__sublane .spectrogram-view/canvas не стал видимым (28 с). Материал F-0058.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-90",
+          "result": "skipped",
+          "detail": "Не исполнялся: kind=unit, corpus-runner отбрасывает, шага SpectrumCore в night-run нет. Материал F-0059.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-91",
+          "result": "skipped",
+          "detail": "Не исполнялся — см. T-90. Материал F-0059.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-94",
+          "result": "skipped",
+          "detail": "Не исполнялся — см. T-90. Материал F-0059.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-95",
+          "result": "skipped",
+          "detail": "Не исполнялся — см. T-90. Материал F-0059.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-96",
+          "result": "skipped",
+          "detail": "Не исполнялся — см. T-90. Материал F-0059.",
+          "artifacts": ""
+        },
+        {
+          "test": "T-92",
+          "result": "pass",
+          "detail": "Юнит: исполнен внутри шага gnaural-tests.",
+          "artifacts": ""
+        }
+      ],
+      "findings": [
+        "F-0058",
+        "F-0059"
+      ]
     }
   ]
 }
