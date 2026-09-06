@@ -2,10 +2,10 @@
  "schemaVersion": 1,
  "plan": "spectrogram-fixes",
  "planDoc": "docs/spectrogram-fixes/spectrogram-fixes-plan.md",
- "title": "Spectrogram fixes (loading indicator, only-last-frame render, settings overlay 'Параметры')",
- "status": "active",
+ "title": "Spectrogram: viewer, tracks, settings — phases 0–28 (closed 2026-09-06; Phase 24 audio editor → docs/audio-editor)",
+ "status": "done",
  "createdAt": "2026-07-01",
- "updatedAt": "2026-08-12",
+ "updatedAt": "2026-09-06",
  "decisions": [
   {
    "id": "SF-D1",
@@ -258,6 +258,14 @@
   {
    "id": "SF-D66",
    "text": "Track visibility & ordering model (owner 2026-07-07). Moving from a single global viewMode + hard-wired [L,R] order to a UNIFIED reactive track list: tracks[] of {id, kind:'waveform'|'spectrogram', channel, visible, order}. viewMode (both/overlay/spectrogram/waveform) becomes a PRESET that sets visibility; point hides/swaps layer on top and persist. #2 hide/show: eye icon per track (hidden = visible:false, not removed) + a 'hidden tracks' restore list atop the stack. #3 swap L<->R: drag-and-drop via a grip handle (mutates order), same for waveform and spectrum. Rationale: one model covers both requirements and the future editor (add/remove tracks, downmix). Steps SF28.1-SF28.3."
+  },
+  {
+   "id": "SF-D67",
+   "text": "Приоритет фазы 24 (владелец 2026-08-12): «Это реальные работы, но они второстепенные. Сейчас фокус будет на другом». Запись log от 2026-08-12 ссылалась на SF-D67, но само решение в decisions[] тогда записано не было — добавлено 2026-09-06 задним числом с той же формулировкой; шесть шагов оставались pending, план — active."
+  },
+  {
+   "id": "SF-D68",
+   "text": "Перенос фазы 24 и закрытие плана (владелец 2026-09-06, квиз: «Вынести в отдельный план audio-editor»). Шесть открытых шагов SF24.2–SF24.7 вынесены в docs/audio-editor (SF24.2→AE1.1, SF24.3→AE1.2, SF24.4→AE1.3, SF24.5→AE2.1, SF24.6→AE2.2, SF24.7→AE3.1) без изменения объёма; решения SF-D62/63/64 скопированы туда как AE-D2/D3/D4, приоритет SF-D67 — как AE-D5 и ворота AE0.1 (PAUSE). Здесь шаги помечены deferred со ссылкой (по AGENTS.md deferred = решение не работать в этом плане, не отказ), план spectrogram-fixes закрыт: фазы 0–28 выполнены (82 done), SF24.1 сделан. Прецедент — BK3–BK5 gtrack-editor → lint-problems-panel. Заодно в plan.md сняты устаревшие пометки «awaiting go» на закрытых фазах 11/14/15/16/17/19/22 и чекбокс SF6.2, заголовок леджера обновлён."
   }
  ],
  "steps": [
@@ -1939,7 +1947,7 @@
    "id": "SF24.2",
    "phase": 24,
    "title": "Backend edit session: silence/amplify/fade/normalize + undo/redo",
-   "status": "pending",
+   "status": "deferred",
    "dependsOn": [
     "SF24.1"
    ],
@@ -1951,14 +1959,14 @@
    "verify": "probe edit+undo; peaks/tiles invalidate; tests",
    "startedAt": null,
    "finishedAt": null,
-   "blockedReason": null,
+   "blockedReason": "ПЕРЕНЕСЁН 2026-09-06 в docs/audio-editor как AE1.1 (SF-D68); объём не менялся; здесь работа не ведётся",
    "evidence": []
   },
   {
    "id": "SF24.3",
    "phase": 24,
    "title": "Length-changing ops: cut/delete/trim + selection/playhead/duration adjust",
-   "status": "pending",
+   "status": "deferred",
    "dependsOn": [
     "SF24.2"
    ],
@@ -1969,14 +1977,14 @@
    "verify": "probe cut; duration updates; tests",
    "startedAt": null,
    "finishedAt": null,
-   "blockedReason": null,
+   "blockedReason": "ПЕРЕНЕСЁН 2026-09-06 в docs/audio-editor как AE1.2 (SF-D68); объём не менялся; здесь работа не ведётся",
    "evidence": []
   },
   {
    "id": "SF24.4",
    "phase": 24,
    "title": "Automatic spectrogram re-sync after edits",
-   "status": "pending",
+   "status": "deferred",
    "dependsOn": [
     "SF24.2"
    ],
@@ -1988,14 +1996,14 @@
    "verify": "edit -> spectrogram updates automatically",
    "startedAt": null,
    "finishedAt": null,
-   "blockedReason": null,
+   "blockedReason": "ПЕРЕНЕСЁН 2026-09-06 в docs/audio-editor как AE1.3 (SF-D68); объём не менялся; здесь работа не ведётся",
    "evidence": []
   },
   {
    "id": "SF24.5",
    "phase": 24,
    "title": "Backend audio playback (retire client Web-Audio)",
-   "status": "pending",
+   "status": "deferred",
    "dependsOn": [
     "SF24.3"
    ],
@@ -2007,14 +2015,14 @@
    "verify": "backend plays local + edited audio; client sends transport only; no client Web-Audio",
    "startedAt": null,
    "finishedAt": null,
-   "blockedReason": null,
+   "blockedReason": "ПЕРЕНЕСЁН 2026-09-06 в docs/audio-editor как AE2.1 (SF-D68); объём не менялся; здесь работа не ведётся",
    "evidence": []
   },
   {
    "id": "SF24.6",
    "phase": 24,
    "title": "Editor UI: operations + undo/redo toolbar/menu (thin)",
-   "status": "pending",
+   "status": "deferred",
    "dependsOn": [
     "SF24.2",
     "SF24.3"
@@ -2025,14 +2033,14 @@
    "verify": "ops usable from UI; vue-tsc+bun+build; PAUSE for UI verify",
    "startedAt": null,
    "finishedAt": null,
-   "blockedReason": null,
+   "blockedReason": "ПЕРЕНЕСЁН 2026-09-06 в docs/audio-editor как AE2.2 (SF-D68); объём не менялся; здесь работа не ведётся",
    "evidence": []
   },
   {
    "id": "SF24.7",
    "phase": 24,
    "title": "Microphone recording — realtime streaming into the track (reuse SoundCore)",
-   "status": "pending",
+   "status": "deferred",
    "dependsOn": [
     "SF24.5"
    ],
@@ -2044,7 +2052,7 @@
    "verify": "record from mic with LIVE waveform/spectrogram growth; insert into track on stop; device selection",
    "startedAt": null,
    "finishedAt": null,
-   "blockedReason": null,
+   "blockedReason": "ПЕРЕНЕСЁН 2026-09-06 в docs/audio-editor как AE3.1 (SF-D68); объём не менялся; здесь работа не ведётся",
    "evidence": []
   },
   {
@@ -3019,6 +3027,12 @@
    "step": "SF24.2",
    "event": "note",
    "note": "Леджер не проходил validate-ledger.js: шесть шагов фазы 24 (SF24.2 операции редактирования silence/amplify/fade/normalize с undo/redo, SF24.3 операции с изменением длины, SF24.4 ре-синк спектра после правок, SF24.5 серверное воспроизведение, SF24.6 UI редактора, SF24.7 запись с микрофона) стояли под статусом not-started, которого в схеме нет — из-за этого они не считались открытыми ни одной сводкой и работа была невидима. Статус заменён на pending, объём и тексты шагов не тронуты. План остаётся active — и теперь честно: это ЕДИНСТВЕННЫЙ план с невыполненными шагами, о которых не знал никто, кроме этого файла. Найдено сплошным проходом по леджерам 2026-08-12 (разбор пункта C бэклога)."
+  },
+  {
+   "ts": "2026-09-06",
+   "step": "SF24",
+   "event": "deferred",
+   "note": "SF24.2–SF24.7 → deferred, перенесены в docs/audio-editor (AE1.1–AE3.1), план закрыт (status done). SF-D67 дописан задним числом, SF-D68 — перенос. Код по шести работам на HEAD не начат (нет spectrogram:edit/undo/redo в protocol.ts; клиент на Web-Audio; сервер: Direct WAV playback is not implemented yet)."
   }
  ]
 }

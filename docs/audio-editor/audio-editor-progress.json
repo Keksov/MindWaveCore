@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "plan": "audio-editor",
+  "planDoc": "docs/audio-editor/audio-editor-plan.md",
+  "title": "audio-editor: аудиоредактор с бэкендом как источником истины — правки PCM, серверное воспроизведение, запись (бывшая фаза 24 spectrogram-fixes)",
+  "status": "active",
+  "createdAt": "2026-09-06",
+  "updatedAt": "2026-09-06",
+  "decisions": [
+    {
+      "id": "AE-D1",
+      "text": "Перенос (2026-09-06). Шесть открытых шагов фазы 24 spectrogram-fixes (SF24.2–SF24.7) вынесены сюда отдельным планом по выбору владельца (квиз 2026-09-06: «Вынести в отдельный план audio-editor»). Объём не менялся: SF24.2→AE1.1, SF24.3→AE1.2, SF24.4→AE1.3, SF24.5→AE2.1, SF24.6→AE2.2, SF24.7→AE3.1; тексты, артефакты и verify скопированы. В spectrogram-fixes шаги помечены deferred со ссылкой сюда (SF-D68), план закрыт. Прецедент — BK3–BK5 gtrack-editor → lint-problems-panel."
+    },
+    {
+      "id": "AE-D2",
+      "text": "Архитектура (= SF-D62, owner 2026-07-06). Variant A — бэкенд единственный источник истины (тонкий UI, чтобы другой фронтенд мог переиспользовать бэкенд). Полный набор операций включая меняющие длину; автоматический ресинк спектрограммы после каждой правки; деструктивно + undo/redo; экспорт позже. Worker SpectrumCore (уже декодирует PCM для STFT, кэш SF11.7) владеет авторитетным аудио: считает пики волны, применяет операции с undo/redo, после правки пересчитывает пики и STFT. Клиент — тонкий рендерер (пики под вид, команды правки). Новые команды worker + протокол + серверный passthrough. Уточнение owner 2026-07-06: бэкенд играет только gnaural (Gnaural.exe), прямой WAV «not implemented yet» (клиент играет локально через <audio>); AE2.1 = серверное воспроизведение WAV/PCM, чтобы бэкенд играл локальное и правленое аудио; клиент полностью тонкий (без Web-Audio воспроизведения/декода), шлёт только транспорт. Сервер играет в своё устройство (десктоп); удалённый стриминг позже."
+    },
+    {
+      "id": "AE-D3",
+      "text": "Переиспользование SoundCore (= SF-D63, исследование 2026-07-06). c:/projects/Games/SoundCore — FPC/Pascal движок на UOS + PortAudio + libsndfile с JSONL-протоколом по stdio (тот же стек, что SpectrumCore). Уже реализованы полнодуплексный захват+вывод, запись с микрофона (uos_AddFromDevIn -> AddIntoFile/DSP callback), перечисление/выбор устройств (list_devices/select_devices) и решены грабли: захват только Int16 (Realtek Float32 = тишина); uos_GetInfoDevice кэшировать один раз (повторные вызовы виснут); индексы устройств плавают (выбирать по имени); WASAPI exclusive для низкой задержки + shared(-1) как запасной; вход/выход на одной частоте (иначе щелчки ресэмплинга); Bluetooth непригоден. Решение: AE2.1 переиспользует выходной конвейер UOS SoundCore (CreatePlayer+AddIntoDevOut+AddFromFile/Memory+Play); AE3.1 — uos_AddFromDevIn. Предпочесть общий UOS-модуль или SoundCore как процесс-аудиодвижок, а не переписывать."
+    },
+    {
+      "id": "AE-D4",
+      "text": "Обмен буфером записи (= SF-D64, owner 2026-07-06). Запись ОСТАЁТСЯ в SoundCore (общий модуль не выделяется). ПРИОРИТЕТ = реальное время, а не передача файла. SoundCore получает команды start_record/stop_record с записью на sampleRate/каналах трека (set_config), чтобы не ресэмплировать при вставке; захваченные PCM-блоки СТРИМЯТСЯ ЖИВЬЁМ по pipe процесса (framed binary или base64 — микрофон ~96 КБ/с Int16 mono@48k, для stdio тривиально) плюс дешёвые уровни/пики для живого индикатора/волны. Бэкенд MindWave запускает SoundCore управляемым дочерним процессом (как Gnaural.exe / worker SpectrumCore), читает поток, дописывает в ЖИВОЙ буфер записи в worker/аудиомодели, обновляет пики+спектрограмму на лету, по стопу вставляет в трек (операция вставки AE1.2) с авторесинком. Передача файла (временный WAV + путь) — ТОЛЬКО вторичный долговечный артефакт/запасной путь. Shared-memory ring отложен (только если понадобится сверхнизкая задержка мониторинга)."
+    },
+    {
+      "id": "AE-D5",
+      "text": "Приоритет (owner 2026-08-12): «Это реальные работы, но они второстепенные. Сейчас фокус будет на другом». Работа живая и не отменена, но не берётся без отдельного слова владельца — отсюда ворота AE0.1 (PAUSE) перед всеми шагами. На HEAD 2026-09-06 код не начат: в protocol.ts нет spectrogram:edit/undo/redo, клиент декодирует и играет через Web-Audio (GnauralCore/ui/stores/audio.ts), сервер на прямой WAV отвечает «Direct WAV playback is not implemented yet» (GnauralCore/server/gnaural-session.ts), SoundCore к MindWave не подключён. Перед стартом AE1.1 дизайн AE-D2 перепроверить по текущему коду."
+    }
+  ],
+  "steps": [
+    {
+      "id": "AE0.1",
+      "phase": 0,
+      "title": "Ворота одобрения (PAUSE): владелец говорит go; AE-D2 перепроверен по текущему коду, поправки записаны решением до кода",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "решение AE-Dn с поправками к архитектуре (если есть)"
+      ],
+      "verify": "слово владельца go в логе; сверка AE-D2 с HEAD (кэш декодирования SF11.7, per-analysis изоляция стерео, адресация тайлов)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AE1.1",
+      "phase": 1,
+      "title": "(бывш. SF24.2) Серверная сессия правки: silence/amplify/fade/normalize + undo/redo",
+      "status": "pending",
+      "dependsOn": [
+        "AE0.1"
+      ],
+      "artifacts": [
+        "worker editable PCM + ops + history",
+        "protocol edit/undo/redo",
+        "server"
+      ],
+      "verify": "probe edit+undo; peaks/tiles invalidate; tests",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AE1.2",
+      "phase": 1,
+      "title": "(бывш. SF24.3) Операции с изменением длины: cut/delete/trim + корректировка выделения/плейхеда/длительности",
+      "status": "pending",
+      "dependsOn": [
+        "AE1.1"
+      ],
+      "artifacts": [
+        "worker PCM rebuild",
+        "client adjust"
+      ],
+      "verify": "probe cut; duration updates; tests",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AE1.3",
+      "phase": 1,
+      "title": "(бывш. SF24.4) Автоматический ресинк спектрограммы после правок",
+      "status": "pending",
+      "dependsOn": [
+        "AE1.1"
+      ],
+      "artifacts": [
+        "worker re-derive STFT",
+        "server tile-cache invalidation",
+        "client refetch"
+      ],
+      "verify": "edit -> spectrogram updates automatically",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AE2.1",
+      "phase": 2,
+      "title": "(бывш. SF24.5) Серверное воспроизведение аудио (снять клиентский Web-Audio)",
+      "status": "pending",
+      "dependsOn": [
+        "AE1.2"
+      ],
+      "artifacts": [
+        "server-side WAV/PCM playback (native output, reuse gnaural transport)",
+        "client drops Web-Audio (playback+decode)",
+        "reuse SoundCore UOS output pipeline (AE-D3)"
+      ],
+      "verify": "backend plays local + edited audio; client sends transport only; no client Web-Audio",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AE2.2",
+      "phase": 2,
+      "title": "(бывш. SF24.6) UI редактора: операции + undo/redo тулбар/меню (тонкий); PAUSE на проверку UI",
+      "status": "pending",
+      "dependsOn": [
+        "AE1.1",
+        "AE1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui edit toolbar wired to backend commands"
+      ],
+      "verify": "ops usable from UI; vue-tsc+bun+build; PAUSE for UI verify",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "AE3.1",
+      "phase": 3,
+      "title": "(бывш. SF24.7) Запись с микрофона — стриминг в трек живьём (переиспользование SoundCore)",
+      "status": "pending",
+      "dependsOn": [
+        "AE2.1"
+      ],
+      "artifacts": [
+        "SoundCore start_record/stop_record (record at track rate/channels)",
+        "live PCM/peaks stream over pipe",
+        "backend appends to live buffer; insert on stop (AE1.2); WAV fallback"
+      ],
+      "verify": "record from mic with LIVE waveform/spectrogram growth; insert into track on stop; device selection",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-06",
+      "text": "План заведён переносом: шесть открытых шагов фазы 24 spectrogram-fixes (SF24.2–SF24.7) вынесены сюда по выбору владельца (квиз 2026-09-06). Объём не менялся, решения SF-D62/63/64 перенесены как AE-D2/D3/D4. Приоритет владельца от 2026-08-12 («второстепенные, фокус на другом») сохранён как AE-D5 и воротами AE0.1: работа не стартует без go. Состояние кода на HEAD сверено: ни одна из шести работ не начата (нет протокола edit/undo/redo, клиент на Web-Audio, прямой WAV на сервере не реализован, SoundCore не подключён)."
+    }
+  ]
+}

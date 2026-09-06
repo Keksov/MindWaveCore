@@ -1,6 +1,7 @@
 # Spectrogram fixes
 
-Status: **active** (plan written; approval gate SF0.2 before execution)
+Status: **done** (closed 2026-09-06 — phases 0–28 shipped; the six unstarted Phase 24 editor steps
+moved to [audio-editor](../audio-editor/audio-editor-plan.md), see SF-D68)
 Created: 2026-07-01
 Authoritative progress ledger: [spectrogram-fixes-progress.json](spectrogram-fixes-progress.json)
 
@@ -121,7 +122,7 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
   needed:** (a) REMOVE the field (simplest, matches our Audacity-style always-separate L/R split);
   or (b) IMPLEMENT it — "Combined" = one track mixing both channels, "Separate" = the current L/R
   split (a bigger change: the UI would switch between 1 combined analysis and 2 per-channel ones).
-  *(Owner 2026-07-04; awaiting decision + go.)*
+  *(Owner 2026-07-04; decided + shipped — SF14.1 done.)*
 - **SF-D42 — Audacity-style mouse navigation (Ctrl/Alt/Shift + wheel/drag) (Phase 15 item 1).**
   Match Audacity's track navigation: modifier+mouse combos for time zoom/scroll and frequency
   (vertical) zoom. RESEARCH FIRST in the vendored Audacity 3.7.8 sources — the wheel scheme is in
@@ -138,7 +139,7 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
   spread `{...analysisParams, channel: 0/1}`), ignoring the panel value; for a mono file only channel
   0 exists (so "Right" would be invalid). So the panel `channel` field does nothing useful (like the
   removed `mode`). **Proposal: remove the "Channel" field** (it's decided by the L/R split, not the
-  panel). *(Owner 2026-07-04; recommend remove — awaiting go.)*
+  panel). *(Owner 2026-07-04; shipped — SF15.2 done.)*
 - **SF-D41 — Overlap is the frame-step control; hop derived (Phase 14, variant b) — DECIDED.**
   Owner chose variant (b) from SF-D40: make `overlap` the control (Audacity/ffmpeg style) and DROP
   the redundant `hop` field. `hop` removed from the settings model; `toAnalysisParams` derives it as
@@ -152,11 +153,11 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
   client tile render. Deliverable = a per-parameter verdict (used / partial / no-op, with the
   code path), and for each dead/partial one a proposal (remove, wire up, or fix). Known suspects to
   confirm: `mode` (dead, SF-D38), `overlap` vs `hop` (possible redundancy), `limit`/`saturation`
-  (confirm they bite in the render). *(Owner 2026-07-04; awaiting go.)*
+  (confirm they bite in the render). *(Owner 2026-07-04; shipped — SF14.3 done.)*
 - **SF-D39 — "Channel" as Left/Right, not 0/1 (Phase 14 item 2).** Change the `channel` field from a
   raw 0/1 number to a localized Left/Right select (value 0/1). NOTE: for stereo this setting is
   overridden per track (L=0, R=1) by the SF5.3 split; it only bites for the single/primary analysis
-  — so mostly a display/clarity change. *(Owner 2026-07-04; awaiting go.)*
+  — so mostly a display/clarity change. *(Owner 2026-07-04; shipped — SF14.2 done.)*
 - **SF-D35 — Settings panel: Audacity-parity grouping (Phase 13 item 1).** Regroup the
   `SpectrogramSettingsPanel` fields into Audacity-style sections (see owner's attach): **Масштаб**
   (freq scale / min Hz / max Hz), **Цвет** (intensity scale, gain, range, limit, HF-boost,
@@ -193,7 +194,7 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
   serialization (`FloatToStrF` per value, ~500 ms/tile) is the real remaining bottleneck (compute
   is now negligible). Send tile bins as a float32 blob instead of JSON text → the actual perceived
   speedup. *(Owner 2026-07-03, agreed — after SF11.5 quality is verified.)*
-- **SF-D30 — Audacity-style display-resolution STFT (Phase 11 item 3, step 2) — DESIGN, awaiting go.**
+- **SF-D30 — Audacity-style display-resolution STFT (Phase 11 item 3, step 2) — DESIGN, implemented as SF11.4.**
   Root cause (measured): our worker computes the FULL-resolution STFT for a tile's whole span
   (e.g. 171144 FFTs for a 33-min overview) then max-pools to ~168 columns → cold overview ~3.9 s;
   zoom/pan to new tiles recompute. Audacity (`SpecCache::Populate`/`CalculateOneSpectrum`,
@@ -212,7 +213,7 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
   area-query keep their own full-resolution path (`PointQuery` → `EnsureRange(frameIndex, 1)` at the
   exact time/bin), so time/freq/dB under the mouse stay accurate (independent of the raster). Minor:
   on deep overviews the exact readout may differ slightly from the approximated pixel — same as
-  Audacity, and arguably more accurate. *(Owner-gated: study done; awaiting go to implement the
+  Audacity, and arguably more accurate. *(Owner-gated: study done; go given, SF11.4 done — the
   worker change — rebuild + rebundle + tests + re-profile + UI verify.)*
 - **SF-D29 — Speed up tile generation (Phase 11 item 3).** Audacity renders faster on the same
   files. Step 1 (this phase): profile OUR pipeline's `get-tile` path (worker STFT-on-demand +
@@ -349,7 +350,7 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
   `TFftwAnalysis.Create` (18.8 s of a 22.2 s open on the 33-min FLAC); decode 3.4 s; JSON/WS +
   get-tile are fine. Root cause: phase + unwrapped-phase computed/stored for every frame even
   for `data=magnitude`.
-- [ ] **SF6.2 — Optimization A: skip unused phase work (SF-D11).** In the worker, compute + store
+- [x] **SF6.2 — Optimization A: skip unused phase work (SF-D11).** In the worker, compute + store
   phase / unwrapped-phase (and their arrays) only when the data mode needs them (phase/uphase);
   guard point/area-query phase reads. Rebuild + re-bundle. **PAUSE for manual UI verification**;
   re-profile to measure the open-analysis cut.
@@ -496,7 +497,7 @@ All three live in the Gnaural audio UI (worker/WS spectrogram from the Spectrogr
 
 ## Phase 16 — Audacity parameter/UX parity, round 2 *(owner addition 2026-07-05)*
 Six owner requests to bring the settings panel, palettes, zoom, keyboard nav, look, and time
-ruler closer to Audacity. **Not yet approved — awaiting `go`.** Two carry open questions
+ruler closer to Audacity. **Approved and shipped (all Phase 16 steps done).** Two carried open questions
 (flagged below); the rest are locked characterizations.
 
 - [x] **SF16.1 — Numeric-input (spinbox) fields for the render dials (SF-D44).** *(done 2026-07-05,
@@ -570,7 +571,7 @@ surfaced for the owner: (a) adopt Audacity's defaults app-wide, not just in the 
 before execution.
 
 ## Phase 17 — Zoom popover polish + high-zoom sharpness *(owner addition 2026-07-05)*
-Two owner requests after Phase 16 shipped. **Not yet approved — awaiting `go`.** SF17.1 is a
+Two owner requests after Phase 16 shipped. **Approved and shipped (all Phase 17 steps done).** SF17.1 is a
 clear UI polish; SF17.2 is a **discussion-first** design item (candidate approaches below).
 
 - [x] **SF17.1 — Zoom popover polish (SF-D50).** *(done 2026-07-05, GnauralCore 0a29e50)* On the SF16.3 right-click zoom popover:
@@ -669,7 +670,7 @@ rename, delete, duplicate (incl. duplicating a built-in), export/import (JSON fi
   / duplicate / export / import. Bilingual i18n. `vue-tsc` + `bun` + build.
 
 ## Phase 19 — Playback-cursor keys + seamless zoom/scroll (owner addition 2026-07-05)
-Three interaction/rendering polish items. **Not yet approved — awaiting `go`.**
+Three interaction/rendering polish items. **Approved and shipped (SF19.1–19.3 done).**
 
 - [x] **SF19.1 — Arrows move the playback position; Alt+arrows pan the track (SF-D54).** Audacity:
   ←/→ move the **playhead** (seek), not the view. Rework `onKeyDown`
@@ -738,7 +739,7 @@ Add an Audacity-style **waveform** — a separate track above the spectrogram AN
 spectrogram — and lay the **editor foundation**: a bidirectional picture↔model link so parameters
 can be queried at the point under the cursor. Client-only (the decoded `AudioBuffer` already lives
 in the store as `audio.spectrogramBuffer`; the shared view/selection/playhead already exist via
-`spectrogramShared`). **Not yet approved — awaiting `go`.**
+`spectrogramShared`). **Approved and shipped (all Phase 22 steps done).**
 
 **Owner decisions (2026-07-05):** both the separate track and the overlay in this phase; waveform
 track **above** the spectrogram, stereo = **L/R**; amplitude scale **switchable linear/dB**; build
@@ -781,7 +782,10 @@ Turn the viewer into an editor. **Owner architecture decision: variant A — the
 single source of truth** (thin UI, so another frontend could reuse the backend). **Scope
 (owner):** full operation set incl. length-changing (silence / amplify / fade / normalize +
 cut / delete / trim); **automatic** spectrogram re-sync after each edit; **destructive +
-undo/redo**; export later. **Not yet approved — awaiting `go` on the roadmap.**
+undo/redo**; export later. **Outcome: SF24.1 shipped 2026-07-07; the six remaining steps were never
+started (owner 2026-08-12: «реальные, но второстепенные») and on 2026-09-06 were — ПЕРЕНЕСЕНО — into
+the plan [audio-editor](../audio-editor/audio-editor-plan.md) as AE1.1–AE3.1 (SF-D68); here they are
+`deferred`.**
 
 **SF-D62 — architecture.** The SpectrumCore worker already decodes the file's PCM for the STFT
 (shared-decode cache, SF11.7). Make that decoded PCM the **authoritative audio model**: the
@@ -798,17 +802,17 @@ audio: the client re-fetches the edited audio for its Web-Audio playback buffer 
   protocol `spectrogram:get-peaks` + server passthrough. `WaveformView` fetches peaks from the
   backend instead of the client `AudioBuffer` (the client-side `audio-model` peak compute is
   retired; mapping helpers stay). Establishes one audio source.
-- [ ] **SF24.2 — Backend edit session + non-length ops + undo/redo.** Worker holds the editable
+- [ ] **SF24.2 — Backend edit session + non-length ops + undo/redo.** — **ПЕРЕНЕСЕНО (2026-09-06)** → [AE1.1](../audio-editor/audio-editor-plan.md). Worker holds the editable
   PCM per analysis; ops **silence / amplify / fade-in / fade-out / normalize** over a
   time selection; an undo/redo stack. Protocol `spectrogram:edit` / `:undo` / `:redo`. An edit
   invalidates peaks + tiles.
-- [ ] **SF24.3 — Length-changing ops (cut / delete / trim).** Worker rebuilds the PCM (frame
+- [ ] **SF24.3 — Length-changing ops (cut / delete / trim).** — **ПЕРЕНЕСЕНО (2026-09-06)** → [AE1.2](../audio-editor/audio-editor-plan.md). Worker rebuilds the PCM (frame
   grid/duration change); client adjusts selection / playhead / duration.
-- [ ] **SF24.4 — Automatic spectrogram re-sync.** After any edit the worker re-derives the STFT
+- [ ] **SF24.4 — Automatic spectrogram re-sync.** — **ПЕРЕНЕСЕНО (2026-09-06)** → [AE1.3](../audio-editor/audio-editor-plan.md). After any edit the worker re-derives the STFT
   (its samples already changed) and the server invalidates the per-analysis tile cache; the
   client refetches tiles + peaks. (Backend-internal — no temp-WAV round-trip needed since the
   worker owns the PCM.)
-- [ ] **SF24.5 — Backend audio playback (retire client Web-Audio).** Today the backend plays only
+- [ ] **SF24.5 — Backend audio playback (retire client Web-Audio).** — **ПЕРЕНЕСЕНО (2026-09-06)** → [AE2.1](../audio-editor/audio-editor-plan.md). Today the backend plays only
   gnaural (spawns `Gnaural.exe`); local wav/flac plays on the **client** (`<audio>` element) —
   the server has `"Direct WAV playback is not implemented yet"`. Implement **server-side WAV/PCM
   playback** (native audio-output, reusing the gnaural transport/progress infra) so the backend
@@ -817,9 +821,9 @@ audio: the client re-fetches the edited audio for its Web-Audio playback buffer 
   commands and renders the position. Edited audio needs no client re-fetch. *(Server plays to its
   own device — correct for the desktop/local scenario; remote-streaming is a later option.)*
   *(Owner insight 2026-07-06: play from the backend directly, like GnauralCore already does.)*
-- [ ] **SF24.6 — Editor UI.** Toolbar/menu for the operations + undo/redo (thin — just dispatches
+- [ ] **SF24.6 — Editor UI.** — **ПЕРЕНЕСЕНО (2026-09-06)** → [AE2.2](../audio-editor/audio-editor-plan.md). Toolbar/menu for the operations + undo/redo (thin — just dispatches
   backend commands), selection-driven; keyboard shortcuts. **PAUSE for owner UI verification.**
-- [ ] **SF24.7 — Microphone recording, realtime streaming into the track (SF-D63/D64).**
+- [ ] **SF24.7 — Microphone recording, realtime streaming into the track (SF-D63/D64).** — **ПЕРЕНЕСЕНО (2026-09-06)** → [AE3.1](../audio-editor/audio-editor-plan.md).
   Recording STAYS in SoundCore (no shared module). **Realtime is the priority over file
   hand-off:** SoundCore gains `start_record`/`stop_record` protocol commands (record at the
   track's rate/channels — no resample on insert) and STREAMS captured PCM blocks live over the
