@@ -149,7 +149,7 @@
       "id": "CP2.2",
       "phase": "2. Откат и раннер",
       "title": "corpus-runner.ts: пре-ролл перед серией, отпечаток входа перед каждым тестом",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "CP2.1"
       ],
@@ -157,7 +157,7 @@
         "MindWaveCore/uitest/src/corpus-runner.ts"
       ],
       "verify": "corpus-runner --only=T-06: в metrics.jsonl строка label PRE перед тестом, в логе раннера строка входа (sha расписания + отпечаток секций). Стейджить только свои hunks — файл несёт чужую незакоммиченную правку (F-0059).",
-      "startedAt": null,
+      "startedAt": "2026-09-06",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
