@@ -49,6 +49,9 @@ interface Step {
 
 // Три команды процедуры verify (AGENTS.md, утверждено владельцем 2026-08-11). Порядок тот же.
 const verifySteps: readonly Step[] = [
+  // Валидатор QA-контура — замок T-103 (F-0059): он сверяет, что каждый юнит каталога кем-то
+  // исполняется, и обязан сам исполняться прогоном, а не только ритуалом docs(qa)-коммита.
+  { id: "qa-validate", title: "validate-qa.js — каталог QA", cwd: workspaceDir, cmd: "bun", args: ["run", "validate-qa.js", "MindWaveCore/docs/qa"], fatal: false, locks: ["T-103"] },
   { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck"], fatal: true },
   { id: "ui-build", title: "MindWaveCore/ui — quasar build", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
   // QS3.2 (2026-08-17, решение QS-D2): набор MindWaveCore/ui вошёл в verify 2026-08-14 (PL-D9,
