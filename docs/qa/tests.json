@@ -1774,7 +1774,8 @@
       "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite unit",
       "kind": "unit",
       "guards": [
-        "QA-I56"
+        "QA-I56",
+        "QA-I64"
       ],
       "costSec": 2,
       "state": "enabled",
