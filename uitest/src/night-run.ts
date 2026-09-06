@@ -3,7 +3,7 @@
 // Владелец, 2026-08-12: «набор тестов, которые должны долго гоняться ночью или по запросу, включая
 // UI тесты».
 //
-// Верификационные три команды (их владелец утвердил в П9) проверяют код, но не программу; корпусные
+// Верификационные команды (их владелец утвердил в П9) проверяют код, но не программу; корпусные
 // сценарии проверяют программу, но их запускает человек руками — и именно так тест T-22 полгода
 // простоял вне всех профилей (та же ловушка, что стоила нам F-0012). Ночной прогон снимает выбор:
 // один вызов гоняет и наборы, и UI, и вероятностные слои, и пишет сводку.
@@ -26,6 +26,7 @@ const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const mindWaveDir = resolve(uitestDir, "..")
 const workspaceDir = resolve(mindWaveDir, "..")
 const testsJsonPath = join(mindWaveDir, "docs", "qa", "tests.json")
+const spectrumScriptsDir = join(workspaceDir, "SpectrumCore", "scripts")
 
 const arg = (aName: string): string | undefined =>
   process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
@@ -42,6 +43,8 @@ interface Step {
   readonly args: readonly string[]
   /** Провал этого шага прекращает прогон: дальше проверять нечего. */
   readonly fatal: boolean
+  /** Замки каталога, которые исполняет ИМЕННО этот шаг (для юнитов, не входящих в чужой verify). */
+  readonly locks?: readonly string[]
 }
 
 // Три команды процедуры verify (AGENTS.md, утверждено владельцем 2026-08-11). Порядок тот же.
@@ -56,6 +59,25 @@ const verifySteps: readonly Step[] = [
   { id: "gnaural-tests", title: "GnauralCore — bun test ui server", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["test", "ui", "server"], fatal: false },
 ]
 
+// Замки SpectrumCore живут в pwsh-суитах, и их не запускал НИКТО: corpus-runner отбрасывает
+// kind=unit (юниты, мол, едут в verify своего репозитория), а SpectrumCore в процедуре verify
+// отсутствовал вовсе — пять замков числились в профиле full и полный прогон отчитывался за
+// проверку, которой не было (F-0059, 2026-09-06; семейство QS-D1/F-0012). Шаг исполняется, только
+// если профиль эти id называет. Тёплый прогон всех пяти замерен — 31 с (2+23+3+2+1).
+// `locks` — машинная связь с каталогом: validate-qa.js читает её отсюда и требует, чтобы каждый
+// юнит из профиля был кем-то исполнён.
+// ПОРЯДОК — ЗАМОК F-0060: kernel-локи идут ПЕРВЫМИ. Их дефолтное плечо (без дефайна) — тот самый
+// отравитель общего кэша PPU, от которого четыре FFTW-суиты падали рантайм-ошибкой 217. Сборки с
+// дефайном разведены в build\win64\native\dcu; если кто-то заведёт новый бат с дефайном без своего
+// -FU, при таком порядке это покраснеет в этом же прогоне, а при обратном — не показалось бы.
+const spectrumSteps: readonly Step[] = [
+  { id: "spectrum-kernel", title: "SpectrumCore — run-kernel-locks", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-kernel-locks.ps1"], fatal: false, locks: ["T-96"] },
+  { id: "spectrum-parity-unit", title: "SpectrumCore — run-parity-tests -Suite unit", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "unit"], fatal: false, locks: ["T-90"] },
+  { id: "spectrum-parity-golden", title: "SpectrumCore — run-parity-tests -Suite golden", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "golden"], fatal: false, locks: ["T-91"] },
+  { id: "spectrum-parity-contract", title: "SpectrumCore — run-parity-tests -Suite contract", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "contract"], fatal: false, locks: ["T-94"] },
+  { id: "spectrum-ensure-range", title: "SpectrumCore — run-ensure-range-locks", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-ensure-range-locks.ps1"], fatal: false, locks: ["T-95"] },
+]
+
 const uiStep: Step = {
   id: `corpus-${profile}`,
   title: only === undefined ? `UI-прогон на корпусе, профиль ${profile}` : `UI-прогон на корпусе: ${only}`,
@@ -65,8 +87,6 @@ const uiStep: Step = {
   fatal: false,
 }
 
-const steps: readonly Step[] = withVerify ? [...verifySteps, uiStep] : [uiStep]
-
 interface TestsJson { readonly profiles: Record<string, readonly string[]>; readonly tests: readonly { id: string; costSec: number }[] }
 const testsJson = JSON.parse(await readFile(testsJsonPath, "utf8")) as TestsJson
 const profileIds = testsJson.profiles[profile]
@@ -75,13 +95,17 @@ if (profileIds === undefined) {
   process.exit(2)
 }
 const plannedIds = only === undefined ? profileIds : only.split(",").map((aS) => aS.trim())
+
+// Порядок: дешёвые наборы и сборка, затем суиты SpectrumCore (pwsh + пересборка FPC), затем корпус.
+const plannedSpectrum = spectrumSteps.filter((aStep) => (aStep.locks ?? []).some((aId) => plannedIds.includes(aId)))
+const steps: readonly Step[] = withVerify ? [...verifySteps, ...plannedSpectrum, uiStep] : [uiStep]
 const uiCostSec = plannedIds.reduce((aSum, aId) => aSum + (testsJson.tests.find((aT) => aT.id === aId)?.costSec ?? 0), 0)
 // Верификационная часть меряна руками: typecheck+build ≈ 1 мин, три набора ≈ 2 мин (2026-08-17:
 // server 51 с, GnauralCore 40 с, ui 1 с).
 const estimateMin = Math.round((uiCostSec + (withVerify ? 180 : 0)) / 60)
 
 console.log(`ночной прогон: ${steps.length} шагов, ${only === undefined ? `профиль ${profile}` : `тесты ${only}`} (${plannedIds.length} шт.), оценка ≈ ${estimateMin} мин`)
-for (const step of steps) console.log(`  · ${step.id.padEnd(16)} ${step.title}`)
+for (const step of steps) console.log(`  · ${step.id.padEnd(24)} ${step.title}`)
 if (dry) process.exit(0)
 
 const runDir = join(uitestDir, "artifacts", `night-${new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)}`)
@@ -118,7 +142,7 @@ for (const step of steps) {
 }
 
 const line = (aResult: { step: Step; code: number; ms: number; tail: string }): string =>
-  `${aResult.code === 0 ? "OK  " : "FAIL"} ${aResult.step.id.padEnd(16)} ${String(Math.round(aResult.ms / 1000)).padStart(5)}s  ${aResult.tail}`
+  `${aResult.code === 0 ? "OK  " : "FAIL"} ${aResult.step.id.padEnd(24)} ${String(Math.round(aResult.ms / 1000)).padStart(5)}s  ${aResult.tail}`
 
 const summary = [
   `ночной прогон ${new Date().toISOString()}`,

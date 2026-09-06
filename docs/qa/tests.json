@@ -1770,12 +1770,12 @@
       "guards": [
         "QA-I56"
       ],
-      "costSec": 120,
+      "costSec": 2,
       "state": "enabled",
-      "lastRun": "2026-09-03",
+      "lastRun": "2026-09-06",
       "lastResult": "pass",
       "flaky": 0,
-      "notes": "Заведён шагом BM1.2 плана docs/spectrum-bin-mapping, КРАСНЫМ до починки (11/21: падали ровно 10 проверок отображений при zp=2/4, zp=1 контроль зелёный; -Suite unit fail 4/5, прогон 20260903-020221) и зелёным после (21/21; -Suite unit pass 5/5, 20260903-022224). Функции приватные — замок идёт через публичных потребителей (PointQuery.BinIndex, InterpolatedMagnitudeAtFrequency, AreaQuery.BinEnd, GetTileBounds). Строки «тон присутствует в истинном бине» страхуют от прохода на пустом ленивом буфере (нужен EnsureRange — F-0054). Запуск из корня KKMindWave; сюита также собирает и гоняет CliTests, StreamTests, AudioReaderTests."
+      "notes": "С 2026-09-06 исполняется шагом spectrum-parity-unit ночного прогона (все профили, куда входит); до того не запускался НИЧЕМ, хотя числился в профиле (F-0059). Первый же конвейерный прогон дал красный не по своему предмету — общий кэш PPU, F-0060. costSec замерен конвейером (2 с тёплым; до замера стоял 120). Заведён шагом BM1.2 плана docs/spectrum-bin-mapping, КРАСНЫМ до починки (11/21: падали ровно 10 проверок отображений при zp=2/4, zp=1 контроль зелёный; -Suite unit fail 4/5, прогон 20260903-020221) и зелёным после (21/21; -Suite unit pass 5/5, 20260903-022224). Функции приватные — замок идёт через публичных потребителей (PointQuery.BinIndex, InterpolatedMagnitudeAtFrequency, AreaQuery.BinEnd, GetTileBounds). Строки «тон присутствует в истинном бине» страхуют от прохода на пустом ленивом буфере (нужен EnsureRange — F-0054). Запуск из корня KKMindWave; сюита также собирает и гоняет CliTests, StreamTests, AudioReaderTests."
     },
     {
       "id": "T-91",
@@ -1786,12 +1786,12 @@
       "guards": [
         "QA-I56"
       ],
-      "costSec": 240,
+      "costSec": 23,
       "state": "enabled",
-      "lastRun": "2026-09-03",
+      "lastRun": "2026-09-06",
       "lastResult": "pass",
       "flaky": 0,
-      "notes": "Заведён шагом BM3.2 (кейс в parity-matrix.json, target oneshot — харнесс не тронут, BM-D7). Красный на ядре до починки доказан откат-пробой (git checkout ea5afdd -- SpectrumCoreFftwAnalysis.pas + пересборка CLI: 1785 диффов, энергия на метках ~880); зелёный на текущем: golden 56/56 (20260903-022131). Кроп 100..1000 Гц + hop=window держат голден в 18 КБ. Регрессию отображения ловят и три перегенерированных binary-голдена m-*-zpad* (sha256 значений). Требует живого one-shot CLI (F-0055 починена — без EnsureRange он падал на любом прогоне)."
+      "notes": "С 2026-09-06 исполняется шагом spectrum-parity-golden ночного прогона (профили full/night); до того не запускался ничем (F-0059). costSec замерен конвейером (23 с тёплым; до замера стоял 240). Заведён шагом BM3.2 (кейс в parity-matrix.json, target oneshot — харнесс не тронут, BM-D7). Красный на ядре до починки доказан откат-пробой (git checkout ea5afdd -- SpectrumCoreFftwAnalysis.pas + пересборка CLI: 1785 диффов, энергия на метках ~880); зелёный на текущем: golden 56/56 (20260903-022131). Кроп 100..1000 Гц + hop=window держат голден в 18 КБ. Регрессию отображения ловят и три перегенерированных binary-голдена m-*-zpad* (sha256 значений). Требует живого one-shot CLI (F-0055 починена — без EnsureRange он падал на любом прогоне)."
     },
     {
       "id": "T-92",
@@ -1835,12 +1835,12 @@
         "QA-I58",
         "QA-I59"
       ],
-      "costSec": 60,
+      "costSec": 3,
       "state": "enabled",
-      "lastRun": "2026-09-03",
+      "lastRun": "2026-09-06",
       "lastResult": "pass",
       "flaky": 0,
-      "notes": "Заведён на /qa close F-0053 + F-0057 по плану docs/contract-tile-crosschecks (CT-D6). 41 проверка, «blocks executed: 10/10 declared», 2,8 с (для сравнения: -Suite unit с замком T-90 — 2,0-2,5 с; отсюда профиль fast по критерию владельца §7.3 «сравнимо с T-90»). Суита сама собирает оба FPC-exe (воркер + one-shot), поэтому измеряет ЖИВОЙ код, а не вчерашний бинарник. КРАСНОТА ДОКАЗАНА ТРЕМЯ НЕЗАВИСИМЫМИ СПОСОБАМИ, артефакты в docs/contract-tile-crosschecks/: (1) реплей ct4.1-replay-red.txt — воркер, собранный от 0c9de42^ (до починки F-0052), под нынешним харнессом даёт contract fail 35/41, Z2 краснеет шестью строками, в т.ч. тон 440 Гц на 882,861 Гц и binCount 1025 вместо 2049; (2) возмущение ct4.1-perturb-red.txt — порча ОДНОГО декодированного значения в S1.3 и Z2(c) даёт fail 37/41, max diff 1,0000005 > 1e-4; (3) мутация ct4.1-mutation-red.txt — переименование читаемого поля binsB64->binsB64x даёт fail 24/38, 12 чеков «tile response missing» плюс «declared but never executed: S1.3, W2a, W2b». Плюс ct1.1-before.txt: на харнесе ДО починки суита не отдавала fail, а обрывалась исключением StrictMode, не выполнив ни одного чека. Проба ловкости учёта блоков — ct1.5-block-accounting-probe.txt (выключенный блок B2.2 -> fail 33/34)."
+      "notes": "С 2026-09-06 исполняется шагом spectrum-parity-contract ночного прогона (все профили, куда входит); до того не запускался ничем (F-0059). costSec замерен конвейером (3 с тёплым; до замера стоял 60). Заведён на /qa close F-0053 + F-0057 по плану docs/contract-tile-crosschecks (CT-D6). 41 проверка, «blocks executed: 10/10 declared», 2,8 с (для сравнения: -Suite unit с замком T-90 — 2,0-2,5 с; отсюда профиль fast по критерию владельца §7.3 «сравнимо с T-90»). Суита сама собирает оба FPC-exe (воркер + one-shot), поэтому измеряет ЖИВОЙ код, а не вчерашний бинарник. КРАСНОТА ДОКАЗАНА ТРЕМЯ НЕЗАВИСИМЫМИ СПОСОБАМИ, артефакты в docs/contract-tile-crosschecks/: (1) реплей ct4.1-replay-red.txt — воркер, собранный от 0c9de42^ (до починки F-0052), под нынешним харнессом даёт contract fail 35/41, Z2 краснеет шестью строками, в т.ч. тон 440 Гц на 882,861 Гц и binCount 1025 вместо 2049; (2) возмущение ct4.1-perturb-red.txt — порча ОДНОГО декодированного значения в S1.3 и Z2(c) даёт fail 37/41, max diff 1,0000005 > 1e-4; (3) мутация ct4.1-mutation-red.txt — переименование читаемого поля binsB64->binsB64x даёт fail 24/38, 12 чеков «tile response missing» плюс «declared but never executed: S1.3, W2a, W2b». Плюс ct1.1-before.txt: на харнесе ДО починки суита не отдавала fail, а обрывалась исключением StrictMode, не выполнив ни одного чека. Проба ловкости учёта блоков — ct1.5-block-accounting-probe.txt (выключенный блок B2.2 -> fail 33/34)."
     },
     {
       "id": "T-95",
@@ -1851,12 +1851,12 @@
       "guards": [
         "QA-I60"
       ],
-      "costSec": 30,
+      "costSec": 2,
       "state": "enabled",
-      "lastRun": "2026-09-03",
+      "lastRun": "2026-09-06",
       "lastResult": "pass",
       "flaky": 0,
-      "notes": "Заведён на /qa close F-0054 + F-0055 (вердикт владельца bug, 2026-09-03). Скрипт сам пересобирает оба FPC-exe (build_stream_tests_x64.bat + cli/build_x64.bat) — протухший до-ленивый бинарь и был механизмом, спрятавшим обе находки. Ловкость доказана двумя откатами источника: (1) src/apps/SpectrumCore.pas от ea5afdd^ (до гарды в ComputeFrameBins) -> RED, one-shot exit 217 на magnitude и uphase (phase на до-фиксовом коде проходит — режим не дискриминатор, ловят два других); (2) tests/SpectrumCoreStreamTests.pas от e56d9c7^ -> RED, StreamTests exit 217 с трейсом AV. Зелёный на текущем HEAD: stream 13/13, one-shot 3 режима по 83 кадра + футер, exit 0. Запуск из корня KKMindWave, ~15-20 с (две FPC-сборки + 4 прогона)."
+      "notes": "С 2026-09-06 исполняется шагом spectrum-ensure-range ночного прогона (все профили, куда входит); до того не запускался ничем (F-0059). Первый конвейерный прогон дал красный не по своему предмету (one-shot --data phase/uphase exit 4) — это F-0060, общий кэш PPU, а не регресс EnsureRange. costSec замерен конвейером (2 с тёплым; до замера стоял 30). Заведён на /qa close F-0054 + F-0055 (вердикт владельца bug, 2026-09-03). Скрипт сам пересобирает оба FPC-exe (build_stream_tests_x64.bat + cli/build_x64.bat) — протухший до-ленивый бинарь и был механизмом, спрятавшим обе находки. Ловкость доказана двумя откатами источника: (1) src/apps/SpectrumCore.pas от ea5afdd^ (до гарды в ComputeFrameBins) -> RED, one-shot exit 217 на magnitude и uphase (phase на до-фиксовом коде проходит — режим не дискриминатор, ловят два других); (2) tests/SpectrumCoreStreamTests.pas от e56d9c7^ -> RED, StreamTests exit 217 с трейсом AV. Зелёный на текущем HEAD: stream 13/13, one-shot 3 режима по 83 кадра + футер, exit 0. Запуск из корня KKMindWave, ~15-20 с (две FPC-сборки + 4 прогона)."
     },
     {
       "id": "T-96",
@@ -1867,12 +1867,12 @@
       "guards": [
         "QA-I61"
       ],
-      "costSec": 30,
+      "costSec": 1,
       "state": "enabled",
-      "lastRun": "2026-09-04",
+      "lastRun": "2026-09-06",
       "lastResult": "pass",
       "flaky": 0,
-      "notes": "Заведён на /qa close F-0056 (вердикт владельца 2026-09-04: вариант A — half-IMDCT обязан следовать FFmpeg-семантике full[N/2+n]). Гоняет run_kernel_tests_x64.bat: clean + дефолтный + native-link прогоны; сборка из исходников самим батом, замок меряет живой код. clean обязателен: build\\win64\\dcu разделяется соседними батами, а FPC не пересобирает юнит при смене -d — протухший PPU с чужим режимом даёт ложный красный дефолтного прогона на TestBindingSurfaceMatchesCurrentMode (наблюдалось в разборе). Ловкость доказана откатом tests/kernel/SpectrumCoreKernelTests.pas на ece4b73^ (до починки формулы): native-link RED с исходным сообщением «AVTX IMDCT output[0]... Delta=0.981», дефолтный режим при этом зелёный — значения AVTX сверяются только под SPECTRUMCORE_ENABLE_NATIVE_LINK=1, красноту ловит именно native-link плечо. Зелёный на HEAD: оба режима OK. Вторая половина находки (протухший путь бата, «Test source not found» до 545216d) стережётся самим фактом прогона. Запуск из корня KKMindWave, ~20-30 с (clean + две FPC-сборки + 2 прогона)."
+      "notes": "С 2026-09-06 исполняется шагом spectrum-kernel ночного прогона (все профили, куда входит) — ПЕРВЫМ среди spectrum-шагов, и этот порядок сам по себе замок F-0060; до того не запускался ничем (F-0059). costSec замерен конвейером (1 с тёплым; до замера стоял 30). ЭТОТ замок и был отравителем соседей: его дефолтное плечо (без дефайна) складывало юниты в общий build\\win64\\dcu, после чего четыре FFTW-суиты падали рантайм-ошибкой 217 — F-0060; сборки с дефайном разведены в build\\win64\\native\\dcu 2026-09-06. Заведён на /qa close F-0056 (вердикт владельца 2026-09-04: вариант A — half-IMDCT обязан следовать FFmpeg-семантике full[N/2+n]). Гоняет run_kernel_tests_x64.bat: clean + дефолтный + native-link прогоны; сборка из исходников самим батом, замок меряет живой код. clean обязателен: build\\win64\\dcu разделяется соседними батами, а FPC не пересобирает юнит при смене -d — протухший PPU с чужим режимом даёт ложный красный дефолтного прогона на TestBindingSurfaceMatchesCurrentMode (наблюдалось в разборе). Ловкость доказана откатом tests/kernel/SpectrumCoreKernelTests.pas на ece4b73^ (до починки формулы): native-link RED с исходным сообщением «AVTX IMDCT output[0]... Delta=0.981», дефолтный режим при этом зелёный — значения AVTX сверяются только под SPECTRUMCORE_ENABLE_NATIVE_LINK=1, красноту ловит именно native-link плечо. Зелёный на HEAD: оба режима OK. Вторая половина находки (протухший путь бата, «Test source not found» до 545216d) стережётся самим фактом прогона. Запуск из корня KKMindWave, ~20-30 с (clean + две FPC-сборки + 2 прогона)."
     },
     {
       "id": "T-97",

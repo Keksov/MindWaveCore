@@ -72,7 +72,10 @@ const plan = profileIds
     if (t === undefined) throw new Error(`неизвестный тест в профиле: ${aId}`)
     return t
   })
-  .filter((aT) => aT.kind !== "unit") // юниты идут через bun test отдельно (FR3.1)
+  // Юниты идут не здесь (FR3.1): bun-наборы — в шагах verify своего репозитория, pwsh-суиты
+  // SpectrumCore — в шагах spectrum-* night-run. Эта строка молча роняла пять замков в никуда,
+  // пока вторая половина не существовала (F-0059); теперь их исполненность сверяет validate-qa.js.
+  .filter((aT) => aT.kind !== "unit")
 
 const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
 const runDir = join(uitestDir, "artifacts", `forest-${stamp}`)
