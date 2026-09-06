@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "plan": "corpus-persist-seed",
+  "planDoc": "docs/corpus-persist-seed/corpus-persist-seed-plan.md",
+  "title": "Посев и откат персиста настроек проекта в корпусе Forest: сценарий стартует с известного входа (F-0058)",
+  "status": "active",
+  "createdAt": "2026-09-06",
+  "updatedAt": "2026-09-06",
+  "decisions": [
+    {
+      "id": "CP-D1",
+      "title": "F-0058 — дефект обвязки, не программы",
+      "decidedAt": "2026-09-06",
+      "by": "owner",
+      "rationale": "project.scp.json — штатный продуктовый персист (project-store.ts, PR-D4; gtrackLanes пишет use-gtrack-lanes.ts), раскладка переживает переоткрытие по замыслу (QA-I33/QA-I34). Дефект в том, что вход сценария шире области отката: раскладка не посеяна, не восстанавливается, не видна git status. Шесть красных не закрывать как флак до перепрогона на известном входе (прецедент T-40)."
+    },
+    {
+      "id": "CP-D2",
+      "title": "Откат восстанавливает персист; сценарии не переписываются",
+      "decidedAt": "2026-09-06",
+      "by": "owner",
+      "rationale": "Владелец, п.1. Свойство «исход не зависит от порядка» принадлежит обвязке: в 67 сценариях оно не проверяется централизованно и забывается в каждом новом (F-0012/QS-D1). Сценарий с нестандартной раскладкой по предмету выставляет её сам — исключение, не правило; сегодня таких нет."
+    },
+    {
+      "id": "CP-D3",
+      "title": "Посев персиста — нормализованная раскладка по построению, снимок после одного открытия",
+      "decidedAt": "2026-09-06",
+      "by": "owner",
+      "rationale": "Владелец, п.2: все дорожки развёрнуты, ничего не скрыто, кривые видимы; voiceState (голос 0 muted) и mixExcluded как есть. Реализация: снять все секции кроме этих двух, открыть проект один раз в песочнице корпуса — приложение само материализует дефолты (по дорожке на голос, hidden:false, без folded/curvesHidden), файл после открытия — посев в corpus/forest/seed-persist/<папка>/project.scp.json + запись persist в initial-meta.json. Снимок после открытия, чтобы дрейф сверялся по секциям и ноль дрейфа был достижим. Охват — все проекты корпуса на момент снимка."
+    },
+    {
+      "id": "CP-D4",
+      "title": "Восстановление хирургическое и без сервера",
+      "decidedAt": "2026-09-06",
+      "by": "claude",
+      "rationale": "После sandbox.stop() (собственное открытие Forest в откате пишет секции) заменяется только project.scp.json в посеянных папках; undo-log/, schedule-shadow.json, кэши не трогаются — накопление журнала на долгой дистанции есть смысл корпуса (FR-D2)."
+    },
+    {
+      "id": "CP-D5",
+      "title": "Отсутствие посева — ошибка отката; дрейф — метрика",
+      "decidedAt": "2026-09-06",
+      "by": "claude",
+      "rationale": "Нет persist в initial-meta.json → exit 1 с текстом, иначе дыра вернётся молча. Расхождение секций перед восстановлением — строка persistDrift в metrics.jsonl (папка → секции; проект вне посева — там же), не ошибка: сценарии законно меняют раскладку. Сравнение по секциям, не по байтам (updatedAt меняется при каждой записи)."
+    },
+    {
+      "id": "CP-D6",
+      "title": "Пре-ролл перед серией и отпечаток входа перед каждым тестом",
+      "decidedAt": "2026-09-06",
+      "by": "claude",
+      "rationale": "Ручная сессия владельца в корпусе или упавший прошлый прогон не должны становиться входом первого теста. Отпечаток (sha расписания + отпечаток секций) делает вход видимым в артефактах — F-0058 была невидимым входом."
+    },
+    {
+      "id": "CP-D7",
+      "title": "Замок — отрава F-0058 на диске + настоящий corpus-rollback.ts подпроцессом",
+      "decidedAt": "2026-09-06",
+      "by": "claude",
+      "rationale": "curvesHidden:true на дорожке голоса 0 и folded на дорожке 1 (как на корпусе 2026-09-06), затем настоящий откат и сверка секций с посевом и sha расписания. Красный до починки обязателен; профиль fast."
+    },
+    {
+      "id": "CP-D8",
+      "title": "Снятие посева требует --yes --reason, как corpus-rebaseline",
+      "decidedAt": "2026-09-06",
+      "by": "claude",
+      "rationale": "Объявить состояние известным — ровно то, чем нельзя подчищать находки; без явного слова и причины скрипт ничего не делает."
+    }
+  ],
+  "steps": [
+    {
+      "id": "CP0.1",
+      "phase": "0. Планирование",
+      "title": "План + леджер; F-0058 → planned; QA-I63 в qa-knowledge.md",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/corpus-persist-seed/corpus-persist-seed-plan.md",
+        "MindWaveCore/docs/corpus-persist-seed/corpus-persist-seed-progress.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "validate-ledger.js OK; validate-qa.js OK",
+      "startedAt": "2026-09-06",
+      "finishedAt": "2026-09-06",
+      "blockedReason": null,
+      "evidence": [
+        "Вердикт владельца 2026-09-06: обвязка; развилка — (а) откат восстанавливает персист из посева; посев — нормализованная раскладка, voiceState/mixExcluded как есть. Состояние корпуса на момент плана: 21 дорожка на 31 голос, folded [1,2,8,9], hidden [3], голос 0 muted, mixExcluded []; проект forestmeditation-26e357ef заведён 2026-08-12."
+      ]
+    },
+    {
+      "id": "CP1.1",
+      "phase": "1. Посев персиста",
+      "title": "corpus-seed-persist.ts: снять секции кроме voiceState/mixExcluded, открыть проект один раз, снимок в seed-persist/, запись persist в initial-meta.json",
+      "status": "pending",
+      "dependsOn": ["CP0.1"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/corpus-seed-persist.ts",
+        "MindWaveCore/uitest/src/corpus-seed.ts"
+      ],
+      "verify": "Без --yes/--reason скрипт ничего не делает (exit 2). С ключами: seed-persist/<папка>/project.scp.json для каждой папки projects/*, в initial-meta.json блок persist (seededAt, reason, projects: папка → sha256 + секции).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CP1.2",
+      "phase": "1. Посев персиста",
+      "title": "Снятие посева на корпусе: прогон CP1.1, состав посева в evidence",
+      "status": "pending",
+      "dependsOn": ["CP1.1"],
+      "artifacts": [],
+      "verify": "В посеве Forest: дорожек по числу голосов (31), ни одной folded/hidden/curvesHidden, voiceState голос 0 muted:true, mixExcluded []. Тень и undo-log/ не тронуты (размеры до/после равны).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CP2.1",
+      "phase": "2. Откат и раннер",
+      "title": "corpus-rollback.ts: сверка секций с посевом, persistDrift в метрики, восстановление файлов после остановки песочницы, exit 1 без посева",
+      "status": "pending",
+      "dependsOn": ["CP1.2"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/corpus-rollback.ts"
+      ],
+      "verify": "Ручная порча персиста (curvesHidden на дорожке голоса 0, folded на дорожке 1) → откат: persistDrift называет gtrackLanes, после отката секции равны посеву, sha расписания равен посеву, undo-log/ и тень не тронуты. Временно убранный блок persist из initial-meta.json → exit 1 с текстом.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CP2.2",
+      "phase": "2. Откат и раннер",
+      "title": "corpus-runner.ts: пре-ролл перед серией, отпечаток входа перед каждым тестом",
+      "status": "pending",
+      "dependsOn": ["CP2.1"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/corpus-runner.ts"
+      ],
+      "verify": "corpus-runner --only=T-06: в metrics.jsonl строка label PRE перед тестом, в логе раннера строка входа (sha расписания + отпечаток секций). Стейджить только свои hunks — файл несёт чужую незакоммиченную правку (F-0059).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CP3.1",
+      "phase": "3. Замок",
+      "title": "scenario-corpus-persist-rollback.ts + T-102 (guards QA-I63, профили fast/full/night); красный до CP2.1, зелёный после",
+      "status": "pending",
+      "dependsOn": ["CP2.2"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-corpus-persist-rollback.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "Два прогона: на corpus-rollback.ts от HEAD до CP2.1 — FAIL (персист не восстановлен); на текущем — OK. validate-qa.js OK; у QA-I63 строка «Стережёт: T-102».",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CP4.1",
+      "phase": "4. Приёмка",
+      "title": "PAUSE: полный прогон full на посевном входе — шесть красных R-2026-09-06-01; владелец принимает",
+      "status": "pending",
+      "dependsOn": ["CP3.1"],
+      "artifacts": [],
+      "verify": "night-run --profile=full: T-11..T-14, T-38, T-93 зелёные; persistDrift в метриках показывает, кто трогает раскладку. Выживший красный — новая находка о продукте (канва 1x1), не растягивать F-0058. Закрытие — /qa close F-0058 после слова владельца.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-06",
+      "step": "CP0.1",
+      "note": "План рождён из F-0058 (/qa). Что не доказано и не закрывается планом: комбинация состояния, дающая канву 1x1 на 25 с; мутацией доказано только curvesHidden → T-11. Ответ даст перепрогон CP4.1."
+    }
+  ]
+}
