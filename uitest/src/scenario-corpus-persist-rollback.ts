@@ -18,7 +18,8 @@
 // откат сам работает над corpus/forest)
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readdir, readFile, stat, writeFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -82,6 +83,15 @@ const poisoned: ProjectPersistFile = {
 }
 await writeProjectPersist(forest.filePath, poisoned)
 const footprintBefore = await journalFootprint(forest.dir)
+
+// 1б. Литтер F-0061 (CP4.2): чужой .gnaural в корне files/ — он стал бы fixturePaths[0] у следующего
+// сценария — и проект от него в projects/. Оба обязаны исчезнуть после отката.
+const strayGnaural = join(corpusDir, "files", "stray-t102.gnaural")
+await writeFile(strayGnaural, "<gnaural><voicecount>0</voicecount></gnaural>\n")
+const strayProjectDir = join(corpusDir, "localappdata", "KKSoundCore", "projects", "stray-t102-deadbeef")
+await mkdir(strayProjectDir, { recursive: true })
+await writeFile(join(strayProjectDir, PROJECT_FILE_NAME), `${JSON.stringify({ schemaVersion: 1, kind: "SoundCoreProject", source: { path: strayGnaural }, createdAt: "2026-09-07T00:00:00.000Z", updatedAt: "2026-09-07T00:00:00.000Z", sections: {} }, null, 2)}\n`)
+check("литтер подброшен", existsSync(strayGnaural) && existsSync(join(strayProjectDir, PROJECT_FILE_NAME)), `${strayGnaural}; ${strayProjectDir}`)
 const seedForest = JSON.parse(await readFile(join(persistSeedDir, forest.folder, PROJECT_FILE_NAME), "utf8")) as ProjectPersistFile
 const poisonDiff = persistSectionDiff(seedForest.sections, poisoned.sections)
 check("отрава легла", poisonDiff.length > 0, `дрейф до отката [${poisonDiff.join(", ")}]`)
@@ -130,6 +140,17 @@ const gnauralSha = sha256(await readFile(gnauralPath))
 check("расписание = посев", gnauralSha === meta.gnauralSha256, `${gnauralSha.slice(0, 12)} vs ${meta.gnauralSha256.slice(0, 12)}`)
 const footprintAfter = await journalFootprint(forest.dir)
 check("журнал и тень не тронуты", footprintBefore === footprintAfter, `${footprintBefore}${footprintBefore === footprintAfter ? "" : ` -> ${footprintAfter}`}`)
+
+// 6. Литтер снят: корень files/ без единого .gnaural (значит fixturePaths[0] — посевной проект),
+// чужого проекта нет.
+const rootGnaural = (await readdir(join(corpusDir, "files"), { withFileTypes: true })).filter((aE) => aE.isFile() && aE.name.toLowerCase().endsWith(".gnaural")).map((aE) => aE.name)
+check("корень files/ чист после отката", rootGnaural.length === 0, `корневые .gnaural: [${rootGnaural.join(", ")}]`)
+check("чужой проект снесён", !existsSync(strayProjectDir), strayProjectDir)
+// Не оставлять литтер следующему тесту, если откат его не снял — но только после записи провала.
+if (rootGnaural.length > 0 || existsSync(strayProjectDir)) {
+  await rm(strayGnaural, { force: true })
+  await rm(strayProjectDir, { recursive: true, force: true })
+}
 
 const failed = checks.filter((aC) => !aC.ok)
 console.log(`[T-102] ${failed.length === 0 ? "OK" : "FAIL"}: ${checks.length - failed.length}/${checks.length} проверок`)

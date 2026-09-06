@@ -26,7 +26,7 @@
 // Запуск: node src/corpus-rollback.ts [--label=T-xx] [--headed]
 import { createHash } from "node:crypto"
 import { appendFile, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { basename, join, resolve, sep } from "node:path"
 
 import { chromium } from "playwright"
 
@@ -139,6 +139,18 @@ async function sweepJunk(): Promise<number> {
     await rm(join(corpusDir, entry), { force: true })
     swept += 1
   }
+  // CP4.2 (F-0061, CP-D9): мусор в корне files/ определяется ПО МЕСТУ, а не по списку имён. Посев
+  // кладёт проект только в files/<Проект>/, поэтому любой .gnaural в корне files/ — чужой по
+  // построению; а listFixtures() ставит корневые файлы ПЕРЕД подкаталогами, так что такой файл
+  // становится fixturePaths[0] у каждого следующего сценария (T-97 оставил driving-triplets.gnaural,
+  // и с 2026-09-05 T-11/T-13 работали не на Forest — при сошедшемся откате).
+  const filesRoot = join(corpusDir, "files")
+  for (const entry of await readdir(filesRoot, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".gnaural")) continue
+    console.log(`[rollback] чужой .gnaural в корне files/: ${entry.name} — перехватывал fixturePaths[0], сношу`)
+    await rm(join(filesRoot, entry.name), { force: true })
+    swept += 1
+  }
   const filesProjectDir = join(corpusDir, "files", basename(meta.source))
   for (const entry of await readdir(filesProjectDir).catch(() => [] as string[])) {
     if (/^points-run\d+\.gnaural$/i.test(entry) || entry.startsWith(".")) {
@@ -146,13 +158,19 @@ async function sweepJunk(): Promise<number> {
       swept += 1
     }
   }
+  // Проект — тоже по месту: source вне посевного каталога files/<Проект>/ — проект чужого файла
+  // (у него свой журнал и тень; для метрики долгой дистанции это двойной счёт, а для отката —
+  // «посеянный» персист, которого не было в посеве).
+  const seededDirPrefix = `${resolve(filesProjectDir).toLowerCase()}${sep}`
   for (const entry of await readdir(projectsDir).catch(() => [] as string[])) {
     const scp = join(projectsDir, entry, "project.scp.json")
     const raw = await readFile(scp, "utf8").catch(() => null)
     if (raw === null) continue
     const source = (JSON.parse(raw) as { source?: { path?: string } }).source?.path ?? ""
     const name = source.split(/[\\/]/).pop() ?? ""
-    if (/points-run\d+\.gnaural$/i.test(source) || name.startsWith(".")) {
+    const outsideSeed = source === "" || !resolve(source).toLowerCase().startsWith(seededDirPrefix)
+    if (outsideSeed || /points-run\d+\.gnaural$/i.test(source) || name.startsWith(".")) {
+      if (outsideSeed) console.log(`[rollback] проект вне посева: ${entry} (source ${source || "пуст"}) — сношу`)
       await rm(join(projectsDir, entry), { recursive: true, force: true })
       swept += 1
     }

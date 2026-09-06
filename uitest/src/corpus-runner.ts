@@ -21,7 +21,7 @@
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createWriteStream, existsSync } from "node:fs"
-import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -154,6 +154,11 @@ async function describeCorpusInput(): Promise<string> {
   const meta = await readCorpusMeta()
   const sha = createHash("sha256").update(await readFile(await corpusGnauralPath())).digest("hex")
   const parts = [`расписание ${sha.slice(0, 12)} ${sha === meta.gnauralSha256 ? "= посев" : `≠ ПОСЕВ ${meta.gnauralSha256.slice(0, 12)}`}`]
+  // F-0061: корневой .gnaural в files/ перехватывает fixturePaths[0] — вход обязан это показывать.
+  const rootGnaural = (await readdir(join(corpusDir, "files"), { withFileTypes: true }).catch(() => []))
+    .filter((aE) => aE.isFile() && aE.name.toLowerCase().endsWith(".gnaural"))
+    .map((aE) => aE.name)
+  parts.push(rootGnaural.length === 0 ? "корень files/ чист" : `КОРЕНЬ files/ ПЕРЕХВАЧЕН [${rootGnaural.join(", ")}]`)
   if (meta.persist === undefined) {
     parts.push("персист: ПОСЕВА НЕТ")
     return parts.join("; ")
