@@ -10,14 +10,31 @@
 // корпуса НЕ получает (без MW_SANDBOX_DIR, без отката) — смоки харнеса и всё, что сносит журнал или
 // подменяет файл посева; причина каждого записана там же, рядом с тестом.
 //
+// CP2.2 (corpus-persist-seed, F-0058): вход каждого теста — не то, что оставил предыдущий, а посев.
+// Перед серией откат запускается один раз (пре-ролл): ручная сессия в корпусе или упавший прошлый
+// прогон иначе становятся входом первого теста. Не сошёлся — серия не начинается: результаты на
+// неизвестном входе стоят столько же, сколько непрогнанные. Перед каждым тестом в лог пишется
+// отпечаток входа (sha расписания, секции персиста против посева) — F-0058 была входом, которого
+// не видел никто.
+//
 // Запуск: node src/corpus-runner.ts [--only=T-03,T-04] [--skip=T-15]
 import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
 import { createWriteStream, existsSync } from "node:fs"
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { corpusDir } from "./corpus-seed.ts"
+import {
+  corpusDir,
+  corpusGnauralPath,
+  listCorpusProjects,
+  persistSectionDiff,
+  persistSeedDir,
+  PROJECT_FILE_NAME,
+  readCorpusMeta,
+  type ProjectPersistFile,
+} from "./corpus-seed.ts"
 import { serverDir } from "./sandbox.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -132,10 +149,42 @@ console.log(`[runner] профиль: ${plan.map((aT) => aT.id).join(", ")}`)
 console.log(`[runner] корпус: ${corpusDir}`)
 console.log(`[runner] артефакты: ${runDir}`)
 
+/** Отпечаток входа корпуса против посева: одна строка в лог перед тестом (CP-D6). Только чтение. */
+async function describeCorpusInput(): Promise<string> {
+  const meta = await readCorpusMeta()
+  const sha = createHash("sha256").update(await readFile(await corpusGnauralPath())).digest("hex")
+  const parts = [`расписание ${sha.slice(0, 12)} ${sha === meta.gnauralSha256 ? "= посев" : `≠ ПОСЕВ ${meta.gnauralSha256.slice(0, 12)}`}`]
+  if (meta.persist === undefined) {
+    parts.push("персист: ПОСЕВА НЕТ")
+    return parts.join("; ")
+  }
+  for (const project of await listCorpusProjects()) {
+    if (meta.persist.projects[project.folder] === undefined) {
+      parts.push(`персист ${project.folder}: вне посева`)
+      continue
+    }
+    const seed = JSON.parse(await readFile(join(persistSeedDir, project.folder, PROJECT_FILE_NAME), "utf8")) as ProjectPersistFile
+    const diff = persistSectionDiff(seed.sections, project.data.sections)
+    parts.push(`персист ${project.folder}: ${diff.length === 0 ? `= посев (${Object.keys(project.data.sections).length} секций)` : `≠ ПОСЕВ [${diff.join(", ")}]`}`)
+  }
+  return parts.join("; ")
+}
+
+// Пре-ролл (CP2.2): серия на корпусе начинается с посева, а не с того, что оставили до неё.
+if (plan.some((aT) => aT.corpusSafe !== false)) {
+  console.log(`\n[runner] пре-ролл: откат корпуса к посеву перед серией`)
+  const preExit = await run(`node src/corpus-rollback.ts --label=PRE`, join(runDir, "PRE.rollback.log"), { ...process.env })
+  if (preExit !== 0) {
+    console.error(`[runner] ПРЕ-РОЛЛ НЕ СОШЁЛСЯ (exit=${preExit}) — вход серии не посевной, прогон не начат: ${join(runDir, "PRE.rollback.log")}`)
+    process.exit(1)
+  }
+}
+
 for (const test of plan) {
   const corpusMode = test.corpusSafe !== false
   console.log(`\n[runner] ${test.id} (${test.kind}${corpusMode ? ", корпус" : ", своя песочница"}): ${test.cmd}`)
   if (!corpusMode) console.log(`[runner] корпус этому тесту не даётся: ${test.corpusUnsafeReason ?? "причина не записана"}`)
+  if (corpusMode) console.log(`[runner] вход ${test.id}: ${await describeCorpusInput()}`)
   const t0 = Date.now()
   const uiDiagOffset = await fileSize(uiDiagPath)
   const env: NodeJS.ProcessEnv = { ...process.env }
