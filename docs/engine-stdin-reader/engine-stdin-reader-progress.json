@@ -146,18 +146,26 @@
       "id": "ESR1.1a",
       "phase": "1. Движок (ветка engine-stdin-reader)",
       "title": "TStdinReader + очередь + событие + runServer на WaitFor одним проходом (ESR-D1, ESR-D2 без удаления заглядывания)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "ESR0.2"
       ],
       "artifacts": [
-        "GnauralCore/cli/core/GnauralApp.pas"
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/cli/Gnaural.pas"
       ],
       "verify": "build_x64.bat OK; CRLF/NUL-целостность; все существующие замки: T-70 случаи 1,4,5 зелёные; случаи 2,3 красные ПО ОЖИДАНИЮ (буфер TextRec главного потока пуст) — записать как evidence факта, не как дефект; stdin-batch зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-07",
+      "finishedAt": "2026-09-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "КОД (агент-исполнитель, ревью по диффу сессией; git diff -w: 333 вставки / 15 удалений в GnauralApp.pas, 1117 → 1437 строк). TStdinReader = class(TThread), TStdinQueue (массив записей {Kind: sikLine|sikEof|sikFatal; Text}), unit-level GstdinLock/GstdinEvent/GstdinQueue/GstdinBatch/GstdinReader — ни одного .Free/FreeAndNil, finalization у юнита нет, FreeOnTerminate := False (ESR-D1а, комментарий с фактом TThread.SysDestroy → WaitFor). Execute: SetTextCodePage(Input, CP_UTF8) первой строкой, цикл EOF(Input)/ReadLn под try…except (исключение → маркер sikFatal), GstdinEvent.SetEvent в finally всегда (ESR-D1б, образец TRenderWorker.Execute). Читатель не печатает ничего (ESR-D1в). runServer: startStdinReader ДО server_ready; GstdinEvent.WaitFor(PROGRESS_TICK_MS при FaudioOutput <> nil, иначе High(Cardinal) — то же, что INFINITE, без Windows); takeStdinBatch — обмен двух постоянных очередей под секцией; один проход по снимку, quit/EOF/fatal обрывают проход и цикл; тело case перенесено в execStdinLine без изменений (агент сверил побайтово: одно расхождение Break → Result := True). PROGRESS_TICK_MS = 100, PROGRESS_MIN_INTERVAL_SEC = PROGRESS_TICK_MS / 1000 (агент проверил на FPC: бит-в-бит равно прежнему 0.1). Событие auto-reset с обоснованием (потеря пробуждения при manual-reset между ResetEvent и снимком). Gnaural.pas: {$IFDEF UNIX} cthreads первым в uses — под -Twin64 не компилируется, сборка не меняется. Старые tryReadStdinLineWithTimeout/bufferedStdin*/readStdinLine/WinAPI оставлены на месте (граница 1.1a, удаляет 1.1b); gctStart по-прежнему зовёт bufferedStdinCancellingCommand по пустому TextRec.",
+        "СБОРКА (сессия, cmd /c cli/build_x64.bat): Build successful, exit 0; sha256 Gnaural.exe 7A92FB8CB724EB9A62CF4EBBC48EA2220574C57A22EA5A6C346CBA9BDC2F36BF (детерминированна — три пересборки агента дали тот же хеш); Gnaural.baseline.exe не тронут (2CF88052…CA99). Целостность побайтно (PowerShell ReadAllBytes): GnauralApp.pas CR=1437 LF=1437 NUL=0 без BOM; Gnaural.pas CR=55 LF=55 NUL=0. Компилятор с -vwnhi на GnauralApp.pas: 0 ошибок, 0 предупреждений, 0 хинтов (агент).",
+        "ЗАМКИ НА НОВОМ EXE (сессия, по одному). T-70: 3 pass / 3 fail — зелёные случаи 1 (КОНТРОЛЬ), 4 (КОНТРАКТ QA-I51), 5 (Already running); красные ПО ОЖИДАНИЮ 2 (ЗАМОК: ack start ok:true вместо start_cancelled), 3 (quit) и 6 (QA-I49: из 20 пар через 40 мс отменено 0, сыграло 20 — внутренний контроль played > 0 зелёный). Причина одна и подтверждена: старое заглядывание смотрит в TextRec(Input) главного потока, а строки теперь читает другой поток в свой буфер — буфер главного потока пуст всегда. Это факт для ESR1.1b, не дефект. T-64 (stdin-batch, пачка 40 команд > 256 байт): 2 pass. T-105 (канарейка Bun.spawn): 2 pass. T-104: 1 pass / 1 fail — красный по построению (вызова tryReadStdinLineWithTimeout(line, 100, eofReached) в цикле нет: Expected 1, Received 0); вторая половина (Sleep(aTimeoutMs) в ветке bytesAvail = 0) ещё зелёная, потому что функция пока в файле — целиком T-104 покраснеет на 1.1b. bun test ui server целиком: 1034 pass / 4 fail из 1038 в 95 файлах, 73.3 с — четыре красных ровно перечисленные, третьего нет.",
+        "ЗАДЕРЖКА ACK «ПОСЛЕ» тем же инструментом (probe-stdin-poll-band.ts --only=ack, n=50, по одной со случайной паузой 400–500 мс): p50 = 0.2 мс, p90 = 1.8, min 0.1, max 2.8 — против базы p50 64.2 / p90 109.7. Ручные пробы агента (без звука): пачка 40 строк одной записью — 40/40 за 17 мс (база 126 мс); quit → код 0; закрытие stdin → код 0 за 16 мс (база 109); Gnaural.exe --server < NUL → server_ready и выход 0 за 103 мс (нет ни зависания, ни костра); load файла → ok:true; путь с кириллицей возвращается в тексте ошибки побайтово целым (сама загрузка падает на отсутствии препарсер-генератора рядом — то же на базовом exe).",
+        "ОТКРЫТЫЕ ВОПРОСЫ АГЕНТА, отложенные в следующие шаги (не отклонены): (1) между 1.1a и 1.1c движок ждёт High(Cardinal) без сторожа — если читатель умрёт так, что не сможет положить даже маркер (исключение внутри pushStdinItem), главный поток проснётся по finally один раз, вычерпает пустой снимок и уснёт навсегда; риск назван в плане, закрывает сторож ESR1.1c — на границе коммита принят как есть. (2) Проверка кириллицы в 1.1c под Bun.spawn/child_process разницы с базовым exe не увидит: без консоли GetConsoleCP = 0 → DefaultSystemCodePage = CP_UTF8 и на старом пути; SetTextCodePage(Input) в потоке чинит интерактивный запуск с консолью — формулировать проверку 1.1c как «путь возвращается побайтово целым», без претензии на красный. (3) «Холостой движок просыпается 0 раз в секунду» — свойство кода (WaitFor(High(Cardinal))), числом не подтверждено: учёт CPU Windows квантуется 15.6 мс, оба exe дали одинаково; на ESR3.1 подавать как свойство, не как замер. (4) Очередь — объекты TStdinQueue, а не TStringList: у ссылки на класс нет неявной финализации на выходе процесса, у unit-level массива/строки есть (ESR-D1а); ESR-D3 пойдёт по ней же.",
+        "Gnaural.exe в cli/build/x64 сейчас — движок 1.1a (общий для веток и живого приложения владельца); возврат базового на место — в конце сессии до PAUSE (ESR-D8)."
+      ]
     },
     {
       "id": "ESR1.1b",
