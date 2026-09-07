@@ -2011,6 +2011,22 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён 2026-09-07 по слову владельца («Заводи оба варианта»). Ничего не измеряет — читает GnauralApp.pas и стережёт БУКВУ решения F-0047: вызов tryReadStdinLineWithTimeout(line, 100, eofReached) ровно один и с 100; в ветке «if bytesAvail = 0» есть Sleep(aTimeoutMs) (анти-костёр: без паузы опрос трубы крутится на 100 % ядра). Сообщение об ошибке — текст QA-I49 с условиями изменения (перепрогон T-70, повторный замер ESC3.1, слово владельца). Тот же приём, что validate-qa.js ↔ night-run.ts (F-0059): машинная связь с записанным решением. Красный доказан правкой константы 100 → 10 в источнике: «таймаут опроса stdin изменён: 10 вместо 100», 1 fail; на настоящем источнике 2/2. Поведенческую половину держит шестой случай T-70."
+    },
+    {
+      "id": "T-105",
+      "title": "Канарейка транспорта: движок, поднятый Bun.spawn со stdin/stdout=pipe (ровно как в gnaural-session.ts), объявляет server_ready и отвечает ack на команду, записанную без flush (ESR-D10)",
+      "file": "../GnauralCore/server/gnaural-bun-stdin-transport.test.ts",
+      "cmd": "bun test server/gnaural-bun-stdin-transport.test.ts (в GnauralCore; входит в bun test ui server)",
+      "kind": "unit",
+      "guards": [
+        "QA-I45"
+      ],
+      "costSec": 1,
+      "state": "enabled",
+      "lastRun": "2026-09-07",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ESR0.2 плана docs/engine-stdin-reader ДО переделки движка (ESR-D10) — ответ на вопрос владельца «что произойдёт, если в новой версии bun изменится тип pipe?». До него ответ был «никто не заметит»: продуктовый код спавнит движок ровно одним способом — Bun.spawn(exe --server, stdin/stdout/stderr: pipe) в ensureProcess, — а все замки на настоящем движке (T-64, T-70, проба probe-stdin-poll-band.ts) поднимают его через node:child_process, замки над сессией (T-68, T-84) подменяют Bun.spawn фальшивкой. Два теста: server_ready за ≤ 5 с (граница отказа, не пауза); {\"cmd\":\"nope\"} → stdio_ack cmd:unknown ok:false, затем quit → exited. Запись — TextEncoder → stdin.write без flush, чтение — for await по ReadableStream: ровно как sendCommand/forwardStream, это и есть проверяемые свойства трубы. Звуковое устройство не открывается, ничего не загружается — безопасен для параллели и укладывается в ~0.4 с. Стережёт ТРУБУ, а не поведение движка (за него — T-64/T-70); задержку не меряет намеренно (класс F-0001). После ESR1.1c дополнительно требует server_ready.stdin === \"pipe\" (место помечено в тесте). 2026-09-07 зелёный на Gnaural.exe и на Gnaural.baseline.exe (GNAURAL_EXE): 2/2 на каждом; на несуществующем exe — 2 skip."
     }
   ]
 }
