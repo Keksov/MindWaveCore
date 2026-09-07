@@ -312,13 +312,13 @@
       "id": "ESR3.1",
       "phase": "3. Приёмка",
       "title": "PAUSE: таблица «было/стало»; три варианта полосы с обеими сторонами; состав замков; предложение по F-0047; после слова — слияние ветки, notes F-0047, QA-I49 в новой редакции, базовый exe заменяется новым",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "ESR2.2"
       ],
       "artifacts": [],
       "verify": "Слово владельца в evidence; ветка слита; F-0047.notes дополнены (ownerVerdict не тронут); QA-I49 «Стережёт» указывает на новые замки",
-      "startedAt": null,
+      "startedAt": "2026-09-07",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
