@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "plan": "engine-stdin-reader",
+  "planDoc": "docs/engine-stdin-reader/engine-stdin-reader-plan.md",
+  "title": "Поток-читатель stdin движка вместо опроса с Sleep(100): задержка команд ~0, явная полоса отмены запуска (пересмотр F-0047 / QA-I49)",
+  "status": "active",
+  "createdAt": "2026-09-07",
+  "updatedAt": "2026-09-07",
+  "decisions": [
+    {
+      "id": "ESR-D1",
+      "title": "Поток-читатель делает только ввод — инвариант реализации: unit-level переменные без освобождения, Execute в try…except с обязательным сигналом, stdout только из главного потока",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Факты RTL (проверено по исходникам): Input/Output/InOutRes — threadvar, у потока свой TextRec и 256-байтовый буфер; текстовый I/O не синхронизирован; TThread.Destroy → WaitFor на потоке в ReadLn = взаимозамок; исключение из Execute глотается ThreadProc. Отсюда: (а) читатель/секция/событие/очередь — unit-level, никогда не освобождаются; (б) Execute целиком в try…except, маркер fatal в очереди, SetEvent в finally, читатель выходит только по EOF/fatal (иначе теряется его буфер — QA-I45); (в) в stdout пишет только главный поток. SetTextCodePage(Input, CP_UTF8) первой строкой Execute; CtrlZMarksEOF := False."
+    },
+    {
+      "id": "ESR-D2",
+      "title": "Главный цикл ждёт событие (PROGRESS_TICK_MS при игре, INFINITE в простое), вычерпывает очередь одним проходом обменом списков и возвращается наверх; сторож умершего читателя; потолок очереди",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Один проход — иначе плотная пачка голодит прогресс и playback_completed. Разбор JSON один раз при вычерпывании. PROGRESS_MIN_INTERVAL_SEC выражается через PROGRESS_TICK_MS. Freader.Finished без маркера = fatal. Очередь ≤ 100 000 строк, переполнение — fatal. tryReadStdinLineWithTimeout, bufferedStdin*, PeekNamedPipe, WaitForSingleObject на трубе, Sleep — удаляются, не остаются мёртвыми (в главном потоке буфер TextRec всегда пуст, они молча вернули бы '')."
+    },
+    {
+      "id": "ESR-D3",
+      "title": "Заглядывание вперёд смотрит строго на команды ПОСЛЕ текущей: хвост вычерпанного пакета, затем снимок разделяемой очереди; ничего не потребляет",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Два зеркальных способа сломать T-70: «вычерпать целиком и сканировать пустую очередь» (пачка не видна, случаи 2/3) и «сканировать весь пакет» (стоп ДО старта = отмена, ломает QA-I51, случай 4). Ходит по разобранным TGnauralCommand. Случаи 2–4 T-70 — три взаимоисключающих проверки этой формулировки."
+    },
+    {
+      "id": "ESR-D4",
+      "title": "Полоса отмены = бесплатное окно открытия устройства (Create → перепроверить очередь → StartStream или Free) + опциональная явная пауза START_CANCEL_GRACE_MS с умолчанием 0; выбор владельца на ESR3.1 из трёх вариантов с измеренной ценой",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "TAudioOutput.Create (Pa_OpenDefaultStream, 135–190 мс) и start (Pa_StartStream) разделены; fillBuffer при паузе пишет тишину. Окно даёт полосу 135–190 мс детерминированно и бесплатно. Явная пауза — НОВАЯ цена, которой в размене F-0047 не было; 100 мс владелец не выбирал (он выбирал шаг опроса без задержки старта). Маркеры в окне: stop/quit → отмена; EOF → отмена + выход 0; fatal → отмена + fatal. Не-отменяющие команды ждут окно (до +190 мс; для seek запас 2000 мс)."
+    },
+    {
+      "id": "ESR-D5",
+      "title": "Отказ доходит до того, кто его увидит: fatal: в stderr + код ≠ 0; server_ready.stdin по GetFileType; NtQueryInformationFile — только вместе с канарейкой",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "forwardStream не логирует сырые строки stdout — событие fatal в stdout исчезло бы; нежурнальный stderr доходит до emitError. isServerReadyEvent смотрит только на event — лишние поля безопасны (проверено). EOF — как сегодня: stopPlayback(False), выход 0."
+    },
+    {
+      "id": "ESR-D6",
+      "title": "Кроссплатформенность по построению: только RTL syncobjs (уже в зависимостях сборки) и ReadLn; из Windows остаётся GetFileType под IFDEF; cthreads под IFDEF UNIX — дверь, не обещание",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Ответ на вопрос владельца 1. Новых зависимостей сборки нет (syncobjs в uses GnauralSynth.pas, ppu в fcl-base из fpc-x64.cfg)."
+    },
+    {
+      "id": "ESR-D7",
+      "title": "Замки переписываются с измеренным промежутком, а не обещанным: T-70 случай 6 с фильтром «не состоявшихся» ≤ 3 и обеими сторонами окна; замок главного выигрыша (start → сразу stop); замок задержки по одной команде со случайной паузой, p90 ≤ 25; stdin-batch + «стоп за 256 байт» с load первым; T-104 removed; QA-I49 переписан, QA-I45 дополнен",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Тест на фиксированную паузу (F-0001) не пишется: судим по измеренному промежутку и по границе с запасом. Красный каждого замка — на базовой копии exe рядом с DLL (иначе краснота — артефакт cwd). Случаи с реальным звуком требуют устройства."
+    },
+    {
+      "id": "ESR-D8",
+      "title": "F-0047 остаётся rejected и дополняется notes после ESR3.1; живой движок владельца защищён копией базового exe рядом с DLL и возвратом в конце сессии, а не веткой",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "ownerVerdict — один объект, перевод в fixed заставил бы валидатор объявить багом то, что владелец багом не называл. Gnaural.exe gitignored и общий для веток: первая сборка ветки подменяет движок живому приложению."
+    },
+    {
+      "id": "ESR-D9",
+      "title": "Сначала измерить тем же инструментом — выигрыш и ЦЕНУ, на двух шкалах и двух ветках старта",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Задержка ack (p90/медиана, по одной команде); полоса на движке по промежуткам; полоса между щелчками через приложение (холодная ветка и canStartLoadedFileDirectly); время до первого playback_progress. Без цены PAUSE предъявляет половину размена."
+    },
+    {
+      "id": "ESR-D10",
+      "title": "Канарейка транспорта Bun заводится ДО переделки: Bun.spawn(exe --server, stdin: pipe) → server_ready → ack на команду",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Сегодня ни один тест не поднимает Gnaural.exe --server через Bun.spawn со stdin — смену типа трубы не увидит ничто; утверждение про libuv — чтение, не измерение. После ESR1.1c канарейка требует server_ready.stdin === \"pipe\"."
+    },
+    {
+      "id": "ESR-D11",
+      "title": "ESR1.1 делится на три атомарных шага a/b/c",
+      "decidedAt": "2026-09-07",
+      "by": "claude",
+      "rationale": "Самое несущее место движка; бисекция внутри одного коммита невозможна. Образец — ESC: замок, одна правка, «что не сломано», замер."
+    }
+  ],
+  "steps": [
+    {
+      "id": "ESR0.1",
+      "phase": "0. Планирование и база",
+      "title": "План + леджер; критика вторым агентом (Opus, максимальная глубина) — 35 находок, все приняты, план переписан",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/engine-stdin-reader/engine-stdin-reader-plan.md",
+        "MindWaveCore/docs/engine-stdin-reader/engine-stdin-reader-progress.json"
+      ],
+      "verify": "validate-ledger.js OK; раздел «Критика» — таблица находок с решениями; несущие утверждения критика перепроверены по исходникам",
+      "startedAt": "2026-09-07",
+      "finishedAt": "2026-09-07",
+      "blockedReason": null,
+      "evidence": [
+        "Критик (Opus, максимальная глубина, 81 обращение к файлам, ~25 мин): 35 находок — 6 блокеров (threadvar Input, взаимозамок при освобождении потока/очереди, молча умирающий читатель, противоречие ESR-D2/ESR-D3, неверное предсказание красных, несуществующая канарейка Bun), 15 важных, остальные желательные/спорные. Все приняты; отклонённых нет. Проектное решение критика — полоса как бесплатное окно открытия устройства (Create → перепроверка → StartStream) — стало основой ESR-D4, явная пауза понижена до опции с умолчанием 0. Перепроверено самостоятельно по исходникам: systemh.inc:859 ThreadVar Input; tthread.inc SysDestroy → WaitFor; в тестах нет Bun.spawn со stdin; forwardStream не логирует сырые строки; TAudioOutput.Create/start разделены."
+      ]
+    },
+    {
+      "id": "ESR0.2",
+      "phase": "0. Планирование и база",
+      "title": "База: копия базового exe рядом с DLL + sha256; канарейка ESR-D10 зелёная на базовом exe; замеры ESR-D9 на базовом exe (задержка ack p90/медиана по одной команде, полоса на движке 30/50/80/150, полоса между щелчками через приложение на двух ветках старта, время до первого прогресса)",
+      "status": "pending",
+      "dependsOn": [
+        "ESR0.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/probe-stdin-poll-band.ts",
+        "GnauralCore/server/gnaural-bun-stdin-transport.test.ts"
+      ],
+      "verify": "Числа в evidence; инструменты те же, что для ESR2.2; канарейка pass под bun test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR1.1a",
+      "phase": "1. Движок (ветка engine-stdin-reader)",
+      "title": "TStdinReader + очередь + событие + runServer на WaitFor одним проходом (ESR-D1, ESR-D2 без удаления заглядывания)",
+      "status": "pending",
+      "dependsOn": [
+        "ESR0.2"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralApp.pas"
+      ],
+      "verify": "build_x64.bat OK; CRLF/NUL-целостность; все существующие замки: T-70 случаи 1,4,5 зелёные; случаи 2,3 красные ПО ОЖИДАНИЮ (буфер TextRec главного потока пуст) — записать как evidence факта, не как дефект; stdin-batch зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR1.1b",
+      "phase": "1. Движок (ветка engine-stdin-reader)",
+      "title": "Заглядывание по очереди (ESR-D3) + окно открытия устройства (ESR-D4 без паузы) + удаление tryReadStdinLineWithTimeout/bufferedStdin*/WinAPI из пути ввода",
+      "status": "pending",
+      "dependsOn": [
+        "ESR1.1a"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralApp.pas"
+      ],
+      "verify": "T-70 случаи 1–5 зелёные; ожидаемый красный — T-104 и случай 6 (по played > 0). Grep: в GnauralApp.pas нет PeekNamedPipe, bufferedStdin, Sleep( в runServer, FreeAndNil читателя/очереди/секции/события",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR1.1c",
+      "phase": "1. Движок (ветка engine-stdin-reader)",
+      "title": "EOF/fatal/сторож/потолок очереди/CtrlZMarksEOF/кодовая страница/server_ready.stdin (ESR-D5); канарейка требует stdin === \"pipe\"",
+      "status": "pending",
+      "dependsOn": [
+        "ESR1.1b"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/server/gnaural-bun-stdin-transport.test.ts"
+      ],
+      "verify": "load файла с кириллицей в пути → ok:true; закрытие трубы → выход 0 за секунду; искусственный обрыв читателя (под define) → fatal: в stderr, код ≠ 0, сервер показывает emitError; канарейка pass с проверкой stdin",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR1.2",
+      "phase": "1. Движок (ветка engine-stdin-reader)",
+      "title": "START_CANCEL_GRACE_MS как опциональная надстройка с умолчанием 0 (ESR-D4), обоснование и ссылка на F-0047/QA-I49; проба показывает обе стороны окна при 0 и 100",
+      "status": "pending",
+      "dependsOn": [
+        "ESR1.1c"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralApp.pas"
+      ],
+      "verify": "Проба: при 0 — пары с промежутком 40 мс отменены все состоявшиеся, с промежутком окно+150 — сыграли все; при 100 — граница сдвинулась на ~100 мс",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR1.3",
+      "phase": "1. Движок (ветка engine-stdin-reader)",
+      "title": "Полный прогон на новом exe: bun test ui server, stdin-batch, rand-jump, range-render, канарейка",
+      "status": "pending",
+      "dependsOn": [
+        "ESR1.2"
+      ],
+      "artifacts": [],
+      "verify": "Красный — ровно T-104 и шестой случай T-70; любой третий разбирается, не подгоняется; звуковое устройство есть",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR2.1",
+      "phase": "2. Замки и знание",
+      "title": "Замки по ESR-D7 (1)–(6): T-70 случай 6 переписан, замок главного выигрыша, замок задержки, stdin-batch + случай, T-104 removed; QA-I49 переписан, QA-I45 дополнен (gctEntry)",
+      "status": "pending",
+      "dependsOn": [
+        "ESR1.3"
+      ],
+      "artifacts": [
+        "GnauralCore/server/gnaural-start-cancel.test.ts",
+        "GnauralCore/server/gnaural-stdin-batch.test.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "Каждый новый/переписанный замок: красный на базовой копии (GNAURAL_EXE, рядом с DLL), зелёный на новом ×2; validate-qa.js OK; costSec замка задержки записан",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR2.2",
+      "phase": "2. Замки и знание",
+      "title": "Замеры «после» тем же инструментом; таблица «было/стало» по всем строкам ESR-D9",
+      "status": "pending",
+      "dependsOn": [
+        "ESR2.1"
+      ],
+      "artifacts": [],
+      "verify": "Таблица: задержка ack (p90/медиана), полоса на движке по промежуткам, полоса между щелчками на двух ветках старта, время до первого прогресса — до и после",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ESR3.1",
+      "phase": "3. Приёмка",
+      "title": "PAUSE: таблица «было/стало»; три варианта полосы с обеими сторонами; состав замков; предложение по F-0047; после слова — слияние ветки, notes F-0047, QA-I49 в новой редакции, базовый exe заменяется новым",
+      "status": "pending",
+      "dependsOn": [
+        "ESR2.2"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца в evidence; ветка слита; F-0047.notes дополнены (ownerVerdict не тронут); QA-I49 «Стережёт» указывает на новые замки",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-07",
+      "step": "ESR0.1",
+      "note": "План рождён из ответа на вопрос владельца об альтернативах Sleep(100) и его решения «создай план для первого варианта» с критикой вторым агентом. Предпосылка измерена, а не выведена: полоса отмены у движка существует только благодаря сну (probe-stdin-poll-band.ts, 2026-09-07)."
+    },
+    {
+      "at": "2026-09-07",
+      "step": "ESR0.1",
+      "note": "Первая редакция плана несла ту же ошибку, что и прошлый план («31 дорожка»): число 100 мс явной паузы было выведено из константы опроса и приписано владельцу, а «канарейка транспорта» — утверждение, которое никто не проверял. Критик поймал обе; впредь: цена меряется наравне с выигрышем, обещание «это ловится тестом» проверяется grep-ом по тестам."
+    }
+  ]
+}
