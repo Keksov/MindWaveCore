@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "plan": "bodymonitor-portable-runtime",
+  "planDoc": "docs/bodymonitor-portable-runtime/bodymonitor-portable-runtime-plan.md",
+  "title": "Всё остальное, что держит BodyMonitor.exe на Windows: запуск детей на TProcess, ожидание потоков через syncobjs, Windows из uses, и решение владельца по WMI и вендорским SDK",
+  "status": "active",
+  "createdAt": "2026-09-08",
+  "updatedAt": "2026-09-08",
+  "decisions": [
+    {
+      "id": "BMPR-D1",
+      "title": "Два класса зависимостей разводятся по фазам; фаза класса B открывается PAUSE, а не кодом",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Класс A (запуск детей, ожидание потоков, лишний Windows в uses) снимается нашей правкой и проверяется на Windows «поведение не изменилось» — ценен сам по себе. Класс B (WMI Win32_SerialPort в common/BleComPortFinder.pas; статические external 'thinkgear64.dll' и 'AlgoSdkDll64.dll') меняет СОСТАВ программы вне Windows: чем она становится без ThinkGear и без модели устройств Windows — решение владельца, а не следствие техники. Поэтому ни строки кода класса B до BMPR0.3."
+    },
+    {
+      "id": "BMPR-D2",
+      "title": "Запуск детей-пробников — на TProcess + NumBytesAvailable, форма сохраняется (то же решение, что GPR-D1)",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "BodyMonitor.pas:502–521 повторяет узор runExternalCommand из Gnaural.exe: CreatePipe, CreateProcess (ANSI-вариант, PChar(commandLine)), ReadFile-дренаж (:366), WaitForSingleObject (:468), TerminateProcess (:474). Замена та же и по той же причине: NumBytesAvailable есть в win/pipes.inc:42 и unix/pipes.inc:31, TProcess зовёт CreateProcessW (win/process.inc:251). Одна техника на весь воркспейс важнее локального удобства. Про ANSI отдельно: сегодня это не дефект, потому что BodyMonitor не включает UTF-8 в RTL, но в день, когда включит, он получит F-0062 дословно."
+    },
+    {
+      "id": "BMPR-D3",
+      "title": "Ожидание потоков — только syncobjs / TThread.WaitFor",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "DeviceScanner.pas:858 ждёт TThread через WaitForSingleObject(thread.Handle, 100). Под Unix TThread.Handle не то, что понимает WinAPI, и самой функции там нет. Поведение при отмене (isCancelRequested) и таймаут 100 мс сохраняются буквой, чтобы правка не превратилась в изменение логики сканирования."
+    },
+    {
+      "id": "BMPR-D4",
+      "title": "Снятие Windows из uses — с явной квалификацией SysUtils.GetTickCount64",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "BodyMonitorCore.pas:9 и HeartRateReader.pas:9 подключают Windows только ради GetTickCount64 и Sleep — обе есть в SysUtils. Ловушка описана в GnauralApp.pas:713–719 и там стоила времени: Windows объявляет свой GetTickCount64, а юниты секции implementation ищутся РАНЬШЕ интерфейсных, поэтому снятие строки молча меняет адресата вызова. Квалифицируем явно и оставляем ссылку в комментарии."
+    },
+    {
+      "id": "BMPR-D5",
+      "title": "Вендорские SDK со статического импорта на динамическую загрузку — только по варианту, выбранному владельцем",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Статический импорт разрешается при загрузке процесса: без thinkgear64.dll / AlgoSdkDll64.dll программа не стартует вовсе — даже чтобы сказать «EEG недоступен». В VendorsCore/MindWave лежат ровно эти два файла и больше ничего, в VendorsCore/SimpleBLE — один каталог win_x64. Три варианта на BMPR0.3: (1) статус-кво, движок остаётся Windows-only; (2) динамическая загрузка + признак возможностей в server_ready — стартует и честно говорит, чего не умеет (полезно и на Windows); (3) полная замена подсистемы, BLE-only вне Windows. Цену считает BMPR0.2."
+    },
+    {
+      "id": "BMPR-D6",
+      "title": "BMPR идёт ПОСЛЕ слияния ветки bodymonitor-stdin-reader",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Оба плана правят BodyMonitor.pas — самый большой файл репозитория: BMSR трогает серверный цикл, BMPR запуск детей. Последовательность дешевле разбора конфликта."
+    },
+    {
+      "id": "BMPR-D7",
+      "title": "Резолвинг BodyMonitor.exe на хосте — по образцу WP-D2",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "process-manager.ts:123–125 ищет BodyMonitor.exe тремя путями. Готовый образец в воркспейсе — spectrogram-bridge.ts:26–38 (workerPlatformDir + workerExeName по process.platform). Повторяем форму, поведение под Windows обязано остаться прежним и проверяется тестом."
+    }
+  ],
+  "steps": [
+    {
+      "id": "BMPR0.1",
+      "phase": "0. Опись и решение",
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/bodymonitor-portable-runtime/bodymonitor-portable-runtime-plan.md",
+        "MindWaveCore/docs/bodymonitor-portable-runtime/bodymonitor-portable-runtime-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-09-08",
+      "finishedAt": "2026-09-08",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger.js: OK: 12 steps ({\"pending\":12}), 7 decisions; DAG acyclic; no stale statuses (прогон до перевода этого шага в done).",
+        "Разделение на класс A и класс B опирается на проверенные факты: ThinkGearSDK.pas и EEGAlgoSDK.pas импортируют DLL статически (external 'thinkgear64.dll' / 'AlgoSdkDll64.dll'), BleComPortFinder.pas работает через ComObj/ActiveX и запрос Win32_SerialPort (:75, :78), а в VendorsCore/MindWave лежат ровно две Windows-DLL, в VendorsCore/SimpleBLE — один каталог win_x64.",
+        "Файл: LF, 0 NUL, 234 строки (проверено tr -dc)."
+      ]
+    },
+    {
+      "id": "BMPR0.2",
+      "phase": "0. Опись и решение",
+      "title": "Опись: полный список Windows-символов по файлам с числами и назначением; что реально есть у вендоров под другие платформы; цена трёх вариантов BMPR-D5",
+      "status": "pending",
+      "dependsOn": ["BMPR0.1"],
+      "artifacts": [],
+      "verify": "таблица в evidence: файл → символ → назначение → класс A/B → чем заменяется; по вендорам — проверенный факт, а не предположение",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR0.3",
+      "phase": "0. Опись и решение",
+      "title": "PAUSE: владельцу — таблица описи и три варианта BMPR-D5; вопрос «чем становится BodyMonitor.exe вне Windows»",
+      "status": "pending",
+      "dependsOn": ["BMPR0.2"],
+      "artifacts": [],
+      "verify": "слово владельца записано дословно; выбранный вариант зафиксирован решением",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR1.1",
+      "phase": "1. Класс A (после слияния BMSR)",
+      "title": "Windows из BodyMonitorCore.pas и HeartRateReader.pas + явная квалификация SysUtils.GetTickCount64 (BMPR-D4)",
+      "status": "pending",
+      "dependsOn": ["BMPR0.2"],
+      "artifacts": [
+        "BodyMonitorCore/cli/core/BodyMonitorCore.pas",
+        "BodyMonitorCore/cli/core/HeartRateReader.pas"
+      ],
+      "verify": "сборка зелёная; значения тиков в журнале до и после совпадают; замки bodymonitor-stdin-reader зелены",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR1.2",
+      "phase": "1. Класс A (после слияния BMSR)",
+      "title": "DeviceScanner.pas:858 → TThread.WaitFor / TEvent (BMPR-D3)",
+      "status": "pending",
+      "dependsOn": ["BMPR1.1"],
+      "artifacts": ["BodyMonitorCore/cli/core/DeviceScanner.pas"],
+      "verify": "сканирование находит устройство и отменяется по isCancelRequested — обе ветки; при отсутствии железа непроверенное записано явно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR1.3",
+      "phase": "1. Класс A (после слияния BMSR)",
+      "title": "Запуск детей-пробников → TProcess + NumBytesAvailable (BMPR-D2)",
+      "status": "pending",
+      "dependsOn": ["BMPR1.2"],
+      "artifacts": ["BodyMonitorCore/cli/BodyMonitor.pas"],
+      "verify": "--list-devices с пробниками отрабатывает как раньше (успех, ненулевой код выхода, таймаут); путь с пробелами и MAC в аргументе; grep-verify: нет CreatePipe, CreateProcess, ReadFile, WaitForSingleObject, TerminateProcess",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR1.4",
+      "phase": "1. Класс A (после слияния BMSR)",
+      "title": "cfg: -Fu fcl-process; winunits-base — проверкой сборки, с откатом при ошибке",
+      "status": "pending",
+      "dependsOn": ["BMPR1.3"],
+      "artifacts": ["BodyMonitorCore/cli/fpc-x64.cfg"],
+      "verify": "сборка зелёная; при ошибке пакет возвращён и записано, что именно из него нужно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR2.1",
+      "phase": "2. Класс B (по выбранному варианту)",
+      "title": "COM-порт: TBleComPortFinder за интерфейсом, реализация WMI под {$IFDEF WINDOWS}",
+      "status": "pending",
+      "dependsOn": ["BMPR0.3", "BMPR1.4"],
+      "artifacts": ["BodyMonitorCore/cli/common/BleComPortFinder.pas"],
+      "verify": "поведение под Windows не изменилось во всех четырёх точках вызова (BodyMonitor.pas:125, :131, :947; DeviceScanner.pas:396, :1018)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR2.2",
+      "phase": "2. Класс B (по выбранному варианту)",
+      "title": "ThinkGear/EEGAlgo: динамическая загрузка + признак возможностей в server_ready",
+      "status": "pending",
+      "dependsOn": ["BMPR2.1"],
+      "artifacts": [
+        "BodyMonitorCore/cli/vendor/StreamSDK/ThinkGearSDK.pas",
+        "BodyMonitorCore/cli/vendor/EEGAlgoSDK/EEGAlgoSDK.pas"
+      ],
+      "verify": "EEG-сеанс с железом работает как раньше; при убранной DLL движок стартует и сообщает, чего не умеет, вместо несостоявшегося старта",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR2.3",
+      "phase": "2. Класс B (по выбранному варианту)",
+      "title": "simplecble — имя библиотеки по платформе (загрузка уже динамическая)",
+      "status": "pending",
+      "dependsOn": ["BMPR2.2"],
+      "artifacts": ["BodyMonitorCore/cli/vendor/SimpleBLE/SimpleCBle.pas"],
+      "verify": "под Windows грузится тот же файл; имя под другие платформы выбирается, а не хардкодится",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR3.1",
+      "phase": "3. Хост и приёмка",
+      "title": "process-manager.ts по образцу WP-D2 (BMPR-D7)",
+      "status": "pending",
+      "dependsOn": ["BMPR1.4"],
+      "artifacts": ["BodyMonitorCore/server/process-manager.ts"],
+      "verify": "MindWaveCore/server → bun run test; тест доказывает, что путь и имя под Windows не изменились",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMPR3.2",
+      "phase": "3. Хост и приёмка",
+      "title": "PAUSE: что снято, что осталось, и прямым текстом — работает ли BodyMonitor.exe вне Windows и в каком составе",
+      "status": "pending",
+      "dependsOn": ["BMPR2.3", "BMPR3.1"],
+      "artifacts": [],
+      "verify": "слово владельца записано дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-08",
+      "step": "BMPR0.1",
+      "note": "План заведён по слову владельца. Разделение на класс A и класс B — не стилистика: класс A снимается той же техникой, что уже применена в GnauralCore, и проверяется на Windows; класс B (WMI Win32_SerialPort и статические external вендорских DLL) означает, что BodyMonitor.exe СЕГОДНЯ не может стартовать вне Windows даже теоретически, и никакая наша правка этого не меняет — нужен либо SDK под цель, либо решение владельца о деградации. Поэтому фаза класса B начинается с PAUSE, а не с кода. Проверенные факты вендоров: в VendorsCore/MindWave лежат ровно thinkgear64.dll и AlgoSdkDll64.dll, в VendorsCore/SimpleBLE — один каталог win_x64."
+    },
+    {
+      "at": "2026-09-08",
+      "step": "BMPR0.1",
+      "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. Порядок серии: FXT в одиночку, затем три потока параллельно — G (GPR), B (BMSR, затем ЭТОТ план строго после слияния его ветки по BMPR-D6), S (SPR). Промпт отдельно выделяет BMPR0.3 как самую раннюю и самую важную остановку серии."
+    }
+  ]
+}
