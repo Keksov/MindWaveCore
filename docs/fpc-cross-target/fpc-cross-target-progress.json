@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "plan": "fpc-cross-target",
+  "planDoc": "docs/fpc-cross-target/fpc-cross-target-plan.md",
+  "title": "Кросс-цель FPC как проверка: «переносимо по построению» превращается в компилятор, который об этом говорит",
+  "status": "active",
+  "createdAt": "2026-09-08",
+  "updatedAt": "2026-09-08",
+  "decisions": [
+    {
+      "id": "FXT-D1",
+      "title": "Цель плана — проверка, а не поставка Linux-бинаря",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Успех = «все юниты программы компилируются под x86_64-linux». Для этого линковка не нужна: FPC умеет остановиться перед ней (-s пишет скрипт линковки вместо вызова линкера), а вопрос «есть ли здесь Windows-зависимость» решается именно компиляцией. Линковка — бонус; если потребует внешних binutils, это факт в evidence, а не блокер."
+    },
+    {
+      "id": "FXT-D2",
+      "title": "Кросс-RTL кладётся рядом; три fpc-x64.cfg не правятся, Windows-сборка обязана остаться побайтово прежней",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Инструмент проверки не должен становиться риском для того, что он проверяет. Каталог VendorsCore/fpc/fpc-main/units/x86_64-linux собирается тем же аппаратом, что win64 (fpc_main_build.bat, где каждый вызов make уже параметризован CPU_TARGET/OS_TARGET — :60, :71, :75, :79, :107–119), а проверочные скрипты передают свой набор -Fu сами. Контроль — sha256 Windows-бинарей всех трёх продуктов до и после."
+    },
+    {
+      "id": "FXT-D3",
+      "title": "Набор пакетов — по факту из трёх cfg, а не «на всякий случай»",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Нужны rtl, rtl-objpas, rtl-generics, rtl-unicode, fcl-base, fcl-json, fcl-xml, fcl-process, fftw — ровно то, что перечислено в -Fu трёх конфигураций. winunits-base под Linux не существует, и это один из ОЖИДАЕМЫХ красных результатов проверки, а не ошибка сборки инструмента."
+    },
+    {
+      "id": "FXT-D4",
+      "title": "Первый прогон обязан быть красным; его вывод — главный результат фазы",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Список ошибок компилятора по каждой программе — это карта Windows-зависимостей, снятая инструментом, а не нами. Grep не видит того, что видит компилятор: отсутствующий под целью юнит, тип из Windows, другой THandle, external в несуществующей DLL. Карта сверяется с предположениями четырёх планов серии, и расхождение в любую сторону правит ТЕ планы, а не подгоняется под них."
+    },
+    {
+      "id": "FXT-D5",
+      "title": "Усилие ограничено заранее: не собралось — blocked с логом и чистое дерево",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Кросс-сборка RTL может упереться в наличный бутстрап или внешние инструменты. Четыре плана серии обязаны продолжать жить на grep-verify, а не ждать; полусобранных каталогов на 474 МБ (столько весит x86_64-win64) в дереве оставаться не должно."
+    },
+    {
+      "id": "FXT-D6",
+      "title": "Проверка входит в verify только тех шагов, где предмет — переносимость",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Там, где предмет шага — поведение под Windows, кросс-проверка ничего не доказывает и только удорожает шаг. Правило записывается сразу, чтобы инструмент не расползся по всей процедуре по инерции."
+    }
+  ],
+  "steps": [
+    {
+      "id": "FXT0.1",
+      "phase": "0. База",
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/fpc-cross-target/fpc-cross-target-plan.md",
+        "MindWaveCore/docs/fpc-cross-target/fpc-cross-target-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-09-08",
+      "finishedAt": "2026-09-08",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger.js: OK: 7 steps ({\"pending\":7}), 6 decisions; DAG acyclic; no stale statuses (прогон до перевода этого шага в done).",
+        "Предпосылки проверены до написания: units/ содержит один x86_64-win64 (474 МБ, git его не отслеживает — git ls-files fpc/fpc-main/units пуст); исходники FPC полные (VendorsCore/fpc/sources/main, rtl с каталогами linux/darwin/bsd, packages, Makefile); fpc_main_build.bat зовёт make с CPU_TARGET/OS_TARGET на каждом шаге (:60, :71, :75, :79, :107–119).",
+        "Файл: LF, 0 NUL, 165 строк (проверено tr -dc)."
+      ]
+    },
+    {
+      "id": "FXT0.2",
+      "phase": "0. База",
+      "title": "Разведка аппарата: переменные цели в fpc_main_build.bat, стейдж, gnumake; умеет ли наличный компилятор цель linux и внутренний ассемблер ELF",
+      "status": "pending",
+      "dependsOn": ["FXT0.1"],
+      "artifacts": [],
+      "verify": "в evidence — план конкретных вызовов make с переменными, а не намерение; ответ про ассемблер получен прогоном, а не чтением",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FXT1.1",
+      "phase": "1. Кросс-цель",
+      "title": "Сборка кросс-RTL x86_64-linux рядом с win64 (FXT-D2)",
+      "status": "pending",
+      "dependsOn": ["FXT0.2"],
+      "artifacts": ["VendorsCore/fpc/scripts/win_x64"],
+      "verify": "каталог units/x86_64-linux появился; «begin end.» компилируется под -Tlinux; sha256 Windows-бинарей всех трёх продуктов до и после совпадают",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FXT1.2",
+      "phase": "1. Кросс-цель",
+      "title": "Пакеты из FXT-D3 под ту же цель",
+      "status": "pending",
+      "dependsOn": ["FXT1.1"],
+      "artifacts": ["VendorsCore/fpc/scripts/win_x64"],
+      "verify": "пробная программа с Classes, SyncObjs, fpjson, process компилируется под -Tlinux",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FXT1.3",
+      "phase": "1. Кросс-цель",
+      "title": "Скрипт проверки на каждую программу: компиляция под -Tlinux без линковки; первый прогон красный по построению",
+      "status": "pending",
+      "dependsOn": ["FXT1.2"],
+      "artifacts": [
+        "GnauralCore/cli",
+        "BodyMonitorCore/cli",
+        "SpectrumCore/scripts"
+      ],
+      "verify": "вывод компилятора по каждой программе целиком в evidence — это и есть результат шага",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FXT2.1",
+      "phase": "2. Карта и приёмка",
+      "title": "Сверка списка ошибок с предположениями четырёх планов серии; расхождения записываются в те планы",
+      "status": "pending",
+      "dependsOn": ["FXT1.3"],
+      "artifacts": [
+        "MindWaveCore/docs/bodymonitor-stdin-reader",
+        "MindWaveCore/docs/gnaural-portable-runtime",
+        "MindWaveCore/docs/bodymonitor-portable-runtime",
+        "MindWaveCore/docs/spectrumcore-portable-runtime"
+      ],
+      "verify": "по каждой программе: что предполагали, что показал компилятор, что из этого правит какой план",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FXT2.2",
+      "phase": "2. Карта и приёмка",
+      "title": "PAUSE: карта Windows-зависимостей, снятая компилятором; чего она стоила; куда включить проверку в verify (FXT-D6)",
+      "status": "pending",
+      "dependsOn": ["FXT2.1"],
+      "artifacts": [],
+      "verify": "слово владельца записано дословно; отдельным пунктом предъявлено, чего проверка НЕ ловит (имена .dll строкой, WMI за CreateOleObject, отсутствие вендорского SDK)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-08",
+      "step": "FXT0.1",
+      "note": "Пятый план серии, заведён вместе с четырьмя предметными. Причина: все четыре доказывают свой результат grep-ом, а grep не видит отсутствующего под целью юнита, типа из Windows, другого THandle и external в несуществующей DLL. Проверено до написания: units/ содержит один x86_64-win64 (474 МБ, git его не отслеживает), полные исходники FPC лежат в VendorsCore/fpc/sources/main (rtl с каталогами linux/darwin/bsd, packages, Makefile), и аппарат сборки из исходников уже параметризован целью — fpc_main_build.bat зовёт make с CPU_TARGET/OS_TARGET на каждом шаге. То есть кросс-RTL — тот же вызов с OS_TARGET=linux, а не новая машинерия."
+    },
+    {
+      "at": "2026-09-08",
+      "step": "FXT0.1",
+      "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. ЭТОТ план идёт первым и в одиночку: его фаза 1 пересобирает общую установку FPC, которой собираются все три продукта, а его verify сравнивает sha256 windows-бинарей до и после — любая параллельная сборка это измерение убивает. Три потока (G, B, S) стартуют после FXT2.1."
+    }
+  ]
+}
