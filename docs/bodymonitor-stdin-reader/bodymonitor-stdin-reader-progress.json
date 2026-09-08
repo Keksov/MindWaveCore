@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "plan": "bodymonitor-stdin-reader",
+  "planDoc": "docs/bodymonitor-stdin-reader/bodymonitor-stdin-reader-plan.md",
+  "title": "Поток-читатель stdin в BodyMonitor.exe вместо опроса с Sleep(500): та же техника, что engine-stdin-reader для Gnaural.exe",
+  "status": "active",
+  "createdAt": "2026-09-08",
+  "updatedAt": "2026-09-08",
+  "decisions": [
+    {
+      "id": "BMSR-D1",
+      "title": "Поток-читатель делает только ввод — те же три обязательства, что ESR-D1",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Факты RTL проверены в ESR по исходникам FPC и здесь не перепроверяются: Input/Output/InOutRes — threadvar (rtl/inc/systemh.inc:859), у потока свой TextRec и 256-байтовый буфер; текстовый I/O не синхронизирован; TThread.Destroy → Terminate+WaitFor, то есть освобождение потока в ReadLn = взаимозамок; исключение из Execute глотается ThreadProc в FFatalException. Отсюда: unit-level переменные без освобождения (FreeOnTerminate := False), Execute целиком в try…except с SetEvent в finally, stdout только из главного потока. Отличие от движка: BodyMonitor.pas не переводит RTL в UTF-8 (SetMultiByteConversionCodePage в нём нет), поэтому кодовую страницу нового TextRec выставляем тем же, чем её выставляет главный поток — то есть пока ничем."
+    },
+    {
+      "id": "BMSR-D2",
+      "title": "Тик главного цикла вычисляется из его потребителей (pollListDevicesThread и keep-alive), INFINITE когда не нужен ни один",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Назначенное число стало бы вторым Sleep(500) — необъяснимой константой. Потребителей тика ровно два и оба видны в TServerCommandLoop.run: pollListDevicesThread() (:3171, нужен пока FlistDevicesThread <> nil) и порог FkeepAliveSec*2000 (:3173, нужен пока FkeepAliveSec > 0). Значение выводится из них в шаге BMSR1.2 с показанным выводом; когда не нужен ни один — INFINITE, и холостой движок просыпается ноль раз в секунду вместо двух. Один проход по снимку очереди с возвратом наверх — иначе плотная пачка голодит pollListDevicesThread (урок ESR-D2)."
+    },
+    {
+      "id": "BMSR-D3",
+      "title": "Полоса отмены start не вводится этим планом — она отдельный вопрос владельцу на BMSR3.1",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "У движка окно открытия аудиоустройства дало отмену бесплатно (ESR-D4), потому что Pa_StartStream ещё не звался и звука не было буквально. Здесь аналог — startWorkers() (:2725), и цена ошибки другая: наполовину поднятый BLE-стек. Менять поведение start заодно с транспортом значит смешать два размена в одной приёмке. Поэтому поведение сохраняется, а измеренная ширина окна и предложение выносятся на PAUSE отдельным вопросом."
+    },
+    {
+      "id": "BMSR-D4",
+      "title": "Отказ доходит до того, кто его увидит: fatal в stderr, сторож по собственному флагу, server_ready.stdin",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "EOF → stopWorkers и штатный выход, как сегодня. Ошибка чтения не-EOF, умерший читатель, переполнение очереди (потолок 100 000 строк) → строка fatal: в stderr и код выхода ≠ 0. Сторож обязан смотреть на собственный флаг FFinished, выставляемый в finally читателя под секцией ДО SetEvent: TThread.Finished ставит ThreadProc уже ПОСЛЕ finally, и на единственном пробуждении холостого движка он ещё ложен — это уточнение ESR1.1c, проверенное на движке. server_ready получает поле stdin по GetFileType — единственный вызов Windows, остающийся в пути ввода, под {$IFDEF WINDOWS}."
+    },
+    {
+      "id": "BMSR-D5",
+      "title": "Переносимость по построению; {$IFDEF UNIX} cthreads — дверь, и она честно названа инертной",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Только RTL: TThread, TCriticalSection, TEvent (syncobjs), ReadLn. Строка cthreads первым юнитом повторяет ESR-D6 в Gnaural.pas, но здесь она не компилируется никогда и не сможет: BodyMonitor.pas тянет WMI через ComObj/ActiveX (common/BleComPortFinder.pas) и статические external 'thinkgear64.dll' / 'AlgoSdkDll64.dll'. Дверь ставится, чтобы при сборке под Unix не вспоминать, чего не хватает, и прямо помечается как не обещание."
+    },
+    {
+      "id": "BMSR-D6",
+      "title": "Канарейка транспорта Bun заводится ДО переделки и зелена на базовом exe",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Вопрос владельца «что произойдёт, если в новой версии bun изменится тип pipe» относится к этому движку буквально: process-manager.ts:268 поднимает его Bun.spawn со stdin: \"pipe\". Сегодня смену транспорта не увидит ничто — у BodyMonitorCore нет ни одного теста вообще (ни *.test.ts, ни package.json, ни раннера). Замок заводится в MindWaveCore/server/, где его подберёт bun run test из процедуры verify, и работает без BLE-железа: --server без --init-ble до BLE не доходит."
+    },
+    {
+      "id": "BMSR-D7",
+      "title": "Сначала измерить тем же инструментом; числа движка сюда не переносятся, порог замка вычисляется из базы",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "По BodyMonitor.exe сегодня нет ни одного числа. Таймаут другой (500 против 100), цикл другой, работа под замком другая — чужие числа были бы выдумкой. Замер: задержка ack (p90 и медиана, команды по одной, каждая после ack предыдущей, случайная пауза 400–500 мс, иначе пачка уходит одним чтением и базовый exe зеленеет — урок ESR-D7(3)); ширина окон startWorkers и list_devices; поведение при закрытии трубы. Порог замка задержки вычисляется из замеров базы, а не пишется от руки."
+    },
+    {
+      "id": "BMSR-D8",
+      "title": "Движок владельца защищён копией базового exe рядом с DLL, а не веткой",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "cli/build/x64/BodyMonitor.exe не отслеживается git (.gitignore: **/build/) и общий для всех веток — первая сборка в ветке подменяет движок живому приложению владельца (та же ловушка, что ESR-D8). Копия BodyMonitor.baseline.exe кладётся рядом с simplecble.dll / thinkgear64.dll / AlgoSdkDll64.dll: красный, снятый не рядом с DLL, будет артефактом cwd (урок T-104/T-70). В конце каждой сессии до PAUSE базовый exe возвращается на место."
+    },
+    {
+      "id": "BMSR-D9",
+      "title": "BMSR1.1 делится на три атомарных шага",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Образец ESR-D11: это несущий цикл движка, и при красном бисекция внутри одного коммита невозможна. Порядок: сначала поток и событие при сохранённом поведении, затем вывод тика и удаление WinAPI, затем отказы и диагностика."
+    }
+  ],
+  "steps": [
+    {
+      "id": "BMSR0.1",
+      "phase": "0. База и измерения",
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/bodymonitor-stdin-reader/bodymonitor-stdin-reader-plan.md",
+        "MindWaveCore/docs/bodymonitor-stdin-reader/bodymonitor-stdin-reader-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-09-08",
+      "finishedAt": "2026-09-08",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger.js: OK: 8 steps ({\"pending\":8}), 9 decisions; DAG acyclic; no stale statuses (прогон до перевода этого шага в done).",
+        "Предмет плана найден не по памяти, а сплошным просмотром всех наших FPC-исходников (GnauralCore/cli, BodyMonitorCore/cli, SpectrumCore/src+tests, SharedPasCore; VendorsCore исключён как апстрим FPC): единственная дословная копия удалённой функции — BodyMonitor.pas:2420, вызов один — :3182 с таймаутом 500 мс.",
+        "Файл: LF, 0 NUL, 201 строка (проверено tr -dc)."
+      ]
+    },
+    {
+      "id": "BMSR0.2",
+      "phase": "0. База и измерения",
+      "title": "База: копия базового exe рядом с DLL + sha256; канарейка BMSR-D6 зелена на базовом exe; замеры BMSR-D7 (задержка ack p90/медиана, ширина окон startWorkers и list_devices, закрытие трубы)",
+      "status": "pending",
+      "dependsOn": ["BMSR0.1"],
+      "artifacts": [
+        "BodyMonitorCore/cli/build/x64/BodyMonitor.baseline.exe",
+        "MindWaveCore/server/bodymonitor-bun-stdin-transport.test.ts",
+        "MindWaveCore/server/probe-bodymonitor-stdin-band.ts"
+      ],
+      "verify": "канарейка зелена на базовом exe; таблица замеров в evidence с числами, а не оценками; отдельно записано, что именно не измерено из-за отсутствия BLE-железа",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMSR1.1",
+      "phase": "1. Движок (ветка bodymonitor-stdin-reader)",
+      "title": "TStdinReader + очередь + событие + TServerCommandLoop.run на WaitFor с одним проходом (BMSR-D1, BMSR-D2 без вывода тика)",
+      "status": "pending",
+      "dependsOn": ["BMSR0.2"],
+      "artifacts": ["BodyMonitorCore/cli/BodyMonitor.pas"],
+      "verify": "канарейка зелена на новом exe; MindWaveCore/server → bun run test зелёный; поведение сохранено, кроме задержки",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMSR1.2",
+      "phase": "1. Движок (ветка bodymonitor-stdin-reader)",
+      "title": "Вывод тика из потребителей + INFINITE для холостого движка; удаление tryReadStdinLineWithTimeout целиком",
+      "status": "pending",
+      "dependsOn": ["BMSR1.1"],
+      "artifacts": ["BodyMonitorCore/cli/BodyMonitor.pas"],
+      "verify": "в шаге показан расчёт тика от чисел BMSR0.2; grep-verify: нет PeekNamedPipe, нет WaitForSingleObject на stdin, нет Sleep( в серверном цикле, нет FreeAndNil читателя/очереди/секции/события; bun run test зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMSR1.3",
+      "phase": "1. Движок (ветка bodymonitor-stdin-reader)",
+      "title": "EOF / fatal: в stderr / сторож FFinished / потолок очереди / CtrlZMarksEOF / server_ready.stdin (BMSR-D4)",
+      "status": "pending",
+      "dependsOn": ["BMSR1.2"],
+      "artifacts": [
+        "BodyMonitorCore/cli/BodyMonitor.pas",
+        "MindWaveCore/server/bodymonitor-bun-stdin-transport.test.ts"
+      ],
+      "verify": "закрытие трубы → штатный выход; искусственный обрыв читателя под define → fatal: в stderr и код ≠ 0; хост не спотыкается о новое поле server_ready; канарейка требует stdin === \"pipe\"; GnauralCore → bun test ui server как проверка «что не сломано» (хост общий)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMSR2.1",
+      "phase": "2. Замки и знание",
+      "title": "Замки в MindWaveCore/server: канарейка + замок задержки (порог из BMSR-D7), регистрация в tests.json и qa-knowledge.md",
+      "status": "pending",
+      "dependsOn": ["BMSR1.3"],
+      "artifacts": [
+        "MindWaveCore/server/bodymonitor-bun-stdin-transport.test.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "красный каждого замка на базовой копии рядом с DLL доказан числами; зелёный на новом exe дважды; validate-qa.js зелёный; в evidence перечислено, что осталось непокрытым без BLE-железа",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMSR2.2",
+      "phase": "2. Замки и знание",
+      "title": "Замеры «после» тем же инструментом; таблица «было / стало» по всем строкам BMSR-D7",
+      "status": "pending",
+      "dependsOn": ["BMSR2.1"],
+      "artifacts": ["MindWaveCore/server/probe-bodymonitor-stdin-band.ts"],
+      "verify": "таблица в evidence построчно совпадает по составу с BMSR0.2; расхождения объяснены",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "BMSR3.1",
+      "phase": "3. Приёмка",
+      "title": "PAUSE: таблица «было / стало», отдельный вопрос про полосу отмены start (BMSR-D3), состав замков; после слова — слияние ветки и замена базового exe",
+      "status": "pending",
+      "dependsOn": ["BMSR2.2"],
+      "artifacts": [],
+      "verify": "слово владельца получено и записано дословно; базовый exe заменён новым; ветка слита",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-08",
+      "step": "BMSR0.1",
+      "note": "План заведён по слову владельца после разбора «в каких других exe нужна та же техника». Предмет найден сплошным просмотром всех наших FPC-исходников: BodyMonitor.pas:2420 содержит дословную копию функции, удалённой из GnauralApp.pas шагом ESR1.1b, вплоть до комментария про PTY/pipe. Отличия от движка, из-за которых числа и решения не переносятся механически: таймаут 500 мс вместо 100 (BodyMonitor.pas:3182), два потребителя тика вместо одного, UTF-8 в RTL не включён вовсе, испытательного стенда у репозитория нет ни одного (ни *.test.ts, ни package.json). Отдельно записано, чего этот план НЕ делает: WMI (common/BleComPortFinder.pas, COM + Win32_SerialPort) и статические external 'thinkgear64.dll' / 'AlgoSdkDll64.dll' остаются, ими занимается план bodymonitor-portable-runtime."
+    },
+    {
+      "at": "2026-09-08",
+      "step": "BMSR0.1",
+      "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. Порядок серии: FXT в одиночку (он пересобирает ОБЩУЮ установку FPC и сверяет sha256 windows-бинарей до и после), затем три потока параллельно — G (GPR), B (этот план, затем BMPR строго последовательно по BMPR-D6), S (SPR)."
+    }
+  ]
+}
