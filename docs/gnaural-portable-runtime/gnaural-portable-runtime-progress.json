@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "plan": "gnaural-portable-runtime",
+  "planDoc": "docs/gnaural-portable-runtime/gnaural-portable-runtime-plan.md",
+  "title": "Снять с Gnaural.exe последнюю Windows-зависимость: запуск препарсер-генератора на TProcess, имя библиотеки звука по платформе, резолвинг бинаря на хосте",
+  "status": "active",
+  "createdAt": "2026-09-08",
+  "updatedAt": "2026-09-08",
+  "decisions": [
+    {
+      "id": "GPR-D1",
+      "title": "runExternalCommand переписывается на TProcess + NumBytesAvailable с сохранением формы (две трубы, наш дедлайн 30 с)",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Проверено по исходникам RTL в VendorsCore: TInputPipeStream.NumBytesAvailable есть и в win/pipes.inc:42, и в unix/pipes.inc:31 — это переносимый PeekNamedPipe, поэтому drainPipe переписывается один в один и взаимозамок «ребёнок заполнил stderr, пока мы читаем stdout» не появляется. Готового RunCommandIndir с таймаутом в этой версии RTL нет (processbody.inc:262–266 без срока, TProcessOption знает только poWaitOnExit), поэтому дедлайн остаётся нашим: TProcess.Running + Terminate вместо WaitForSingleObject + TerminateProcess, GENERATOR_TIMEOUT_MS = 30000 сохраняется буквой. quoteWindowsArgument (GnauralSchedule.pas:402) удаляется — аргументы уходят через Parameters, цитирование делает RTL по платформе."
+    },
+    {
+      "id": "GPR-D2",
+      "title": "F-0062 / QA-I65 не ослабляется — это проверяется замком до и после, а не выводится из чтения RTL",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "TProcess на Windows зовёт CreateProcessW через WStrAsUniquePWideChar (win/process.inc:246–251) — граница Unicode и ловушка «CreateProcess can alter the strings» закрыты им по построению. Но перевод нашей UTF-8-строки в UnicodeString идёт через DefaultSystemCodePage, который движок ставит в CP_UTF8 в Gnaural.pas; это предпосылка, а не гарантия кода, который мы пишем. Дефект F-0062 выглядел как «расписание в каталоге с кириллицей молча не запускает генератор» — самый дорогой регресс этого плана, поэтому замок гоняется до и после правки и оба результата ложатся в evidence."
+    },
+    {
+      "id": "GPR-D3",
+      "title": "Имя библиотеки звука выбирается платформой под {$IFDEF}, поиск рядом с ParamStr(0) сохраняется",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "GnauralAudioOutput.pas:59 собирает ExtractFilePath(ParamStr(0)) + 'portaudio.dll' и печатает это имя в тексте ошибки (:61). Под Linux это libportaudio.so, под macOS .dylib. Доставка библиотеки рядом с бинарём — осознанный способ (так же собран бандл воркера SpectrumCore), поэтому меняется только имя, не способ."
+    },
+    {
+      "id": "GPR-D4",
+      "title": "Сборка: -Fu fcl-process добавляется, winunits-base убирается проверкой сборки; Windows-цель остаётся единственной обязательной",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "cli/fpc-x64.cfg не подключает fcl-process вовсе — без новой строки -Fu TProcess не соберётся. winunits-base (пакет Windows-only) в списке есть; нужен ли он после правки — выясняется сборкой, а не рассуждением, поэтому отдельным шагом с откатом. Вторая цель сборки (Linux) не заводится здесь: в VendorsCore/fpc/fpc-main/units лежит один x86_64-win64, кросс-цель — предмет плана fpc-cross-target."
+    },
+    {
+      "id": "GPR-D5",
+      "title": "Резолвинг имени бинаря на хосте — копия уже принятого решения WP-D2, а не своя выдумка",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "GnauralCore/server/gnaural-path.ts:8 ищет 'Gnaural.exe'. В этом же репозитории уже написан правильный образец: spectrogram-bridge.ts:26–38, workerPlatformDir() + workerExeName() по process.platform (решение WP-D2 плана упаковки воркера). Повторяем форму; поведение под Windows обязано остаться побайтово тем же, и это проверяется тестом."
+    },
+    {
+      "id": "GPR-D6",
+      "title": "Порядок шагов: сначала процесс, потом мелочи",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "runExternalCommand — единственное место с риском (живой сценарий с генератором, кириллица, таймаут, коды выхода). Имя библиотеки и gnaural-path.ts делаются отдельными шагами после него, чтобы красный не пришлось искать среди трёх правок сразу."
+    }
+  ],
+  "steps": [
+    {
+      "id": "GPR0.1",
+      "phase": "0. База",
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/gnaural-portable-runtime/gnaural-portable-runtime-plan.md",
+        "MindWaveCore/docs/gnaural-portable-runtime/gnaural-portable-runtime-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-09-08",
+      "finishedAt": "2026-09-08",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger.js: OK: 7 steps ({\"pending\":7}), 6 decisions; DAG acyclic; no stale statuses (прогон до перевода этого шага в done).",
+        "Замена проверена по исходникам RTL ДО написания плана: TInputPipeStream.NumBytesAvailable — win/pipes.inc:42 и unix/pipes.inc:31; TProcess зовёт CreateProcessW через WStrAsUniquePWideChar — win/process.inc:246–251; RunCommandIndir с таймаутом в этой версии нет — processbody.inc:262–266.",
+        "Файл: LF, 0 NUL, 159 строк (проверено tr -dc)."
+      ]
+    },
+    {
+      "id": "GPR0.2",
+      "phase": "0. База",
+      "title": "База: копия базового Gnaural.exe рядом с DLL + sha256; зелёное «до» — bun test ui server и замок QA-I65",
+      "status": "pending",
+      "dependsOn": ["GPR0.1"],
+      "artifacts": ["GnauralCore/cli/build/x64/Gnaural.baseline.exe"],
+      "verify": "sha256 в evidence; оба прогона зелёные и записаны числами/выводом, а не словом",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GPR1.1",
+      "phase": "1. Движок (ветка gnaural-portable-runtime)",
+      "title": "runExternalCommand на TProcess + NumBytesAvailable + наш дедлайн; удаление quoteWindowsArgument и Windows из implementation uses; -Fu fcl-process",
+      "status": "pending",
+      "dependsOn": ["GPR0.2"],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/cli/fpc-x64.cfg"
+      ],
+      "verify": "bun test ui server; замок QA-I65 (кириллица в пути генератора) зелёный, вывод в evidence; сценарий генератора в трёх ветках — успех, ненулевой код выхода, таймаут 30 с; путь с пробелами и кавычками; grep-verify: в GnauralSchedule.pas нет PeekNamedPipe, CreateProcess, CreatePipe, WaitForSingleObject, TerminateProcess, CloseHandle",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GPR1.2",
+      "phase": "1. Движок (ветка gnaural-portable-runtime)",
+      "title": "Имя библиотеки звука по платформе (GPR-D3)",
+      "status": "pending",
+      "dependsOn": ["GPR1.1"],
+      "artifacts": ["GnauralCore/cli/core/GnauralAudioOutput.pas"],
+      "verify": "движок играет под Windows как раньше; при отсутствующей библиотеке текст ошибки содержит имя, выбранное платформой",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GPR1.3",
+      "phase": "1. Движок (ветка gnaural-portable-runtime)",
+      "title": "winunits-base из cfg — проверкой сборки, с откатом при ошибке (GPR-D4)",
+      "status": "pending",
+      "dependsOn": ["GPR1.2"],
+      "artifacts": ["GnauralCore/cli/fpc-x64.cfg"],
+      "verify": "сборка зелёная без winunits-base; при ошибке пакет возвращён и в evidence записано, что именно из него нужно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GPR2.1",
+      "phase": "2. Хост",
+      "title": "gnaural-path.ts по образцу WP-D2 (GPR-D5)",
+      "status": "pending",
+      "dependsOn": ["GPR1.3"],
+      "artifacts": ["GnauralCore/server/gnaural-path.ts"],
+      "verify": "MindWaveCore/server → bun run test; тест доказывает, что путь и имя под Windows не изменились",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GPR3.1",
+      "phase": "3. Приёмка",
+      "title": "PAUSE: что снято, что осталось до настоящей кроссплатформенности, результаты QA-I65 до и после; после слова — слияние ветки и замена базового exe",
+      "status": "pending",
+      "dependsOn": ["GPR2.1"],
+      "artifacts": [],
+      "verify": "слово владельца записано дословно; базовый exe заменён новым; ветка слита",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-08",
+      "step": "GPR0.1",
+      "note": "План заведён по слову владельца вместе с bodymonitor-stdin-reader. Сплошной просмотр наших FPC-исходников показал, что после ESR у Gnaural.exe осталось ровно три Windows-места: GnauralSchedule.pas:157 (Windows в implementation uses ради runExternalCommand — CreatePipe, CreateProcessW, drainPipe на PeekNamedPipe, опрос WaitForSingleObject с дедлайном 30 с, TerminateProcess, quoteWindowsArgument), GnauralAudioOutput.pas:59 ('portaudio.dll' строкой) и сборка (cfg -Twin64 + winunits-base, fcl-process не подключён). Замена проверена по исходникам RTL до написания плана: NumBytesAvailable есть на обеих платформах, TProcess зовёт CreateProcessW, RunCommandIndir с таймаутом в этой версии нет."
+    },
+    {
+      "at": "2026-09-08",
+      "step": "GPR0.1",
+      "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. Порядок серии: FXT в одиночку (он пересобирает ОБЩУЮ установку FPC и сверяет sha256 windows-бинарей до и после), затем три потока параллельно — G (этот план), B (BMSR → BMPR), S (SPR)."
+    }
+  ]
+}
