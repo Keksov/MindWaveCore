@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrumcore-portable-runtime",
+  "planDoc": "docs/spectrumcore-portable-runtime/spectrumcore-portable-runtime-plan.md",
+  "title": "SpectrumCore.exe и воркер: исходники уже переносимы — снять четыре привязки (имена библиотек, линковка FFTW, сборка, бандл)",
+  "status": "active",
+  "createdAt": "2026-09-08",
+  "updatedAt": "2026-09-08",
+  "decisions": [
+    {
+      "id": "SPR-D1",
+      "title": "Предмет плана — привязки, а не код; техника потока-читателя этим бинарям не нужна",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Сплошной просмотр src/ и tests/ (2026-09-08): ни одного uses Windows, ни одного вызова WinAPI; платформенных {$IF Defined(MSWINDOWS)} ровно два, и оба в вендорских биндингах uos (uos_libsndfile.pas:46, uos_mpg123.pas:41), где они помогают, а не мешают. Командный цикл воркера — while not EOF(Input) do ReadLn(Line) (SpectrumCoreFftwWorkerProbe.pas:1940), голый RTL без опроса. Транспорт тот же, что у движка (spectrogram-bridge.ts:270, Bun.spawn со stdin: \"pipe\"), но фоновой работы у воркера нет — тику нечего делать. Поток-читатель дал бы ему отмену в полёте вместо нынешнего «истёк срок → менеджер убивает и поднимает заново», но это функциональность, а не переносимость, и в план не входит."
+    },
+    {
+      "id": "SPR-D2",
+      "title": "Имена библиотек и тексты ошибок выбираются платформой в одном месте",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "SpectrumCoreAudioReader.pas:49–51 держит LibSndFile-64.dll / LibMpg123-64.dll / LibOpusFile-64.dll, те же имена печатаются в текстах ошибок (:157, :223, :370, :455) и ещё раз лежат в tests/SpectrumCoreUosSmoke.pas:30. Загрузка динамическая (sf_Load, mp_load, of_load), и биндинг uos УЖЕ объявляет имя по платформе (uos_libsndfile.pas:31–40: libsndfile.1.dylib / libsndfile.so.1 / sndfile.dll) — мы передаём своё имя вместо платформенного, и не случайно: в бандле лежит файл, названный LibSndFile-64.dll (vendor/spectrumcore/win64/manifest.json). Поэтому Windows-имена остаются буквально теми же, под другие платформы берётся объявленное в uos, а сообщение печатает ВЫБРАННОЕ имя, иначе тексты разъедутся с константами."
+    },
+    {
+      "id": "SPR-D3",
+      "title": "Каталоги сборки разводятся по цели ДО первой сборки под цель",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "F-0060: общий build\\win64\\dcu травил PPU при смене дефайна в обе стороны (RTE 217 «binding is not enabled»), и с 2026-09-06 сборки с SPECTRUMCORE_ENABLE_NATIVE_LINK разведены в build\\win64\\native\\dcu. Вторая цель добавляет третье измерение тому же кэшу; если не развести и по цели, покраснеют четыре FFTW-суиты сразу (порядок в night-run.ts ставит spectrum-kernel первым именно из-за этого). Проверка — прогон обеих веток дефайна подряд, а не рассуждение."
+    },
+    {
+      "id": "SPR-D4",
+      "title": "Пять суит verify обязательны на каждом шаге и не переписываются на другой язык",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "run-parity-tests.ps1 -Suite unit|golden|contract, run-ensure-range-locks.ps1, run-kernel-locks.ps1 — условная часть процедуры для шагов, трогающих SpectrumCore/ (решение владельца 2026-09-06, AGENTS.md п.6); тёплый прогон всех пяти 31 с. Их собственная переносимость (pwsh есть везде, но внутри вызовы .bat и windows-пути) — отдельный вопрос приёмки: перенос замков может оказаться дороже переноса бинарей, и решать это владельцу."
+    },
+    {
+      "id": "SPR-D5",
+      "title": "Без fpc-cross-target план доходит до половины, и это записано, а не скрыто",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "В VendorsCore/fpc/fpc-main/units лежит один x86_64-win64 — собрать под другую цель сегодня нечем. Шаги фазы 1 (имена, каталоги, cfg) проверяемы на Windows и полезны сами по себе; шаги фазы 2 зависят от кросс-цели и стоят pending до неё. Плана «соберём FFTW под Linux вслепую» здесь нет."
+    },
+    {
+      "id": "SPR-D6",
+      "title": "Бандл второй платформы заводится только когда есть что класть",
+      "decidedAt": "2026-09-08",
+      "by": "claude",
+      "rationale": "Хостовая половина уже готова: spectrogram-bridge.ts:26–38 выбирает каталог (win64 / linux-x86_64 / macos-arm64 / macos-x86_64) и имя с .exe только для win* (решение WP-D2), формат манифеста с sha256 существует. Пустой каталог второй платформы создавать нельзя — evaluateWorkerBundle начнёт докладывать о пустоте вместо отсутствия."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SPR0.1",
+      "phase": "0. База",
+      "title": "План + леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/spectrumcore-portable-runtime/spectrumcore-portable-runtime-plan.md",
+        "MindWaveCore/docs/spectrumcore-portable-runtime/spectrumcore-portable-runtime-progress.json"
+      ],
+      "verify": "validate-ledger.js OK",
+      "startedAt": "2026-09-08",
+      "finishedAt": "2026-09-08",
+      "blockedReason": null,
+      "evidence": [
+        "validate-ledger.js: OK: 9 steps ({\"pending\":9}), 6 decisions; DAG acyclic; no stale statuses (прогон после правки формулировок про ifdef, до перевода этого шага в done).",
+        "Первая редакция плана утверждала «ни одного платформенного ifdef»; проверка показала два — uos_libsndfile.pas:46 и uos_mpg123.pas:41, оба в вендорских биндингах и оба работают на переносимость (uos уже объявляет имя библиотеки по платформе, uos_libsndfile.pas:31–40). Формулировка исправлена в плане, в SPR-D1, SPR-D2 и в журнале ДО коммита.",
+        "Файл: LF, 0 NUL, 189 строк (проверено tr -dc)."
+      ]
+    },
+    {
+      "id": "SPR0.2",
+      "phase": "0. База",
+      "title": "База: пять суит на HEAD (зелёное «до» с временем каждой); опись привязок — файл, строка, чем заменяется, от чего зависит",
+      "status": "pending",
+      "dependsOn": ["SPR0.1"],
+      "artifacts": [],
+      "verify": "вывод пяти суит в evidence; таблица привязок полная (четыре класса: имена, линковка, сборка, бандл)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR1.1",
+      "phase": "1. Привязки, проверяемые на Windows",
+      "title": "Имена библиотек и тексты ошибок по платформе (SPR-D2), включая SpectrumCoreUosSmoke.pas:30",
+      "status": "pending",
+      "dependsOn": ["SPR0.2"],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreAudioReader.pas",
+        "SpectrumCore/tests/SpectrumCoreUosSmoke.pas"
+      ],
+      "verify": "пять суит зелёные; при отсутствующей библиотеке сообщение содержит выбранное платформой имя",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR1.2",
+      "phase": "1. Привязки, проверяемые на Windows",
+      "title": "Каталоги сборки по цели: build/<target>/…, native/dcu внутри цели (SPR-D3)",
+      "status": "pending",
+      "dependsOn": ["SPR1.1"],
+      "artifacts": [
+        "SpectrumCore/scripts/fpc-x64.cfg",
+        "SpectrumCore/scripts/build_fftw_worker_probe_x64.bat",
+        "SpectrumCore/scripts/bundle-worker.ps1"
+      ],
+      "verify": "сборка обеих веток SPECTRUMCORE_ENABLE_NATIVE_LINK подряд без RTE 217; пять суит зелёные; bundle-worker.ps1 находит файлы там, где ожидает",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR1.3",
+      "phase": "1. Привязки, проверяемые на Windows",
+      "title": "winunits-base из scripts/fpc-x64.cfg — проверкой сборки, с откатом при ошибке",
+      "status": "pending",
+      "dependsOn": ["SPR1.2"],
+      "artifacts": ["SpectrumCore/scripts/fpc-x64.cfg"],
+      "verify": "сборка зелёная; пять суит зелёные; при ошибке пакет возвращён и записано, что из него нужно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR2.1",
+      "phase": "2. Вторая цель (зависит от fpc-cross-target)",
+      "title": "FFTW под цель: собрать статическую библиотеку и прилинковать",
+      "status": "pending",
+      "dependsOn": ["SPR1.3"],
+      "artifacts": ["SpectrumCore/scripts/build_fftw_static_win64.bat"],
+      "verify": "критерий — совпадение golden-значений с Windows, а не «собралось»",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR2.2",
+      "phase": "2. Вторая цель (зависит от fpc-cross-target)",
+      "title": "Скрипты сборки под цель; поведение под Windows не меняется",
+      "status": "pending",
+      "dependsOn": ["SPR2.1"],
+      "artifacts": ["SpectrumCore/scripts"],
+      "verify": "существующие .bat дают тот же результат, что до правки (sha256 бинарей сравнимы по составу шагов)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR2.3",
+      "phase": "2. Вторая цель (зависит от fpc-cross-target)",
+      "title": "Бандл второй платформы: каталог по workerPlatformDir(), manifest.json с sha256",
+      "status": "pending",
+      "dependsOn": ["SPR2.2"],
+      "artifacts": ["MindWaveCore/server/vendor/spectrumcore"],
+      "verify": "GnauralCore → bun test ui server; evaluateWorkerBundle со стороны хоста видит бандл и не жалуется на пустоту",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SPR3.1",
+      "phase": "3. Приёмка",
+      "title": "PAUSE: что снято и чем доказано; вопросы — нужны ли пять суит на второй платформе и нужна ли воркеру отмена в полёте",
+      "status": "pending",
+      "dependsOn": ["SPR2.3"],
+      "artifacts": [],
+      "verify": "слово владельца записано дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-08",
+      "step": "SPR0.1",
+      "note": "План заведён по слову владельца. Отличие от трёх остальных: код SpectrumCore уже переносим — измерено сплошным просмотром src/ и tests/, где нет ни Windows в uses, ни вызовов WinAPI, а два платформенных ifdef живут в вендорских биндингах uos и работают на переносимость. Windows-only здесь всё, что снаружи кода: три константы имён библиотек с текстами ошибок, статическая линковка FFTW под дефайном, .bat/pwsh-сборка с -Twin64, и бандл win64. Хостовая половина резолвинга уже сделана планом упаковки воркера (spectrogram-bridge.ts:26–38, WP-D2) — в каталогах других платформ просто пусто. Отдельно записано, что технику потока-читателя сюда переносить не надо и почему."
+    },
+    {
+      "at": "2026-09-08",
+      "step": "SPR0.1",
+      "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. Порядок серии: FXT в одиночку, затем три потока параллельно — G (GPR), B (BMSR → BMPR), S (этот план). Фаза 2 этого плана не начинается, пока FXT не дал кросс-цель; если FXT встал в blocked, она остаётся pending до слова владельца (SPR-D5)."
+    }
+  ]
+}
