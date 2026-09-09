@@ -111,8 +111,19 @@ try {
     windowSeedStore,
   )
 
+  // F-0063: клик по шестерёнке ждёт УСЛОВИЕ, а не срок. Пока лейну готовят спектр, оверлей
+  // `.spectrogram-view__loading` (inset:0, и у него НЕТ pointer-events:none — в отличие от углового
+  // `__fetching`) перехватывает указатель. Размьючивание выше — предпосылка самой пробы — обесценивает
+  // ДВА рендера: микс и соло-рендер голоса лейна, по которому считается спектр. На холодном кэше
+  // приложение честно считает их подряд (измерено 2026-09-09: 6.4 с + ~6 с), и голого срока 10 с не
+  // хватало: тест краснел ровно тогда, когда кэш корпуса остывал, и зеленел от собственного прошлого
+  // прогона, согревшего кэш (ночной прогон night-2026-09-09-16-36-00, повтор на остуженных рендерах).
+  const sublanePreparing = main.locator(".tracks-panel__sublane .spectrogram-view__loading")
+  const prepStart = Date.now()
+  const prepLeft = await pollUntil(main, async () => await sublanePreparing.count(), (n) => n === 0, 60_000)
+  console.log(`  · подготовка спектра саб-лейна ушла за ${Date.now() - prepStart} мс (оверлеев осталось: ${prepLeft})`)
   const sublaneGear = main.locator('.tracks-panel__sublane button:has(i:text-is("settings"))').first()
-  await sublaneGear.click({ timeout: 10_000 })
+  await sublaneGear.click({ timeout: 30_000 })
   const panel = main.locator(".panel-window:has(.spectrum-overrides)")
   await panel.waitFor({ timeout: 15_000 })
   const toggle = panel.locator('.q-toggle:has-text("Авто-диапазон Y")')

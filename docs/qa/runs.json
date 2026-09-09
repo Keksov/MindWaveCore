@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-07",
+  "updatedAt": "2026-09-09",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -3373,6 +3373,477 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-09-09-01",
+      "startedAt": "2026-09-09",
+      "finishedAt": "2026-09-09",
+      "profile": "night",
+      "build": "Ночной прогон по слову владельца («Запусти ночные тесты»), ОДНОЙ командой node src/night-run.ts — первый night после R-2026-09-07-02 (тот был full и без verify-части). HEAD MindWaveCore b3b70bf, GnauralCore 538af72, SpectrumCore b7899b1. 12 шагов, 118 мин. Верификационная часть зелена целиком: qa-validate OK (65 инвариантов, 107 тестов, все ссылки резолвятся), vue-tsc 13 с, quasar build 14 с, ui 72/0 (181 проверка), server 199/0 (6151), GnauralCore 1042/0 (3345), и ВСЕ пять pwsh-суит SpectrumCore — kernel OK в обоих плечах линковки (F-0060), parity unit 5/5, golden 56/56, contract 41/41, ensure-range зелено. Это второй прогон, где суиты SpectrumCore реально исполнялись (первый — R-2026-09-06-01, F-0059). Корпус: 69/70 OK за 7115 с, вход каждого теста посевной, ни одного отклонения отката. Единственный красный — T-93 (24 с) → F-0063, разобран и закрыт как дефект пробы в этом же проходе. Артефакты: uitest/artifacts/night-2026-09-09-16-36-00/ (сводка и лог каждого шага) и forest-2026-09-09-16-39-19/ (корпус).",
+      "results": [
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-05",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-52",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-93",
+          "result": "fail",
+          "detail": "клик по шестерёнке саб-лейна не прошёл за 10 с: оверлей «Подготовка спектрограммы…» держал указатель (F-0063); 24 с",
+          "artifacts": "uitest/artifacts/forest-2026-09-09-16-39-19/T-93.log"
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-102",
+          "result": "pass",
+          "detail": "",
+          "artifacts": ""
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        },
+        {
+          "test": "T-91",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        },
+        {
+          "test": "T-92",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        },
+        {
+          "test": "T-94",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        },
+        {
+          "test": "T-95",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        },
+        {
+          "test": "T-96",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        },
+        {
+          "test": "T-103",
+          "result": "pass",
+          "detail": "исполнен верификационной частью того же прогона (шаги qa-validate / spectrum-*), корпусным раннером не берётся (kind=unit)",
+          "artifacts": "uitest/artifacts/night-2026-09-09-16-36-00/"
+        }
+      ]
     }
   ]
 }
