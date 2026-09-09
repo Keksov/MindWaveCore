@@ -5,14 +5,14 @@
   "title": "Снять с Gnaural.exe последнюю Windows-зависимость: запуск препарсер-генератора на TProcess, имя библиотеки звука по платформе, резолвинг бинаря на хосте",
   "status": "active",
   "createdAt": "2026-09-08",
-  "updatedAt": "2026-09-08",
+  "updatedAt": "2026-09-09",
   "decisions": [
     {
       "id": "GPR-D1",
       "title": "runExternalCommand переписывается на TProcess + NumBytesAvailable с сохранением формы (две трубы, наш дедлайн 30 с)",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "Проверено по исходникам RTL в VendorsCore: TInputPipeStream.NumBytesAvailable есть и в win/pipes.inc:42, и в unix/pipes.inc:31 — это переносимый PeekNamedPipe, поэтому drainPipe переписывается один в один и взаимозамок «ребёнок заполнил stderr, пока мы читаем stdout» не появляется. Готового RunCommandIndir с таймаутом в этой версии RTL нет (processbody.inc:262–266 без срока, TProcessOption знает только poWaitOnExit), поэтому дедлайн остаётся нашим: TProcess.Running + Terminate вместо WaitForSingleObject + TerminateProcess, GENERATOR_TIMEOUT_MS = 30000 сохраняется буквой. quoteWindowsArgument (GnauralSchedule.pas:402) удаляется — аргументы уходят через Parameters, цитирование делает RTL по платформе."
+      "rationale": "Проверено по исходникам RTL в VendorsCore: TInputPipeStream.NumBytesAvailable есть и в win/pipes.inc:42, и в unix/pipes.inc:31 — это переносимый PeekNamedPipe, поэтому drainPipe переписывается один в один и взаимозамок «ребёнок заполнил stderr, пока мы читаем stdout» не появляется. Готового RunCommandIndir с таймаутом в этой версии RTL нет, поэтому дедлайн остаётся нашим: GENERATOR_TIMEOUT_MS = 30000 сохраняется буквой, снятие — TProcess.Terminate. ПЕРЕПИСАНО 2026-09-09 по критике этапа A (находки 1, 5, 7, 8, 9, 11), перепроверено координатором по коду; исходная редакция предписывала УДАЛИТЬ quoteWindowsArgument («цитирование делает RTL по платформе») и ждать выхода циклом по TProcess.Running — и то и другое регресс. Пять обязательств замены: (1) quoteWindowsArgument НЕ удаляется — MaybeQuoteIfNotQuoted (win/process.inc:162-168) цитирует только при наличии пробела и отсутствии кавычки, то есть теряет пустой аргумент, таб, встроенную кавычку и хвостовой бэкслэш; под Windows ставится SkipCommandLineQuotes := True (processbody.inc:236; win/process.inc:211-222 тогда склеивает Executable и Parameters дословно), аргументы проходят через нашу функцию, командная строка остаётся побайтово сегодняшней, а под Unix argv идёт напрямую и цитирование не применяется; (2) stdin ребёнка остаётся пустым — сегодня это устройство NUL (CreateFileW('nul'), GnauralSchedule.pas:494), голый poUsePipes даёт живую трубу и повесит генератор, читающий stdin, поэтому Input закрывается сразу после старта; (3) poNoConsole + ShowWindow := swoHide вместо CREATE_NO_WINDOW + SW_HIDE, иначе у владельца мигает консольное окно; (4) код выхода читается ExitCode, а не ExitStatus (на Unix последний — сырой wait-статус); (5) ожидание — WaitOnExit(срок), а не цикл по Running, который опрашивает без паузы. Отдельно: PipeBufferSize у RTL 1024 против системного у нашего CreatePipe(...,0), поэтому дренаж по очереди из обеих труб обязателен, а не желателен."
     },
     {
       "id": "GPR-D2",
@@ -26,7 +26,7 @@
       "title": "Имя библиотеки звука выбирается платформой под {$IFDEF}, поиск рядом с ParamStr(0) сохраняется",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "GnauralAudioOutput.pas:59 собирает ExtractFilePath(ParamStr(0)) + 'portaudio.dll' и печатает это имя в тексте ошибки (:61). Под Linux это libportaudio.so, под macOS .dylib. Доставка библиотеки рядом с бинарём — осознанный способ (так же собран бандл воркера SpectrumCore), поэтому меняется только имя, не способ."
+      "rationale": "GnauralAudioOutput.pas:59 собирает ExtractFilePath(ParamStr(0)) + 'portaudio.dll' и печатает это имя в тексте ошибки (:61). Доставка библиотеки рядом с бинарём — осознанный способ (так же собран бандл воркера SpectrumCore), поэтому меняется только имя, не способ. ПЕРЕПИСАНО 2026-09-09 по критике этапа A (находка 12), перепроверено координатором: исходная редакция называла имена libportaudio.so и libportaudio.dylib — ОБА неверны, и изобретать их не нужно. Вендорский биндинг уже объявляет константу libpa (GnauralCore/cli/vendor/uos/src/uos_portaudio.pas:20-28) = portaudio.dll / libportaudio.so.2 / libportaudio.2.dylib. GnauralAudioOutput.pas берёт libpa, а не пишет своё имя."
     },
     {
       "id": "GPR-D4",
@@ -40,7 +40,7 @@
       "title": "Резолвинг имени бинаря на хосте — копия уже принятого решения WP-D2, а не своя выдумка",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "GnauralCore/server/gnaural-path.ts:8 ищет 'Gnaural.exe'. В этом же репозитории уже написан правильный образец: spectrogram-bridge.ts:26–38, workerPlatformDir() + workerExeName() по process.platform (решение WP-D2 плана упаковки воркера). Повторяем форму; поведение под Windows обязано остаться побайтово тем же, и это проверяется тестом."
+      "rationale": "GnauralCore/server/gnaural-path.ts:8 ищет 'Gnaural.exe'. В этом же репозитории уже написан правильный образец: spectrogram-bridge.ts:26–38, workerPlatformDir() + workerExeName() по process.platform (решение WP-D2 плана упаковки воркера). Повторяем форму; поведение под Windows обязано остаться побайтово тем же, и это проверяется тестом. УТОЧНЕНО 2026-09-09 по критике этапа A (находки 3, 13), перепроверено координатором: буквальная копия WP-D2 невозможна и запрещена — образец выбирает КАТАЛОГ по платформе (win64 / linux-x86_64 / macos-*), а движок лежит в cli/build/x64 и обязан там остаться; переносится только выбор ИМЕНИ (.exe лишь под win*). Кроме того, 'Gnaural.exe' захардкожен в пяти местах, а не в одном: gnaural-path.ts:8 плюс GnauralCore/ui/composables/{gnaural-cyclic,gnaural-validate-strict,gtrack-xml}.test.ts, резолвящие путь мимо резолвера, плюс MindWaveCore/uitest/src/probe-schedule-refs-render.ts. Шаг обязан либо свести их к общему резолверу, либо назвать явно, почему они остаются."
     },
     {
       "id": "GPR-D6",
@@ -74,11 +74,24 @@
     {
       "id": "GPR0.2",
       "phase": "0. База",
-      "title": "База: копия базового Gnaural.exe рядом с DLL + sha256; зелёное «до» — bun test ui server и замок QA-I65",
+      "title": "База: ПЕРЕСБОРКА Gnaural.exe из HEAD, копия рядом с DLL + sha256; зелёное «до» — bun test ui server и замок QA-I65",
       "status": "pending",
       "dependsOn": ["GPR0.1"],
       "artifacts": ["GnauralCore/cli/build/x64/Gnaural.baseline.exe"],
-      "verify": "sha256 в evidence; оба прогона зелёные и записаны числами/выводом, а не словом",
+      "verify": "sha256 в evidence; оба прогона зелёные и записаны ЧИСЛОМ ВЫПОЛНЕННЫХ ПРОВЕРОК, а не словом «зелёный» (gnaural-cyrillic-path.test.ts пропускает весь набор через describe.if(canRun), если exe нет — критика этапа A, находка 16); базовый exe возвращается на место в конце сессии, замки гоняются по базовой копии через GNAURAL_EXE",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GPR0.3",
+      "phase": "0. База",
+      "title": "Стенд для трёх веток runExternalCommand: успех, ненулевой код выхода, зависание дольше срока; путь с пробелом, кириллица, аргумент с кавычкой",
+      "status": "pending",
+      "dependsOn": ["GPR0.2"],
+      "artifacts": [],
+      "verify": "все шесть случаев прогнаны на БАЗОВОМ exe и их поведение записано дословно — это и есть эталон, с которым сравнивает GPR1.1; без стенда verify GPR1.1 недоказуем названными средствами (критика этапа A, находка 4: единственный существующий генератор examples/circle всегда успешен, фикстур на отказ и зависание в дереве нет)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -87,14 +100,14 @@
     {
       "id": "GPR1.1",
       "phase": "1. Движок (ветка gnaural-portable-runtime)",
-      "title": "runExternalCommand на TProcess + NumBytesAvailable + наш дедлайн; удаление quoteWindowsArgument и Windows из implementation uses; -Fu fcl-process",
+      "title": "runExternalCommand на TProcess + NumBytesAvailable + наш дедлайн; СОХРАНЕНИЕ quoteWindowsArgument под SkipCommandLineQuotes; Windows из implementation uses; -Fu fcl-process",
       "status": "pending",
-      "dependsOn": ["GPR0.2"],
+      "dependsOn": ["GPR0.3"],
       "artifacts": [
         "GnauralCore/cli/core/GnauralSchedule.pas",
         "GnauralCore/cli/fpc-x64.cfg"
       ],
-      "verify": "bun test ui server; замок QA-I65 (кириллица в пути генератора) зелёный, вывод в evidence; сценарий генератора в трёх ветках — успех, ненулевой код выхода, таймаут 30 с; путь с пробелами и кавычками; grep-verify: в GnauralSchedule.pas нет PeekNamedPipe, CreateProcess, CreatePipe, WaitForSingleObject, TerminateProcess, CloseHandle",
+      "verify": "bun test ui server; замок QA-I65 (кириллица в пути генератора) зелёный, вывод в evidence; стенд GPR0.3 — все шесть случаев совпадают с поведением базового exe дословно; grep-verify: в GnauralSchedule.pas нет PeekNamedPipe, CreateProcess, CreatePipe, WaitForSingleObject, TerminateProcess, CloseHandle, SetHandleInformation, CreateFileW, GetLastError, SW_HIDE, CREATE_NO_WINDOW (список дополнен по критике этапа A, находка 13: половина WinAPI функции в исходный список не попала; CloseHandle там десять, а не восемь); GetTickCount на :545/:558 квалифицирован явно — иначе снятие Windows молча перевяжет вызов на SysUtils.GetTickCount, ловушка GnauralApp.pas:713-719",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -132,8 +145,12 @@
       "title": "gnaural-path.ts по образцу WP-D2 (GPR-D5)",
       "status": "pending",
       "dependsOn": ["GPR1.3"],
-      "artifacts": ["GnauralCore/server/gnaural-path.ts"],
-      "verify": "MindWaveCore/server → bun run test; тест доказывает, что путь и имя под Windows не изменились",
+      "artifacts": [
+        "GnauralCore/server/gnaural-path.ts",
+        "GnauralCore/server/gnaural-path.test.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "GnauralCore → bun test ui server (ИСПРАВЛЕНО по критике этапа A, находка 2: gnaural-path.ts живёт в GnauralCore, и набор MindWaveCore/server до него физически не доходит — исходная редакция называла чужой набор). Теста на путь и имя не существует — шаг обязан его завести, показать КРАСНЫМ до правки и зарегистрировать в docs/qa/tests.json с новым id и привязкой к инварианту (AGENTS.md, QA-контур, правило 7)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -163,6 +180,11 @@
       "at": "2026-09-08",
       "step": "GPR0.1",
       "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. Порядок серии: FXT в одиночку (он пересобирает ОБЩУЮ установку FPC и сверяет sha256 windows-бинарей до и после), затем три потока параллельно — G (этот план), B (BMSR → BMPR), S (SPR)."
+    },
+    {
+      "at": "2026-09-09",
+      "step": "GPR0.1",
+      "note": "Этап A (защита планов критикой) сведён: 27 находок, из них 6 блокеров; принято 25, принято частично 1, отклонено 1. Опровергнута одна несущая предпосылка — GPR-D1 в редакции «цитирование делает RTL по платформе»: MaybeQuoteIfNotQuoted (win/process.inc:162-168) берёт аргумент в кавычки только при наличии пробела И отсутствии кавычки, то есть теряет пустой аргумент, таб, встроенную кавычку и хвостовой бэкслэш, тогда как наш quoteWindowsArgument (GnauralSchedule.pas:402-441) реализует полный алгоритм MSDN. Перепроверено координатором по обоим исходникам. Решение переписано: функция остаётся, под Windows включается SkipCommandLineQuotes. Переписаны также GPR-D3 (имена portaudio берутся из готовой константы uos_portaudio.libpa, а исходные libportaudio.so/.dylib просто неверны) и GPR-D5 (WP-D2 переносится формой, а не буквой: каталог build/x64 остаётся, переносится только выбор имени; 'Gnaural.exe' захардкожен в пяти местах, а не в одном). Заведён новый шаг GPR0.3 — стенда для трёх веток runExternalCommand в дереве не существовало, и без него verify GPR1.1 недоказуем. Исправлен verify GPR2.1: он называл набор MindWaveCore/server, который до GnauralCore/server/gnaural-path.ts физически не доходит, а обещанного теста на путь нет вовсе — шаг теперь обязан его завести, показать красным до правки и зарегистрировать в docs/qa/tests.json. Отклонена находка 24 (переход на processunicode): меняет тип строк во всём вызывающем коде ради задачи, которую закрывают SkipCommandLineQuotes и наше цитирование. Исполнение НЕ начато: ни один шаг не запускается до слова владельца."
     }
   ]
 }
