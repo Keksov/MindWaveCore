@@ -5,7 +5,7 @@
   "title": "Всё остальное, что держит BodyMonitor.exe на Windows: запуск детей на TProcess, ожидание потоков через syncobjs, Windows из uses, и решение владельца по WMI и вендорским SDK",
   "status": "active",
   "createdAt": "2026-09-08",
-  "updatedAt": "2026-09-08",
+  "updatedAt": "2026-09-09",
   "decisions": [
     {
       "id": "BMPR-D1",
@@ -16,24 +16,24 @@
     },
     {
       "id": "BMPR-D2",
-      "title": "Запуск детей-пробников — на TProcess + NumBytesAvailable, форма сохраняется (то же решение, что GPR-D1)",
+      "title": "Запуск детей-пробников — на TProcess, форма сохраняется: одна труба (poStdErrToOutPut), унаследованный stdin (poPassInput), скрытое окно (poNoConsole)",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "BodyMonitor.pas:502–521 повторяет узор runExternalCommand из Gnaural.exe: CreatePipe, CreateProcess (ANSI-вариант, PChar(commandLine)), ReadFile-дренаж (:366), WaitForSingleObject (:468), TerminateProcess (:474). Замена та же и по той же причине: NumBytesAvailable есть в win/pipes.inc:42 и unix/pipes.inc:31, TProcess зовёт CreateProcessW (win/process.inc:251). Одна техника на весь воркспейс важнее локального удобства. Про ANSI отдельно: сегодня это не дефект, потому что BodyMonitor не включает UTF-8 в RTL, но в день, когда включит, он получит F-0062 дословно."
+      "rationale": "BodyMonitor.pas:502–521 повторяет узор runExternalCommand из Gnaural.exe: CreatePipe, CreateProcess (ANSI-вариант, PChar(commandLine)), ReadFile-дренаж (:366), WaitForSingleObject (:468), TerminateProcess (:474). Одна техника на весь воркспейс важнее локального удобства. Про ANSI отдельно: сегодня это не дефект, потому что BodyMonitor не включает UTF-8 в RTL, но в день, когда включит, он получит F-0062 дословно. ПЕРЕПИСАНО 2026-09-09 по критике этапа A (находки 1, 2, 4, 14, 27, 28), перепроверено координатором по коду — исходная редакция описывала НЕ ТОТ код. (1) Труба ОДНА, а не две: CreatePipe зовётся однажды и hStdError := stdoutWrite, то есть stdout и stderr ребёнка слиты; требование «раздельные stdout/stderr» не сохраняет форму, а меняет её и ломает вывод, который читает --list-devices; правильная замена — poStdErrToOutPut. (2) stdin ребёнка наследуется от родителя (hStdInput := GetStdHandle(STD_INPUT_HANDLE), :512) — это poPassInput; голый poUsePipes подменит его трубой. Отдельно: тот же handle в плане bodymonitor-stdin-reader получает поток-читатель в ReadLn — пересечение двух планов, которого не называл ни один, обязано быть проверено. (3) NumBytesAvailable здесь НЕ нужен и вреден: сегодня вывод вычитывается блокирующим ReadFile до EOF ПОСЛЕ смерти ребёнка (readProbeWorkerOutputText, вызов :775 после :773), а не дренируется на лету, и опрос доступного объёма обрежет вывод; дренаж по очереди — решение для Gnaural.exe, где труб действительно две. (4) poNoConsole + ShowWindow := swoHide вместо CREATE_NO_WINDOW + SW_HIDE; цитирование — как в GPR-D1 (SkipCommandLineQuotes плюс наш quoteWindowsArgument), иначе склеенный аргумент «--log -» и путь с пробелом уедут по слабому правилу RTL. Учесть, что TProcess всегда добавляет CREATE_UNICODE_ENVIRONMENT и класс приоритета — последствий нет (окружение не передаётся), но записано, чтобы не искать заново."
     },
     {
       "id": "BMPR-D3",
-      "title": "Ожидание потоков — только syncobjs / TThread.WaitFor",
+      "title": "Ожидание потоков — только TEvent из syncobjs (TThread.WaitFor неприменим)",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "DeviceScanner.pas:858 ждёт TThread через WaitForSingleObject(thread.Handle, 100). Под Unix TThread.Handle не то, что понимает WinAPI, и самой функции там нет. Поведение при отмене (isCancelRequested) и таймаут 100 мс сохраняются буквой, чтобы правка не превратилась в изменение логики сканирования."
+      "rationale": "DeviceScanner.pas:858 ждёт TThread через WaitForSingleObject(thread.Handle, 100). Под Unix TThread.Handle не то, что понимает WinAPI, и самой функции там нет. Поведение при отмене (isCancelRequested) и таймаут 100 мс сохраняются буквой, чтобы правка не превратилась в изменение логики сканирования. ПЕРЕПИСАНО 2026-09-09 по критике этапа A (находки 3, 4, 29), перепроверено координатором по cli/core/DeviceScanner.pas:836-877: TThread.WaitFor ВЫЧЕРКНУТ как неприменимый — при таймауте или отмене код БРОСАЕТ поток (thread.FreeOnTerminate := True в finally) и идёт дальше, а WaitFor таймаута не имеет вовсе и повесил бы вызывающего ровно на том зависшем SimpleBlePeripheralConnect, ради которого таймаут и введён. Остаётся TEvent с таймаутом, и это дороже, чем звучало: правится сам TBleConnectThread (взвод события в finally) и требуется решение о владении событием у БРОШЕННОГО потока; существующая гонка FreeOnTerminate против чтения Fsuccess сохраняется осознанно, а не воспроизводится случайно. Мест ожидания на handle потока ДВА, а не одно: DeviceScanner.pas:858 и BodyMonitor.pas:2994 (WaitForSingleObject(FlistDevicesThread.Handle, 0)) — второе в описи отсутствовало."
     },
     {
       "id": "BMPR-D4",
       "title": "Снятие Windows из uses — с явной квалификацией SysUtils.GetTickCount64",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "BodyMonitorCore.pas:9 и HeartRateReader.pas:9 подключают Windows только ради GetTickCount64 и Sleep — обе есть в SysUtils. Ловушка описана в GnauralApp.pas:713–719 и там стоила времени: Windows объявляет свой GetTickCount64, а юниты секции implementation ищутся РАНЬШЕ интерфейсных, поэтому снятие строки молча меняет адресата вызова. Квалифицируем явно и оставляем ссылку в комментарии."
+      "rationale": "BodyMonitorCore.pas:9 и HeartRateReader.pas:9 подключают Windows только ради GetTickCount64 и Sleep — обе есть в SysUtils. Ловушка описана в GnauralApp.pas:713–719 и там стоила времени: Windows объявляет свой GetTickCount64, а юниты секции implementation ищутся РАНЬШЕ интерфейсных, поэтому снятие строки молча меняет адресата вызова. Квалифицируем явно и оставляем ссылку в комментарии. ДОПОЛНЕНО 2026-09-09 по критике этапа A (находки 10, 11, 12, 30, 33): перенацеливается не только GetTickCount64 — снятие Windows меняет адресата ещё у TRTLCriticalSection и трёх десятков Enter/LeaveCriticalSection (wininc/redef.inc против inc/thread.inc), и это отдельная правка, а не побочный эффект строки uses. В HeartRateReader.pas GetTickCount64 нет НИ ОДНОГО (все названные планом вызовы — в BodyMonitorCore.pas). Windows почти впустую держит ещё и cli/core/DeviceScanner.pas:10, где DWORD стоит в публичных сигнатурах. Sleep из описи убран — это не Windows-зависимость вовсе. На будущее: на Unix SysUtils.GetTickCount64 без HAVECLOCKGETTIME считает по стенным часам, а вся арифметика таймаутов стоит на нём."
     },
     {
       "id": "BMPR-D5",
@@ -54,7 +54,14 @@
       "title": "Резолвинг BodyMonitor.exe на хосте — по образцу WP-D2",
       "decidedAt": "2026-09-08",
       "by": "claude",
-      "rationale": "process-manager.ts:123–125 ищет BodyMonitor.exe тремя путями. Готовый образец в воркспейсе — spectrogram-bridge.ts:26–38 (workerPlatformDir + workerExeName по process.platform). Повторяем форму, поведение под Windows обязано остаться прежним и проверяется тестом."
+      "rationale": "process-manager.ts:123–125 ищет BodyMonitor.exe тремя путями. Готовый образец в воркспейсе — spectrogram-bridge.ts:26–38 (workerPlatformDir + workerExeName по process.platform). Повторяем форму, поведение под Windows обязано остаться прежним и проверяется тестом. УТОЧНЕНО 2026-09-09 по критике этапа A (находки 5, 16, 25, 31): резолвер process-manager.ts:118 НЕ экспортируется, и теста на путь/имя в MindWaveCore/server нет ни одного — шаг обязан завести и то и другое, а не ссылаться на них как на существующие; реимплементация резолвера в тесте запрещена (AGENTS.md, QA-8). Буквальная копия WP-D2 неприменима: образец — это «переменная окружения → бандл → сосед по dev-дереву», а сегодня три existsSync без всякой переменной; переносится выбор ИМЕНИ по платформе, а не вся форма поиска. BodyMonitor.exe захардкожен ещё в двух местах вне менеджера: ui/services/command-line.ts и log-db.ts. Само решение WP-D2 определено в SpectrumCore/spec/worker-packaging-plan.md:27, а не в MindWaveCore/docs."
+    },
+    {
+      "id": "BMPR-D8",
+      "title": "Движок владельца защищён копией базового exe рядом с DLL, а не веткой (аналог BMSR-D8)",
+      "decidedAt": "2026-09-09",
+      "by": "claude",
+      "rationale": "Заведено на этапе A по критике (находки 6, 8): в плане не было НИ ОДНОЙ защиты общего BodyMonitor.exe, хотя verify требует сборки на КАЖДОМ шаге фазы 1. cli/build/x64/BodyMonitor.exe не отслеживается git (.gitignore: **/build/) и общий для всех веток — первая сборка в ветке подменяет движок живому приложению владельца. До первой сборки заводится BodyMonitor.baseline.exe рядом с simplecble.dll / thinkgear64.dll / AlgoSdkDll64.dll (красный, снятый не рядом с DLL, будет артефактом cwd — урок T-104/T-70); в конце каждой сессии базовый exe возвращается на место. Первая сборка фазы 1 идёт ПОСЛЕ пересборки базового exe из HEAD: сегодняшний бинарь датирован 2026-05-13, а cli/core/BodyMonitorCore.pas менялся коммитом b3963c8 от 2026-06-08, то есть «поведение не изменилось» сравнивалось бы не с тем."
     }
   ],
   "steps": [
@@ -107,14 +114,13 @@
     {
       "id": "BMPR1.1",
       "phase": "1. Класс A (после слияния BMSR)",
-      "title": "Windows из BodyMonitorCore.pas и HeartRateReader.pas + явная квалификация SysUtils.GetTickCount64 (BMPR-D4)",
+      "title": "Windows из BodyMonitorCore.pas + явная квалификация SysUtils.GetTickCount64 и разбор TRTLCriticalSection / Enter-LeaveCriticalSection (BMPR-D4)",
       "status": "pending",
-      "dependsOn": ["BMPR0.2"],
+      "dependsOn": ["BMPR1.0"],
       "artifacts": [
-        "BodyMonitorCore/cli/core/BodyMonitorCore.pas",
-        "BodyMonitorCore/cli/core/HeartRateReader.pas"
+        "BodyMonitorCore/cli/core/BodyMonitorCore.pas"
       ],
-      "verify": "сборка зелёная; значения тиков в журнале до и после совпадают; замки bodymonitor-stdin-reader зелены",
+      "verify": "сборка зелёная; замки bodymonitor-stdin-reader зелены; источник времени тождествен прежнему (доказывается чтением RTL и отсутствием расхождения на длинном прогоне, а НЕ сравнением двух значений тиков — критика этапа A, находка 19). HeartRateReader.pas из артефактов убран: GetTickCount64 в нём нет ни одного, все четыре ссылки плана — в BodyMonitorCore.pas (находка 11). Внимание (находка 10): снятие Windows перенацеливает не только GetTickCount64, но и TRTLCriticalSection с тремя десятками Enter/LeaveCriticalSection — их надо квалифицировать либо осознанно переводить на syncobjs",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -123,11 +129,14 @@
     {
       "id": "BMPR1.2",
       "phase": "1. Класс A (после слияния BMSR)",
-      "title": "DeviceScanner.pas:858 → TThread.WaitFor / TEvent (BMPR-D3)",
+      "title": "Ожидание потоков → TEvent в ОБОИХ местах: DeviceScanner.pas:858 и BodyMonitor.pas:2994; там же Windows из DeviceScanner.pas:10 (BMPR-D3)",
       "status": "pending",
       "dependsOn": ["BMPR1.1"],
-      "artifacts": ["BodyMonitorCore/cli/core/DeviceScanner.pas"],
-      "verify": "сканирование находит устройство и отменяется по isCancelRequested — обе ветки; при отсутствии железа непроверенное записано явно",
+      "artifacts": [
+        "BodyMonitorCore/cli/core/DeviceScanner.pas",
+        "BodyMonitorCore/cli/BodyMonitor.pas"
+      ],
+      "verify": "сканирование находит устройство и отменяется по isCancelRequested — обе ветки; при отсутствии железа непроверенное записано явно. ИСПРАВЛЕНО по критике этапа A: (находка 3) TThread.WaitFor вычеркнут как неприменимый — при таймауте/отмене код БРОСАЕТ поток (thread.FreeOnTerminate := True в finally, DeviceScanner.pas:871-876), а WaitFor таймаута не имеет и повесил бы вызывающего на том самом зависшем SimpleBlePeripheralConnect; остаётся TEvent с правкой самого TBleConnectThread и решением о владении событием у брошенного потока, существующая гонка FreeOnTerminate против чтения Fsuccess сохраняется осознанно (находка 29); (находка 4) мест ожидания на handle потока ДВА — второе, BodyMonitor.pas:2994, в описи отсутствовало, и без него grep-verify не смог бы позеленеть; (находка 12) DeviceScanner.pas:10 тоже держит Windows, причём DWORD стоит в его публичных сигнатурах",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -136,24 +145,24 @@
     {
       "id": "BMPR1.3",
       "phase": "1. Класс A (после слияния BMSR)",
-      "title": "Запуск детей-пробников → TProcess + NumBytesAvailable (BMPR-D2)",
+      "title": "Запуск детей-пробников → TProcess с poStdErrToOutPut + poPassInput + poNoConsole (BMPR-D2)",
       "status": "pending",
       "dependsOn": ["BMPR1.2"],
       "artifacts": ["BodyMonitorCore/cli/BodyMonitor.pas"],
-      "verify": "--list-devices с пробниками отрабатывает как раньше (успех, ненулевой код выхода, таймаут); путь с пробелами и MAC в аргументе; grep-verify: нет CreatePipe, CreateProcess, ReadFile, WaitForSingleObject, TerminateProcess",
+      "verify": "--list-devices с пробниками отрабатывает как раньше (успех, ненулевой код выхода, таймаут); путь с пробелами и склеенный аргумент --log - (находка 14: настоящая ловушка не MAC-адрес, а он); grep-verify: нет CreatePipe, CreateProcess, ReadFile, WaitForSingleObject, TerminateProcess, SetHandleInformation, SW_HIDE, CREATE_NO_WINDOW. ВНИМАНИЕ (критика этапа A, находка 9): шаг физически недостижим без BLE-железа — пробники запускаются только после успешного discover(), то есть без устройства в руках ветка не исполняется вовсе. Шаг обязан либо получить оснастку (искусственный вход в startProbeWorker под флагом, ребёнок — тот же exe с --probe-device=<фиктивный mac>), либо быть явно отложен до сессии с железом; формулировка «пометить непроверенным» здесь не годится, это главная правка плана",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
     },
     {
-      "id": "BMPR1.4",
+      "id": "BMPR1.0",
       "phase": "1. Класс A (после слияния BMSR)",
-      "title": "cfg: -Fu fcl-process; winunits-base — проверкой сборки, с откатом при ошибке",
+      "title": "cfg: -Fu fcl-process (ПЕРВЫМ шагом фазы); winunits-base НЕ трогается",
       "status": "pending",
-      "dependsOn": ["BMPR1.3"],
+      "dependsOn": ["BMPR0.3"],
       "artifacts": ["BodyMonitorCore/cli/fpc-x64.cfg"],
-      "verify": "сборка зелёная; при ошибке пакет возвращён и записано, что именно из него нужно",
+      "verify": "сборка зелёная. ПЕРЕНЕСЁН ВПЕРЁД и переименован из BMPR1.4 по критике этапа A (находка 7): шаг, вводящий TProcess (BMPR1.3), без -Fu fcl-process не соберётся вовсе, и его «сборка зелёная» была невыполнима. Проба снятия winunits-base убрана (находка 13): ComObj и ActiveX, на которых стоит BleComPortFinder.pas, живут именно в этом пакете, результат пробы известен заранее — снятие возможно только вместе с классом B и только по выбранному владельцем варианту",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -164,7 +173,7 @@
       "phase": "2. Класс B (по выбранному варианту)",
       "title": "COM-порт: TBleComPortFinder за интерфейсом, реализация WMI под {$IFDEF WINDOWS}",
       "status": "pending",
-      "dependsOn": ["BMPR0.3", "BMPR1.4"],
+      "dependsOn": ["BMPR0.3", "BMPR1.3"],
       "artifacts": ["BodyMonitorCore/cli/common/BleComPortFinder.pas"],
       "verify": "поведение под Windows не изменилось во всех четырёх точках вызова (BodyMonitor.pas:125, :131, :947; DeviceScanner.pas:396, :1018)",
       "startedAt": null,
@@ -206,7 +215,7 @@
       "phase": "3. Хост и приёмка",
       "title": "process-manager.ts по образцу WP-D2 (BMPR-D7)",
       "status": "pending",
-      "dependsOn": ["BMPR1.4"],
+      "dependsOn": ["BMPR1.3"],
       "artifacts": ["BodyMonitorCore/server/process-manager.ts"],
       "verify": "MindWaveCore/server → bun run test; тест доказывает, что путь и имя под Windows не изменились",
       "startedAt": null,
@@ -238,6 +247,11 @@
       "at": "2026-09-08",
       "step": "BMPR0.1",
       "note": "Серия из пяти планов ведётся мастер-сессией по промпту MindWaveCore/docs/portability-series/portability-series-run-prompt.md: этап A — защита планов шестью агентами-критиками (Opus, максимальная глубина) со сведением находок в раздел «Критика» каждого плана и остановкой за словом владельца; этап B — исполнение агентами-исполнителями, где ревью по диффу, verify и коммиты делает мастер, а потолок доработок по шагу — три круга, после чего blocked. Порядок серии: FXT в одиночку, затем три потока параллельно — G (GPR), B (BMSR, затем ЭТОТ план строго после слияния его ветки по BMPR-D6), S (SPR). Промпт отдельно выделяет BMPR0.3 как самую раннюю и самую важную остановку серии."
+    },
+    {
+      "at": "2026-09-09",
+      "step": "BMPR0.1",
+      "note": "Этап A (защита планов критикой) сведён: 35 находок, из них 9 блокеров; принято 33, принято частично 2, отклонено 0. Переписаны два решения, потому что они описывали НЕ ТОТ код — перепроверено координатором. BMPR-D2: у пробников труба ОДНА (CreatePipe однократно, hStdError := stdoutWrite, BodyMonitor.pas:502-514), поэтому «раздельные stdout/stderr, форма сохраняется» не сохраняло бы форму, а ломало её; stdin ребёнка наследуется от родителя (:512) — нужен poPassInput, а не голый poUsePipes; NumBytesAvailable здесь вреден, потому что вывод вычитывается блокирующим ReadFile до EOF ПОСЛЕ смерти ребёнка. BMPR-D3: TThread.WaitFor неприменим в принципе — при таймауте/отмене код БРОСАЕТ поток (FreeOnTerminate := True, DeviceScanner.pas:871-876), а WaitFor таймаута не имеет; остаётся TEvent, и мест ожидания на handle потока два (DeviceScanner.pas:858 и BodyMonitor.pas:2994), а не одно. Заведено новое решение BMPR-D8: защиты общего BodyMonitor.exe в плане не было вовсе, хотя verify требует сборки на каждом шаге; туда же пересборка базового exe из HEAD (бинарь от 2026-05-13 старше правки от 2026-06-08). Шаг cfg перенесён вперёд фазы и переименован в BMPR1.0 (иначе BMPR1.3 вводит TProcess без -Fu fcl-process и не соберётся); проба снятия winunits-base убрана — ComObj/ActiveX живут именно там. Главная правка плана, BMPR1.3, признана недостижимой без BLE-железа: пробники запускаются только после успешного discover(). Опись BMPR0.2 получила метод, потому что собственная опись плана ошиблась в шести местах (пропущены WaitForSingleObject :2994, подсистема SetConsoleCtrlHandler и uses Windows в DeviceScanner.pas; «два десятка external» — их 15 и 10; «три DLL» — четыре; «четыре места вызова WMI» — пять). Ответ на вопрос серии подтверждён приборно разбором PE: импорты thinkgear64.dll (10 имён) и AlgoSdkDll64.dll (7), отложенного импорта нет — процесс не стартует без этих DLL СЕГОДНЯ, на Windows, в любом свежем клоне. Исполнение НЕ начато: ни один шаг не запускается до слова владельца."
     }
   ]
 }
