@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 1,
+  "plan": "new-project",
+  "planDoc": "docs/new-project/new-project-plan.md",
+  "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
+  "status": "active",
+  "createdAt": "2026-09-15",
+  "updatedAt": "2026-09-15",
+  "decisions": [
+    {
+      "id": "NP-D1",
+      "title": "noname — обычный проект: <root>/documents/noname.gnaural, папка по общему правилу <slug>-<hash8>",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец: «в корне проектов приложения, как обычный проект» (возражение против %TEMP% принято: Контроль памяти чистит временные папки, а проект живёт днями с журналом). Каталог documents/ — допущение на NP0.2."
+    },
+    {
+      "id": "NP-D2",
+      "title": "Старт открывает noname через штатный selectExternalPath; SF20 (последний файл не восстанавливается) сохраняется; шаблон = один binaural с двумя точками умолчаний",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец: noname «всегда лежит на диске и открывается при старте программы». «Один пустой voice» трактуется как голос с двумя точками умолчаний, чтобы шести графикам было что показать — допущение на NP0.2."
+    },
+    {
+      "id": "NP-D3",
+      "title": "Проект→Новый: не-noname → переключение на noname; непустой noname → диалог «Очистить / Сохранить как / Отмена»",
+      "decidedAt": "2026-09-15",
+      "by": "owner",
+      "rationale": "Дословно п.6 уточнений. Критерий «непуст»: шаги журнала после снимка-шаблона или содержимое ≠ шаблону."
+    },
+    {
+      "id": "NP-D4",
+      "title": "Сохранить как = копия файла и папки проекта (с журналом) под новым именем, работа продолжается в копии; noname сбрасывается в шаблон",
+      "decidedAt": "2026-09-15",
+      "by": "owner",
+      "rationale": "Выбран вариант «копия под новым именем, работа продолжается в копии». Кэши <root>/cache/* не копируются — перестроятся по новому пути."
+    },
+    {
+      "id": "NP-D5",
+      "title": "Переименовать = серверная атомарная ручка: стоп сессии и вотчера, дренаж очередей, fs.rename файла и папки, обновление source, переоткрытие клиентом",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Выбран вариант «серверная ручка: закрыть сессию, rename файла и папки, переоткрыть». Кросс-томный перенос (EXDEV) — отказ, для этого есть NP-D4. Идентичность проекта = путь, поэтому папка меняет имя вместе с файлом."
+    },
+    {
+      "id": "NP-D6",
+      "title": "Виды шагов voice-add / voice-remove: дельта GTrackVoiceLifecycleDelta {op, voiceId, index, voice, lanes}; splice в applyDelta; членство в дорожках — часть дельты",
+      "decidedAt": "2026-09-15",
+      "by": "claude",
+      "rationale": "commitEdit сегодня молча пропускает голос без пары (gtrack-model.ts:1247-1270) — добавление и удаление не дают дельты вовсе. Дорожки — секция проекта, не журнал, поэтому их членство едет в дельте, иначе undo вернёт голос без дорожки."
+    },
+    {
+      "id": "NP-D7",
+      "title": "Голос может иметь 0/1/N точек; новый оп appendPoint для точки вне сегмента; точка левее первой — отказ",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец: «должна быть возможность вставки пустого голоса», 0/1/2 стартовых точек. Pascal-валидатор правила ≥2 не имеет, синтез сам поднимает cnt до 2. Entries считаются от 0, точка левее первой не представима."
+    },
+    {
+      "id": "NP-D8",
+      "title": "Диалог создания голоса: тип (7 типов), имя, mono, цвет, стартовые точки 0/1/2 через PointInspectorView в режиме draft; цикличность не спрашивается",
+      "decidedAt": "2026-09-15",
+      "by": "owner",
+      "rationale": "Владелец выбрал «Диалог создания голоса» и потребовал единый механизм с существующей панелью точки; п.8 — цикличность при создании голоса не спрашивать (флаг расписания)."
+    },
+    {
+      "id": "NP-D9",
+      "title": "Раскладка нового проекта: дорожка modes ['base','beat'], соло off, общая волна свёрнута, общий спектр открыт; свёрнутость общих блоков переезжает в секцию проекта overallGraphs",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец: «выключены глазом, включаются из выпадашки»; «общие блоки; соло-графики выключены»; «только для нового проекта». Свёрнутость общих блоков сегодня только в localStorage (use-overall-graphs.ts:9) — глобальная, поэтому шаблон не может её задать без секции проекта. Допущение на NP0.2."
+    },
+    {
+      "id": "NP-D10",
+      "title": "Реестр команд editor-commands.ts; меню Файл/Проект/Голос/Точка строится из него; существующие ~55 хоткеев не мигрируют в этом плане",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец принял реестр команд и подменю внутри одной кнопки «Меню» (MR-D1 сохраняется). Граница: миграция TRACKS_HOTKEYS — отдельный план, иначе область раздувается."
+    },
+    {
+      "id": "NP-D11",
+      "title": "Словарь UI: голос / дорожка / точка; панель «Свойства вершины» → «Свойства точки»; термин «трек» не вводится",
+      "decidedAt": "2026-09-15",
+      "by": "owner",
+      "rationale": "Выбран вариант «Голос / Дорожка / Точка, панель переименовать». «Трек» занят «Списком треков» плеера."
+    },
+    {
+      "id": "NP-D12",
+      "title": "Текущий голос = голос сфокусированной дорожки, иначе голос выбранной точки, иначе null (разделы серые)",
+      "decidedAt": "2026-09-15",
+      "by": "owner",
+      "rationale": "Выбран вариант без нового состояния выбора; AudioPage уже держит gtracks (focusedLane, selection)."
+    },
+    {
+      "id": "NP-D13",
+      "title": "Удаление голоса: из выпадашки дорожки и меню Голос, подтверждение только при наличии точек, последний голос удалять можно, отмена через журнал",
+      "decidedAt": "2026-09-15",
+      "by": "owner",
+      "rationale": "Выбран вариант «можно, с подтверждением; отмена через журнал»; кнопки: «Добавить голос» в тулбаре, удаление — в заголовке дорожки и в меню."
+    },
+    {
+      "id": "NP-D14",
+      "title": "Free Hand: локальный тоггл в TracksPanel, кнопка тулбара, хоткей A, Escape первым в цепочке; одиночный клик ставит точку в (t, y) без открытия панели; seek подавлен; Ctrl/Shift-ветки не трогаются",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец: «одиночный клик = новая точка», «кнопка-тоггл + хоткей, Esc выключает». Факт: точка сегодня ставится Ctrl+кликом, y служит только хит-тестом; в режиме y даёт значение. Хоткей A — свободная буква, допущение на NP0.2."
+    },
+    {
+      "id": "NP-D15",
+      "title": "«Добавить после»: между соседями — середина; после последней — t_last + шаг (предыдущий интервал, иначе умолчание длительности); значения — копия последней; +1 с в appendPoint таблицы заменяется тем же правилом",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец: «с шагом по времени, голос удлиняется». Правило шага выводится из данных или настройки, подгоняемой константы нет."
+    },
+    {
+      "id": "NP-D16",
+      "title": "Умолчания нового проекта — подсистема Настроек (Pinia-стор, localStorage mindwave-new-project-defaults, PR-D13): длительность 60 с, частоты/громкость из умолчаний движка, тип binaural",
+      "decidedAt": "2026-09-15",
+      "by": "owner+claude",
+      "rationale": "Владелец принял «умолчания нового проекта в Настройках». Значения частот/громкости сверяются с GnauralSchedule.pas на NP3.1, не выдумываются."
+    },
+    {
+      "id": "NP-D17",
+      "title": "Mute по индексу голоса: после voice-add/voice-remove/undo клиент пересылает полный список mute по актуальным индексам; замок на сдвиг",
+      "decidedAt": "2026-09-15",
+      "by": "claude",
+      "rationale": "AudioVoiceMuteItem (protocol.ts:355-357) адресует индекс в порядке дампа — вставка/удаление сдвигает цели."
+    },
+    {
+      "id": "NP-D18",
+      "title": "Код — GnauralCore/ui (+server при необходимости) и MindWaveCore/server; документы — MindWaveCore; коммиты раздельные с префиксом шага",
+      "decidedAt": "2026-09-15",
+      "by": "claude",
+      "rationale": "Правило MR-D6 / AGENTS.md о многорепозиторности."
+    }
+  ],
+  "steps": [
+    {
+      "id": "NP0.1",
+      "phase": "0. Планирование",
+      "title": "План + леджер по ответам владельца на пять блоков вопросов",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/new-project/new-project-plan.md",
+        "MindWaveCore/docs/new-project/new-project-progress.json",
+        "MindWaveCore/docs/new-project/new-project-run-prompt.md"
+      ],
+      "verify": "validate-ledger.js OK; требования 1-5 и уточнения 6-14 записаны дословно; каждое несущее утверждение раздела «Контекст» имеет file:line",
+      "startedAt": "2026-09-14",
+      "finishedAt": "2026-09-15",
+      "blockedReason": null,
+      "evidence": [
+        "2026-09-14/15: 19 вопросов с вариантами, все отвечены владельцем; три исследовательских прохода по коду (меню/хоткеи, модель голоса/журнал/раскладка, project-store/сервер) дали file:line для раздела «Контекст».",
+        "Опровергнуто по ходу: точка ставится Ctrl+кликом, а не двойным кликом (в вопросе владельцу было сказано «двойным» — ошибка вопроса, на решение не повлияла: Free Hand в любом случае = одиночный клик).",
+        "2026-09-15: по слову владельца добавлен промпт сессии-исполнителя (new-project-run-prompt.md): супервизор ревьюит и гоняет verify сам, код пишет Agent model:opus (Opus 5 1M Effort Max), один агент на шаг, NP0.2 закрывается до первого задания."
+      ]
+    },
+    {
+      "id": "NP0.2",
+      "phase": "0. Планирование",
+      "title": "PAUSE — владелец подтверждает допущения: documents/ (D1), шаблон noname с двумя точками (D2), overallGraphs в секции проекта (D9), хоткей A (D14), правило шага (D15), граница по хоткеям (D10), отказ левее первой точки (D7)",
+      "status": "pending",
+      "dependsOn": [
+        "NP0.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца записано в log; несогласия перенесены в decisions",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP1.1",
+      "phase": "1. Модель и журнал",
+      "title": "Голос с 0/1/N точек: снять пороги, оп appendPoint, insertPoint с явным значением, линт-сообщение; переписать замки на «минимум 2»",
+      "status": "pending",
+      "dependsOn": [
+        "NP0.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/point-table-ops.ts",
+        "GnauralCore/ui/composables/use-track-editor.ts",
+        "GnauralCore/ui/composables/gtrack-lint.ts",
+        "GnauralCore/ui/composables/gtrack-model.test.ts",
+        "GnauralCore/ui/composables/point-table-ops.test.ts",
+        "GnauralCore/ui/composables/gtrack-xml.test.ts"
+      ],
+      "verify": "bun test ui: 0 и 1 точка → корректный XML и round-trip; appendPoint в пустой/одноточечный/после последней; точка левее первой — отказ",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP1.2",
+      "phase": "1. Модель и журнал",
+      "title": "voice-add / voice-remove: дельта, commitEdit, applyDelta/canApplyStep, addVoice/removeVoice/duplicateVoice, реестры иконок и подсказок, i18n ru/en, adoption + реплей",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/undo-journal-kind-label.ts",
+        "GnauralCore/ui/composables/undo-log-adoption.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "bun test ui: undo после voice-add возвращает число голосов и signature; redo восстанавливает; реплей из снимка; замки T-56/F-0034 зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP1.3",
+      "phase": "1. Модель и журнал",
+      "title": "gtrack-xml: создание блока <voice> для всех семи типов (VOICE_TYPES синхронна с GnauralSchedule.pas), удаление блока, снятие броска «voice not found»",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-xml.ts",
+        "GnauralCore/ui/composables/gtrack-xml.test.ts"
+      ],
+      "verify": "bun test ui; сохранённый файл с добавленным/удалённым голосом проходит Pascal-валидатор (или TS-парсер, если прогона exe нет — зафиксировать в evidence)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP1.4",
+      "phase": "1. Модель и журнал",
+      "title": "Дорожки при удалении/восстановлении голоса (lanes в дельте), mapStoredLanes, mix-множества; пересылка mute по актуальным индексам (NP-D17)",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "bun test ui: удаление голоса из середины и undo возвращают дорожки и позиции; список mute после сдвига адресует те же голоса",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP2.1",
+      "phase": "2. Сервер проектов",
+      "title": "POST /api/projects/create-default и reset-default: шаблон noname из умолчаний, присланных клиентом",
+      "status": "pending",
+      "dependsOn": [
+        "NP0.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/server/project-store.test.ts"
+      ],
+      "verify": "bun run test (сервер): create при отсутствии файла создаёт файл и папку; повторный вызов возвращает тот же путь; reset удаляет папку с журналом и переписывает файл",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP2.2",
+      "phase": "2. Сервер проектов",
+      "title": "POST /api/projects/copy: копия файла и папки проекта (без tmp/), коллизии — отказ",
+      "status": "pending",
+      "dependsOn": [
+        "NP2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/server/project-store.test.ts"
+      ],
+      "verify": "bun run test: журнал в копии читается, исходный не изменён, коллизия имени → 409 с сообщением; не-ASCII имя переживает копию (F-память fpc-rtl-filesystem-codepage: не cpSync)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP2.3",
+      "phase": "2. Сервер проектов",
+      "title": "POST /api/projects/rename: стоп сессии и вотчера, дренаж writeQueues/versionLogStore, fs.rename файла и папки, EXDEV/коллизия → отказ, обновление source",
+      "status": "pending",
+      "dependsOn": [
+        "NP2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/server/version-log-store.ts",
+        "GnauralCore/server/gnaural-editor-store.ts"
+      ],
+      "verify": "bun run test: rename при открытом логе (состояние versionLogStore живое) → старой папки нет, журнал читается из новой; EXDEV и коллизия — отказ без изменений на диске",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP2.4",
+      "phase": "2. Сервер проектов",
+      "title": "project-api.ts клиента (create-default, reset-default, copy, rename); перенос per-path ключей localStorage и recentFiles; деградация на старом сервере — сообщение, не обрыв инициализации",
+      "status": "pending",
+      "dependsOn": [
+        "NP2.2",
+        "NP2.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/project-api.ts",
+        "GnauralCore/ui/stores/audio.ts"
+      ],
+      "verify": "bun test ui; bun run test сервера полностью зелёный; ручка 404 → понятное сообщение (память new-endpoint-breaks-mounted)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP3.1",
+      "phase": "3. Старт, Настройки, меню Проект",
+      "title": "Подсистема «Новый проект» в Настройках: длительность, частоты, громкость, тип по умолчанию; значения сверены с умолчаниями движка",
+      "status": "pending",
+      "dependsOn": [
+        "NP0.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/stores/new-project-defaults.ts",
+        "GnauralCore/ui/settings/NewProjectSettingsTab.vue",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
+      "verify": "bun test ui (загрузка/сохранение стора, фолбэк на умолчания); в evidence — источник каждого значения (файл:строка Pascal)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP3.2",
+      "phase": "3. Старт, Настройки, меню Проект",
+      "title": "Старт: noname создаётся/открывается через selectExternalPath; SF20 сохраняется (последний файл не восстанавливается)",
+      "status": "pending",
+      "dependsOn": [
+        "NP2.4",
+        "NP3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/stores/audio.ts",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
+      "verify": "живое приложение: старт → noname открыт; после открытия другого файла и перезапуска — снова noname; uitest-замок старта",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP3.3",
+      "phase": "3. Старт, Настройки, меню Проект",
+      "title": "Проект→Новый: переключение на noname; при непустом noname — диалог «Очистить / Сохранить как / Отмена»",
+      "status": "pending",
+      "dependsOn": [
+        "NP3.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/components/ProjectNewDialog.vue"
+      ],
+      "verify": "живое приложение: пустой noname → без вопросов; после правки → диалог; «Очистить» обнуляет журнал (панель журнала пуста); юнит на критерий «непуст»",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP3.4",
+      "phase": "3. Старт, Настройки, меню Проект",
+      "title": "Проект→Сохранить как… / Переименовать…: форма имени (PanelWindow, валидация имени файла Windows), поведение для noname (= Сохранить как + сброс)",
+      "status": "pending",
+      "dependsOn": [
+        "NP3.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/ProjectNameDialog.vue",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
+      "verify": "живое приложение: после rename папка проекта переехала, журнал цел, undo работает; после save-as редактор в копии, noname пуст",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP3.5",
+      "phase": "3. Старт, Настройки, меню Проект",
+      "title": "«Свойства расписания» → «Свойства проекта» в меню Проект (i18n, file.props → project.props); кнопка тулбара — та же команда",
+      "status": "pending",
+      "dependsOn": [
+        "NP4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "bun run build; в меню Файл пункта нет, в Проект есть; Escape-замок closeScheduleProps зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP4.1",
+      "phase": "4. Реестр команд, меню, словарь",
+      "title": "editor-commands.ts + currentVoiceId; меню перестроено: Файл/Проект/Голос/Точка; disabled через enabled(); MRU по id команд",
+      "status": "pending",
+      "dependsOn": [
+        "NP0.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/editor-commands.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/composables/editor-commands.test.ts"
+      ],
+      "verify": "bun test ui: enabled() без выбора = false для Голос/Точка; currentVoiceId по трём правилам NP-D12; MRU не ломается (use-menu-mru тесты)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP4.2",
+      "phase": "4. Реестр команд, меню, словарь",
+      "title": "Словарь: «Свойства точки», подписи меню и тултипов — голос/дорожка/точка",
+      "status": "pending",
+      "dependsOn": [
+        "NP4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "grep «вершин» по ru.json пуст в UI-подписях (кроме исторических ключей журнала, если владелец их оставит); bun run build",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP4.3",
+      "phase": "4. Реестр команд, меню, словарь",
+      "title": "PAUSE — владелец смотрит меню Файл/Проект/Голос/Точка и словарь в живом приложении",
+      "status": "pending",
+      "dependsOn": [
+        "NP4.2",
+        "NP3.5"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP5.1",
+      "phase": "5. Голоса в UI",
+      "title": "VoiceCreateDialog.vue: тип, имя, mono, цвет, стартовые точки 0/1/2 через PointInspectorView в режиме draft",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.3",
+        "NP3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/VoiceCreateDialog.vue",
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/composables/voice-create-model.ts",
+        "GnauralCore/ui/composables/voice-create-model.test.ts"
+      ],
+      "verify": "bun test ui: сборка голоса из формы (0/1/2 точки, t первой = 0, вторая = длительность умолчаний); режим draft не пишет в модель",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP5.2",
+      "phase": "5. Голоса в UI",
+      "title": "Тулбар «Добавить голос», меню Проект/Голос; «Удалить голос» в выпадашке дорожки и меню с подтверждением при наличии точек; раскладка новой дорожки base+beat",
+      "status": "pending",
+      "dependsOn": [
+        "NP5.1",
+        "NP1.4",
+        "NP4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/editor-commands.ts"
+      ],
+      "verify": "живое приложение: добавить голос → шаг voice-add в журнале, дорожка base+beat; удалить последний → подтверждение → проект без голосов → undo возвращает",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP5.3",
+      "phase": "5. Голоса в UI",
+      "title": "Голос→Дублировать: копия голоса с суффиксом имени, дорожка по NP-D9",
+      "status": "pending",
+      "dependsOn": [
+        "NP5.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/editor-commands.ts",
+        "GnauralCore/ui/composables/gtrack-model.ts"
+      ],
+      "verify": "bun test ui: дубликат имеет новый id, те же точки с новыми serial; undo убирает",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP5.4",
+      "phase": "5. Голоса в UI",
+      "title": "Секция проекта overallGraphs (волна свёрнута, спектр открыт для шаблона); миграция из localStorage как у gtrackLanes",
+      "status": "pending",
+      "dependsOn": [
+        "NP3.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-overall-graphs.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "живое приложение: noname стартует с тремя открытыми графиками (база, биения, общий спектр); существующий файл сохраняет прежнюю свёрнутость",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP6.1",
+      "phase": "6. Точки",
+      "title": "«Добавить после» в инспекторе, таблице и меню Точка: середина между соседями, после последней — t_last + шаг; hasNext не блокирует",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.1",
+        "NP4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-point-inspector.ts",
+        "GnauralCore/ui/composables/point-table-ops.ts",
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/composables/point-inspector-actions.test.ts"
+      ],
+      "verify": "bun test ui: правило шага при ≥2, 1 и 0 точках; кнопка активна на последней точке; шаг point-insert в журнале",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP6.2",
+      "phase": "6. Точки",
+      "title": "Free Hand: тоггл, кнопка тулбара, хоткей A, Escape первым, клик с y→значение, подавление seek и автооткрытия панели",
+      "status": "pending",
+      "dependsOn": [
+        "NP6.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/composables/editor-hotkeys.test.ts"
+      ],
+      "verify": "bun test ui (editor-hotkeys surfaces/help зелёные, A в справке); Ctrl/Shift-жесты без изменений (ps7-*, f0007-* зелёные)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP6.3",
+      "phase": "6. Точки",
+      "title": "uitest-проба Free Hand: клик внутри → point-insert со значением у курсора (допуск в пикселях); клик правее последней → голос удлинился; вне режима тот же клик → seek",
+      "status": "pending",
+      "dependsOn": [
+        "NP6.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/probe-free-hand.ts"
+      ],
+      "verify": "node-раннер uitest (память uitest-runner-node-not-bun); probe-seek-any-graph.ts зелёная",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP7.1",
+      "phase": "7. Приёмка",
+      "title": "PAUSE — полный verify и приёмка владельцем в живом приложении по списку плана",
+      "status": "pending",
+      "dependsOn": [
+        "NP3.4",
+        "NP4.3",
+        "NP5.3",
+        "NP5.4",
+        "NP6.3"
+      ],
+      "artifacts": [],
+      "verify": "GnauralCore bun test ui server; MindWaveCore/server bun run test; MindWaveCore/ui typecheck+build+panel; uitest-пробы; слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "NP7.2",
+      "phase": "7. Приёмка",
+      "title": "Регистрация замков в QA-контуре (docs/qa): T-случаи на NP1.1, NP1.2, NP2.3, NP6.3",
+      "status": "pending",
+      "dependsOn": [
+        "NP7.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa"
+      ],
+      "verify": "/qa: новые T-записи с lastResult=pass",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-09-14",
+      "step": "NP0.1",
+      "note": "Владелец поставил пять требований и попросил уточняющие вопросы с вариантами. Первый ответ оборвался; после «Продолжай» вопросы заданы пятью блоками (19 вопросов), все отвечены."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP0.1",
+      "note": "Три исследовательских прохода по коду. Ключевые факты, изменившие план: редактор никогда не добавлял/удалял голоса и commitEdit молча теряет такую правку; свёрнутость общих блоков — только localStorage; project-store не умеет create/rename/copy, а кэши лежат вне папки проекта; точка ставится Ctrl+кликом (в вопросе владельцу ошибочно сказано «двойным»)."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP0.1",
+      "note": "Владелец поправил себя по цикличности (не спрашивать при создании голоса) и принял возражение против %TEMP% для noname."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP0.1",
+      "note": "Владелец запросил режим супервизор-исполнитель с Opus 5 (1M, Effort Max) в роли исполнителя — записан new-project-run-prompt.md по образцу engine-stdin-reader."
+    }
+  ]
+}
