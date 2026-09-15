@@ -5,7 +5,7 @@
   "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
   "status": "active",
   "createdAt": "2026-09-15",
-  "updatedAt": "2026-09-15",
+  "updatedAt": "2026-09-16",
   "decisions": [
     {
       "id": "NP-D1",
@@ -128,10 +128,38 @@
     },
     {
       "id": "NP-D18",
-      "title": "Код — GnauralCore/ui (+server при необходимости) и MindWaveCore/server; документы — MindWaveCore; коммиты раздельные с префиксом шага",
+      "title": "Код — GnauralCore/ui (+server при необходимости) и MindWaveCore/server; документы — MindWaveCore; коммиты раздельные с префиксом шага; с 2026-09-16 Pascal GnauralCore/cli в области плана (NP1.5)",
       "decidedAt": "2026-09-15",
       "by": "claude",
-      "rationale": "Правило MR-D6 / AGENTS.md о многорепозиторности."
+      "rationale": "Правило MR-D6 / AGENTS.md о многорепозиторности. Дополнено 2026-09-16 (владелец п.16): «Пустой голос не должен ронять движок. Нужно править pascal исходники в этом плане.» SharedPasCore/ts/protocol.ts — по-прежнему только по слову владельца."
+    },
+    {
+      "id": "NP-D19",
+      "title": "Движок терпит голос без сегментов: 0 entries — молчит, без длительности (один entry duration=0) — держит первый entry как ровный тон; ни тот ни другой не заканчивают расписание; --validate-strict без no-entry",
+      "decidedAt": "2026-09-16",
+      "by": "owner",
+      "rationale": "Владелец п.16/п.17. Замер NP1.1: конец расписания = самый короткий голос (GnauralSynth.pas:685-697, Emin :1292); 0 entries → getEntry бросает и рендер всего файла обрывается, 1 entry duration=0 обрезает всё расписание до первого тика. Из вариантов выбран «ровный тон на всё расписание»."
+    },
+    {
+      "id": "NP-D20",
+      "title": "Расписание без длительности: --server играет до остановки; рендеры -o требуют --fallback-duration (длительность из Настроек NP-D16) и без него отказывают явной ошибкой",
+      "decidedAt": "2026-09-16",
+      "by": "owner+claude",
+      "rationale": "Владелец п.17: «играть до остановки, экспорт по Настройкам». Живой звук приложения — процесс Gnaural.exe --server (gnaural-session.ts:684/:735), графики/спектрограмма/экспорт — рендеры -o в файл (server.ts:402/:607, spectrogram-audio-source.ts:168/:216), которым нужна конечная длительность. Допущение (доклад после NP2.5): сервер хранит умолчания NP-D16, присланные клиентом, и подставляет флаг во все три вызова."
+    },
+    {
+      "id": "NP-D21",
+      "title": "Одна точка в файле — один entry duration=0 независимо от cyclic; читатель отдаёт одну точку t=0 в обоих режимах; lint single-point = «ровный тон на всё расписание», уровень info у no-points/single-point сохраняется",
+      "decidedAt": "2026-09-16",
+      "by": "owner+claude",
+      "rationale": "Владелец п.17. Сегодня под обёрткой одна точка сериализуется в <entries></entries> и теряется (JF-D16, замер NP1.1). Уровень info — следствие NP-D19 (сообщение о расписании, не дефект); возражение владельца принимается в NP1.6."
+    },
+    {
+      "id": "NP-D22",
+      "title": "Порог >= 2 в «Применить» панели журнала (use-track-history-source.ts:90) снимается в NP1.2",
+      "decidedAt": "2026-09-16",
+      "by": "owner",
+      "rationale": "Владелец п.18 из вариантов: «Снять в NP1.2». Защита была нужна только из-за старого отказа replaceVoicePoints; после NP1.1 она молча оставляет текущие точки вместо восстановленных."
     }
   ],
   "steps": [
@@ -177,7 +205,7 @@
       "id": "NP1.1",
       "phase": "1. Модель и журнал",
       "title": "Голос с 0/1/N точек: снять пороги, оп appendPoint, insertPoint с явным значением, линт-сообщение; переписать замки на «минимум 2»",
-      "status": "blocked",
+      "status": "done",
       "dependsOn": [
         "NP0.2"
       ],
@@ -192,21 +220,22 @@
       ],
       "verify": "bun test ui: 0 и 1 точка → корректный XML и round-trip; appendPoint в пустой/одноточечный/после последней; точка левее первой — отказ",
       "startedAt": "2026-09-15",
-      "finishedAt": null,
-      "blockedReason": "Стоп-условие: несущие факты Контекста неверны — движок падает на голосе с 0 точек (Voice entry index out of range) и обрезает файл на 1 точке; 1 точка под cyclic непредставима в формате (JF-D16); четвёртый порог ≥2 в use-track-history-source.ts:90 планом не назван. Код NP1.1 закоммичен (GnauralCore 4c7757b), verify зелёный; ждёт слова владельца по уровню/тексту линта, судьбе варианта «1 точка» (NP-D8) и порогу в панели журнала.",
+      "finishedAt": "2026-09-16",
+      "blockedReason": null,
       "evidence": [
         "Код (GnauralCore, коммит NP1.1): gtrack-model.ts — снят порог ≥2 в replaceVoicePoints; новый appendPoint(voiceId, timeSec, values) → индекс (пустой голос — только t=0; непустой — строго t>last; t<first — отказ «not representable», t внутри/на точке — «use insertPoint»); insertPoint получил необязательный Partial<GTrackPointValues> (заданное поле как есть, остальные интерполируются; без аргумента — прежнее поведение); point-table-ops.ts — MIN_POINTS удалён, deletePoints может опустошить голос, appendPoint на пустом списке остаётся null (значения взять неоткуда, констант нет — NP-D16/NP3.1); use-track-editor.ts — снят порог too-few-points в voice-xml, найден и закрыт скрытый TypeError points[0]! на пустом списке; gtrack-lint.ts — уровень info, правила no-points и single-point, компаратор сортировки на рангах (старый двоичный с тремя уровнями несогласован); LintProblemsPanel.vue — ветка значка info; i18n ru/en lint_no_points, lint_single_point (паритет ключей 705/705).",
         "Переписанные замки: point-table-ops.test.ts «refuses to leave fewer than two points» → «no floor — down to one point or to none» ([20] / []) + «the only null left is nothing selected»; gtrack-model.test.ts:889 «rejects … <2 points» → «… but NOT a short set» (убран только toThrow(/2 points/), отказы вне транзакции и на NaN сохранены). «insertPoint rejects a time not strictly inside a segment» не тронут.",
         "Новые замки: gtrack-model.test.ts +13 (appendPoint в пустой/одноточечный/после последней, отказы t<=last, t≠0 в пустом, NaN, вне транзакции, preparse-locked; undo/redo; PS-D2 свежий serial; JF7.6 trap — под обёрткой хвост теряет значения в пользу point[0]; replaceVoicePoints с 1 и 0 точками; delete-rows/append-point через replaceVoicePoints; insertPoint с явным значением ×5); point-table-ops.test.ts +2; gtrack-lint.test.ts +5; gtrack-xml.test.ts +4 чистых и +5 через живой Gnaural.exe (round-trip 0 точек; validate-strict даёт no-entry; 1 точка при cyclic=false round-trip; 1 точка под обёрткой читается как 0; сквозной «опустошить → appendPoint → файл согласен»).",
         "Verify (супервизор): точечные bun test gtrack-model/point-table-ops/gtrack-xml/gtrack-lint — 185 pass / 0 fail; полный `bun test ui server` — 1077 pass / 0 fail, 96 файлов, 118.57 с (baseline был 1041/1 — красный QA-I08 закрыт параллельной незакоммиченной правкой владельца в reset-initial-clear-history.test.ts, не моей); MindWaveCore/ui `bun run typecheck` exit 0, `bun run build` exit 0.",
         "Целостность: CRLF-файлы gtrack-lint.ts (410 CR/410 строк) и gtrack-lint.test.ts (455/455); LF-файлы без CR; NUL = 0 везде. Exe-замки сделаны сборкой cli/build/x64/Gnaural.exe от 2026-09-08 06:19 (последний коммит по cli/ — 538af72 06:22, содержательно entries не касается).",
-        "Не сделано (вне артефактов шага): use-track-history-source.ts:90 держит четвёртый порог `points.length >= 2` перед replaceVoicePoints (панель журнала не восстановит состояние 0/1 точки) — план его не называет; TrackEditorView.vue:493 ветка too-few-points стала недостижимой, ключи i18n оставлены; TracksPanel.vue:1438 diagnosticsSeverity и LintFixDialog.vue:13 не знают уровня info (косметика: info покажется как warning)."
+        "Не сделано (вне артефактов шага): use-track-history-source.ts:90 держит четвёртый порог `points.length >= 2` перед replaceVoicePoints (панель журнала не восстановит состояние 0/1 точки) — план его не называет; TrackEditorView.vue:493 ветка too-few-points стала недостижимой, ключи i18n оставлены; TracksPanel.vue:1438 diagnosticsSeverity и LintFixDialog.vue:13 не знают уровня info (косметика: info покажется как warning).",
+        "2026-09-16: владелец ответил по всем стоп-вопросам (план п.16-18); ни один ответ не требует доработки кода NP1.1: уровень info линта сохраняется (NP-D21), текст single-point и сериализация одной точки — NP1.6, порог панели журнала — NP1.2, движок — NP1.5. Шаг закрыт на коммите GnauralCore 4c7757b без изменений."
       ]
     },
     {
       "id": "NP1.2",
       "phase": "1. Модель и журнал",
-      "title": "voice-add / voice-remove: дельта, commitEdit, applyDelta/canApplyStep, addVoice/removeVoice/duplicateVoice, реестры иконок и подсказок, i18n ru/en, adoption + реплей",
+      "title": "voice-add / voice-remove: дельта, commitEdit, applyDelta/canApplyStep, addVoice/removeVoice/duplicateVoice, реестры иконок и подсказок, i18n ru/en, adoption + реплей; NP-D22 — порог >= 2 в use-track-history-source.ts:90 снят; хвосты NP1.1 (too-few-points в TrackEditorView.vue:493 + i18n, значок info в LintFixDialog.vue, бейдж diagnosticsSeverity в TracksPanel.vue)",
       "status": "pending",
       "dependsOn": [
         "NP1.1"
@@ -216,9 +245,13 @@
         "GnauralCore/ui/composables/undo-journal-kind-label.ts",
         "GnauralCore/ui/composables/undo-log-adoption.ts",
         "GnauralCore/ui/i18n/ru.json",
-        "GnauralCore/ui/i18n/en.json"
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/composables/use-track-history-source.ts",
+        "GnauralCore/ui/components/TrackEditorView.vue",
+        "GnauralCore/ui/components/LintFixDialog.vue",
+        "GnauralCore/ui/components/TracksPanel.vue"
       ],
-      "verify": "bun test ui: undo после voice-add возвращает число голосов и signature; redo восстанавливает; реплей из снимка; замки T-56/F-0034 зелёные",
+      "verify": "bun test ui: undo после voice-add возвращает число голосов и signature; redo восстанавливает; реплей из снимка; замки T-56/F-0034 зелёные; «Применить» панели журнала на строке, где голос был пуст, опустошает голос (юнит)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -258,6 +291,49 @@
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
+    },
+    {
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": [],
+      "id": "NP1.5",
+      "phase": "1. Модель и журнал",
+      "title": "Движок (Pascal): голос без сегментов молчит / держит первый entry и не заканчивает расписание; расписание без длительности — --server до остановки, -o требует --fallback-duration; --validate-strict без no-entry; пересборка и exe-замки",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/cli/core/GnauralValidate.pas",
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/ui/composables/gnaural-no-duration.test.ts"
+      ],
+      "verify": "cli/build_x64.bat → exe; bun test ui: 0 entries + нормальный голос → полная длина, голос молчит; один entry duration=0 + нормальный → полная длина, ровный тон; все без длительности + флаг → wav ровно этой длины; без флага → exit ≠ 0 и сообщение; --validate-strict на <entries></entries> → ok; файл 40 с + 50 с без коротких голосов → рендер байт-в-байт как до правки; все exe-замки (gtrack-xml, gnaural-cyclic, gnaural-validate-strict, T-107) зелёные на новой сборке"
+    },
+    {
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": [],
+      "id": "NP1.6",
+      "phase": "1. Модель и журнал",
+      "title": "TS-сторона NP-D21: одна точка = один entry duration=0 независимо от cyclic, читатель отдаёт одну точку, mirrorCyclicTail её не трогает, entrycount=1, текст lint_single_point «ровный тон»; замер «под обёрткой читается как ноль» переписан",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.5"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-xml.ts",
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/gtrack-xml.test.ts",
+        "GnauralCore/ui/composables/gtrack-model.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "bun test ui: одна точка при cyclic=true и false → один entry duration=0, entrycount 1, round-trip через пересобранный Gnaural.exe возвращает одну точку t=0 с теми же значениями; appendPoint в пустой голос под обёрткой сохраняет значения; двухточечные и длиннее — байт-в-байт как раньше"
     },
     {
       "id": "NP2.1",
@@ -335,6 +411,27 @@
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
+    },
+    {
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": [],
+      "id": "NP2.5",
+      "phase": "2. Сервер проектов",
+      "title": "Сервер хранит умолчания NP-D16 (ручка приёма, память + SQLite-настройка) и подставляет --fallback-duration во все три вызова -o (server.ts:402, :607, spectrogram-audio-source.ts:168/:216)",
+      "status": "pending",
+      "dependsOn": [
+        "NP2.1",
+        "NP1.5"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/log-db.ts",
+        "GnauralCore/server/spectrogram-audio-source.ts"
+      ],
+      "verify": "bun run test сервера: расписание без длительности рендерится ровно на длительность умолчания; без присланных умолчаний — явный отказ рендера с сообщением, не пустой wav; обычное расписание — вызов -o без флага не изменился"
     },
     {
       "id": "NP3.1",
@@ -490,7 +587,8 @@
       "status": "pending",
       "dependsOn": [
         "NP1.3",
-        "NP3.1"
+        "NP3.1",
+        "NP1.6"
       ],
       "artifacts": [
         "GnauralCore/ui/components/VoiceCreateDialog.vue",
@@ -627,7 +725,8 @@
         "NP4.3",
         "NP5.3",
         "NP5.4",
-        "NP6.3"
+        "NP6.3",
+        "NP2.5"
       ],
       "artifacts": [],
       "verify": "GnauralCore bun test ui server; MindWaveCore/server bun run test; MindWaveCore/ui typecheck+build+panel; uitest-пробы; слово владельца",
@@ -719,6 +818,21 @@
       "at": "2026-09-15",
       "step": "NP1.1",
       "note": "Расхождение в задании супервизора: в «фактах» сказано «appendPoint таблицы на пустом списке → теперь не null», в инструкции — «оставь null»; исполнитель верно выбрал инструкцию (значения взять неоткуда, константы запрещены)."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.1",
+      "note": "Слово владельца по стоп-вопросам: (1) «Пустой голос не должен ронять движок. Нужно править pascal исходники в этом плане» → NP-D18 дополнен, NP-D19, шаг NP1.5. (2) Одна точка — из вариантов выбран «ровный тон на всё расписание» (голос без сегментов не заканчивает расписание, одна точка пишется одним entry duration=0 независимо от обёртки) → NP-D19/NP-D21, шаг NP1.6; расписание без длительности — «играть до остановки, экспорт по Настройкам» → NP-D20, шаг NP2.5. (4) Порог панели журнала — «Снять в NP1.2» → NP-D22. Уровень info линта: владелец отдельно не отвечал; после NP-D19 сообщение перестаёт быть про дефект, уровень сохранён как следствие (NP-D21), возражение принимается в NP1.6."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.1",
+      "note": "Замечание владельца о вопросах NP0.2 учтено: в вопросах по п.2 его формулировки процитированы дословно, варианты построены на замере движка (GnauralSynth.pas:685-697), а не на пересказе. Раздел «Поправки к контексту» добавлен в план: неверный факт про GnauralVoiceSynth.pas:283, семантика конца расписания, где звучит движок (--server vs -o), четвёртый порог, предсуществующий дефект undo/totalTimeSec."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.1",
+      "note": "NP1.1 переведён из blocked в done без правок кода: ни один ответ владельца не меняет сданное (GnauralCore 4c7757b)."
     }
   ]
 }
