@@ -5,7 +5,7 @@
   "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
   "status": "active",
   "createdAt": "2026-09-15",
-  "updatedAt": "2026-09-16",
+  "updatedAt": "2026-09-15",
   "decisions": [
     {
       "id": "NP-D1",
@@ -236,7 +236,7 @@
       "id": "NP1.2",
       "phase": "1. Модель и журнал",
       "title": "voice-add / voice-remove: дельта, commitEdit, applyDelta/canApplyStep, addVoice/removeVoice/duplicateVoice, реестры иконок и подсказок, i18n ru/en, adoption + реплей; NP-D22 — порог >= 2 в use-track-history-source.ts:90 снят; хвосты NP1.1 (too-few-points в TrackEditorView.vue:493 + i18n, значок info в LintFixDialog.vue, бейдж diagnosticsSeverity в TracksPanel.vue)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP1.1"
       ],
@@ -252,10 +252,16 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "bun test ui: undo после voice-add возвращает число голосов и signature; redo восстанавливает; реплей из снимка; замки T-56/F-0034 зелёные; «Применить» панели журнала на строке, где голос был пуст, опустошает голос (юнит)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-15",
+      "finishedAt": "2026-09-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Код (GnauralCore, коммит NP1.2): gtrack-model.ts — GTrackVoiceSpec, GTrackVoiceLifecycleDelta {voiceId, op, index, voice, lanes} + isLifecycleDelta/isWholeVoiceDelta; commitEdit диффит множества id (removed-ветка вместо прежнего continue, added-ветка по current.voices с индексом); applyDelta — splice (сначала удаления, затем вставки по возрастанию index), canApplyStep — наличие/отсутствие id до любой мутации с console.warn [undo-diag]; addVoice(spec, index?, lanes?)/removeVoice(voiceId, lanes?)/duplicateVoice(voiceId, description?, lanes?) внутри транзакции, txnLanes сбрасывается с транзакцией; nextVoiceId = max+1 (0 для пустого) — обосновано GnauralSchedule.pas:763 (id читается дословно, не индекс) и examples/*.gnaural (0,1,2,3); isGTrackUndoJournal и normalizeStepPointIds принимают lifecycle-форму (lanes обязателен); describeStepVoiceLifecycle + пятый источник в stepHasDeltaTip; все ветки isPointsDelta проаудированы (describeStepChanges/VoiceName/VoiceMono/ChangeCount/Uniform, label). track-history-view.ts — reconstructVoiceStates возвращает Map<id, state|null> (null = голоса на позиции не было; отсутствие ключа = не трогали). use-track-history-source.ts — NP-D22: порог >= 2 снят, null-состояние пропускается до NP1.4; buildTrackHistorySource экспортирована с параметрами (gtracks, laneId) с прежними умолчаниями — шов для замка (синглтон дорожек общий на прогон bun). undo-journal-kind-label.ts — voice-add/voice-remove (person_add/person_remove, 'delta'). i18n ru/en — undoKind_voice-add/remove, undoTipVoiceAdded/Removed; удалён trackEditorVoiceXmlTooFewPoints (паритет 708/708). UndoJournalPanel.vue — lifecycleChanges в строке и тултипе. Хвосты NP1.1: TrackEditorView.vue — ветка too-few-points удалена; LintFixDialog.vue — значок info; TracksPanel.vue — diagnosticsSeverity 'info' + цвет бейджа.",
+        "Новые замки: gtrack-model.test.ts +19 (три describe: addVoice/removeVoice/duplicateVoice; canApplyStep для lifecycle; журнал с lifecycle-шагом — форма, усыновление, тултип; в т.ч. «РИСК ПЛАНА: отмена voice-add возвращает и число голосов, и подпись расписания» и «ДЕФЕКТ: более ДЛИННЫЙ добавленный голос оставляет totalTimeSec после отмены» — доказывает, что подпись расходится ровно на totalTimeSec); undo-log-adoption.test.ts +2 (реплей [снимок, voice-add, point-move] до подписи файла; round-trip коммита); track-history-view.test.ts +3; journal-tooltip-coverage.test.ts +2 жеста (T-56); use-track-history-source.test.ts (новый, 2: «Применить» на строке с пустым голосом опустошает голос; обратно — одна точка). Замки проверены подменой копией: возврат порога >= 2 → 0/2, выключение added-ветки commitEdit → 12 красных.",
+        "Verify (супервизор): полный `bun test ui server` — 1104 pass / 0 fail, 98 файлов, 125.17 с (NP1.1 было 1077/96); MindWaveCore/ui `bun run typecheck` exit 0, `bun run build` exit 0.",
+        "Целостность: TrackEditorView.vue 633 CR/633 строк, TracksPanel.vue 4635/4635 (CRLF сохранён), остальные LF без CR; NUL = 0 везде.",
+        "Не сделано по границе шага: применение lanes к дорожкам и mute по индексам — NP1.4; VOICE_TYPES — NP1.3; эмиссия нового <voice> в XML — NP1.3/NP1.6."
+      ]
     },
     {
       "id": "NP1.3",
@@ -833,6 +839,26 @@
       "at": "2026-09-16",
       "step": "NP1.1",
       "note": "NP1.1 переведён из blocked в done без правок кода: ни один ответ владельца не меняет сданное (GnauralCore 4c7757b)."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.2",
+      "note": "Исполнитель (Opus, один агент, 185 вызовов, ~38 мин) сдал NP1.2; ревью по диффу и полный verify зелёные; код закоммичен в GnauralCore. Решения исполнителя, не предусмотренные планом (на слово владельца, не блокируют): (1) reconstructVoiceStates: «голоса не было» = запись со значением null, а не отсутствие ключа (отсутствие уже означает «не трогали»); (2) removeVoice не проверяет preparse-замок — удаление не правит точки генератора, дельта возвращает голос с флагом целиком; (3) lanes в валидаторе журнала обязателен (форма родилась с полем, все писатели наши); (4) buildTrackHistorySource получила параметры (gtracks, laneId) с прежними умолчаниями — шов для замка, продакшен-путь не изменён."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.2",
+      "note": "Факт, которого план не предвидел (кандидат в шаг плана, требует слова владельца): предсуществующий дефект undo/totalTimeSec бьёт по реплею журнала — applyDelta не пересчитывает totalTimeSec, поэтому журнал с voice-add, удлиняющим расписание, не сойдётся по подписи при усыновлении после перезапуска (planUndoLogAdoption откажет, история потеряна). Это ломает приёмку NP7.1 («отмена работает после переоткрытия»). Предложение супервизора: пересчитывать totalTimeSec из точек в applyDelta (как commitEdit по JF7.6 «duration follows the points») — формат журнала не меняется; замок — undo/redo/реплей с удлиняющим голосом возвращают подпись. Замки NP1.2 обходят дефект (добавляемый голос не длиннее существующих) и отдельным тестом документируют расхождение ровно на totalTimeSec."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.2",
+      "note": "Расхождение таблиц реестра (существующий факт, не NP1.2): KIND_ICONS не содержит voice-name/voice-mono/voice-xml, а undoKind_snapshot/undoKind_meta нет ни в одной локали — F-0034 их не гоняет, они падают в общую «Правку»."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.2",
+      "note": "Ловушка оснастки: у голоса из двух точек под обёрткой правка последней точки — no-op (mirrorCyclicTail возвращает значения первой); тестам lifecycle с последующей правкой нужен голос ≥3 точек."
     }
   ]
 }
