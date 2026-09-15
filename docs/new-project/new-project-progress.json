@@ -177,7 +177,7 @@
       "id": "NP1.1",
       "phase": "1. Модель и журнал",
       "title": "Голос с 0/1/N точек: снять пороги, оп appendPoint, insertPoint с явным значением, линт-сообщение; переписать замки на «минимум 2»",
-      "status": "pending",
+      "status": "blocked",
       "dependsOn": [
         "NP0.2"
       ],
@@ -191,10 +191,17 @@
         "GnauralCore/ui/composables/gtrack-xml.test.ts"
       ],
       "verify": "bun test ui: 0 и 1 точка → корректный XML и round-trip; appendPoint в пустой/одноточечный/после последней; точка левее первой — отказ",
-      "startedAt": null,
+      "startedAt": "2026-09-15",
       "finishedAt": null,
-      "blockedReason": null,
-      "evidence": []
+      "blockedReason": "Стоп-условие: несущие факты Контекста неверны — движок падает на голосе с 0 точек (Voice entry index out of range) и обрезает файл на 1 точке; 1 точка под cyclic непредставима в формате (JF-D16); четвёртый порог ≥2 в use-track-history-source.ts:90 планом не назван. Код NP1.1 закоммичен (GnauralCore 4c7757b), verify зелёный; ждёт слова владельца по уровню/тексту линта, судьбе варианта «1 точка» (NP-D8) и порогу в панели журнала.",
+      "evidence": [
+        "Код (GnauralCore, коммит NP1.1): gtrack-model.ts — снят порог ≥2 в replaceVoicePoints; новый appendPoint(voiceId, timeSec, values) → индекс (пустой голос — только t=0; непустой — строго t>last; t<first — отказ «not representable», t внутри/на точке — «use insertPoint»); insertPoint получил необязательный Partial<GTrackPointValues> (заданное поле как есть, остальные интерполируются; без аргумента — прежнее поведение); point-table-ops.ts — MIN_POINTS удалён, deletePoints может опустошить голос, appendPoint на пустом списке остаётся null (значения взять неоткуда, констант нет — NP-D16/NP3.1); use-track-editor.ts — снят порог too-few-points в voice-xml, найден и закрыт скрытый TypeError points[0]! на пустом списке; gtrack-lint.ts — уровень info, правила no-points и single-point, компаратор сортировки на рангах (старый двоичный с тремя уровнями несогласован); LintProblemsPanel.vue — ветка значка info; i18n ru/en lint_no_points, lint_single_point (паритет ключей 705/705).",
+        "Переписанные замки: point-table-ops.test.ts «refuses to leave fewer than two points» → «no floor — down to one point or to none» ([20] / []) + «the only null left is nothing selected»; gtrack-model.test.ts:889 «rejects … <2 points» → «… but NOT a short set» (убран только toThrow(/2 points/), отказы вне транзакции и на NaN сохранены). «insertPoint rejects a time not strictly inside a segment» не тронут.",
+        "Новые замки: gtrack-model.test.ts +13 (appendPoint в пустой/одноточечный/после последней, отказы t<=last, t≠0 в пустом, NaN, вне транзакции, preparse-locked; undo/redo; PS-D2 свежий serial; JF7.6 trap — под обёрткой хвост теряет значения в пользу point[0]; replaceVoicePoints с 1 и 0 точками; delete-rows/append-point через replaceVoicePoints; insertPoint с явным значением ×5); point-table-ops.test.ts +2; gtrack-lint.test.ts +5; gtrack-xml.test.ts +4 чистых и +5 через живой Gnaural.exe (round-trip 0 точек; validate-strict даёт no-entry; 1 точка при cyclic=false round-trip; 1 точка под обёрткой читается как 0; сквозной «опустошить → appendPoint → файл согласен»).",
+        "Verify (супервизор): точечные bun test gtrack-model/point-table-ops/gtrack-xml/gtrack-lint — 185 pass / 0 fail; полный `bun test ui server` — 1077 pass / 0 fail, 96 файлов, 118.57 с (baseline был 1041/1 — красный QA-I08 закрыт параллельной незакоммиченной правкой владельца в reset-initial-clear-history.test.ts, не моей); MindWaveCore/ui `bun run typecheck` exit 0, `bun run build` exit 0.",
+        "Целостность: CRLF-файлы gtrack-lint.ts (410 CR/410 строк) и gtrack-lint.test.ts (455/455); LF-файлы без CR; NUL = 0 везде. Exe-замки сделаны сборкой cli/build/x64/Gnaural.exe от 2026-09-08 06:19 (последний коммит по cli/ — 538af72 06:22, содержательно entries не касается).",
+        "Не сделано (вне артефактов шага): use-track-history-source.ts:90 держит четвёртый порог `points.length >= 2` перед replaceVoicePoints (панель журнала не восстановит состояние 0/1 точки) — план его не называет; TrackEditorView.vue:493 ветка too-few-points стала недостижимой, ключи i18n оставлены; TracksPanel.vue:1438 diagnosticsSeverity и LintFixDialog.vue:13 не знают уровня info (косметика: info покажется как warning)."
+      ]
     },
     {
       "id": "NP1.2",
@@ -677,6 +684,41 @@
       "at": "2026-09-15",
       "step": "NP0.2",
       "note": "Baseline фазы 1 на чистом HEAD (GnauralCore 538af72, MindWaveCore ac6816b): GnauralCore `bun test ui server` — 1041 pass / 1 fail из 1042 (96 файлов, 116 с): красный до начала работ — reset-initial-clear-history.test.ts:374 (QA-I08, ожидался иной набор, получено [210,220,230,240]), к new-project не относится; MindWaveCore/server `bun run test` — 199 pass / 0 fail (13 файлов); MindWaveCore/ui typecheck и build — зелёные, `bun test src/components/panel` — 48 pass / 0 fail."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Исполнитель (Opus, один агент, 151 вызов инструментов, ~32 мин) сдал NP1.1; ревью по диффу и полный verify зелёные; код закоммичен в GnauralCore. Шаг переведён в blocked по стоп-условию промпта-исполнителя: несущие факты «Контекста» оказались неверны, решение за владельцем."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Факт 1 (Контекст, «синтез сам поднимает cnt до 2», GnauralVoiceSynth.pas:283) — неверен: строки 281-284 — waterVoiceInit, `cnt` там число капель водяного голоса от частоты биения, к числу точек отношения не имеет. Замер движком: файл с голосом `<entries></entries>` — рендер ВСЕГО файла падает («ERROR: Voice entry index out of range: 0», GnauralSchedule.pas:239-244 TVoice.getEntry, exit 1, wav = 44 байта заголовка); `--validate-strict` даёт issue {code:\"no-entry\"} (то есть у валидатора правило ≥1 entry ЕСТЬ, план говорил «правила ≥2 не имеет» — формально верно, но 0 entries он отвергает). Голос с ОДНОЙ точкой (один entry duration=0) — рендер всего расписания обрезается до ~4096 кадров (16 428 байт против 8 831 020 в контроле на 50 с). Формулировка NP-D7 «голос без точек не звучит, уровень info» занижает последствия: это отказ/обрезка всего файла, а не тишина одного голоса. Реализовано ровно по плану (info, нейтральные тексты) — ждёт слова владельца: поднять ли до warning/error и переформулировать."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Факт 2: одна точка при cyclic=true в формате непредставима — serializeVoiceEntries пишет `<entries></entries>` (JF-D16: под обёрткой значения последней точки жить негде), дамп возвращает entryCount 0; при cyclic=false — один entry duration=\"0\", значения целы. Следствие для NP-D8 («Стартовые точки: 1») и NP-D2: в циклическом проекте (умолчание) голос с одной точкой теряет точку при сохранении. Закреплено замером в gtrack-xml.test.ts, сериализация не менялась. Ждёт слова владельца (варианты: «1 точка» только при снятой обёртке / убрать вариант 1 / менять формат — вне плана, Pascal)."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Факт 3: под обёрткой mirrorCyclicTail (JF7.6) переписывает значения последней точки значениями points[0] — appendPoint при cyclic=true кладёт своё только время. Существенно для NP6.2 (Free Hand правее последней) и NP6.1 («Добавить после»: значения — копия последней, что совпадает с зеркалом только если последняя уже зеркальна)."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Факт 4 (не назван планом): use-track-history-source.ts:90 держит порог `>= 2` перед replaceVoicePoints — «Применить» в панели журнала не восстановит состояние голоса с 0/1 точкой (молча пропустит). Рекомендация супервизора: снять в NP1.2 как часть NP-D7. Ждёт слова владельца."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Предсуществующий дефект (не NP1.1, кандидат в QA-находку): undo не восстанавливает totalTimeSec — commitEdit пересчитывает его из точек, applyDelta не возвращает, в SCHEDULE_META_FIELDS его нет, а signature() его включает. Проба на нетронутом API (movePoint) против файла из git show HEAD: после undo totalTimeSec=45 (ожидалось 10), isDirty=true, signature≠. Пользовательское следствие: правка конца голоса + Ctrl+Z → файл остаётся «несохранённым». Новые замки сравнивают точки помощником pointFields(), а не signature, чтобы не запереть дефект как норму."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.1",
+      "note": "Расхождение в задании супервизора: в «фактах» сказано «appendPoint таблицы на пустом списке → теперь не null», в инструкции — «оставь null»; исполнитель верно выбрал инструкцию (значения взять неоткуда, константы запрещены)."
     }
   ]
 }
