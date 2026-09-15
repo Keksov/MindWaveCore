@@ -267,7 +267,7 @@
       "id": "NP1.3",
       "phase": "1. Модель и журнал",
       "title": "gtrack-xml: создание блока <voice> для всех семи типов (VOICE_TYPES синхронна с GnauralSchedule.pas), удаление блока, снятие броска «voice not found»",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP1.2"
       ],
@@ -276,10 +276,15 @@
         "GnauralCore/ui/composables/gtrack-xml.test.ts"
       ],
       "verify": "bun test ui; сохранённый файл с добавленным/удалённым голосом проходит Pascal-валидатор (или TS-парсер, если прогона exe нет — зафиксировать в evidence)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-15",
+      "finishedAt": "2026-09-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Код (GnauralCore, коммит NP1.3): voice-types.ts (новый) — VOICE_TYPES (7 типов {index, name} в порядке движка), voiceTypeIndexByName, PCM_TYPE_INDEX выведен из таблицы (литерал 2 удалён из gtrack-xml.ts). gtrack-xml.ts (369 → 600 строк) — serializeVoiceBlock(voice, cyclic, indent): <id> <type> <description> <voice_mute>0 <voice_mono> [<mindwave_color>] <entries>, без <entrycount>/<mindwave_hidden>; PCM: <description> = адрес wav (при несходящейся паре — audioFilePath); patchGnauralXml — три прохода: патч существующих блоков (как было), удаление блоков, чьего id нет в schedule.voices (вместе с отступом и переводом строки; блок без <id> = голос 0 парсера, не удаляется), вставка новых блоков на позицию модели (над первым следующим по модели голосом, что уже есть в файле; иначе после последнего; в пустой документ — перед закрывающим тегом корня); существующие блоки не переупорядочиваются (NP-D17); бросок «voice N … not found» снят; applyCyclicTag после lifecycle-проходов. JF8.1: при совпадающих множествах голосов — ни байта разницы (замок).",
+        "Замки: переписан «throws when a scheduled voice is missing from the XML» → «NP-D6: голос модели, которого нет в XML, СОЗДАЁТСЯ» (та же модель показывает и создание 999, и удаление 1 и 2). Новые: VOICE_TYPES ↔ GnauralSchedule.pas — 4 теста читают Pascal как текст (номера и имена, позиция = индекс, диапазон читателя :766, PCM_TYPE_INDEX выведен); serializeVoiceBlock — 5; patchGnauralXml add/remove — 9 (позиции 0/середина/конец, несколько подряд, отступ соседа + extractVoiceBlock/voiceBlockId, удаление «ни строкой больше», preserveVoiceIds не мешает удалению, удаление генераторного голоса, пустой документ, <mindwave_cyclic> над первым голосом, JF8.1 ни байта, блок без <id>); через живой Gnaural.exe — 5 (все семь типов add → patch → --validate-strict ok → --dump-schedule сверка type/typeIndex/description/mono/точек; порядок дампа = порядок модели; удаление; пустой документ; блок без <id> без двойника). Red-before подменой копией: переименование waterdrops в TS → красный замок синхронности; вставка всегда в конец → 3 красных; claimedVoiceId −1 → 2 красных.",
+        "Verify (супервизор): полный `bun test ui server` — 1128 pass / 0 fail, 98 файлов, 126.18 с (NP1.2 было 1104); MindWaveCore/ui `bun run typecheck` exit 0, `bun run build` exit 0. Exe-замки — на сборке cli/build/x64/Gnaural.exe от 2026-09-08 (до NP1.5).",
+        "Целостность: gtrack-xml.ts 600 строк, gtrack-xml.test.ts 1323, voice-types.ts 46 — все LF (0 CR), NUL = 0. gtrack-model.ts, use-gtrack-lanes.ts, cli/, server/ не тронуты."
+      ]
     },
     {
       "id": "NP1.4",
@@ -859,6 +864,16 @@
       "at": "2026-09-15",
       "step": "NP1.2",
       "note": "Ловушка оснастки: у голоса из двух точек под обёрткой правка последней точки — no-op (mirrorCyclicTail возвращает значения первой); тестам lifecycle с последующей правкой нужен голос ≥3 точек."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.3",
+      "note": "Исполнитель (Opus, один агент, 82 вызова, ~23 мин) сдал NP1.3; ревью по диффу и полный verify зелёные; код закоммичен в GnauralCore. Правила, введённые исполнителем в рамках NP-D6/NP-D17 (записаны в комментариях кода): новый блок встаёт над блоком первого следующего по модели голоса, который уже есть в файле, иначе после последнего, иначе перед закрывающим тегом корня; существующие блоки не переупорядочиваются (чужой порядок сохраняется — иначе переадресовался бы каждый mute, NP-D17); блок без читаемого <id> считается голосом 0 (ответ парсера StrToIntDef(...,0)) и никогда не удаляется; preserveVoiceIds и флаг preparse означают «не переписывать записи», а не «не удалять»; preparse-голос без блока (возврат удалённого генераторного голоса) пишется развёрнутыми точками — генераторный узел ушёл вместе с блоком; <entrycount> и <mindwave_hidden> новому блоку не пишутся (repairs, never adds; hidden — сайдкар); <mindwave_color> — только при непустом цвете; PCM: <description> = адрес wav, при несходящейся паре — audioFilePath."
+    },
+    {
+      "at": "2026-09-15",
+      "step": "NP1.3",
+      "note": "Факты, которых план не предвидел: (1) все голоса файла попадают в модель (parseVoiceNode на каждый прямой <voice>-ребёнок корня, дамп без фильтра; preparse — развёрнутыми точками, isExternalStdin — с entryCount 0), поэтому правило «нет в модели → удалить блок» ничего чужого не стирает. (2) ПРЕДСУЩЕСТВУЮЩАЯ потеря данных, ставшая молчаливой после NP-D7: у голоса с <entry type=\"external\" input=\"stdin\"> модель видит 0 точек, и патчер переписывает <entries> в <entries></entries>, убивая узел external — кандидат в QA-находку / NP1.6. (3) Тег <voicecount> в корпусных файлах (ForestMeditation) парсер и валидатор игнорируют; после добавления/удаления голоса он останется устаревшим — открытый вопрос владельцу: чинить как entrycount («repairs, never adds») или оставить. (4) Фикстура standardXmlAsDump() в gtrack-xml.test.ts объявлена равной настоящему дампу, но у последней записи голоса 1 расходится с движком (конец последней записи под обёрткой = начало первой: calibrateVoice) — существующие тесты читают только стартовые значения; не правилось. (5) Устаревшие ссылки GnauralSchedule.pas:790-802 в чужих комментариях (актуально :813-832) — не правились."
     }
   ]
 }
