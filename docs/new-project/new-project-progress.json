@@ -5,7 +5,7 @@
   "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
   "status": "active",
   "createdAt": "2026-09-15",
-  "updatedAt": "2026-09-15",
+  "updatedAt": "2026-09-16",
   "decisions": [
     {
       "id": "NP-D1",
@@ -252,8 +252,8 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "bun test ui: undo после voice-add возвращает число голосов и signature; redo восстанавливает; реплей из снимка; замки T-56/F-0034 зелёные; «Применить» панели журнала на строке, где голос был пуст, опустошает голос (юнит)",
-      "startedAt": "2026-09-15",
-      "finishedAt": "2026-09-15",
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
       "evidence": [
         "Код (GnauralCore, коммит NP1.2): gtrack-model.ts — GTrackVoiceSpec, GTrackVoiceLifecycleDelta {voiceId, op, index, voice, lanes} + isLifecycleDelta/isWholeVoiceDelta; commitEdit диффит множества id (removed-ветка вместо прежнего continue, added-ветка по current.voices с индексом); applyDelta — splice (сначала удаления, затем вставки по возрастанию index), canApplyStep — наличие/отсутствие id до любой мутации с console.warn [undo-diag]; addVoice(spec, index?, lanes?)/removeVoice(voiceId, lanes?)/duplicateVoice(voiceId, description?, lanes?) внутри транзакции, txnLanes сбрасывается с транзакцией; nextVoiceId = max+1 (0 для пустого) — обосновано GnauralSchedule.pas:763 (id читается дословно, не индекс) и examples/*.gnaural (0,1,2,3); isGTrackUndoJournal и normalizeStepPointIds принимают lifecycle-форму (lanes обязателен); describeStepVoiceLifecycle + пятый источник в stepHasDeltaTip; все ветки isPointsDelta проаудированы (describeStepChanges/VoiceName/VoiceMono/ChangeCount/Uniform, label). track-history-view.ts — reconstructVoiceStates возвращает Map<id, state|null> (null = голоса на позиции не было; отсутствие ключа = не трогали). use-track-history-source.ts — NP-D22: порог >= 2 снят, null-состояние пропускается до NP1.4; buildTrackHistorySource экспортирована с параметрами (gtracks, laneId) с прежними умолчаниями — шов для замка (синглтон дорожек общий на прогон bun). undo-journal-kind-label.ts — voice-add/voice-remove (person_add/person_remove, 'delta'). i18n ru/en — undoKind_voice-add/remove, undoTipVoiceAdded/Removed; удалён trackEditorVoiceXmlTooFewPoints (паритет 708/708). UndoJournalPanel.vue — lifecycleChanges в строке и тултипе. Хвосты NP1.1: TrackEditorView.vue — ветка too-few-points удалена; LintFixDialog.vue — значок info; TracksPanel.vue — diagnosticsSeverity 'info' + цвет бейджа.",
@@ -276,8 +276,8 @@
         "GnauralCore/ui/composables/gtrack-xml.test.ts"
       ],
       "verify": "bun test ui; сохранённый файл с добавленным/удалённым голосом проходит Pascal-валидатор (или TS-парсер, если прогона exe нет — зафиксировать в evidence)",
-      "startedAt": "2026-09-15",
-      "finishedAt": "2026-09-15",
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
       "evidence": [
         "Код (GnauralCore, коммит NP1.3): voice-types.ts (новый) — VOICE_TYPES (7 типов {index, name} в порядке движка), voiceTypeIndexByName, PCM_TYPE_INDEX выведен из таблицы (литерал 2 удалён из gtrack-xml.ts). gtrack-xml.ts (369 → 600 строк) — serializeVoiceBlock(voice, cyclic, indent): <id> <type> <description> <voice_mute>0 <voice_mono> [<mindwave_color>] <entries>, без <entrycount>/<mindwave_hidden>; PCM: <description> = адрес wav (при несходящейся паре — audioFilePath); patchGnauralXml — три прохода: патч существующих блоков (как было), удаление блоков, чьего id нет в schedule.voices (вместе с отступом и переводом строки; блок без <id> = голос 0 парсера, не удаляется), вставка новых блоков на позицию модели (над первым следующим по модели голосом, что уже есть в файле; иначе после последнего; в пустой документ — перед закрывающим тегом корня); существующие блоки не переупорядочиваются (NP-D17); бросок «voice N … not found» снят; applyCyclicTag после lifecycle-проходов. JF8.1: при совпадающих множествах голосов — ни байта разницы (замок).",
@@ -298,8 +298,8 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "bun test ui: удаление голоса из середины и undo возвращают дорожки и позиции; список mute после сдвига адресует те же голоса",
-      "startedAt": "2026-09-15",
-      "finishedAt": "2026-09-15",
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
       "evidence": [
         "Код GnauralCore (коммит NP1.4): voice-lifecycle-lanes.ts (новый, чистый модуль без Vue по образцу step-selection.ts) — laneRefsForVoice (одна ссылка на каждое вхождение; снимок только для дорожек, которые удаление опустошит), lanesAfterVoiceRemoved (нетронутые дорожки теми же ссылками — кэш resolveLane; изначально пустая дорожка не трогается), lanesAfterVoiceRestored (воссоздание по laneIndex, затем вставка по position; идемпотентно), stepLifecycleVoices/lanesAfterLifecycleStep (сначала все исчезновения, потом все возвращения). gtrack-model.ts — GTrackVoiceLaneSnapshot {id, laneIndex} + необязательное GTrackVoiceLaneRef.lane, валидатор журнала принимает старые шаги без снимка. use-gtrack-lanes.ts — GTrackNewLaneConfig (экспорт для NP5.2), laneSnapshotFor/laneFromSnapshot (через mapStoredLane — воссозданная дорожка неотличима от поднятой с диска), handOffFocus (AH2.1), forgetDisappearedVoice (выделение, мультивыделение, mix), planNewLane/insertPlannedLane, removeVoice(voiceId), addVoice(spec, lane|null, index?), duplicateVoice(voiceId, description?, lane?) — копия в дорожку той же настройки сразу за дорожкой оригинала; applyLifecycleLanes из undoEdit, redoEdit и rollbackToCursor (шаги снимаются перед каждым движением курсора, применяются после syncSchedule).",
@@ -311,8 +311,8 @@
       ]
     },
     {
-      "startedAt": "2026-09-15",
-      "finishedAt": "2026-09-15",
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
       "evidence": [
         "Код (GnauralCore, коммит NP1.5, Pascal): GnauralSchedule.pas — предикаты TVoice.isSilent (0 entries, не external), isStatic (entries есть, TotalDuration <= 0), hasDuration; TGnauralSchedule.hasDuration (есть ли конец у расписания — тем же поголосным предикатом, что смотрит синтез). GnauralSynth.pas — fillBuffer: isSilent → голос пропущен целиком (ни апдейта, ни синтеза, ни вклада в сумму; именно пропуск, не громкость 0 — pink noise черпает из общего генератора); isStatic → ce := 0 без обхода entries (существующая формула factor := 0 даёт ровный тон); конец цикла/Fcompleted считают только hasDuration-голоса — если их нет, расписание не кончается (NP-D20); seedVoicePhasesAt/seedNoiseStateAt — те же правила; параллельный путь: parRenderVoice держит entry 0 для isStatic, Emin считают только hasDuration (нет таких → Exit(False) → последовательный путь), ctx.live исключает isSilent; FrenderLimitFrames + setRenderLimitSeconds — бюджет офлайн-рендера, не условие завершения (бюджетом владеют писатели). GnauralApp.pas — флаг --fallback-duration <sec> (разбор по образцу --range, secondsFormat; отвергается с --server/--dump-schedule/--validate-strict/--convert-audio и без -o); ворота: -o на расписании без длительности без флага → «ERROR: schedule has no duration; pass --fallback-duration <seconds> to render it», exit 1, файла нет; с флагом → ровно N×44100 кадров; --range на таком расписании → exit 2; расписание с длительностью флаг игнорирует с WARNING (чтобы NP2.5 мог подставлять его во все вызовы -o); снят raise «No voices found in schedule» в loadScheduleFile (NP-D20: noname без голосов должен открываться). GnauralWavWriter.pas/GnauralAudioWriter.pas — ветка бюджета: цикл считает кадры, последний кусок урезан по остатку (точная длина); при RenderLimitFrames = 0 прежние циклы не тронуты. GnauralValidate.pas — no-entry снят; no-entries (нет тега), терминальный entry JF-D16 и entrycount сохранены.",
@@ -341,14 +341,19 @@
       "verify": "cli/build_x64.bat → exe; bun test ui: 0 entries + нормальный голос → полная длина, голос молчит; один entry duration=0 + нормальный → полная длина, ровный тон; все без длительности + флаг → wav ровно этой длины; без флага → exit ≠ 0 и сообщение; --validate-strict на <entries></entries> → ok; файл 40 с + 50 с без коротких голосов → рендер байт-в-байт как до правки; все exe-замки (gtrack-xml, gnaural-cyclic, gnaural-validate-strict, T-107) зелёные на новой сборке"
     },
     {
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
-      "evidence": [],
+      "evidence": [
+        "Код (GnauralCore, коммит NP1.6): gtrack-model.ts — isLoneFlatEntry(entries) (ровно один entry с durationSec = 0) — единственное место, где задана форма одноточечного голоса; pointsToSegments: терминальный entry при `!cyclic || points.length === 1`; segmentsToPoints: конечная точка под обёрткой не добавляется для одиночного нулевого entry (дамп даёт endSec 0, *End = *Start — замерено живым exe в обеих обёртках); pointsToSegmentsWithIds: endPointId только при `cyclic && points.length > 1`; rebasePointIdsDetailed: хвост решётки только при `cyclic && !isLoneFlatEntry(ref.entries)` — без этого усыновление журнала одноточечного голоса под обёрткой отказывало бы (решётка 2 против 1 точки → skippedVoices → rebase false). gtrack-xml.ts — voiceEntryLines(): string[] как единый источник строк entries; serializeVoiceEntries = join; patchGnauralXml: entryCount = entryLines.length (вместо `points.length - (cyclic ? 1 : 0)`); serializeVoiceBlock без правки кода. gtrack-lint.ts — шапка правила, обоснование :110-114 и нелокализованное message single-point → «a flat tone for the whole schedule». i18n ru/en lint_single_point → «одна точка — ровный тон на всё расписание» / «a single point — a flat tone for the whole schedule» (паритет 708/708).",
+        "Замки: переписаны gtrack-xml.test.ts «NP-D7 + JF-D16: ONE point is representable only with the wrap OFF» → «NP-D21: ONE point is ONE terminal entry duration=\"0\" — the same in both wrap modes» и «NP-D7 measurement: ONE point UNDER the wrap is not representable — it reads back as none» → «NP-D21: ONE point UNDER the wrap round-trips too» (patch → --validate-strict ok → --dump-schedule → одна точка t=0, допуск toBeCloseTo(…, 3) как у соседей); комментарий-замер :612-625 переписан. Новые: gtrack-model.test.ts +5 (ONE point → ONE terminal entry в обеих обёртках; lone entry → одна точка; правило только для одиночного entry — хвостовой нулевой entry у ≥2 записей читается как раньше; 2+ точек без изменений; id в pointId, не endPointId) + describe «одноточечный голос в снимке журнала и в пересадке id» (2: toScheduleWithIds → normalizeScheduleData — та же точка, id, серийник, подпись; rebasePointIdsDetailed — skippedVoices 0, alignedVoices 1, rebasedPoints 1); gtrack-xml.test.ts +4 (2 и 3 точки дословно как раньше × обе обёртки; appendPoint в пустой голос под обёрткой → значения целы → patch → validate → dump; entrycount 1 под обёрткой; serializeVoiceBlock одноточечного голоса + контроль «без точек — <entries></entries>»). Red-before (подмена копиями git show HEAD): 174 pass / 10 fail — ровно новые/переписанные NP-D21-замки.",
+        "Verify (супервизор): полный `bun test ui server` — 1191 pass / 0 fail, 101 файл, 116.79 с (NP1.5 было 1180); MindWaveCore/ui `bun run typecheck` exit 0, `bun run build` exit 0. Исполнитель точечно: gtrack-model 120/0, gtrack-xml 64/0, cyclic+no-duration+validate-strict+lint 70/0, adoption+tooltip+f0034+voice-xml-edit 48/0, 14 соседей 93/0; после доработок gtrack-lint + gnaural-no-duration 46/0.",
+        "Целостность: gtrack-lint.ts 410 CR/410 строк (CRLF сохранён); gtrack-model.ts 2425, gtrack-xml.ts 624, тесты, i18n, gnaural-no-duration.test.ts 378 — LF без CR; NUL = 0 везде. Не покрыто замком: звук одноточечного голоса, записанного из модели (мерится XML-фикстурой в gnaural-no-duration.test.ts; round-trip из модели доходит до validate-strict + dump) — на NP7.1."
+      ],
       "id": "NP1.6",
       "phase": "1. Модель и журнал",
       "title": "TS-сторона NP-D21: одна точка = один entry duration=0 независимо от cyclic, читатель отдаёт одну точку, mirrorCyclicTail её не трогает, entrycount=1, текст lint_single_point «ровный тон»; замер «под обёрткой читается как ноль» переписан",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP1.5"
       ],
@@ -862,79 +867,104 @@
       "note": "NP1.1 переведён из blocked в done без правок кода: ни один ответ владельца не меняет сданное (GnauralCore 4c7757b)."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.2",
       "note": "Исполнитель (Opus, один агент, 185 вызовов, ~38 мин) сдал NP1.2; ревью по диффу и полный verify зелёные; код закоммичен в GnauralCore. Решения исполнителя, не предусмотренные планом (на слово владельца, не блокируют): (1) reconstructVoiceStates: «голоса не было» = запись со значением null, а не отсутствие ключа (отсутствие уже означает «не трогали»); (2) removeVoice не проверяет preparse-замок — удаление не правит точки генератора, дельта возвращает голос с флагом целиком; (3) lanes в валидаторе журнала обязателен (форма родилась с полем, все писатели наши); (4) buildTrackHistorySource получила параметры (gtracks, laneId) с прежними умолчаниями — шов для замка, продакшен-путь не изменён."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.2",
       "note": "Факт, которого план не предвидел (кандидат в шаг плана, требует слова владельца): предсуществующий дефект undo/totalTimeSec бьёт по реплею журнала — applyDelta не пересчитывает totalTimeSec, поэтому журнал с voice-add, удлиняющим расписание, не сойдётся по подписи при усыновлении после перезапуска (planUndoLogAdoption откажет, история потеряна). Это ломает приёмку NP7.1 («отмена работает после переоткрытия»). Предложение супервизора: пересчитывать totalTimeSec из точек в applyDelta (как commitEdit по JF7.6 «duration follows the points») — формат журнала не меняется; замок — undo/redo/реплей с удлиняющим голосом возвращают подпись. Замки NP1.2 обходят дефект (добавляемый голос не длиннее существующих) и отдельным тестом документируют расхождение ровно на totalTimeSec."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.2",
       "note": "Расхождение таблиц реестра (существующий факт, не NP1.2): KIND_ICONS не содержит voice-name/voice-mono/voice-xml, а undoKind_snapshot/undoKind_meta нет ни в одной локали — F-0034 их не гоняет, они падают в общую «Правку»."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.2",
       "note": "Ловушка оснастки: у голоса из двух точек под обёрткой правка последней точки — no-op (mirrorCyclicTail возвращает значения первой); тестам lifecycle с последующей правкой нужен голос ≥3 точек."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.3",
       "note": "Исполнитель (Opus, один агент, 82 вызова, ~23 мин) сдал NP1.3; ревью по диффу и полный verify зелёные; код закоммичен в GnauralCore. Правила, введённые исполнителем в рамках NP-D6/NP-D17 (записаны в комментариях кода): новый блок встаёт над блоком первого следующего по модели голоса, который уже есть в файле, иначе после последнего, иначе перед закрывающим тегом корня; существующие блоки не переупорядочиваются (чужой порядок сохраняется — иначе переадресовался бы каждый mute, NP-D17); блок без читаемого <id> считается голосом 0 (ответ парсера StrToIntDef(...,0)) и никогда не удаляется; preserveVoiceIds и флаг preparse означают «не переписывать записи», а не «не удалять»; preparse-голос без блока (возврат удалённого генераторного голоса) пишется развёрнутыми точками — генераторный узел ушёл вместе с блоком; <entrycount> и <mindwave_hidden> новому блоку не пишутся (repairs, never adds; hidden — сайдкар); <mindwave_color> — только при непустом цвете; PCM: <description> = адрес wav, при несходящейся паре — audioFilePath."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.3",
       "note": "Факты, которых план не предвидел: (1) все голоса файла попадают в модель (parseVoiceNode на каждый прямой <voice>-ребёнок корня, дамп без фильтра; preparse — развёрнутыми точками, isExternalStdin — с entryCount 0), поэтому правило «нет в модели → удалить блок» ничего чужого не стирает. (2) ПРЕДСУЩЕСТВУЮЩАЯ потеря данных, ставшая молчаливой после NP-D7: у голоса с <entry type=\"external\" input=\"stdin\"> модель видит 0 точек, и патчер переписывает <entries> в <entries></entries>, убивая узел external — кандидат в QA-находку / NP1.6. (3) Тег <voicecount> в корпусных файлах (ForestMeditation) парсер и валидатор игнорируют; после добавления/удаления голоса он останется устаревшим — открытый вопрос владельцу: чинить как entrycount («repairs, never adds») или оставить. (4) Фикстура standardXmlAsDump() в gtrack-xml.test.ts объявлена равной настоящему дампу, но у последней записи голоса 1 расходится с движком (конец последней записи под обёрткой = начало первой: calibrateVoice) — существующие тесты читают только стартовые значения; не правилось. (5) Устаревшие ссылки GnauralSchedule.pas:790-802 в чужих комментариях (актуально :813-832) — не правились."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.4",
       "note": "Исполнитель (Opus, один агент, 129 вызовов, ~33 мин) сдал NP1.4; ревью по диффу и полный verify (GnauralCore + серверный набор + typecheck/build хоста) зелёные; код закоммичен в GnauralCore и MindWaveCore. Отклонения от буквы задания, принятые супервизором: (1) снимок дорожки в дельте — не `lane?: StoredLane`, а `GTrackVoiceLaneSnapshot {id, laneIndex}` + непрозрачные поля StoredLane: секция не хранит порядок дорожек, а NP-D6 требует «на прежнем месте»; снимок хранится без самого голоса (членство уже описано position); (2) lanesAfterVoiceRemoved возвращает живые ушедшие дорожки (для передачи фокуса), снимок снимается один раз в laneRefsForVoice; (3) mix: удалённый id вычищается из excludedFromMix, вернувшийся голос идёт в микс по умолчанию («был исключён» удаления не переживает — осознанная потеря). API композабла: addVoice(spec, lane: GTrackNewLaneConfig | null, index?), removeVoice(voiceId), duplicateVoice(voiceId, description?, lane?) — конфигурацию дорожки NP-D9 передаст NP5.2. Крючки переигрывания дорожек: undoEdit, redoEdit, rollbackToCursor (шаги снимаются перед каждым движением курсора, применяются после syncSchedule). НЕ переигрывают: checkoutUndoCommit и слияние веток (они ставят реконструированное состояние, а не применяют шаг) — раскладка там может отстать от состава голосов; кандидат в находку/шаг."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.4",
       "note": "NP-D17 — трассировка исполнителя (file:line в коде и отчёте): единственное место расчёта voiceIndex на клиенте — AudioPage.vue:836, по ДАМПУ, не по модели; /api/audio/voice-mute индексы не кэширует; gnaural-session.setVoiceMute — чистый проброс; при каждой загрузке расписания движком сервер сам переадресует mute проекта id → индекс (server.ts:2589-2610). Правило вынесено в project-voice-state.ts voiceMuteItemsByIndex и заперто 4 юнитами (вставка в середину, удаление, только расхождение, чтение секции как у рендера). Клиентская пересылка полного списка (буква NP-D17) НЕ реализована — избыточна и в единственном сценарии расхождения вредна (см. ниже)."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.4",
       "note": "СТОП-ВОПРОС ВЛАДЕЛЬЦУ (не блокирует до NP5.2, где удаление/вставка голоса выйдут в UI): движок играет расписание, которое загрузил (`load` только из beginStartSequence, gnaural-session.ts:707-721); сохранение во время игры его не перезагружает, а лишь будит наблюдателя → клиент получает НОВЫЙ дамп файла и считает индексы по нему (AudioPage.vue:836). Играет [A,B,C], удалили A, файл сохранён → клиент адресует C индексом 1, движок глушит B. Пересылка по NP-D17 не лечит (те же новые индексы). Лечение — адресовать mute идентификатором голоса: у сервера есть список голосов движка (gnaural-session.ts:351 getLoadedSchedule), но контракт AudioVoiceMuteItem.voiceIndex задан в SharedPasCore/ts/protocol.ts:355-357 — правка protocol.ts только по слову владельца (NP-D18). Рекомендация супервизора: добавить необязательное поле voiceId в AudioVoiceMuteItem (обратно совместимо), сервер при наличии voiceId переадресует по getLoadedSchedule(); альтернатива без protocol.ts — перезагрузка сессии движка при сохранении с изменившимся составом голосов."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.4",
       "note": "Мелкие факты: describeStepVoiceLifecycle считает lanes = d.lanes.length (при повторе голоса в одной дорожке даст 2 на одну дорожку — косметика); отказ транзакции в addVoice оставляет дыру в нумерации дорожек (id мятся до транзакции; безвредно); в задании назван несуществующий step-selection*.test.ts — правила PS7.2 покрыты ps7-*.test.ts."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.4",
       "note": "Цикл ревью: первый полный прогон дал 1163/1 — красный контрактный замок QA-I66 (F-0064): стаб undo-log/append в np14-voice-lanes.test.ts отвечал константой appended:0 и не фильтровал пачки по id проекта (такая пачка не снимается с очереди и пересылается до конца прогона, отравляя стабы следующих файлов). Замечание возвращено тому же агенту через SendMessage; стаб приведён к контракту (appended = длина принятой пачки, ownCommits только своего проекта) плюс оракул «коммит voice-remove уехал в журнал на сервере», мутация фильтра красит его; повтор — 1164/0."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.5",
       "note": "Исполнитель (Opus, один агент, 142 вызова, ~34 мин) сдал NP1.5 — единственный Pascal-шаг плана; ревью по диффу и полный verify зелёные (в т.ч. серверный набор MindWaveCore, гоняющий exe); код закоммичен в GnauralCore. Baseline-дисциплина соблюдена: HEAD пересобран до правки (exe от 2026-09-08 был старше HEAD cli/), эталон рендера снят и совпал байт-в-байт после правки. Имя флага зафиксировано: `--fallback-duration <sec>` (для NP2.5)."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.5",
       "note": "Решения исполнителя вне буквы плана (приняты супервизором, на слово владельца): (1) снят отказ loadScheduleFile «No voices found in schedule» — иначе noname без голосов (NP-D20) не открывался бы и ворота -o были недостижимы; ослаблено: не-.gnaural XML теперь грузится как пустое расписание, а не ошибка — если стража нужна, её место на корневом элементе <gnaural>; (2) external-stdin голос исключён из всех трёх предикатов (у него EntryCount = 0 по построению, но молчать он не должен) — контекст плана «все места getEntry не зовутся при EntryCount = 0» был неполон; побочно чисто-external расписание считается «без длительности» и -o по нему требует флаг — раньше уходил в бесконечный цикл (улучшение, но смена поведения); (3) --range на расписании без длительности → exit 2 (язык «перезапусти без --range»), ранжированный рендер по бюджету не поддержан — --range существует для вклейки в кэшированный полный рендер, которого у такого расписания нет; (4) флаг при расписании с длительностью игнорируется с WARNING, не отвергается — чтобы NP2.5 подставлял его во все три вызова -o без предварительного знания о конце расписания; (5) FrenderLimitFrames — бюджет писателей файла, не условие Fcompleted (иначе до 15 кадров тишины в хвосте вызова fillBuffer)."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.5",
       "note": "Факты, которых план не предвидел: предел Cardinal FcurrentSampleCount — переполнение через 2^32/44100 ≈ 27 часов непрерывной игры без длительности; -Co/-Cr в fpc-x64.cfg нет, завернётся молча; для расписания без длительности безвредно (голоса счётчиком ничего не адресуют), заметно только по позиции в playback_progress — записано комментарием в setRenderLimitSeconds. Золотой sha256 контроля в новом тесте — осознанный golden с провенансом (будет краснеть на любой будущей правке синтеза — это его работа). Разовый `dump failed (45)` с пустым stderr в двух тестах gtrack-xml сразу после пересборки exe — не воспроизвёлся, наблюдение, не находка. Порог 2 % в замке «ровный тон» — запас к измеренному разбросу 16-битного округления (0,001 %), не подгон."
     },
     {
-      "at": "2026-09-15",
+      "at": "2026-09-16",
       "step": "NP1.5",
       "note": "Не проверено (на живом приложении NP7.1): --server «до остановки» — playback_completed не должен приходить у расписания без длительности; --convert-audio + флаг отвергается (сообщение в коде, теста нет)."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.6",
+      "note": "Поправка дат леджера: startedAt/finishedAt и записи log шагов NP1.2–NP1.5 (и startedAt NP1.6) были проставлены «2026-09-15» из-за константы в скрипте супервизора; фактически все они выполнены 2026-09-16 (дата сменилась в ходе сессии). Исправлено на 2026-09-16; скрипт теперь берёт текущую дату."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.6",
+      "note": "Исполнитель (Opus; первый запуск упал на старте из-за лимита сессии API — перезапущен с тем же заданием, кода не тронул; итоговый агент — 102 вызова, ~35 мин с двумя доработками) сдал NP1.6; ревью по диффу и полный verify зелёные; код закоммичен в GnauralCore. Правило одной точки выражено ОДНИМ предикатом isLoneFlatEntry (ровно один entry с durationSec = 0) и применено в четырёх местах: читатель segmentsToPoints, писатель pointsToSegments, снимок журнала pointsToSegmentsWithIds (id едет в pointId, не endPointId) и решётка идентичности rebasePointIdsDetailed. entrycount считается по записанным строкам entries (voiceEntryLines), а не второй формулой."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.6",
+      "note": "Факт, которого план не предвидел (главный): rebasePointIdsDetailed — четвёртое место, читающее форму «под обёрткой последний id едет в endPointId»; без правки одноточечный голос под обёрткой давал решётку длины 2 против 1 точки → skippedVoices → rebasePointIds false → усыновление журнала отказано (F-0031 второго издания). Шаг был бы зелёным по verify и красным в живом приложении; исправлено тем же предикатом и заперто замком «пересадка id»."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.6",
+      "note": "Прочее вне буквы плана: ключ правила — «одна запись», а не «нулевая длительность» (хвостовой нулевой entry у голоса из ≥2 записей — форма JF-D16 — читается как раньше, замок); XML-люк use-track-editor.ts:571 зовёт segmentsToPoints без флага cyclic — для одноточечного голоса теперь верно (одна точка вместо двух), но у двухточечных non-cyclic голосов остаётся дореформенное расхождение (2 entries → 3 точки) — кандидат в QA-находку, файл не в артефактах шага; звук одноточечного голоса, записанного ИЗ МОДЕЛИ, замком не мерился (мерится XML-фикстурой в gnaural-no-duration.test.ts; round-trip из модели доходит до validate-strict + dump) — принять транзитивно или проверить на NP7.1."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP1.6",
+      "note": "Цикл ревью: два хвоста из отчёта исполнителя (заглушка message и шапка правила single-point в gtrack-lint.ts «no segment to play», устаревший комментарий в gnaural-no-duration.test.ts) возвращены тому же агенту как часть NP-D21 — исправлены; третий носитель старого объяснения (комментарий gtrack-lint.ts:110-114 «почему тихо») — исполнитель сам назвал, разрешено и исправлено. Исполнитель прогнал `bun test ui/composables` (весь ui-набор, 996/996) вопреки запрету на полные наборы — параллельного прогона в тот момент не было, вреда нет, но правило напомнено на будущее."
     }
   ]
 }
