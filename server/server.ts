@@ -23,7 +23,7 @@ import { createFsProviderRegistry } from "./fs-browser-provider"
 import { createLocalFsProvider } from "./fs-browser-local"
 import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
-import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, projectIdentityKey, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
@@ -1605,14 +1605,31 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
           return errorResponse(400, "items must be {voiceIndex: int >= 0, muted: boolean}")
         }
 
-        items.push({ voiceIndex: raw.voiceIndex, muted: raw.muted })
+        // new-project NP2.7 (NP-D24): `voiceId` НЕОБЯЗАТЕЛЕН — старый клиент шлёт только индекс, — но
+        // если пришёл, то обязан быть настоящим адресом: мусор здесь молча увёл бы mute на чужой
+        // голос, то есть ровно в ту находку, ради которой поле и заведено.
+        if (raw.voiceId === undefined) {
+          items.push({ voiceIndex: raw.voiceIndex, muted: raw.muted })
+          continue
+        }
+        if (typeof raw.voiceId !== "number" || !Number.isInteger(raw.voiceId) || raw.voiceId < 0) {
+          return errorResponse(400, "voiceId must be an int >= 0 when present")
+        }
+
+        items.push({ voiceIndex: raw.voiceIndex, voiceId: raw.voiceId, muted: raw.muted })
       }
 
       const audioStatus = gnauralSession.getStatus()
       let applied = 0
       if (audioStatus.transportState !== "idle" && audioStatus.filePath === body.path) {
-        for (const item of items) {
-          gnauralSession.setVoiceMute(item.voiceIndex, item.muted)
+        // new-project NP2.7 (NP-D24): адрес считается по составу голосов, который ЗАГРУЗИЛ движок, а
+        // не по дампу файла, с которого считал клиент, — правило и его четыре случая живут в
+        // project-voice-state (resolveVoiceMuteTargets) и заперты там юнитами; здесь остаётся
+        // ввод-вывод. `applied` считает ФАКТИЧЕСКИ применённое: элемент про голос, которого в
+        // играющем составе нет, отброшен и в счёт не идёт.
+        const loadedVoices = gnauralSession.getLoadedSchedule()?.voices ?? null
+        for (const target of resolveVoiceMuteTargets(items, loadedVoices)) {
+          gnauralSession.setVoiceMute(target.voiceIndex, target.muted)
           applied += 1
         }
       }

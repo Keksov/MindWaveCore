@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteItemsByIndex, voiceMuteMapFrom } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom } from "./project-voice-state"
 
 const voice = (aId: number, aOverrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: aId,
@@ -210,6 +210,88 @@ describe("voiceMuteItemsByIndex — переадресация mute с id на �
     // VSD-D6: звук и картинка идут из одного чтения — здесь это voiceMuteMapFrom под капотом.
     expect(voiceMuteItemsByIndex([v(10), v(20), v(30)], states)).toEqual([{ voiceIndex: 2, muted: true }])
     expect(voiceMuteItemsByIndex([v(10), v(20), v(30)], parseVoiceStates({}))).toEqual([])
+  })
+})
+
+// new-project NP2.7 (NP-D24, «Mute адресуется ИДЕНТИФИКАТОРОМ голоса»). Замок на РАСХОЖДЕНИЕ
+// СОСТАВОВ: движок играет расписание, которое ЗАГРУЗИЛ, а клиент считает индексы по свежему дампу
+// ФАЙЛА. Пока состав не правили, оба списка совпадают и разницы не видно; удаление голоса во время
+// игры (NP5.2) разводит их, и индекс из дампа адресует ЧУЖОЙ голос.
+describe("resolveVoiceMuteTargets — переадресация присланного mute по id (NP-D24)", () => {
+  /** Голос загруженного расписания в терминах правила: адресует его только id. */
+  const loaded = (aId: number): { id: number } => ({ id: aId })
+
+  test("РЕШАЮЩИЙ: играет [10,20,30], клиент считает по дампу [20,30] — адресуется ТОТ ЖЕ голос", () => {
+    // Голос 10 удалён из файла и файл сохранён во время игры. Движок этого не заметил: он играет
+    // прежний состав. Клиент глушит голос 30 и честно считает его индекс по тому, что видит: 1.
+    const engineVoices = [loaded(10), loaded(20), loaded(30)]
+    const fromFreshDump = [{ voiceIndex: 1, voiceId: 30, muted: true }]
+
+    // 30 в загруженном составе стоит третьим — туда приказ и уходит.
+    expect(resolveVoiceMuteTargets(fromFreshDump, engineVoices)).toEqual([{ voiceIndex: 2, muted: true }])
+
+    // И вот чем это отличается от «как было»: тот же запрос без id глушит голос 20, то есть НЕ ТОТ,
+    // по которому щёлкнули. Ради этой строки поле и заведено.
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 1, muted: true }], engineVoices)).toEqual([
+      { voiceIndex: 1, muted: true },
+    ])
+  })
+
+  test("id найден — присланный индекс НЕ спорит с ним даже когда он заведомо неверен", () => {
+    const engineVoices = [loaded(10), loaded(20), loaded(30)]
+    // voiceIndex посчитан по другому списку и права голоса не имеет: id есть — решает id.
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 0, voiceId: 30, muted: false }], engineVoices)).toEqual([
+      { voiceIndex: 2, muted: false },
+    ])
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 99, voiceId: 10, muted: true }], engineVoices)).toEqual([
+      { voiceIndex: 0, muted: true },
+    ])
+  })
+
+  test("id в играющем составе НЕТ — элемент отброшен, а не применён по индексу", () => {
+    // Голос добавлен в файл во время игры: движок его не загружал, глушить нечего. Падение на
+    // voiceIndex было бы промахом по чужому голосу — тем самым, от которого уводит NP-D24.
+    const engineVoices = [loaded(10), loaded(20)]
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 2, voiceId: 77, muted: true }], engineVoices)).toEqual([])
+    // Отбрасывается ровно неизвестный, соседи по запросу доезжают.
+    expect(
+      resolveVoiceMuteTargets(
+        [{ voiceIndex: 2, voiceId: 77, muted: true }, { voiceIndex: 0, voiceId: 20, muted: true }],
+        engineVoices,
+      ),
+    ).toEqual([{ voiceIndex: 1, muted: true }])
+  })
+
+  test("id не задан — поведение ПРЕЖНЕЕ: voiceIndex как есть", () => {
+    const engineVoices = [loaded(10), loaded(20), loaded(30)]
+    expect(
+      resolveVoiceMuteTargets([{ voiceIndex: 0, muted: true }, { voiceIndex: 2, muted: false }], engineVoices),
+    ).toEqual([{ voiceIndex: 0, muted: true }, { voiceIndex: 2, muted: false }])
+  })
+
+  test("расписание не загружено — переадресовывать не по чему, идёт voiceIndex", () => {
+    // getLoadedSchedule() == null. Отбросить всё значило бы тихо сломать mute там, где расхождения
+    // составов ещё нет: запасной адрес честнее молчания.
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 1, voiceId: 30, muted: true }], null)).toEqual([
+      { voiceIndex: 1, muted: true },
+    ])
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 1, muted: true }], null)).toEqual([{ voiceIndex: 1, muted: true }])
+  })
+
+  test("пустой вход и пустой состав ничего не выдумывают", () => {
+    expect(resolveVoiceMuteTargets([], [loaded(10)])).toEqual([])
+    // Состав пуст (расписание без голосов): известный id не найдётся ни один.
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 0, voiceId: 10, muted: true }], [])).toEqual([])
+    // А вот без id и на пустом составе адрес остаётся прежним — решает движок, не это правило.
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 0, muted: true }], [])).toEqual([{ voiceIndex: 0, muted: true }])
+  })
+
+  test("voiceId === 0 — это АДРЕС, а не отсутствие поля", () => {
+    // Первый голос корпуса имеет id 0; проверка «if (item.voiceId)» вместо «!== undefined» молча
+    // вернула бы его в старое поведение.
+    expect(resolveVoiceMuteTargets([{ voiceIndex: 5, voiceId: 0, muted: true }], [loaded(9), loaded(0)])).toEqual([
+      { voiceIndex: 1, muted: true },
+    ])
   })
 })
 
