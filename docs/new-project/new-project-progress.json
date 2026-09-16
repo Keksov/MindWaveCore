@@ -421,7 +421,7 @@
       "id": "NP2.3",
       "phase": "2. Сервер проектов",
       "title": "POST /api/projects/rename: стоп сессии и вотчера, дренаж writeQueues/versionLogStore, fs.rename файла и папки, EXDEV/коллизия → отказ, обновление source",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP2.1"
       ],
@@ -432,10 +432,17 @@
         "GnauralCore/server/gnaural-editor-store.ts"
       ],
       "verify": "bun run test: rename при открытом логе (состояние versionLogStore живое) → старой папки нет, журнал читается из новой; EXDEV и коллизия — отказ без изменений на диске",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Код MindWaveCore (коммит NP2.3): server/version-log-store.ts (+14) — quiesce(logDir) в интерфейсе и реализации: пустая задача через queues.run(stateKey) без withDir (не поднимать состояние каталога, который уносят). server/project-store.ts (+284/−1) — assertSameVolume(from, to) по path.parse(resolve(p)).root без учёта регистра (не realpath — память async-realpath-strips-drive-root-sep), 409 с «EXDEV» в тексте; mapRenameError (EXDEV → 409 «across volumes», занятость → rethrowAsBusyConflict); requireRenameFileName — правила newName: непустое, не путь (без / \\, basename == name), без «..», без запрещённых символов Windows и управляющих (SLUG_FORBIDDEN_CHARS, проверка по коду символа), не с точки (F-0011), не оканчивается точкой/пробелом, расширение .gnaural ТРЕБУЕТСЯ (единообразно с copy; дописывание — клиент NP2.4), ≤ 255 символов (предел NTFS); ProjectStore.renameProject(id, newName, hooks?) → ProjectRenameResult {path, project} + ProjectRenameHooks {beforeRename?(oldPath)} (типы локально, NP-D18). Порядок: все отказы ДО хука и до изменений (404 missing источник через fingerprintSource; 409 «onto itself» при точном совпадении; 409 файл на месте цели, кроме смены только регистра; 403 папка вне корня; 409 чужой проект под новым id / любой каталог на месте новой папки — на Windows rename папки поверх существующей даёт EPERM даже на пустую); внутри очередей (две, по возрастанию ключей; при newId === id — одна): перечитать project.scp.json (не стереть параллельный putSection; 409 если source сменился) → hooks.beforeRename(oldPath) → versionLog.quiesce(oldLogDir) → assertSameVolume (документ и папка) → повторная проверка коллизии вплотную к rename (rename молча перезаписывает чужой файл — замерено) → rename(файл) → rename(папка → newId) с откатом файла при сбое → forget(oldLogDir) и forget(newLogDir) → writeProjectFile(newDir, {...current, source: fingerprint(newPath), updatedAt}) (createdAt сохраняется — тот же проект). Смена только регистра разрешена (файл переименовывается, папка и id те же). По старому пути после rename: openProject → 404 «Source file not found», getProject(старый id) → null, append в старый каталог отвергает ребёнка прежнего коммита — молчаливого успеха нет. server/server.ts (+61, CRLF) — isSameProjectPath через projectIdentityKey; POST /api/projects/rename {id, newName} с хуком: gnauralSession.stop() если играет этот путь, явный scheduleWatcher.unwatch + обнуление sessionWatchedPath (не ждать асинхронного idle), await gnauralEditorStore.waitForWrites(oldPath); строка endpoints дополнена.",
+        "Код GnauralCore (коммит NP2.3): server/gnaural-editor-store.ts (+16, CRLF) — waitForWrites(path) в интерфейсе GnauralEditorStore и реализации: await хвоста writeQueues по ключу resolve(path).toLowerCase(), своей задачи не ставит; новый server/gnaural-editor-write-drain.test.ts (2 теста: сохранение в полёте — после waitForWrites байты на диске и ни одного .tmp-; путь в другом регистре ждёт ту же очередь).",
+        "Замки (project-store.test.ts 63 → 78, version-log-store.test.ts +2): лог живой в момент rename — старой папки нет, журнал читается из новой, append в новый работает; по старому пути явный отказ; ЗАМОК открытого хэндла — fs.openSync на сегмент журнала во время rename → 409 с кодом ОС, snapshotTree до/после равны (файл откачен), состояние стора не забыто, после закрытия хэндла повтор проходит; хук beforeRename ровно один раз со старым путём и до первого rename (шпион проверяет, что файл ещё на месте); отказ не стоит владельцу сессии (хук не зовётся при негодном имени/коллизии/чужом id); missing источник — 404; коллизии — 409 без изменений; форма newName — 400 (16 случаев); смена только регистра; кириллица (каталог и оба имени); правка секции, поставленная перед rename, не теряется; assertSameVolume и mapRenameError (чистые); quiesce один раз до первого rename, forget — оба каталога после (прокси-трасса); через живой Gnaural.exe — переименованный noname проходит --validate-strict и --dump-schedule по новому пути; quiesce: два append без await → после quiesce оба на диске; каталога нет → ничего не создаёт. Red-before мутациями: снятие отката → красный замок хэндла; снятие quiesce или перенос forget до rename → красная трасса; ...current → ...data → красная «правка секции»; quiesce/waitForWrites → Promise.resolve() → красные их юниты.",
+        "Verify (супервизор): полный `bun run test` сервера — 249 pass / 0 fail, 13 файлов, 28.35 с (было 232); GnauralCore `bun test ui server` — 1193 pass / 0 fail, 102 файла, 117.50 с (было 1191). Исполнитель: точечно project-store + version-log-store 122/0; version-log conformance/crash/gc/fuzz 50/0; gnaural-editor-write-drain 2/0; typecheck сервера tsc 5.7.3 по throwaway-tsconfig — 30 ошибок до и после (промежуточная 31-я — readonly unknown[] в прокси — исправлена), throwaway удалён; `bun build server.ts --target=bun` — 72 модуля.",
+        "Целостность: server.ts 2886 CR/2886 строк, gnaural-editor-store.ts 492/492 (CRLF сохранён); project-store.ts 1510, version-log-store.ts 1264, тесты, новый тест — LF; NUL = 0. Чужие правки не тронуты.",
+        "Не проверено: маршрут живым HTTP-запросом и живой сессией движка (сервер не поднимался) — хук покрыт шпионом и образцом; сессия и вотчер — на живом приложении NP7.1 («Переименовать с переездом папки и живым журналом»)."
+      ]
     },
     {
       "id": "NP2.4",
@@ -1012,6 +1019,21 @@
       "at": "2026-09-16",
       "step": "NP2.2",
       "note": "Не закрыто: гонка чтения журнала при копии живого проекта закрыта порядком refs→commits, но clear() источника между чтениями даст 400 и откат — приемлемо (состояние чистое); NP-D5 для rename требует полного дренажа очередей — если владелец захочет того же для copy, отдельный шаг. Ранняя проверка коллизии файла дублируется поздней внутри copyFileAtomic — наблюдательно неотличимы, замок фиксирует исход."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.3",
+      "note": "Исполнитель (Opus; сессия оборвалась по лимиту API на этапе тестов — возобновлён тем же агентом через SendMessage с сохранённым контекстом; всего 32+ вызова после возобновления) сдал NP2.3; ревью по диффу и полные наборы обоих репозиториев зелёные; код закоммичен в MindWaveCore и GnauralCore. Решения исполнителя вне буквы плана (приняты супервизором): (1) расширение .gnaural в newName ТРЕБУЕТСЯ, не дописывается — единообразно с copy; дописывание — клиент NP2.4; (2) смена только регистра разрешена (NTFS выполняет; идентичность проекта регистр сворачивает — папка и id не меняются); точное совпадение имён — 409 «onto itself»; (3) две очереди (старый и новый id) берутся по возрастанию ключей — встречные переименования A→B/B→A иначе повисли бы крест-накрест; (4) project.scp.json перечитывается внутри очереди + 409 при смене source — гонка putSection ↔ rename, планом не предусмотренная; (5) forget зовётся на ОБА каталога (у пустого состояния cachedStateIsStale не срабатывает, и кэш прежнего жильца нового id не был бы распознан); (6) ≤ 255 символов — предел NTFS, не выдуманный порог."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.3",
+      "note": "Факты, которых план не предвидел: (а) EXDEV по построению недостижим — newPath = join(dirname(oldPath), newName), папка переезжает внутри <root>/projects/ — assertSameVolume в renameProject остаётся растяжкой без замка «мутация → красный»; реальный EXDEV от ОС (junction) отображён в mapRenameError и заперт юнитом; (б) ВОПРОС ВЛАДЕЛЬЦУ (не блокирует): порядок NP-D5 «файл → папка» хуже по восстановимости, чем «папка → файл»: если после успешного rename файла падает rename папки И падает откат, остаётся документ под новым именем и папка под старым id с source.path на исчезнувший файл — openProject(новый) заведёт пустой проект, старый осиротеет; при обратном порядке в том же окне осталась бы папка под новым id с source.path на живой старый файл — её находит запасной обход locateProject, и проект продолжает работать со всей историей. Реализовано по плану; смена порядка — правка NP-D5 словом владельца; (в) замерено: fs.rename файла молча перезаписывает чужой файл (отсюда повторная проверка коллизии вплотную к rename); открытый хэндл ведёт себя асимметрично — rename ПАПКИ с незакрытым файлом внутри → EPERM, rename самого ДОКУМЕНТА с открытым на чтение хэндлом проходит (замок «лог открыт» проверяет именно откат); rename папки поверх существующей даёт EPERM даже на пустую; (г) gnauralSession.stop() синхронен, но процесс движка умирает чуть позже — документ переименовывается и при живом хэндле на чтение; если когда-нибудь помешает — ответ 409 «is held by another process», не 500."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.3",
+      "note": "Не проверено (на живом приложении NP7.1): хук с реальной сессией движка и вотчером; маршрут живым HTTP-запросом."
     }
   ]
 }
