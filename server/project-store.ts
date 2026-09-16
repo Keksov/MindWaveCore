@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto"
 import type { Dirent } from "node:fs"
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from "node:fs/promises"
 import { homedir } from "node:os"
-import { basename, dirname, extname, join, resolve, sep } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path"
 import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
 // new-project NP2.1: заготовка noname и форма умолчаний нового проекта. Зависимость односторонняя —
 // noname-template про стор не знает (см. его шапку), поэтому цикла нет.
@@ -29,6 +29,11 @@ export const DOCUMENTS_DIR_NAME = "documents"
 /** NP-D1/NP-D2: файл проекта по умолчанию. Обычный проект по общему правилу — никакого спецслучая
  *  в идентичности, папке и журнале у него нет. */
 export const DEFAULT_PROJECT_FILE_NAME = "noname.gnaural"
+/** new-project NP2.2: расширение документа проекта. Не украшение — маршруты расписания пускают
+ *  только файл, для которого `getAudioFileKind` вернул "gnaural"
+ *  (GnauralCore/server/audio-file-utils.ts, `server.ts:2201/:2350`), так что копия с любым другим
+ *  расширением была бы проектом, который редактор не сможет открыть. */
+export const PROJECT_SOURCE_EXTENSION = ".gnaural"
 /** project-temp-files PTF-D1: рабочие копии расписания внутри папки проекта. */
 export const TEMP_DIR_NAME = "tmp"
 export const PROJECT_FILE_NAME = "project.scp.json"
@@ -275,6 +280,43 @@ const writeTextFileAtomic = async (aFilePath: string, aText: string): Promise<vo
   }
 }
 
+/** Есть ли ЧТО-НИБУДЬ по этому пути — файл, папка, что угодно. `Bun.file().exists()` здесь не
+ *  годится: он отвечает про файл, а папка на месте документа ломает копию ровно так же. */
+const pathExists = async (aPath: string): Promise<boolean> => {
+  try {
+    await stat(aPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** new-project NP2.2 (NP-D4): копия документа тем же атомарным приёмом, что и writeTextFileAtomic, —
+ *  `copyFile` во временный файл С ТОЧКИ в каталоге назначения и `rename` поверх. Половины документа
+ *  на диске не бывает, а точка в имени — защита F-0011: переживший падение огрызок не станет
+ *  проектом. Именно `copyFile`, а НЕ `fs.cp`/`fs.cpSync`: на Windows они портят не-ASCII путь
+ *  (память проекта fpc-rtl-filesystem-codepage), а «Сохранить как» в «Документы» — ровно такой. */
+const copyFileAtomic = async (aFromPath: string, aToPath: string): Promise<void> => {
+  const dir = dirname(aToPath)
+  await mkdir(dir, { recursive: true })
+  const tempFilePath = join(dir, `.${basename(aToPath)}.tmp-${randomUUID()}`)
+
+  try {
+    await copyFile(aFromPath, tempFilePath)
+    // Окно между проверкой коллизии у вызывающего и этим `rename` узкое, но не нулевое, а `rename`
+    // МОЛЧА перезаписывает чужой файл. Сверяемся ещё раз вплотную к нему: «Сохранить как» не имеет
+    // права потерять чужие данные, и цена вопроса — один stat.
+    if (await pathExists(aToPath)) {
+      throw new ProjectStoreError(409, `Cannot save a copy: a file already exists at ${aToPath}`)
+    }
+    await rename(tempFilePath, aToPath)
+  } finally {
+    await rm(tempFilePath, { force: true }).catch(() => {
+      // Ignore temp cleanup failures.
+    })
+  }
+}
+
 /** NP2.1/NP-D3: чужой держатель файла или папки. На Windows живой хэндл (движок играет расписание,
  *  проводник открыл папку) даёт EBUSY/EPERM/EACCES на rm и rename. Это не 500: состояние осталось
  *  прежним и целым, а клиенту есть что сделать — остановить сессию (NP3.3) и повторить. */
@@ -287,6 +329,59 @@ const rethrowAsBusyConflict = (aError: unknown, aWhat: string): never => {
   }
 
   throw aError
+}
+
+/** new-project NP2.2 (NP-D4 + NP-D1): форма пути назначения копии. Каталог по умолчанию
+ *  (`documents/`) предлагает КЛИЕНТ — сервер принимает любой абсолютный путь и своего не
+ *  подставляет, поэтому проверок ровно три и все они про сам путь. */
+const requireCopyTargetPath = (aTargetPath: string): string => {
+  const trimmed = aTargetPath.trim()
+  // Относительный путь резолвился бы по cwd СЕРВЕРА — это не то место, куда владелец сохраняет.
+  if (trimmed === "" || !isAbsolute(trimmed)) {
+    throw new ProjectStoreError(400, "targetPath must be an absolute path")
+  }
+
+  const normalized = normalizeSourcePath(trimmed)
+  const name = basename(normalized)
+  // F-0011: имя с точки — служебный файл, а не документ; openProject такой откажется открыть, то
+  // есть копия туда была бы копией в никуда.
+  if (name.startsWith(".")) {
+    throw new ProjectStoreError(400, `Temporary or hidden files cannot be a project copy: ${name}`)
+  }
+
+  if (extname(name).toLowerCase() !== PROJECT_SOURCE_EXTENSION) {
+    throw new ProjectStoreError(400, `A project copy must be a ${PROJECT_SOURCE_EXTENSION} file: ${name}`)
+  }
+
+  return normalized
+}
+
+/** NP2.2: остальное содержимое папки проекта — файлами, как есть. Не копируется ровно четыре вещи:
+ *  `project.scp.json` (его пишет writeProjectFile, и уже с НОВЫМ source), `undo-log/` (журнал
+ *  переносит `versionLog.importLog`: сырое копирование `seg-*.jsonl` шло бы мимо очереди стора и
+ *  могло схватить полузаписанный сегмент), `tmp/` (рабочие копии ОДНОГО рендера, PTF-D1 — их
+ *  пересоздаст первый же рендер копии) и имена с точки (временные файлы атомарных записей, F-0011).
+ *
+ *  Остальное едет — и это не «до кучи»: главный здесь `schedule-shadow.json` (SM-D6). Тень держит
+ *  идентификаторы точек, а документ копии побайтово тот же, значит её `sourceHash` сходится и копия
+ *  продолжает ТУ ЖЕ работу (NP-D4), а не перечеканивает точки заново (F-0003) — иначе перенесённый
+ *  журнал ссылался бы на идентификаторы, которых в копии больше нет. */
+const copyProjectExtras = async (aFromDir: string, aToDir: string): Promise<void> => {
+  const skipped = new Set<string>([PROJECT_FILE_NAME, UNDO_LOG_DIR_NAME, TEMP_DIR_NAME])
+
+  for (const entry of await readdir(aFromDir, { withFileTypes: true })) {
+    if (skipped.has(entry.name.toLowerCase()) || entry.name.startsWith(".")) {
+      continue
+    }
+
+    const from = join(aFromDir, entry.name)
+    const to = join(aToDir, entry.name)
+    if (entry.isDirectory()) {
+      await copyDirRecursive(from, to)
+    } else if (entry.isFile()) {
+      await copyFile(from, to)
+    }
+  }
 }
 
 /** NP-D16: сервер умолчаний не знает — присланное либо проходит проверку формы, либо это 400.
@@ -351,6 +446,10 @@ export interface ProjectStore {
   /** NP-D3 «Очистить»: снести папку проекта вместе с журналом, переписать файл заготовкой и
    *  открыть заново. Путь и id те же — это тот же проект, у которого больше нет истории. */
   resetDefaultProject(aDefaults: unknown): Promise<DefaultProjectResetResult>
+  /** NP-D4 «Сохранить как»: копия документа И папки проекта под новым путём. Работа продолжается
+   *  в копии — её открывает клиент по возвращённому `path`; исходный проект не меняется ни байтом,
+   *  а любая коллизия имени (файл или папка проекта) — отказ 409 ДО первой записи на диск. */
+  copyProject(aProjectId: string, aTargetPath: string): Promise<ProjectCopyResult>
 }
 
 export interface DefaultProjectResult {
@@ -364,6 +463,15 @@ export interface DefaultProjectResult {
 
 export interface DefaultProjectResetResult {
   readonly path: string
+  readonly project: ProjectInfo
+}
+
+/** NP2.2 (NP-D18): тип ответа `copy` живёт ЗДЕСЬ, а не в `SharedPasCore/ts/protocol.ts`, — как
+ *  `DefaultProjectResult` у NP2.1: разделяемым он станет тогда, когда его начнёт читать Pascal. */
+export interface ProjectCopyResult {
+  /** Абсолютный путь НОВОГО документа — его клиент открывает штатным `selectExternalPath`. */
+  readonly path: string
+  /** Проект копии: новый id `<slug'>-<hash8'>`, своя папка, перенесённые секции и журнал. */
   readonly project: ProjectInfo
 }
 
@@ -647,6 +755,117 @@ class ProjectStoreImpl implements ProjectStore {
     // Папка заводится заново штатным путём: тот же id (путь не менялся), пустые секции, журнала и
     // tmp/ нет — их создаст первая правка.
     return { path, project: await this.openProject(path) }
+  }
+
+  // --- new-project NP2.2 (NP-D4): «Сохранить как» = копия --------------------------------------
+  //
+  // Копия — это НОВЫЙ проект: новый документ, новая идентичность `<slug'>-<hash8'>` и своя папка, в
+  // которую переезжает всё, что знает о работе владельца, — журнал, секции и тень. Исходный проект
+  // не меняется ни байтом: «Сохранить как» ничего не переносит, оно РАЗДВАИВАЕТ. Кэши
+  // `<root>/cache/*` не трогаем вовсе (NP-D4) — они ключуются по пути и просто перестроятся.
+
+  public async copyProject(aProjectId: string, aTargetPath: string): Promise<ProjectCopyResult> {
+    assertSafeProjectId(aProjectId)
+    const { dir: sourceDir, data } = await this.requireProjectData(aProjectId)
+    const normalizedTarget = requireCopyTargetPath(aTargetPath)
+
+    // Все отказы — ДО первой записи на диск. Это и есть обещание ручки: отказавшая копия оставляет
+    // диск ровно таким, каким он был, и владельцу не приходится разбирать обломки.
+    //
+    // Первым делом — сам исходник: у проекта бывает `sourceStatus: "missing"` (файл переименовали
+    // мимо нас), и копировать тогда нечего. Тем же fingerprintSource, что у openProject, — чтобы
+    // ответ был знакомым 404, а не 500 от голого ENOENT в середине копирования.
+    await fingerprintSource(normalizeSourcePath(data.source.path))
+
+    if (projectIdentityKey(data.source.path) === projectIdentityKey(normalizedTarget)) {
+      throw new ProjectStoreError(409, `Cannot copy a project onto itself: ${basename(normalizedTarget)}`)
+    }
+    if (await pathExists(normalizedTarget)) {
+      throw new ProjectStoreError(409, `Cannot save a copy: a file already exists at ${normalizedTarget}`)
+    }
+
+    const projectsRoot = await this.projectsRoot()
+    // Тот же find-or-create, что у openProject: имя папки детерминировано путём, но перелинкованный
+    // проект зовётся по СТАРОМУ пути — его находит запасной обход, и занятым считается именно он.
+    const target = await this.locateProject(projectsRoot, normalizedTarget)
+    if ((await readProjectFile(target.dir, false)) !== null) {
+      throw new ProjectStoreError(409, `Cannot save a copy: a project folder for this file already exists (${target.id})`)
+    }
+
+    const versionLog = this.options.versionLog
+    const sourceLogDir = resolveProjectLogDir(sourceDir)
+    const targetLogDir = resolveProjectLogDir(target.dir)
+
+    return this.queues.run(target.id, async () => {
+      // Была ли папка на месте ДО нас — от этого зависит, что откат имеет право снести. Проверка
+      // коллизии выше пускает сюда каталог БЕЗ project.scp.json, а такой каталог бывает не пустым:
+      // именно там лежит `project.scp.json.broken-<ts>`, который стор обещал никогда молча не
+      // уничтожать.
+      const targetDirExisted = await pathExists(target.dir)
+
+      // Порядок шагов выбран по тому, что остаётся ПОСЛЕ сбоя каждого из них.
+      // Документ идёт первым: если дальше что-то откажет, а откат (сам способный упереться в тот же
+      // EBUSY) не доедет, на диске останется ОДИН лишний документ — его видно, его можно открыть, и
+      // открытие заведёт ему чистый проект. Обратный порядок в том же окне оставил бы папку проекта
+      // с журналом и `source.path` на несуществующий файл: осиротевший проект в списке, которому
+      // владельцу нечем найти объяснение.
+      try {
+        await copyFileAtomic(data.source.path, normalizedTarget)
+      } catch (error) {
+        // rethrowAsBusyConflict пропускает мимо себя всё, у чего нет кода занятости, — 409 самого
+        // copyFileAtomic (цель успела появиться) доедет до вызывающего как есть.
+        return rethrowAsBusyConflict(error, `the copy ${basename(normalizedTarget)}`)
+      }
+
+      try {
+        const fingerprint = await fingerprintSource(normalizedTarget)
+        const now = new Date().toISOString()
+        const copied: ProjectFileData = {
+          ...data,
+          source: fingerprint,
+          // Копия — ДРУГОЙ проект, заведённый сейчас, и `createdAt` — единственное поле, которым он
+          // отличим от исходника в списке. Импорт бундла (importProject) сохраняет чужой
+          // `createdAt` намеренно — там это ТОТ ЖЕ проект, восстановленный на другой машине; здесь
+          // же исходник остаётся жить рядом, и общая дата рождения у них была бы неправдой.
+          createdAt: now,
+          updatedAt: now,
+          sections: { ...data.sections },
+        }
+        await writeProjectFile(target.dir, copied)
+
+        if (versionLog !== undefined) {
+          // Журнал переносится через стор, а не файлами: чтение идёт его очередью и не застанет
+          // недописанный сегмент. refs снимаются ПЕРВЫМИ, коммиты вторыми — порядок не косметика:
+          // между двумя чтениями в источник может лечь новый шаг, и пара «свежие refs + старый
+          // список» указывала бы на коммит, которого в списке нет (importLog такую отвергает, 400).
+          // В этом порядке дописанное лишь удлиняет список, а снятые раньше refs остаются внутри него.
+          const refs = await versionLog.getRefs(sourceLogDir)
+          const commits = await versionLog.listCommits(sourceLogDir)
+          // Пустой журнал importLog принимает как «оставить чистое место» — отдельной ветки не надо.
+          await versionLog.importLog(targetLogDir, commits, refs)
+        }
+
+        await copyProjectExtras(sourceDir, target.dir)
+        return { path: normalizedTarget, project: await this.buildInfo(target.id, target.dir, copied) }
+      } catch (error) {
+        // Полупроекта после отказа быть не должно — сносим ровно то, что создали этим вызовом, и не
+        // больше. Свою папку убираем целиком; чужую, уже стоявшую здесь, не трогаем, а вынимаем из
+        // неё только project.scp.json и журнал: без них она перестаёт быть проектом и в списке не
+        // появится, а её прежнее содержимое остаётся владельцу.
+        await rm(normalizedTarget, { force: true }).catch(() => undefined)
+        if (targetDirExisted) {
+          await rm(join(target.dir, PROJECT_FILE_NAME), { force: true }).catch(() => undefined)
+          await rm(targetLogDir, { recursive: true, force: true }).catch(() => undefined)
+        } else {
+          await rm(target.dir, { recursive: true, force: true }).catch(() => undefined)
+        }
+        // Состояния version-log живут в памяти по каталогу и спокойно переживают rm папки — забыть
+        // их обязан тот, кто удаляет, иначе следующий append сверит родителя по памяти и примет
+        // коммит в журнал, которого нет (F-0013). Строго ПОСЛЕ rm.
+        versionLog?.forget(targetLogDir)
+        return rethrowAsBusyConflict(error, "the project copy")
+      }
+    })
   }
 
   public async getProject(aProjectId: string): Promise<ProjectInfo | null> {

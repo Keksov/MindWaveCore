@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
@@ -27,7 +27,9 @@ import {
   resolveProjectDir,
   writeProjectFile,
 } from "./project-store"
+import type { ProjectInfo } from "./project-store"
 import { NONAME_TITLE, buildNonameTemplateXml } from "./noname-template"
+import { SHADOW_FILE_NAME, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
 import { createVersionLogStore } from "./version-log-store"
 import type { GnauralScheduleData } from "./protocol"
 import { extractVoiceBlock, serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
@@ -941,5 +943,374 @@ describe.if(HAS_NONAME_EXE)("заготовка noname глазами движк
     const dump = JSON.parse(runGnaural(["--dump-schedule", path]).stdout) as GnauralScheduleData
     expect(dump.totalTimeSec).toBe(30)
     expect(dump.cyclic).toBe(false)
+  })
+})
+
+// --- new-project NP2.2 (NP-D4): «Сохранить как» = копия -----------------------------------------
+//
+// Ручка раздваивает проект: новый документ + новая папка `<slug'>-<hash8'>` со своим журналом,
+// секциями и тенью. Два обещания, которые легко разъехаться и потому заперты здесь: копия
+// ПОЛНОЦЕННА (её журнал читается, её тень сходится с её же документом), а исходник не меняется НИ
+// БАЙТОМ — ни при удачной копии, ни при отказе по коллизии.
+
+const COPY_SOURCE_XML = "<gnaural><title>исходник владельца</title></gnaural>\n"
+
+interface CopyFixture {
+  readonly root: string
+  /** Каталог «где лежат документы владельца» — отдельный от корня данных, как в жизни. */
+  readonly filesDir: string
+  readonly store: ReturnType<typeof createProjectStore>
+  readonly versionLog: ReturnType<typeof createVersionLogStore>
+}
+
+const makeCopyFixture = async (aPrefix?: string): Promise<CopyFixture> => {
+  const root = resolve(await makeFixtureDir(aPrefix))
+  const filesDir = resolve(await makeFixtureDir(aPrefix))
+  const versionLog = createVersionLogStore()
+  return { root, filesDir, versionLog, store: createProjectStore({ resolveUserDataRoot: () => root, versionLog }) }
+}
+
+interface SeededProject {
+  readonly path: string
+  readonly info: ProjectInfo
+  readonly logDir: string
+}
+
+/** Проект «как у владельца в работе»: документ, журнал из двух коммитов, секция, тень и tmp/. */
+const seedSourceProject = async (aFixture: CopyFixture, aFileName: string): Promise<SeededProject> => {
+  const path = join(aFixture.filesDir, aFileName)
+  await writeFile(path, COPY_SOURCE_XML, "utf8")
+  const opened = await aFixture.store.openProject(path)
+  const logDir = resolveProjectLogDir(opened.dir)
+
+  await aFixture.versionLog.append(
+    logDir,
+    [
+      { cid: "c1", parent: null, type: "snapshot", atMs: 10, payload: { note: "снимок" } },
+      { cid: "c2", parent: "c1", type: "delta", atMs: 20, payload: { note: "шаг" } },
+    ],
+    { advanceMain: true },
+  )
+  await aFixture.store.putSection(opened.id, "gtrackLanes", { order: [2, 1] })
+  // Тень (SM-D6) лежит ФАЙЛОМ в папке проекта и держит идентификаторы точек — ради неё копия и
+  // забирает «прочее содержимое» папки, иначе перенесённый журнал ссылался бы в пустоту (F-0003).
+  await writeScheduleShadow(opened.dir, path, { points: ["p1", "p2"] })
+  // tmp/ — рабочие копии ОДНОГО рендера (PTF-D1): они не должны доехать.
+  await mkdir(join(opened.dir, TEMP_DIR_NAME), { recursive: true })
+  await writeFile(join(opened.dir, TEMP_DIR_NAME, "ignored.txt"), "не копировать", "utf8")
+
+  const info = await aFixture.store.getProject(opened.id)
+  expect(info).not.toBeNull()
+  return { path, info: info as ProjectInfo, logDir }
+}
+
+/** Содержимое дерева относительными путями — «не изменилось» проверяется по байтам, а не по счёту. */
+const snapshotTree = async (aDir: string): Promise<Record<string, string>> => {
+  const out: Record<string, string> = {}
+  const walk = async (aCurrent: string, aPrefix: string): Promise<void> => {
+    for (const entry of await readdir(aCurrent, { withFileTypes: true })) {
+      const full = join(aCurrent, entry.name)
+      const rel = aPrefix === "" ? entry.name : `${aPrefix}/${entry.name}`
+      if (entry.isDirectory()) {
+        await walk(full, rel)
+      } else {
+        out[rel] = await readFile(full, "utf8")
+      }
+    }
+  }
+  await walk(aDir, "").catch(() => undefined)
+  return out
+}
+
+/** Отказ вместе с ТЕКСТОМ: verify шага требует «коллизия имени → 409 с сообщением», а сообщение —
+ *  единственное, чем клиент объяснит владельцу, что именно занято (файл или папка проекта). */
+const expectStoreErrorMessage = async (aPromise: Promise<unknown>, aStatus: number, aFragment: string): Promise<void> => {
+  let caught: unknown = null
+  try {
+    await aPromise
+  } catch (error) {
+    caught = error
+  }
+  expect(isProjectStoreError(caught)).toBe(true)
+  expect(isProjectStoreError(caught) ? caught.status : 0).toBe(aStatus)
+  expect(isProjectStoreError(caught) ? caught.message : "").toContain(aFragment)
+}
+
+describe("копия проекта: «Сохранить как» (NP2.2 / NP-D4)", () => {
+  test("документ, папка <slug'>-<hash8'>, секции, тень и журнал переезжают; tmp/ — нет", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Исходник.gnaural")
+    const target = join(fixture.filesDir, "Копия расписания.gnaural")
+
+    const result = await fixture.store.copyProject(source.info.id, target)
+
+    // Документ: тот же путь, что попросили, и те же байты.
+    expect(result.path).toBe(target)
+    expect(await readFile(target, "utf8")).toBe(COPY_SOURCE_XML)
+
+    // Папка копии — по общему правилу идентичности, от НОВОГО пути.
+    const copyDir = join(fixture.root, PROJECTS_DIR_NAME, projectDirName(target))
+    expect(result.project.id).toBe(projectDirName(target))
+    expect(result.project.dir).toBe(copyDir)
+    expect(result.project.id).not.toBe(source.info.id)
+
+    // project.scp.json копии смотрит на НОВЫЙ документ, секции перенесены целиком.
+    const copied = await readProjectFile(copyDir, false)
+    expect(copied?.source.path).toBe(target)
+    expect(copied?.sections).toEqual({ gtrackLanes: { order: [2, 1] } })
+    expect(result.project.sections).toEqual(["gtrackLanes"])
+    expect(result.project.sourceStatus).toBe("ok")
+
+    // Журнал копии читается и совпадает с исходным покоммитно (importLog хранит seq как есть).
+    const copyLogDir = resolveProjectLogDir(copyDir)
+    expect(await fixture.versionLog.listCommits(copyLogDir)).toEqual(await fixture.versionLog.listCommits(source.logDir))
+    expect(await fixture.versionLog.getRefs(copyLogDir)).toEqual({ main: "c2", head: null, tags: {} })
+
+    // Тень доехала и сходится с ДОКУМЕНТОМ КОПИИ — значит копия продолжает ту же работу, а не
+    // перечеканивает точки заново (NP-D4).
+    expect(existsSync(join(copyDir, SHADOW_FILE_NAME))).toBe(true)
+    const shadow = await readScheduleShadow(copyDir, target)
+    expect(shadow.matchesSource).toBe(true)
+    expect(shadow.shadow?.schedule).toEqual({ points: ["p1", "p2"] })
+
+    // tmp/ — единственное, что осталось дома (PTF-D1).
+    expect(existsSync(join(source.info.dir, TEMP_DIR_NAME, "ignored.txt"))).toBe(true)
+    expect(existsSync(join(copyDir, TEMP_DIR_NAME))).toBe(false)
+  })
+
+  test("исходный проект не меняется ни байтом: ни документ, ни папка, ни журнал", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Неприкосновенный.gnaural")
+
+    const documentBefore = await readFile(source.path, "utf8")
+    const documentStatBefore = await stat(source.path)
+    const treeBefore = await snapshotTree(source.info.dir)
+    const commitsBefore = await fixture.versionLog.listCommits(source.logDir)
+    const refsBefore = await fixture.versionLog.getRefs(source.logDir)
+
+    const result = await fixture.store.copyProject(source.info.id, join(fixture.filesDir, "Побочная.gnaural"))
+
+    // Копия ДЕЙСТВИТЕЛЬНО состоялась — иначе «исходник не тронут» выполнялось бы само собой.
+    expect(existsSync(result.path)).toBe(true)
+    expect(existsSync(join(result.project.dir, PROJECT_FILE_NAME))).toBe(true)
+    expect(await readFile(source.path, "utf8")).toBe(documentBefore)
+    expect((await stat(source.path)).mtimeMs).toBe(documentStatBefore.mtimeMs)
+    expect(await snapshotTree(source.info.dir)).toEqual(treeBefore)
+    expect(await fixture.versionLog.listCommits(source.logDir)).toEqual(commitsBefore)
+    expect(await fixture.versionLog.getRefs(source.logDir)).toEqual(refsBefore)
+  })
+
+  test("копия — проект, заведённый СЕЙЧАС: createdAt свой, а не унаследованный", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Старый.gnaural")
+
+    // Дата в прошлом — иначе «свой» от «унаследованного» не отличить: обе в одной миллисекунде.
+    const ancient = "2000-01-01T00:00:00.000Z"
+    const data = await readProjectFile(source.info.dir, false)
+    await writeProjectFile(source.info.dir, { ...(data as NonNullable<typeof data>), createdAt: ancient })
+
+    const result = await fixture.store.copyProject(source.info.id, join(fixture.filesDir, "Новый.gnaural"))
+
+    expect(result.project.createdAt).not.toBe(ancient)
+    expect(result.project.createdAt).toBe(result.project.updatedAt)
+    // А у исходника дата на месте: копия его не переписывает.
+    expect((await readProjectFile(source.info.dir, false))?.createdAt).toBe(ancient)
+  })
+
+  test("клиент открывает копию штатно: openProject находит готовую папку, второй не заводит", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Открываемый.gnaural")
+    const target = join(fixture.filesDir, "Открываемая копия.gnaural")
+
+    const result = await fixture.store.copyProject(source.info.id, target)
+    const reopened = await fixture.store.openProject(result.path)
+
+    expect(reopened.id).toBe(result.project.id)
+    expect(reopened.dir).toBe(result.project.dir)
+    expect(reopened.createdAt).toBe(result.project.createdAt)
+    expect((await readdir(join(fixture.root, PROJECTS_DIR_NAME))).sort()).toEqual([source.info.id, result.project.id].sort())
+  })
+
+  test("журналы расходятся: шаг в копии не виден исходнику и наоборот", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Разветвление.gnaural")
+    const result = await fixture.store.copyProject(source.info.id, join(fixture.filesDir, "Ветка.gnaural"))
+    const copyLogDir = resolveProjectLogDir(result.project.dir)
+
+    await fixture.versionLog.append(
+      copyLogDir,
+      [{ cid: "c3-copy", parent: "c2", type: "delta", atMs: 30, payload: { note: "шаг в копии" } }],
+      { advanceMain: true },
+    )
+    await fixture.versionLog.append(
+      source.logDir,
+      [{ cid: "c3-source", parent: "c2", type: "delta", atMs: 31, payload: { note: "шаг в исходнике" } }],
+      { advanceMain: true },
+    )
+
+    expect((await fixture.versionLog.listCommits(copyLogDir)).map((aCommit) => aCommit.cid)).toEqual(["c1", "c2", "c3-copy"])
+    expect((await fixture.versionLog.listCommits(source.logDir)).map((aCommit) => aCommit.cid)).toEqual(["c1", "c2", "c3-source"])
+  })
+
+  test("коллизия имени файла — 409, и на диске не изменилось ничего", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Занятое имя.gnaural")
+    const target = join(fixture.filesDir, "Уже есть.gnaural")
+    await writeFile(target, "чужой файл", "utf8")
+
+    const filesBefore = await snapshotTree(fixture.filesDir)
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    await expectStoreErrorMessage(fixture.store.copyProject(source.info.id, target), 409, "a file already exists")
+
+    expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+    expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+  })
+
+  test("коллизия папки проекта (файла нет, а проект под это имя уже заведён) — 409", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Донор.gnaural")
+    const target = join(fixture.filesDir, "Призрак.gnaural")
+
+    // Проект под этим путём уже существует, а документа под ним больше нет — ровно тот случай,
+    // когда проверка «файла нет, значит свободно» пустила бы копию поверх чужой истории.
+    await writeFile(target, "<gnaural/>", "utf8")
+    const ghost = await fixture.store.openProject(target)
+    await rm(target, { force: true })
+
+    await expectStoreErrorMessage(fixture.store.copyProject(source.info.id, target), 409, "project folder")
+    expect(existsSync(target)).toBe(false)
+    expect(existsSync(join(ghost.dir, PROJECT_FILE_NAME))).toBe(true)
+  })
+
+  test("цель совпала с источником — 409, документ цел", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Сам себе.gnaural")
+
+    // Текст здесь ещё и отделяет РАННИЙ отказ по идентичности от позднего «файл уже есть» внутри
+    // copyFileAtomic: без первого отказ был бы тем же 409, но уже после копирования во временный.
+    await expectStoreErrorMessage(fixture.store.copyProject(source.info.id, source.path), 409, "onto itself")
+    // Регистр пути не лазейка: идентичность проекта сворачивает регистр (PR-D2).
+    await expectStoreErrorMessage(fixture.store.copyProject(source.info.id, source.path.toUpperCase()), 409, "onto itself")
+    expect(await readFile(source.path, "utf8")).toBe(COPY_SOURCE_XML)
+  })
+
+  test("форма пути назначения: относительный, чужое расширение, имя с точки, пустой — 400", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Форма.gnaural")
+
+    for (const bad of [
+      "относительный/путь.gnaural",
+      "копия.gnaural",
+      "",
+      "   ",
+      join(fixture.filesDir, "копия.txt"),
+      join(fixture.filesDir, "копия"),
+      join(fixture.filesDir, ".копия.gnaural"),
+    ]) {
+      await expectStoreError(fixture.store.copyProject(source.info.id, bad), 400)
+    }
+
+    expect(await snapshotTree(fixture.filesDir)).toEqual({ "Форма.gnaural": COPY_SOURCE_XML })
+  })
+
+  test("сбой на записи папки: копия откатывается, чужое содержимое каталога цело", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Откат.gnaural")
+    const target = join(fixture.filesDir, "Недоделанная.gnaural")
+
+    // Занимаем путь будущей папки проекта ФАЙЛОМ: mkdir по нему не пройдёт, и запись
+    // project.scp.json сорвётся уже после того, как документ копии лёг на диск.
+    const targetDir = join(fixture.root, PROJECTS_DIR_NAME, projectDirName(target))
+    await mkdir(join(fixture.root, PROJECTS_DIR_NAME), { recursive: true })
+    await writeFile(targetDir, "чужое содержимое на месте папки", "utf8")
+
+    let caught: unknown = null
+    try {
+      await fixture.store.copyProject(source.info.id, target)
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).not.toBeNull()
+    // Документ копии убран: половины «Сохранить как» на диске не остаётся.
+    expect(existsSync(target)).toBe(false)
+    // А то, что стояло тут до нас, откат не съел.
+    expect(await readFile(targetDir, "utf8")).toBe("чужое содержимое на месте папки")
+    // Исходник, как всегда, не тронут.
+    expect(await readFile(source.path, "utf8")).toBe(COPY_SOURCE_XML)
+    expect((await fixture.versionLog.listCommits(source.logDir)).length).toBe(2)
+  })
+
+  test("неизвестный проект — 404, негодный id — 400", async () => {
+    const fixture = await makeCopyFixture()
+    const target = join(fixture.filesDir, "Ничья.gnaural")
+
+    await expectStoreError(fixture.store.copyProject("ghost-00000000", target), 404)
+    await expectStoreError(fixture.store.copyProject("../escape", target), 400)
+    expect(existsSync(target)).toBe(false)
+  })
+
+  test("документа исходника больше нет (sourceStatus: missing) — 404, копировать нечего", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Исчезнувший.gnaural")
+    await rm(source.path, { force: true })
+    expect((await fixture.store.getProject(source.info.id))?.sourceStatus).toBe("missing")
+
+    const target = join(fixture.filesDir, "Копия исчезнувшего.gnaural")
+    await expectStoreError(fixture.store.copyProject(source.info.id, target), 404)
+    expect(existsSync(target)).toBe(false)
+    expect(existsSync(join(fixture.root, PROJECTS_DIR_NAME, projectDirName(target)))).toBe(false)
+  })
+
+  test("кириллица переживает копию: не-ASCII каталог назначения и имя файла (fpc-rtl-filesystem-codepage)", async () => {
+    const fixture = await makeCopyFixture("проект-копия-")
+    const source = await seedSourceProject(fixture, "Расписание для сна.gnaural")
+    // Каталога назначения ещё нет — «Сохранить как» в documents/ (NP-D1) создаёт его по дороге.
+    const target = join(fixture.filesDir, "Документы", "Расписание для сна (копия).gnaural")
+
+    const result = await fixture.store.copyProject(source.info.id, target)
+
+    expect(result.path).toBe(target)
+    expect(await readFile(target, "utf8")).toBe(COPY_SOURCE_XML)
+    expect(result.project.source.path).toBe(target)
+    expect(result.project.sourceStatus).toBe("ok")
+    // Байты пути не поехали: папка находится по тому же пути, что вернула ручка, и открывается.
+    expect((await fixture.store.openProject(target)).id).toBe(result.project.id)
+    expect((await fixture.versionLog.listCommits(resolveProjectLogDir(result.project.dir))).length).toBe(2)
+    expect((await readScheduleShadow(result.project.dir, target)).matchesSource).toBe(true)
+  })
+})
+
+describe.if(HAS_NONAME_EXE)("копия глазами движка (NP2.2, живой Gnaural.exe)", () => {
+  test("копия noname под кириллическим именем проходит --validate-strict и --dump-schedule", async () => {
+    const { root, store, versionLog, path } = await makeDefaultProjectFixture("проект-копия-exe-")
+    const created = await store.createDefaultProject(NP_DEFAULTS)
+    await versionLog.append(
+      resolveProjectLogDir(created.project.dir),
+      [{ cid: "c1", parent: null, type: "snapshot", atMs: 1, payload: { note: "снимок noname" } }],
+      { advanceMain: true },
+    )
+
+    const target = join(root, "Документы", "Расписание для сна.gnaural")
+    const result = await store.copyProject(created.project.id, target)
+
+    expect(result.path).toBe(target)
+    expect(await readFile(target, "utf8")).toBe(await readFile(path, "utf8"))
+
+    // Замок шага: не-ASCII имя переживает копию — файл по этому пути читает не наш код, а движок.
+    const validated = runGnaural(["--validate-strict", target])
+    expect(validated.exitCode).toBe(0)
+    expect(JSON.parse(validated.stdout) as unknown).toEqual({ ok: true, issues: [] })
+
+    const dumped = runGnaural(["--dump-schedule", target])
+    expect(dumped.exitCode).toBe(0)
+    const dump = JSON.parse(dumped.stdout) as GnauralScheduleData
+    expect(dump.title).toBe(NONAME_TITLE)
+    expect(dump.totalTimeSec).toBe(NP_DEFAULTS.durationSec)
+    expect(dump.voiceCount).toBe(1)
+
+    // И журнал копии на месте — «работа продолжается в копии» (NP-D4).
+    expect((await versionLog.listCommits(resolveProjectLogDir(result.project.dir))).map((aCommit) => aCommit.cid)).toEqual(["c1"])
   })
 })

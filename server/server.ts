@@ -1998,6 +1998,28 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     }
   }
 
+  // new-project NP2.2 (NP-D4): «Сохранить как» — копия документа И папки проекта под новым путём.
+  // Форма тела та же, что у relink (`id` в теле), только вместо нового имени ИСТОЧНИКА приходит
+  // путь копии. Каталог по умолчанию (`documents/`) предлагает КЛИЕНТ (NP-D1) — сервер принимает
+  // любой абсолютный путь и своего не подставляет; всё остальное (расширение, скрытое имя,
+  // коллизии файла и папки проекта) проверяет projectStore, маршрут только раскладывает статусы.
+  if (segments.length === 3 && segments[1] === "projects" && segments[2] === "copy") {
+    if (aRequest.method !== "POST") {
+      return errorResponse(405, "Method not allowed")
+    }
+
+    try {
+      const body = await parseJsonBody(aRequest)
+      if (!isRecord(body) || typeof body.id !== "string" || typeof body.targetPath !== "string") {
+        return errorResponse(400, "id and targetPath must be provided as strings")
+      }
+
+      return jsonResponse(await projectStore.copyProject(body.id, body.targetPath))
+    } catch (error) {
+      return mapProjectStoreError(error)
+    }
+  }
+
   // project-store PR5.1 (PR-D10): the whole project as one portable text bundle.
   if (segments.length === 3 && segments[1] === "projects" && segments[2] === "export") {
     if (aRequest.method !== "GET") {
@@ -2768,7 +2790,7 @@ registerShutdownHandlers()
 console.log(`[server] listening on http://localhost:${server.port}`)
 console.log(`[server] file-browse (loopback-only): ${fsBrowserServer.url}`)
 console.log(`[server] static files: ${publicDir}`)
-console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,create-default,reset-default,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
+console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,create-default,reset-default,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink,copy}`)
 if (isUiOnlyMode) {
   console.log("[server] UI-only mode: BodyMonitor.exe autostart disabled")
 }
