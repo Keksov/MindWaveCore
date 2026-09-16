@@ -1648,6 +1648,33 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     }
   }
 
+  // new-project NP2.1 (NP-D2, NP-D3): проект по умолчанию. `create-default` — старт программы:
+  // создаёт noname из заготовки, если файла нет, и в любом случае отдаёт путь, который клиент
+  // открывает через selectExternalPath. `reset-default` — «Очистить» из Проект→Новый: сносит папку
+  // проекта вместе с журналом и переписывает файл той же заготовкой.
+  //
+  // Умолчания нового проекта живут в клиентских Настройках (NP-D16) и приходят В ТЕЛЕ запроса
+  // ОДНИМ объектом `defaults` — сервер своих не знает и ничего не подставляет; форму проверяет
+  // projectStore (400 на любое отсутствующее или негодное поле). Ту же форму NP2.5 переиспользует
+  // для хранимых умолчаний под `--fallback-duration`, поэтому поле одно и называется так же.
+  if (segments.length === 3 && segments[1] === "projects" && (segments[2] === "create-default" || segments[2] === "reset-default")) {
+    if (aRequest.method !== "POST") {
+      return errorResponse(405, "Method not allowed")
+    }
+
+    try {
+      const body = await parseJsonBody(aRequest)
+      const defaults = isRecord(body) ? body.defaults : undefined
+      return jsonResponse(
+        segments[2] === "create-default"
+          ? await projectStore.createDefaultProject(defaults)
+          : await projectStore.resetDefaultProject(defaults)
+      )
+    } catch (error) {
+      return mapProjectStoreError(error)
+    }
+  }
+
   if (segments.length === 3 && segments[1] === "projects" && segments[2] === "info") {
     if (aRequest.method !== "GET") {
       return errorResponse(405, "Method not allowed")
@@ -2741,7 +2768,7 @@ registerShutdownHandlers()
 console.log(`[server] listening on http://localhost:${server.port}`)
 console.log(`[server] file-browse (loopback-only): ${fsBrowserServer.url}`)
 console.log(`[server] static files: ${publicDir}`)
-console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
+console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,create-default,reset-default,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink}`)
 if (isUiOnlyMode) {
   console.log("[server] UI-only mode: BodyMonitor.exe autostart disabled")
 }

@@ -13,12 +13,22 @@ import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from "node:fs/pr
 import { homedir } from "node:os"
 import { basename, dirname, extname, join, resolve, sep } from "node:path"
 import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
+// new-project NP2.1: заготовка noname и форма умолчаний нового проекта. Зависимость односторонняя —
+// noname-template про стор не знает (см. его шапку), поэтому цикла нет.
+import { buildNonameTemplateXml, checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
 // Type-only (no runtime cycle: version-log-store imports SerialQueues from this module).
 import type { VersionLogCommit, VersionLogRefs, VersionLogStore } from "./version-log-store"
 
 export type { ProjectInfo, ProjectSourceInfo } from "./protocol"
+export type { NewProjectDefaults } from "./noname-template"
 
 export const PROJECTS_DIR_NAME = "projects"
+/** new-project NP-D1: каталог документов пользователя, СОСЕД `projects/` под тем же корнем данных.
+ *  Там лежит noname, и туда же «Сохранить как» предлагает сохранять по умолчанию. */
+export const DOCUMENTS_DIR_NAME = "documents"
+/** NP-D1/NP-D2: файл проекта по умолчанию. Обычный проект по общему правилу — никакого спецслучая
+ *  в идентичности, папке и журнале у него нет. */
+export const DEFAULT_PROJECT_FILE_NAME = "noname.gnaural"
 /** project-temp-files PTF-D1: рабочие копии расписания внутри папки проекта. */
 export const TEMP_DIR_NAME = "tmp"
 export const PROJECT_FILE_NAME = "project.scp.json"
@@ -245,6 +255,51 @@ export const writeProjectFile = async (aProjectDir: string, aData: ProjectFileDa
   await writeJsonFileAtomic(aProjectDir, PROJECT_FILE_NAME, aData)
 }
 
+/** new-project NP2.1: атомарная запись ТЕКСТОВОГО файла — та же пара temp + rename, что у
+ *  writeJsonFileAtomic, только для документа `.gnaural` (половины заготовки на диске не бывает).
+ *  Имя временного файла начинается с точки, как у атомарного сохранения редактора
+ *  (`.<name>.gnaural.tmp-…`): это и его форма, и защита F-0011 — такой файл не станет проектом,
+ *  даже если переживёт падение процесса между записью и переименованием. */
+const writeTextFileAtomic = async (aFilePath: string, aText: string): Promise<void> => {
+  const dir = dirname(aFilePath)
+  await mkdir(dir, { recursive: true })
+  const tempFilePath = join(dir, `.${basename(aFilePath)}.tmp-${randomUUID()}`)
+
+  try {
+    await Bun.write(tempFilePath, aText)
+    await rename(tempFilePath, aFilePath)
+  } finally {
+    await rm(tempFilePath, { force: true }).catch(() => {
+      // Ignore temp cleanup failures.
+    })
+  }
+}
+
+/** NP2.1/NP-D3: чужой держатель файла или папки. На Windows живой хэндл (движок играет расписание,
+ *  проводник открыл папку) даёт EBUSY/EPERM/EACCES на rm и rename. Это не 500: состояние осталось
+ *  прежним и целым, а клиенту есть что сделать — остановить сессию (NP3.3) и повторить. */
+const BUSY_ERROR_CODES = new Set(["EBUSY", "EPERM", "EACCES", "ENOTEMPTY"])
+
+const rethrowAsBusyConflict = (aError: unknown, aWhat: string): never => {
+  const code = isRecordValue(aError) && typeof aError.code === "string" ? aError.code : ""
+  if (BUSY_ERROR_CODES.has(code)) {
+    throw new ProjectStoreError(409, `${aWhat} is held by another process (${code}) — stop playback and retry`)
+  }
+
+  throw aError
+}
+
+/** NP-D16: сервер умолчаний не знает — присланное либо проходит проверку формы, либо это 400.
+ *  Сообщение готовит noname-template (чистая функция), статус приклеивает стор. */
+const requireNewProjectDefaults = (aDefaults: unknown): NewProjectDefaults => {
+  const checked = checkNewProjectDefaults(aDefaults)
+  if (!checked.ok) {
+    throw new ProjectStoreError(400, checked.message)
+  }
+
+  return checked.defaults
+}
+
 /** Per-key sequential task queues (PR-D7) — the editor-store withFileLock pattern, keyed by
  *  project id: writes to one project never interleave, different projects proceed in parallel. */
 export class SerialQueues {
@@ -289,6 +344,27 @@ export interface ProjectStore {
   relinkProject(aProjectId: string, aNewSourcePath: string): Promise<ProjectInfo>
   exportProject(aProjectId: string): Promise<ProjectExportBundle>
   importProject(aBundle: unknown, aOverwrite: boolean): Promise<ProjectInfo>
+  /** new-project NP-D2: проект по умолчанию — создать из заготовки, если файла нет, и открыть.
+   *  Умолчания приходят НЕПРОВЕРЕННЫМИ (`unknown`): тело запроса разбирает стор, а не маршрут, —
+   *  иначе у каждого следующего вызывающего была бы своя проверка и свой 400. */
+  createDefaultProject(aDefaults: unknown): Promise<DefaultProjectResult>
+  /** NP-D3 «Очистить»: снести папку проекта вместе с журналом, переписать файл заготовкой и
+   *  открыть заново. Путь и id те же — это тот же проект, у которого больше нет истории. */
+  resetDefaultProject(aDefaults: unknown): Promise<DefaultProjectResetResult>
+}
+
+export interface DefaultProjectResult {
+  /** Абсолютный путь `<userDataRoot>/documents/noname.gnaural` — его клиент открывает через
+   *  `useAudioFileSelection.selectExternalPath` (NP-D2). */
+  readonly path: string
+  readonly project: ProjectInfo
+  /** true — файла не было и он создан из заготовки; false — уже лежал, и его НЕ тронули. */
+  readonly created: boolean
+}
+
+export interface DefaultProjectResetResult {
+  readonly path: string
+  readonly project: ProjectInfo
 }
 
 export interface ProjectUndoLogBundle {
@@ -464,6 +540,113 @@ class ProjectStoreImpl implements ProjectStore {
     } catch {
       return null // недоступный корень данных не имеет права ронять рендер
     }
+  }
+
+  // --- new-project NP2.1 (NP-D1/NP-D2/NP-D3): проект по умолчанию -----------------------------
+  //
+  // noname — ОБЫЧНЫЙ проект: идентичность, имя папки, журнал и tmp у него общие (NP-D1). Спецслучай
+  // ровно один — заготовка, из которой берётся содержимое файла, когда его ещё (или уже) нет.
+  // Поэтому оба метода заканчиваются штатным openProject: find-or-create папки живёт там, и второй
+  // его копии здесь нет.
+
+  /** NP-D1: путь файла noname — `<userDataRoot>/documents/noname.gnaural`. */
+  private async defaultProjectFilePath(): Promise<string> {
+    const userDataRoot = await this.options.resolveUserDataRoot()
+    return join(resolve(userDataRoot), DOCUMENTS_DIR_NAME, DEFAULT_PROJECT_FILE_NAME)
+  }
+
+  /** Путь noname ВМЕСТЕ с его проектом на диске. Папку ищет общий locateProject — у noname тоже
+   *  может быть папка, названная по старому пути (relink), и сносить надо именно её. */
+  private async locateDefaultProject(): Promise<{
+    readonly path: string
+    readonly id: string
+    readonly dir: string
+    readonly projectsRoot: string
+  }> {
+    const path = await this.defaultProjectFilePath()
+    const projectsRoot = await this.projectsRoot()
+    const located = await this.locateProject(projectsRoot, normalizeSourcePath(path))
+    return { path, id: located.id, dir: located.dir, projectsRoot }
+  }
+
+  public async createDefaultProject(aDefaults: unknown): Promise<DefaultProjectResult> {
+    const defaults = requireNewProjectDefaults(aDefaults)
+    const { path, id } = await this.locateDefaultProject()
+
+    // Очередь по id проекта: старт клиента и «Очистить» адресуют ОДИН файл, и два одновременных
+    // create не должны оба решить «файла нет». Ключ тот же, что у reset ниже, — их порядок
+    // определён, а не случаен.
+    const created = await this.queues.run(id, async () => {
+      // NP-D2: файл есть — не трогать его ни байтом. Заготовка нужна только тому, у кого файла нет.
+      if (await Bun.file(path).exists()) {
+        return false
+      }
+
+      try {
+        await writeTextFileAtomic(path, buildNonameTemplateXml(defaults))
+      } catch (error) {
+        return rethrowAsBusyConflict(error, DEFAULT_PROJECT_FILE_NAME)
+      }
+
+      return true
+    })
+
+    // Вне очереди намеренно: у openProject своя очередь по ТОМУ ЖЕ ключу, и вложенный запуск был бы
+    // дедлоком (SerialQueues ждёт хвост, который не может начаться).
+    return { path, project: await this.openProject(path), created }
+  }
+
+  public async resetDefaultProject(aDefaults: unknown): Promise<DefaultProjectResetResult> {
+    const defaults = requireNewProjectDefaults(aDefaults)
+    // Документ собирается ДО всякого удаления: кривые умолчания не должны стоить владельцу журнала.
+    const templateXml = buildNonameTemplateXml(defaults)
+    const { path, id, dir, projectsRoot } = await this.locateDefaultProject()
+
+    if (!isInsideDir(projectsRoot, dir)) {
+      throw new ProjectStoreError(403, "Project folder is outside the projects root")
+    }
+
+    await this.queues.run(id, async () => {
+      const versionLog = this.options.versionLog
+      const logDir = resolveProjectLogDir(dir)
+
+      // Порядок шагов выбран по тому, что остаётся ПОСЛЕ сбоя второго из них.
+      // Папка (с журналом) сносится ПЕРВОЙ: если после этого не удастся переписать файл, на диске
+      // останется старый документ БЕЗ истории — состояние честное и восстановимое повторным
+      // вызовом. Обратный порядок в том же окне оставил бы журнал СТАРОГО содержимого рядом с УЖЕ
+      // новым файлом, то есть историю, описывающую не тот документ, — и повтор её бы не починил.
+      if (versionLog !== undefined) {
+        // Кэш состояний журнала живёт в памяти и переживает rm папки: забыть его обязан тот, кто
+        // удаляет (F-0013 — иначе следующий append сверит родителя по памяти и примет коммит в
+        // журнал, которого нет). clear() делает и то и другое, причём в собственной очереди стора
+        // журналов — то есть не наперегонки с чужой незавершённой записью.
+        try {
+          await versionLog.clear(logDir)
+        } catch (error) {
+          rethrowAsBusyConflict(error, "the noname project journal")
+        }
+      }
+
+      try {
+        await rm(dir, { recursive: true, force: true })
+      } catch (error) {
+        rethrowAsBusyConflict(error, "the noname project folder")
+      }
+
+      // Между clear() и rm() чужой append мог воссоздать и папку журнала, и запись в кэше — тогда
+      // кэш пережил бы это удаление. forget() синхронен и идемпотентен, он закрывает это окно.
+      versionLog?.forget(logDir)
+
+      try {
+        await writeTextFileAtomic(path, templateXml)
+      } catch (error) {
+        rethrowAsBusyConflict(error, DEFAULT_PROJECT_FILE_NAME)
+      }
+    })
+
+    // Папка заводится заново штатным путём: тот же id (путь не менялся), пустые секции, журнала и
+    // tmp/ нет — их создаст первая правка.
+    return { path, project: await this.openProject(path) }
   }
 
   public async getProject(aProjectId: string): Promise<ProjectInfo | null> {

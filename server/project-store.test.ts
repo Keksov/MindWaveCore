@@ -1,13 +1,16 @@
 import { existsSync } from "node:fs"
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 
 import {
+  DEFAULT_PROJECT_FILE_NAME,
+  DOCUMENTS_DIR_NAME,
   PROJECT_FILE_NAME,
   PROJECTS_DIR_NAME,
   SerialQueues,
+  TEMP_DIR_NAME,
   UNDO_FILE_NAME,
   UNDO_LOG_DIR_NAME,
   copyProjectsTree,
@@ -24,7 +27,10 @@ import {
   resolveProjectDir,
   writeProjectFile,
 } from "./project-store"
+import { NONAME_TITLE, buildNonameTemplateXml } from "./noname-template"
 import { createVersionLogStore } from "./version-log-store"
+import type { GnauralScheduleData } from "./protocol"
+import { extractVoiceBlock, serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
 
 const expectStoreError = async (aPromise: Promise<unknown>, aStatus: number): Promise<void> => {
   let caught: unknown = null
@@ -38,8 +44,10 @@ const expectStoreError = async (aPromise: Promise<unknown>, aStatus: number): Pr
 }
 
 const fixtureRoots: string[] = []
-const makeFixtureDir = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), "project-store-"))
+/** NP2.1: префикс параметризован ради корня данных с кириллицей — путь владельца на Windows
+ *  запросто не-ASCII, и create/reset обязаны его пережить. */
+const makeFixtureDir = async (aPrefix = "project-store-"): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), aPrefix))
   fixtureRoots.push(root)
   return root
 }
@@ -594,5 +602,344 @@ describe("resolveTempDir — куда ложатся рабочие копии �
 
     expect(await store.resolveTempDir(source)).toBeNull()
     expect(await readdir(join(root, "projects")).catch(() => [])).toEqual([])
+  })
+})
+
+// --- new-project NP2.1 (NP-D1, NP-D2, NP-D3, NP-D16): проект по умолчанию ----------------------
+//
+// Ручки create-default/reset-default — единственное место, где сервер САМ пишет документ. Замки
+// стоят здесь, а не у маршрута, потому что здесь же живут оба правила, которые легко разъехаться:
+// «noname — обычный проект» (папка, журнал и tmp по общему правилу, NP-D1) и «сервер умолчаний не
+// знает» (NP-D16 — присланное либо проходит проверку формы, либо это 400, и своего значения
+// сервер не подставляет никогда).
+
+const NP_DEFAULTS = {
+  durationSec: 60,
+  baseFreq: 200,
+  beatFreq: 10,
+  volL: 0.5,
+  volR: 0.4,
+  voiceTypeIndex: 0,
+} as const
+
+const NP_DEFAULT_FIELDS = ["durationSec", "baseFreq", "beatFreq", "volL", "volR", "voiceTypeIndex"] as const
+
+interface DefaultProjectFixture {
+  readonly root: string
+  readonly store: ReturnType<typeof createProjectStore>
+  readonly versionLog: ReturnType<typeof createVersionLogStore>
+  /** Путь, который ручка обязана вернуть: `<root>/documents/noname.gnaural`. */
+  readonly path: string
+}
+
+const makeDefaultProjectFixture = async (aPrefix?: string): Promise<DefaultProjectFixture> => {
+  const root = resolve(await makeFixtureDir(aPrefix))
+  const versionLog = createVersionLogStore()
+  return {
+    root,
+    versionLog,
+    store: createProjectStore({ resolveUserDataRoot: () => root, versionLog }),
+    path: join(root, DOCUMENTS_DIR_NAME, DEFAULT_PROJECT_FILE_NAME),
+  }
+}
+
+describe("проект по умолчанию noname: create-default (NP2.1 / NP-D1, NP-D2)", () => {
+  test("файла нет — создаются и файл в documents/, и папка проекта по общему правилу", async () => {
+    const { root, store, path } = await makeDefaultProjectFixture()
+
+    const result = await store.createDefaultProject(NP_DEFAULTS)
+
+    expect(result.created).toBe(true)
+    expect(result.path).toBe(path)
+    expect(existsSync(path)).toBe(true)
+    expect(await readFile(path, "utf8")).toBe(buildNonameTemplateXml(NP_DEFAULTS))
+
+    // NP-D1: никакого спецслучая — папка называется <slug>-<hash8> от пути файла, как у любого
+    // другого проекта, и в ней лежит обычный project.scp.json.
+    const dir = join(root, PROJECTS_DIR_NAME, projectDirName(path))
+    expect(result.project.id).toBe(projectDirName(path))
+    expect(result.project.dir).toBe(dir)
+    expect(existsSync(join(dir, PROJECT_FILE_NAME))).toBe(true)
+    expect(result.project.source.path).toBe(path)
+    expect(result.project.sourceStatus).toBe("ok")
+    expect(result.project.sections).toEqual([])
+    // Журнал и tmp — штатные, то есть появляются от первой правки, а не от создания проекта.
+    expect(existsSync(join(dir, UNDO_LOG_DIR_NAME))).toBe(false)
+    expect(existsSync(join(dir, TEMP_DIR_NAME))).toBe(false)
+  })
+
+  test("повторный вызов возвращает ТОТ ЖЕ путь и проект и не трогает файл", async () => {
+    const { store, path } = await makeDefaultProjectFixture()
+    const first = await store.createDefaultProject(NP_DEFAULTS)
+
+    // Содержимое, а не mtime: только оно отличает «не переписали» от «переписали тем же самым».
+    const edited = "<gnaural><title>уже правленный noname</title></gnaural>\n"
+    await writeFile(path, edited)
+
+    const second = await store.createDefaultProject({ ...NP_DEFAULTS, durationSec: 999 })
+
+    expect(second.created).toBe(false)
+    expect(second.path).toBe(first.path)
+    expect(second.project.id).toBe(first.project.id)
+    expect(second.project.dir).toBe(first.project.dir)
+    expect(await readFile(path, "utf8")).toBe(edited)
+  })
+
+  test("кириллический корень данных (NP-D1): и create, и reset доезжают", async () => {
+    const { store, path } = await makeDefaultProjectFixture("проект-хранилище-")
+
+    const created = await store.createDefaultProject(NP_DEFAULTS)
+    expect(created.created).toBe(true)
+    expect(created.path).toBe(path)
+    expect(existsSync(path)).toBe(true)
+
+    const reset = await store.resetDefaultProject(NP_DEFAULTS)
+    expect(reset.path).toBe(path)
+    expect(reset.project.id).toBe(created.project.id)
+    expect(await readFile(path, "utf8")).toBe(buildNonameTemplateXml(NP_DEFAULTS))
+  })
+})
+
+describe("проект по умолчанию noname: reset-default (NP2.1 / NP-D3)", () => {
+  test("«Очистить» сносит папку проекта вместе с журналом и переписывает файл заготовкой", async () => {
+    const { store, versionLog, path } = await makeDefaultProjectFixture()
+    const created = await store.createDefaultProject(NP_DEFAULTS)
+    const logDir = resolveProjectLogDir(created.project.dir)
+
+    await versionLog.append(
+      logDir,
+      [{ cid: "root", parent: null, type: "snapshot", atMs: 1, payload: { note: "до очистки" } }],
+      { advanceMain: true },
+    )
+    await store.putSection(created.project.id, "lanes", { any: 1 })
+    expect((await versionLog.listCommits(logDir)).length).toBe(1)
+    expect(existsSync(join(created.project.dir, UNDO_LOG_DIR_NAME))).toBe(true)
+
+    // Документ к этому моменту уже не заготовка — иначе «переписан» не отличить от «не тронут».
+    await writeFile(path, "<gnaural><title>наработки владельца</title></gnaural>\n")
+
+    const reset = await store.resetDefaultProject({ ...NP_DEFAULTS, durationSec: 30 })
+
+    expect(reset.path).toBe(path)
+    expect(reset.project.id).toBe(created.project.id)
+    expect(reset.project.dir).toBe(created.project.dir)
+    expect(reset.project.sections).toEqual([])
+    expect(await readFile(path, "utf8")).toBe(buildNonameTemplateXml({ ...NP_DEFAULTS, durationSec: 30 }))
+    expect(existsSync(join(reset.project.dir, UNDO_LOG_DIR_NAME))).toBe(false)
+    expect(existsSync(join(reset.project.dir, TEMP_DIR_NAME))).toBe(false)
+    // Главное здесь: журнал не читается через ТОТ ЖЕ живой стор. Его состояния лежат в памяти
+    // по каталогу и спокойно переживают rm — если их не забыть, listCommits вернёт мёртвый коммит,
+    // а следующий append примет наследника несуществующего родителя (F-0013).
+    expect(await versionLog.listCommits(logDir)).toEqual([])
+    expect(await versionLog.getRefs(logDir)).toEqual({ main: null, head: null, tags: {} })
+  })
+
+  test("reset на пустом месте (ни файла, ни папки проекта) просто создаёт их", async () => {
+    const { root, store, path } = await makeDefaultProjectFixture()
+
+    const reset = await store.resetDefaultProject(NP_DEFAULTS)
+
+    expect(reset.path).toBe(path)
+    expect(await readFile(path, "utf8")).toBe(buildNonameTemplateXml(NP_DEFAULTS))
+    expect(existsSync(join(root, PROJECTS_DIR_NAME, projectDirName(path), PROJECT_FILE_NAME))).toBe(true)
+  })
+
+  test("негодные умолчания не стоят журнала: отказ ДО удаления (порядок шагов reset)", async () => {
+    const { store, versionLog, path } = await makeDefaultProjectFixture()
+    const created = await store.createDefaultProject(NP_DEFAULTS)
+    const logDir = resolveProjectLogDir(created.project.dir)
+    await versionLog.append(
+      logDir,
+      [{ cid: "root", parent: null, type: "snapshot", atMs: 1, payload: null }],
+      { advanceMain: true },
+    )
+
+    await expectStoreError(store.resetDefaultProject({ ...NP_DEFAULTS, durationSec: 0 }), 400)
+
+    expect((await versionLog.listCommits(logDir)).length).toBe(1)
+    expect(existsSync(join(created.project.dir, UNDO_LOG_DIR_NAME))).toBe(true)
+    expect(await readFile(path, "utf8")).toBe(buildNonameTemplateXml(NP_DEFAULTS))
+  })
+})
+
+describe("умолчания нового проекта приходят от клиента (NP2.1 / NP-D16)", () => {
+  test("тела нет или это не объект — 400, и на диске ничего не заведено", async () => {
+    const { root, store } = await makeDefaultProjectFixture()
+
+    await expectStoreError(store.createDefaultProject(undefined), 400)
+    await expectStoreError(store.createDefaultProject(null), 400)
+    await expectStoreError(store.createDefaultProject([NP_DEFAULTS]), 400)
+    await expectStoreError(store.resetDefaultProject(undefined), 400)
+
+    expect(existsSync(join(root, DOCUMENTS_DIR_NAME))).toBe(false)
+    expect(existsSync(join(root, PROJECTS_DIR_NAME))).toBe(false)
+  })
+
+  test("отсутствие ЛЮБОГО поля — 400 у обеих ручек (сервер своего значения не подставляет)", async () => {
+    const { root, store } = await makeDefaultProjectFixture()
+
+    for (const field of NP_DEFAULT_FIELDS) {
+      const partial: Record<string, unknown> = { ...NP_DEFAULTS }
+      delete partial[field]
+      await expectStoreError(store.createDefaultProject(partial), 400)
+      await expectStoreError(store.resetDefaultProject(partial), 400)
+    }
+
+    expect(existsSync(join(root, DOCUMENTS_DIR_NAME))).toBe(false)
+  })
+
+  test("негодные значения — 400 (границы формата, а не выдуманные пределы)", async () => {
+    const { store } = await makeDefaultProjectFixture()
+    const bad: readonly Record<string, unknown>[] = [
+      { durationSec: 0 }, // вторая точка совпала бы с первой — это уже одноточечный голос (NP-D21)
+      { durationSec: -1 },
+      { durationSec: Number.NaN },
+      { durationSec: Number.POSITIVE_INFINITY },
+      { durationSec: "60" },
+      { baseFreq: -1 },
+      { beatFreq: -0.5 },
+      { volL: -0.1 },
+      { volL: 1.1 },
+      { volR: 2 },
+      { voiceTypeIndex: 7 }, // типов семь: 0..6 (NP-D8)
+      { voiceTypeIndex: -1 },
+      { voiceTypeIndex: 0.5 },
+    ]
+
+    for (const patch of bad) {
+      await expectStoreError(store.createDefaultProject({ ...NP_DEFAULTS, ...patch }), 400)
+    }
+  })
+
+  test("ноль у частот законен: розовый шум пишет basefreq=0 beatfreq=0", async () => {
+    const { store, path } = await makeDefaultProjectFixture()
+
+    const result = await store.createDefaultProject({ ...NP_DEFAULTS, baseFreq: 0, beatFreq: 0, voiceTypeIndex: 1 })
+
+    expect(result.created).toBe(true)
+    const xml = await readFile(path, "utf8")
+    expect(xml).toContain("<type>1</type>")
+    expect(xml).toContain('basefreq="0" beatfreq="0"')
+  })
+})
+
+describe("заготовка noname — документ (NP2.1 / NP-D2)", () => {
+  test("блок <voice> собран тем же serializeVoiceBlock, что пишет голос редактор (NP1.3)", () => {
+    const xml = buildNonameTemplateXml(NP_DEFAULTS)
+    // Если бы заготовка писала теги голоса своей рукой, этот замок ловил бы расхождение в тот же
+    // день, когда порядок тегов поменяют в GnauralCore. Заодно он проверяет отступ: блок ставится
+    // в документ с приписанным одним шагом, и съехать он может только здесь.
+    const expected = serializeVoiceBlock(
+      {
+        id: 0,
+        type: "binaural",
+        typeIndex: 0,
+        description: "",
+        mono: false,
+        color: null,
+        audioFilePath: "",
+        preparse: false,
+        points: [
+          { id: "", timeSec: 0, baseFreq: 200, beatFreqHalf: 5, volL: 0.5, volR: 0.4 },
+          { id: "", timeSec: 60, baseFreq: 200, beatFreqHalf: 5, volL: 0.5, volR: 0.4 },
+        ],
+      },
+      false,
+      "  ",
+    )
+
+    expect(extractVoiceBlock(xml, 0)).toBe(expected)
+    expect(xml).toContain("\n  <voice>\n")
+    expect(xml).toContain("\n    <id>0</id>\n")
+  })
+
+  test("документные теги: noname, не циклический, теги автора и описания ЕСТЬ (их патчер не создаёт)", () => {
+    const xml = buildNonameTemplateXml(NP_DEFAULTS)
+
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<gnaural>\n')).toBe(true)
+    expect(xml).toContain(`\n  <title>${NONAME_TITLE}</title>\n`)
+    // applyScheduleMeta правит только уже существующие теги — без этих двух владелец никогда не
+    // смог бы вписать автора и описание из редактора.
+    expect(xml).toContain("\n  <author></author>\n")
+    expect(xml).toContain("\n  <schedule_description></schedule_description>\n")
+    expect(xml).toContain("\n  <loops>1</loops>\n")
+    expect(xml).toContain("\n  <overallvolume_left>1</overallvolume_left>\n")
+    expect(xml).toContain("\n  <overallvolume_right>1</overallvolume_right>\n")
+    expect(xml).toContain("\n  <stereoswap>0</stereoswap>\n")
+    // NP-D2 «не циклический» — в файле это вот этот тег (JF-D16), и он обязан стоять над голосом.
+    expect(xml).toContain("\n  <mindwave_cyclic>0</mindwave_cyclic>\n")
+    expect(xml.indexOf("<mindwave_cyclic>")).toBeLessThan(xml.indexOf("<voice>"))
+    expect(xml.endsWith("\n</gnaural>\n")).toBe(true)
+    expect(xml.includes("\r")).toBe(false)
+  })
+
+  test("умолчания доезжают до entries: одна длительная entry и терминальная нулевая (JF-D16)", () => {
+    const xml = buildNonameTemplateXml({ ...NP_DEFAULTS, durationSec: 12.5, beatFreq: 7 })
+
+    expect(xml).toContain('<entry duration="12.5" basefreq="200" beatfreq="7" volume_left="0.5" volume_right="0.4"/>')
+    expect(xml).toContain('<entry duration="0" basefreq="200" beatfreq="7" volume_left="0.5" volume_right="0.4"/>')
+  })
+})
+
+// Заготовку принимает не наш парсер, а движок: правила про `<mindwave_cyclic>` и терминальную
+// entry живут в Pascal, и проверять их копией на TypeScript значит проверять копию (замок в той же
+// форме, что gtrack-xml.test.ts — через живой exe, пропуск при его отсутствии).
+const NONAME_EXE = resolve(import.meta.dir, "..", "..", "GnauralCore", "cli", "build", "x64", "Gnaural.exe")
+const HAS_NONAME_EXE = existsSync(NONAME_EXE)
+
+const runGnaural = (aArgs: readonly string[]): { exitCode: number; stdout: string; stderr: string } => {
+  const proc = Bun.spawnSync([NONAME_EXE, ...aArgs], { cwd: dirname(NONAME_EXE) })
+  return { exitCode: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() }
+}
+
+describe.if(HAS_NONAME_EXE)("заготовка noname глазами движка (NP2.1, живой Gnaural.exe)", () => {
+  test("--validate-strict: ok без замечаний; --dump-schedule: не циклическое, один binaural, две entry", async () => {
+    const { store, path } = await makeDefaultProjectFixture()
+    await store.createDefaultProject(NP_DEFAULTS)
+
+    const validated = runGnaural(["--validate-strict", path])
+    expect(validated.exitCode).toBe(0)
+    expect(JSON.parse(validated.stdout) as unknown).toEqual({ ok: true, issues: [] })
+
+    const dumped = runGnaural(["--dump-schedule", path])
+    expect(dumped.exitCode).toBe(0)
+    const dump = JSON.parse(dumped.stdout) as GnauralScheduleData
+
+    expect(dump.title).toBe(NONAME_TITLE)
+    expect(dump.loopCount).toBe(1)
+    // Дамп пишет `cyclic` ТОЛЬКО когда обёртка выключена — NP-D2 требует именно этого.
+    expect(dump.cyclic).toBe(false)
+    expect(dump.totalTimeSec).toBe(NP_DEFAULTS.durationSec)
+    expect(dump.voiceCount).toBe(1)
+
+    const voice = dump.voices[0]!
+    expect(voice.type).toBe("binaural")
+    expect(voice.typeIndex).toBe(NP_DEFAULTS.voiceTypeIndex)
+    expect(voice.entryCount).toBe(2)
+    expect(voice.totalDurationSec).toBe(NP_DEFAULTS.durationSec)
+
+    const first = voice.entries[0]!
+    expect(first.durationSec).toBe(NP_DEFAULTS.durationSec)
+    expect(first.baseFreqStart).toBe(NP_DEFAULTS.baseFreq)
+    expect(first.baseFreqEnd).toBe(NP_DEFAULTS.baseFreq)
+    // NP-D16 присылает ПОЛНУЮ частоту биений (атрибут `beatfreq`), движок отдаёт половину.
+    expect(first.beatFreqHalfStart).toBe(NP_DEFAULTS.beatFreq / 2)
+    expect(first.volLStart).toBe(NP_DEFAULTS.volL)
+    expect(first.volRStart).toBe(NP_DEFAULTS.volR)
+    // JF-D16: последняя точка при выключенной обёртке — своя терминальная entry нулевой длины.
+    expect(voice.entries[1]!.durationSec).toBe(0)
+  })
+
+  test("после «Очистить» на диске снова законная заготовка с новой длительностью", async () => {
+    const { store, path } = await makeDefaultProjectFixture()
+    await store.createDefaultProject(NP_DEFAULTS)
+    await writeFile(path, "<gnaural><title>наработки</title></gnaural>\n")
+
+    await store.resetDefaultProject({ ...NP_DEFAULTS, durationSec: 30 })
+
+    expect(JSON.parse(runGnaural(["--validate-strict", path]).stdout) as unknown).toEqual({ ok: true, issues: [] })
+    const dump = JSON.parse(runGnaural(["--dump-schedule", path]).stdout) as GnauralScheduleData
+    expect(dump.totalTimeSec).toBe(30)
+    expect(dump.cyclic).toBe(false)
   })
 })
