@@ -70,6 +70,57 @@ export function voiceMuteMapFrom(aStates: ReadonlyMap<number, ProjectVoiceState>
   return muteMap
 }
 
+/** new-project NP1.4 (NP-D17): голос в терминах переадресации mute — только то, чем она распоряжается. */
+export interface VoiceMuteTargetVoice {
+  readonly id: number
+  readonly muted: boolean
+}
+
+/** Что уходит в живую сессию: адрес голоса ИНДЕКСОМ и значение. Та же форма, что у
+ *  `AudioVoiceMuteItem` эндпоинта `/api/audio/voice-mute`, — движок понимает только её. */
+export interface VoiceMuteItemByIndex {
+  readonly voiceIndex: number
+  readonly muted: boolean
+}
+
+/**
+ * new-project NP-D17 («Mute по индексу»): ПЕРЕАДРЕСАЦИЯ воли проекта с id голоса на его ИНДЕКС в
+ * только что загруженном движком расписании.
+ *
+ * ЗАЧЕМ ЭТО ОТДЕЛЬНАЯ ФУНКЦИЯ. Mute живёт в секции проекта по ИДЕНТИФИКАТОРУ голоса (PR2.4), а
+ * движок понимает только порядковый номер в том расписании, которое он загрузил (`mute_voice` с
+ * `voice_id` = индексом, gnaural-session.ts). Пока голоса не добавляли и не удаляли, эти два адреса
+ * совпадали, и правило было инлайновым блоком в `server.ts`, запереть который нечем: `server.ts`
+ * поднимает сервер уже при импорте (ровно довод VSF1.1 про `publishLoadedScheduleOnce`). NP1.4 даёт
+ * редактору удаление и вставку голоса — и с ними СДВИГ: тот же id приезжает под другим номером.
+ * Правило переезжает сюда, чтобы у сдвига был замок.
+ *
+ * Семантика сохранена дословно:
+ *  · в карту попадает только БУЛЕВ `muted` (voiceMuteMapFrom) — всё прочее значит «решает файл»;
+ *  · шлётся только РАСХОЖДЕНИЕ с тем, что голос уже несёт: движок разобрал файл сам, и повторять
+ *    ему то, что он и так сделал, незачем;
+ *  · голос, о котором секция молчит, не трогается вовсе — иначе «нет записи» превратилось бы в
+ *    «выключено».
+ */
+export function voiceMuteItemsByIndex(
+  aVoices: readonly VoiceMuteTargetVoice[],
+  aStates: ReadonlyMap<number, ProjectVoiceState>,
+): VoiceMuteItemByIndex[] {
+  const muteMap = voiceMuteMapFrom(aStates)
+  if (muteMap.size === 0) {
+    return []
+  }
+
+  const items: VoiceMuteItemByIndex[] = []
+  aVoices.forEach((aVoice, aIndex) => {
+    const target = muteMap.get(aVoice.id)
+    if (target !== undefined && target !== aVoice.muted) {
+      items.push({ voiceIndex: aIndex, muted: target })
+    }
+  })
+  return items
+}
+
 /**
  * Подмешивание в дамп: то, что видит ИНТЕРФЕЙС. Дамп приходит из `Gnaural.exe --dump-schedule`
  * разобранным JSON-ом, то есть `unknown`, — поэтому каждый шаг сначала спрашивает про форму и при

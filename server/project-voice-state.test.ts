@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteMapFrom } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteItemsByIndex, voiceMuteMapFrom } from "./project-voice-state"
 
 const voice = (aId: number, aOverrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: aId,
@@ -162,6 +162,55 @@ describe("VSD-D6: то, что СЛЫШНО, и то, что ВИДНО, иду�
       }
     })
   }
+})
+
+// new-project NP1.4 (NP-D17, «Mute по индексу»): «вставка/удаление голоса сдвигает цели». Замок на
+// СДВИГ: воля проекта записана по id голоса, движок понимает только порядковый номер в том
+// расписании, которое он загрузил, и после правки состава голосов эти два адреса расходятся.
+describe("voiceMuteItemsByIndex — переадресация mute с id на индекс (NP-D17)", () => {
+  /** Голос в терминах правила: id и то, что о mute сказал сам файл. */
+  const v = (aId: number, aMuted = false): { id: number; muted: boolean } => ({ id: aId, muted: aMuted })
+
+  test("РЕШАЮЩИЙ: голос вставлен в СЕРЕДИНУ — те же id получают mute по НОВЫМ индексам", () => {
+    const states = parseVoiceStates({ "10": { muted: true }, "30": { muted: true } })
+    // Было [10, 20, 30]: цели — индексы 0 и 2.
+    expect(voiceMuteItemsByIndex([v(10), v(20), v(30)], states)).toEqual([
+      { voiceIndex: 0, muted: true },
+      { voiceIndex: 2, muted: true },
+    ])
+    // Стало [10, 99, 20, 30]: тот же id 30 уехал на индекс 3, и молчание про 99 не делает его целью.
+    expect(voiceMuteItemsByIndex([v(10), v(99), v(20), v(30)], states)).toEqual([
+      { voiceIndex: 0, muted: true },
+      { voiceIndex: 3, muted: true },
+    ])
+  })
+
+  test("голос удалён — соседи не сдвигаются в ЧУЖОЙ mute", () => {
+    const states = parseVoiceStates({ "30": { muted: true } })
+    expect(voiceMuteItemsByIndex([v(10), v(20), v(30)], states)).toEqual([{ voiceIndex: 2, muted: true }])
+    // Убрали голос 10: на индексе 1 теперь 30, а на индексе 2 — никого. Приказ обязан переехать
+    // вместе с id, а не остаться на прежнем номере, где сидит ЧУЖОЙ голос.
+    expect(voiceMuteItemsByIndex([v(20), v(30)], states)).toEqual([{ voiceIndex: 1, muted: true }])
+    // А если ушёл сам приглушённый — приказывать некому и некуда.
+    expect(voiceMuteItemsByIndex([v(10), v(20)], states)).toEqual([])
+  })
+
+  test("шлётся только РАСХОЖДЕНИЕ с тем, что голос уже несёт", () => {
+    const states = parseVoiceStates({ "10": { muted: true }, "20": { muted: false } })
+    // 10 уже приглушён файлом, 20 уже звучит — говорить движку нечего.
+    expect(voiceMuteItemsByIndex([v(10, true), v(20, false)], states)).toEqual([])
+    expect(voiceMuteItemsByIndex([v(10, false), v(20, true)], states)).toEqual([
+      { voiceIndex: 0, muted: true },
+      { voiceIndex: 1, muted: false },
+    ])
+  })
+
+  test("то же чтение секции, что у рендера: не-булев muted и молчание секции целями не становятся", () => {
+    const states = parseVoiceStates({ "10": { muted: "yes" }, "20": { hidden: true }, "30": { muted: true } })
+    // VSD-D6: звук и картинка идут из одного чтения — здесь это voiceMuteMapFrom под капотом.
+    expect(voiceMuteItemsByIndex([v(10), v(20), v(30)], states)).toEqual([{ voiceIndex: 2, muted: true }])
+    expect(voiceMuteItemsByIndex([v(10), v(20), v(30)], parseVoiceStates({}))).toEqual([])
+  })
 })
 
 describe("publishLoadedScheduleOnce (VSF1.1 / VSF-D2)", () => {

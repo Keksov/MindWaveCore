@@ -23,7 +23,7 @@ import { createFsProviderRegistry } from "./fs-browser-provider"
 import { createLocalFsProvider } from "./fs-browser-local"
 import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
-import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
@@ -2595,16 +2595,16 @@ gnauralSession = createGnauralSession(runtimeDir, {
             loadedSchedule,
             states,
             (aStates) => {
-              const muteMap = voiceMuteMapFrom(aStates)
-              if (muteMap.size === 0 || gnauralSession.getStatus().filePath !== aEvent.filePath) {
+              // new-project NP1.4 (NP-D17): само правило «id секции -> индекс ЭТОГО расписания»
+              // уехало в project-voice-state (voiceMuteItemsByIndex) и заперто там юнитом на СДВИГ:
+              // здесь остались ввод-вывод и проверка, что говорим о том же файле. Пока голоса не
+              // добавляли и не удаляли, id и индекс совпадали; NP1.4 даёт редактору и то, и другое.
+              if (gnauralSession.getStatus().filePath !== aEvent.filePath) {
                 return
               }
-              loadedSchedule.voices.forEach((aVoice, aIndex) => {
-                const target = muteMap.get(aVoice.id)
-                if (target !== undefined && target !== aVoice.muted) {
-                  gnauralSession.setVoiceMute(aIndex, target)
-                }
-              })
+              for (const item of voiceMuteItemsByIndex(loadedSchedule.voices, aStates)) {
+                gnauralSession.setVoiceMute(item.voiceIndex, item.muted)
+              }
             },
             (aSchedule) => publishAudioEvent({ ...aEvent, schedule: aSchedule }),
           )
