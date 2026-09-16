@@ -396,7 +396,7 @@
       "id": "NP2.2",
       "phase": "2. Сервер проектов",
       "title": "POST /api/projects/copy: копия файла и папки проекта (без tmp/), коллизии — отказ",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP2.1"
       ],
@@ -406,10 +406,16 @@
         "MindWaveCore/server/project-store.test.ts"
       ],
       "verify": "bun run test: журнал в копии читается, исходный не изменён, коллизия имени → 409 с сообщением; не-ASCII имя переживает копию (F-память fpc-rtl-filesystem-codepage: не cpSync)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Код (MindWaveCore, коммит NP2.2): server/project-store.ts (+219) — PROJECT_SOURCE_EXTENSION=\".gnaural\" (маршруты расписания пускают только kind \"gnaural\"); pathExists (stat — папка на месте документа тоже коллизия); copyFileAtomic (copyFile во временный файл с точкой + rename, повторная сверка существования цели вплотную к rename; не fs.cp/cpSync — память fpc-rtl-filesystem-codepage); requireCopyTargetPath (абсолютный, не с точки — F-0011, расширение .gnaural; каталог по умолчанию не подставляется — NP-D1 клиент); copyProjectExtras (readdir+copyFile через существующий copyDirRecursive, кроме project.scp.json, undo-log/, tmp/ и имён с точки — главное содержимое: schedule-shadow.json); ProjectStore.copyProject(id, targetPath) → ProjectCopyResult {path, project} (тип локально, NP-D18). Порядок: все отказы ДО записи (404 источник missing через fingerprintSource; 409 цель == источник по projectIdentityKey; 409 файл/папка на месте цели; 409 папка проекта найдена locateProject); в очереди target.id: документ первым (copyFileAtomic) → fingerprintSource(target) → writeProjectFile (source новый, createdAt/updatedAt = now, секции скопированы) → versionLog.getRefs затем listCommits источника → importLog в целевой каталог → copyProjectExtras → buildInfo; откат при сбое: rm документа; своя папка — целиком, чужая уже стоявшая (без project.scp.json, например с project.scp.json.broken-<ts>) — только project.scp.json и undo-log/; versionLog.forget(targetLogDir) после rm (F-0013). server/server.ts (+22, CRLF сохранён) — POST /api/projects/copy {id, targetPath} по образцу relink; строка endpoints дополнена.",
+        "Замки (project-store.test.ts 49 → 63): документ/папка <slug'>-<hash8'>/секции/тень/журнал переезжают, tmp/ — нет; исходный проект не меняется ни байтом (документ, папка, журнал — snapshotTree до/после); createdAt копии свой; openProject(path) находит готовую папку и второй не заводит; журналы расходятся (append в копию не виден источнику и наоборот); коллизия файла — 409 и диск не изменился; коллизия папки проекта — 409; цель == источник — 409 по тексту сообщения; форма пути — 400 (относительный, чужое расширение, имя с точки, пустой); сбой на записи папки — откат, чужое содержимое каталога цело; неизвестный проект — 404, негодный id — 400; источник missing — 404; кириллические каталог и имя — копия читается и открывается; через живой Gnaural.exe — копия noname под кириллическим именем проходит --validate-strict и --dump-schedule. Red-before подменой копией: 8 отключённых веток → красные соответствующие замки (copyProjectExtras 2, importLog 4, коллизия папки, createdAt, rm документа в откате, ветка targetDirExisted, идентичность цель==источник, fingerprintSource источника).",
+        "Verify (супервизор): полный `bun run test` сервера — 232 pass / 0 fail, 13 файлов, 28.70 с (было 218). Исполнитель: точечно project-store.test.ts 63/0; version-log-store + project-voice-state 69/0; typecheck сервера через tsc 5.7.3 хоста по throwaway-tsconfig — 30 ошибок до и после (все предсуществующие: resolveTempDir вне интерфейса ProjectStore, '@protocol' в GnauralCore-модулях), в project-store.ts — 0; `bun build server.ts --target=bun` — 72 модуля без ошибок; throwaway tsconfig удалён.",
+        "Целостность: server.ts 2829 CR/2829 строк (CRLF); project-store.ts 1228, project-store.test.ts 1316 — LF; NUL = 0. Чужие правки не тронуты; GnauralCore/SharedPasCore не тронуты.",
+        "Не проверено: маршрут живым HTTP-запросом (сервер не поднимался) — покрыт сборкой и образцом relink."
+      ]
     },
     {
       "id": "NP2.3",
@@ -991,6 +997,21 @@
       "at": "2026-09-16",
       "step": "NP2.1",
       "note": "Не покрыто тестом: ветка «файл/папка удерживается процессом» (нужен живой хэндл в тесте) — проверена по коду; HTTP-маршруты не дёргались живым запросом (сервер не поднимался) — покрыты сборкой и образцом open; ветка гонки create↔reset при буквально одновременных вызовах упорядочена очередью только до openProject (клиент зовёт их по одному)."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.2",
+      "note": "Исполнитель (Opus, один агент, 106 вызовов, ~28 мин) сдал NP2.2; ревью по диффу и полный серверный набор зелёные; код закоммичен в MindWaveCore. Поправка к контексту плана и к заданию супервизора: тень расписания (schedule-shadow.json, SM-D6) ЛЕЖИТ в папке проекта (readScheduleShadow/writeScheduleShadow(info.dir) в server.ts:1734/1763; schedule-shadow.ts:55), а не в gnaural-editor-store — и это несущая деталь: тень держит идентификаторы точек, перенесённый журнал ссылается на них; без копии тени копия перечеканила бы точки при первом разборе и журнал указывал бы в пустоту (F-0003). Тень копируется как «прочее содержимое папки», замок: readScheduleShadow(copyDir).matchesSource === true. Поле shadow.sourcePath в копии остаётся старым — его никто не читает (сверка только по sourceHash); если появится читатель — копию придётся чинить."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.2",
+      "note": "Решения исполнителя вне буквы плана (приняты супервизором): (1) расширение цели — только .gnaural (400): маршруты расписания пускают только kind \"gnaural\", копия с другим расширением была бы проектом, который редактор не откроет; (2) createdAt копии — новый (копия — другой проект рядом с исходником; importProject чужой createdAt сохраняет намеренно — там тот же проект на другой машине); (3) журнал переносится через стор (getRefs → listCommits → importLog), не файлами; refs первыми, чтобы дописанный между чтениями шаг не дал пару «свежие refs + старый список»; (4) откат сильнее буквы задания: чужой уже стоявший каталог назначения (без project.scp.json — например с project.scp.json.broken-<ts>) не сносится целиком, из него вынимаются только project.scp.json и undo-log/; (5) добавлен отказ 404 на sourceStatus: missing до записи; (6) документ копируется первым, папка — второй (после сбоя отката остаётся один лишний документ, а не осиротевший проект в списке)."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.2",
+      "note": "Не закрыто: гонка чтения журнала при копии живого проекта закрыта порядком refs→commits, но clear() источника между чтениями даст 400 и откат — приемлемо (состояние чистое); NP-D5 для rename требует полного дренажа очередей — если владелец захочет того же для copy, отдельный шаг. Ранняя проверка коллизии файла дублируется поздней внутри copyFileAtomic — наблюдательно неотличимы, замок фиксирует исход."
     }
   ]
 }
