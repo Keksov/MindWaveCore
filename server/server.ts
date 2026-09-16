@@ -27,6 +27,8 @@ import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voi
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, projectIdentityKey, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
+// new-project NP2.5 (NP-D16): проверка формы умолчаний нового проекта — та же, что у стора проектов.
+import { checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
 import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
 import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
@@ -37,6 +39,11 @@ import { isRecord, toJson } from "./protocol"
 import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData } from "./ui-ws-handler"
 import { createScheduleWatcher } from "../../GnauralCore/server/schedule-watcher"
 import { applyVoiceMuteMap } from "../../GnauralCore/server/gnaural-solo-render"
+// new-project NP2.5 (NP-D20): форма флага `--fallback-duration` и правило, по которому его значение
+// попадает в ключ кэша. ОДНО определение на оба репозитория — HTTP-путь рендера здесь и WS-путь
+// спектрограммы в GnauralCore обязаны ключевать полномиксовый single-loop рендер одинаково, иначе
+// их общая запись кэша расколется надвое.
+import { fallbackDurationArgs, fallbackDurationDiscriminator } from "../../GnauralCore/server/gnaural-fallback-duration"
 import { writeScheduleWorkCopy } from "../../GnauralCore/server/gnaural-schedule-refs"
 import { sweepStaleRenderTemps } from "../../GnauralCore/server/stale-render-temps"
 import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogram-bridge"
@@ -74,6 +81,41 @@ const gnauralEditorStore = createGnauralEditorStore(runtimeDir)
 const resolveEffectiveUserDataRoot = (): string => {
   const configured = archiveStore.getProjectSettings().userDataRoot
   return configured !== "" ? configured : defaultUserDataRoot()
+}
+
+// --- new-project NP2.5 (NP-D20): умолчания нового проекта на сервере -----------------------------
+//
+// Допущение NP-D20: сервер ХРАНИТ умолчания, присланные клиентом (NP-D16), — не чтобы иметь своё
+// мнение о новом проекте, а чтобы было чем подставить `--fallback-duration` в рендер расписания,
+// у которого нет собственного конца. Живое воспроизведение такого расписания идёт до остановки, а
+// `-o` без флага отказывает с явной ошибкой (NP-D19); длительность берётся из Настроек «Новый
+// проект», и другого места, где она на сервере известна, нет.
+//
+// Хранилище — строка в `app_settings` рядом с `user_data_root` (log-db), а не поле в памяти:
+// рендер бывает раньше первого сообщения клиента (AppCore поднимает сервер, окно ещё грузится), и
+// значение обязано переживать перезапуск процесса.
+//
+// Спрашивается на КАЖДЫЙ вызов, как и корень данных выше: SQLite тут — один prepared-запрос по
+// ключу, а отдельный кэш в памяти был бы вторым источником правды, который обязан помнить про
+// каждую ручку записи. Ровно то расхождение, из-за которого NP-D16 и написано.
+const fallbackDurationSec = (): number | null => archiveStore.getNewProjectDefaults()?.durationSec ?? null
+
+/** NP-D19: хвост argv для ЛЮБОГО вызова `-o`. Пуст, когда умолчания не присланы. Подставляется во
+ *  все вызовы без разбора: расписание С длительностью движок игнорирует флаг байт в байт — именно
+ *  затем, чтобы серверу не приходилось знать ответ ДО запуска движка. */
+const renderFallbackDurationArgs = (): readonly string[] => fallbackDurationArgs(fallbackDurationSec())
+
+/** NP-D20: запомнить присланные клиентом умолчания. ОДНА запись на все ручки, которые их приносят
+ *  (`PUT /api/new-project-defaults`, `create-default`, `reset-default`), — вторая копия этой строки
+ *  и была бы тем местом, где хранимое разъедется с тем, из чего собран noname. Возвращает результат
+ *  проверки формы: ручке хранения он нужен для 400, а create/reset отвечают своим отказом из стора. */
+const rememberNewProjectDefaults = (aValue: unknown): ReturnType<typeof checkNewProjectDefaults> => {
+  const checked = checkNewProjectDefaults(aValue)
+  if (checked.ok) {
+    archiveStore.updateNewProjectDefaults(checked.defaults)
+  }
+
+  return checked
 }
 // undo-versioned-log VL3.1: the per-project append-only commit log (VL-D1/VL-D4). ONE instance
 // per process — project-store shares it for the export/import bundle (VL4.4), the routes below
@@ -370,14 +412,25 @@ const renderOnceInto = async (aCachePath: string, aProduce: () => Promise<void>)
 const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<string> => {
   const muteMap = await projectVoiceMuteMap(aSourceFilePath)
   const muteFingerprint = voiceMuteFingerprint(muteMap)
-  const discriminator = muteFingerprint === "" ? "single-loop" : `single-loop|${muteFingerprint}`
   // wave-spectrum-cache WC1.1 (WC-D2): key the render on the .gnaural CONTENT (read once, reused for
   // the single-loop transform below) so a touch / no-op re-save reuses the cached WAV. The project
   // voice-mute set is external to the file and stays in the discriminator.
   // incremental-resynth IR1.1 (IR-D2): fingerprint the EFFECTIVE input (project mutes applied) and
   // only its audible scope, so an edit to a voice this render cannot hear reuses the cached WAV.
   const original = await Bun.file(aSourceFilePath).text()
-  const sourceFingerprint = gnauralContentFingerprint(applyVoiceMuteMap(original, muteMap))
+  const effectiveXml = applyVoiceMuteMap(original, muteMap)
+  const sourceFingerprint = gnauralContentFingerprint(effectiveXml)
+  // new-project NP2.5 (NP-D20): у расписания БЕЗ собственного конца звук определяет ещё и
+  // длительность из Настроек — она обязана быть в ключе, иначе смена Настроек отдала бы прежний
+  // wav. У всех остальных кусок ПУСТ, и дискриминатор остаётся прежним байт в байт: класть
+  // длительность в ключ всегда значило бы обнулять весь дисковый кэш при каждой правке Настроек.
+  // Порядок кусков — тот же, что у спектрограммы (GnauralCore), чтобы полный микс без мьюта и соло
+  // по-прежнему делил ОДНУ запись кэша между проигрывателем и графиком.
+  const discriminator = [
+    "single-loop",
+    muteFingerprint,
+    fallbackDurationDiscriminator(effectiveXml, fallbackDurationSec()),
+  ].filter((aPart) => aPart !== "").join("|")
   const cachePath = await getAudioOutputCachePath(aSourceFilePath, "wav", audioRenderCacheDir, discriminator, sourceFingerprint)
   if (await ensureFile(cachePath)) {
     return cachePath
@@ -399,7 +452,10 @@ const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<str
     let exitCode: number
     let stderrText: string
     try {
-      const child = Bun.spawn([gnauralExePath, tempGnauralPath, "-o", tempWavPath], {
+      // NP2.5 (NP-D19): флаг дописывается ПОСЛЕ пути вывода — там его ждёт разбор командной строки
+      // движка. Отказ расписания без длительности без флага доезжает до клиента текстом самого
+      // движка: ниже бросается `stderrText.trim()`, а wav в этом случае не создаётся вовсе.
+      const child = Bun.spawn([gnauralExePath, tempGnauralPath, "-o", tempWavPath, ...renderFallbackDurationArgs()], {
         cwd: gnauralCwd,
         stdin: "ignore",
         stdout: "ignore",
@@ -482,6 +538,10 @@ const createCachedAudioOutput = async (
     // is staged next to the source (Gnaural resolves preparse/pcm relative to the schedule dir,
     // GT10.11) and substituted for the source path in the command args.
     readonly stagedGnauralContent?: string | null
+    // new-project NP2.5 (NP-D20): хвост argv ПОСЛЕ пути вывода — сегодня это `--fallback-duration
+    // <сек>`. Отдельным полем, а не внутри aCommandArgs: там путь исходника подменяется рабочей
+    // копией по совпадению строки, и флаг в том же списке попал бы под ту же замену.
+    readonly extraArgs?: readonly string[]
   },
 ): Promise<string> => {
   await mkdir(aCacheDir, { recursive: true })
@@ -511,6 +571,7 @@ const createCachedAudioOutput = async (
       gnauralExePath,
       ...effectiveArgs,
       tempFilePath,
+      ...(aOptions?.extraArgs ?? []),
     ], {
       cwd: gnauralCwd,
       stdin: "ignore",
@@ -596,9 +657,12 @@ const renderGnauralAudioFile = async (
 ): Promise<string> => {
   // project-store PR2.4: honour the project's mute overrides in the full render too.
   const muteMap = await projectVoiceMuteMap(aSourceFilePath)
-  const stagedGnauralContent = muteMap.size === 0
-    ? null
-    : applyVoiceMuteMap(await Bun.file(aSourceFilePath).text(), muteMap)
+  // NP2.5: текст расписания нужен теперь ВСЕГДА, а не только при наложении мьюта, — по нему
+  // считается, есть ли у расписания собственный конец (правило ключа кэша ниже). Это один короткий
+  // XML против рендера, ради которого сюда пришли.
+  const sourceXml = await Bun.file(aSourceFilePath).text()
+  const effectiveXml = muteMap.size === 0 ? sourceXml : applyVoiceMuteMap(sourceXml, muteMap)
+  const stagedGnauralContent = muteMap.size === 0 ? null : effectiveXml
 
   return createCachedAudioOutput(
     aSourceFilePath,
@@ -609,8 +673,14 @@ const renderGnauralAudioFile = async (
     "Failed to read Gnaural audio render output",
     "Rendered audio output file was not created",
     {
-      discriminator: voiceMuteFingerprint(muteMap),
+      // NP-D20: то же правило ключа, что у single-loop выше, — длительность в дискриминаторе ровно
+      // у расписания без собственного конца; у всех прочих дискриминатор прежний байт в байт.
+      discriminator: [
+        voiceMuteFingerprint(muteMap),
+        fallbackDurationDiscriminator(effectiveXml, fallbackDurationSec()),
+      ].filter((aPart) => aPart !== "").join("|"),
       stagedGnauralContent,
+      extraArgs: renderFallbackDurationArgs(),
     },
   )
 }
@@ -1602,6 +1672,43 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     }
   }
 
+  // new-project NP2.5 (NP-D20, допущение к решению): ручка ПРИЁМА умолчаний нового проекта.
+  //
+  // Умолчания принадлежат клиентским Настройкам (NP-D16) — сервер их не придумывает и не правит, он
+  // их ЗАПОМИНАЕТ, чтобы было чем подставить `--fallback-duration` в рендер расписания без
+  // собственного конца. Клиент шлёт их при старте и при каждой смене Настроек; ту же форму и ту же
+  // запись используют `create-default`/`reset-default`, так что «сервер видел умолчания» наступает
+  // уже на старте программы, а не только после захода в Настройки.
+  //
+  // GET отвечает `{defaults: null}`, когда их ещё не присылали. Именно null, а не подставленный
+  // объект: «сервер умолчаний не знает» — это состояние, о котором клиенту надо знать правду.
+  if (segments.length === 2 && segments[1] === "new-project-defaults") {
+    if (aRequest.method === "GET") {
+      const payload: { defaults: NewProjectDefaults | null } = { defaults: archiveStore.getNewProjectDefaults() }
+      return jsonResponse(payload)
+    }
+
+    if (aRequest.method !== "PUT") {
+      return errorResponse(405, "Method not allowed")
+    }
+
+    try {
+      const body = await parseJsonBody(aRequest)
+      const checked = rememberNewProjectDefaults(isRecord(body) ? body.defaults : undefined)
+      if (!checked.ok) {
+        return errorResponse(400, checked.message)
+      }
+
+      // Ответ читается из ХРАНИЛИЩА, а не из тела запроса: так ручка отвечает тем, что сервер
+      // теперь действительно подставит в рендер, а не тем, что у него попросили записать.
+      const payload: { defaults: NewProjectDefaults | null } = { defaults: archiveStore.getNewProjectDefaults() }
+      return jsonResponse(payload)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid new-project defaults payload"
+      return errorResponse(400, message)
+    }
+  }
+
   // project-store PR1.4 (PR-D5): the "Project" entity REST surface over projectStore.
   if (segments.length === 2 && segments[1] === "projects") {
     if (aRequest.method === "GET") {
@@ -1678,6 +1785,12 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     try {
       const body = await parseJsonBody(aRequest)
       const defaults = isRecord(body) ? body.defaults : undefined
+      // NP2.5 (NP-D20): «та же ручка, что кормит create-default». Умолчания запоминаются ЗДЕСЬ, до
+      // обращения к стору: клиент присылает их на старте программы, и это самый ранний момент, в
+      // который у сервера вообще появляется чем подставить `--fallback-duration`. Негодная форма
+      // не пишется (rememberNewProjectDefaults молчит) и отказом станет ниже — своим, из стора, с
+      // его сообщением: двух разных 400 на одну и ту же проверку быть не должно.
+      rememberNewProjectDefaults(defaults)
       return jsonResponse(
         segments[2] === "create-default"
           ? await projectStore.createDefaultProject(defaults)
@@ -2804,6 +2917,7 @@ server = Bun.serve<SocketData>({
         spectrogramChunkCacheDir,
         projectVoiceMuteMap,
         projectTempDir,
+        fallbackDurationSec,
       })
     },
     async message(aSocket, aMessage) {
@@ -2821,6 +2935,7 @@ server = Bun.serve<SocketData>({
         spectrogramChunkCacheDir,
         projectVoiceMuteMap,
         projectTempDir,
+        fallbackDurationSec,
       })
     },
     close(aSocket) {
@@ -2837,6 +2952,7 @@ server = Bun.serve<SocketData>({
         spectrogramChunkCacheDir,
         projectVoiceMuteMap,
         projectTempDir,
+        fallbackDurationSec,
       })
     }
   }

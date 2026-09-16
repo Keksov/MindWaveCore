@@ -2,6 +2,10 @@ import { existsSync, mkdirSync, renameSync } from "node:fs"
 import { Database } from "bun:sqlite"
 import { join } from "node:path"
 import { buildArchivedLogChartData } from "./log-chart"
+// new-project NP2.5 (NP-D20): форма умолчаний нового проекта и её проверка. Ровно та же, которой
+// проверяется тело `create-default` (NP2.1) — у «умолчаний нового проекта» на сервере одно
+// определение, иначе хранимое и присланное разошлись бы молча.
+import { checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
 import type { ProcessStateSnapshot } from "./process-manager"
 import type {
   ProjectSettings,
@@ -29,6 +33,10 @@ const DEFAULT_RETENTION_DAYS = 30
 // project-store PR-D6: empty string = "not configured" -> the server falls back to
 // defaultUserDataRoot() (%LOCALAPPDATA%\KKSoundCore on Windows).
 const DEFAULT_USER_DATA_ROOT = ""
+// new-project NP2.5 (NP-D20): ключ настройки с умолчаниями нового проекта — соседняя строка той же
+// таблицы `app_settings`, что и `user_data_root`. Умолчания приносит клиент (NP-D16), поэтому
+// УМОЛЧАНИЯ У ЭТОЙ НАСТРОЙКИ НЕТ: «не присылали» = null, и это не то же самое, что «ноль секунд».
+const NEW_PROJECT_DEFAULTS_KEY = "new_project_defaults"
 const DEFAULT_EVENT_PAGE_SIZE = 500
 const REAL_DEVICE_DATA_EVENT_NAMES = new Set([
   "hr",
@@ -767,6 +775,36 @@ export class LogArchiveStore {
     }
 
     return this.getProjectSettings()
+  }
+
+  /**
+   * new-project NP2.5 (NP-D20/NP-D16): умолчания нового проекта, присланные клиентом.
+   *
+   * null — их НЕ ПРИСЫЛАЛИ (свежая база, клиент старой сборки) или сохранённое значение больше не
+   * проходит проверку формы. Своего значения сервер не подставляет ни в одном из этих случаев: это
+   * и есть NP-D16, а `--fallback-duration` без флага даёт явный отказ движка вместо пустого wav
+   * (NP-D19) — ответ честный, в отличие от выдуманной здесь константы.
+   *
+   * Проверка делается ПРИ ЧТЕНИИ, а не только при записи: строку в SQLite мог оставить более
+   * ранний (или более поздний) формат, и чинить её задним числом мы не станем — вернуть null
+   * дешевле и честнее, чем отдать в рендер полузаполненный объект.
+   */
+  public getNewProjectDefaults(): NewProjectDefaults | null {
+    const stored = this.getAppSettingValue<unknown>(NEW_PROJECT_DEFAULTS_KEY, null)
+    if (stored === null) {
+      return null
+    }
+
+    const checked = checkNewProjectDefaults(stored)
+    return checked.ok ? checked.defaults : null
+  }
+
+  /** NP2.5: запомнить присланные умолчания. Форма УЖЕ проверена вызывающим (тот же
+   *  `checkNewProjectDefaults`) — стор не принимает `unknown`, чтобы негодное значение не могло
+   *  попасть в базу и потом молча превращаться в null при каждом чтении. */
+  public updateNewProjectDefaults(input: NewProjectDefaults): NewProjectDefaults | null {
+    this.upsertAppSetting(NEW_PROJECT_DEFAULTS_KEY, input)
+    return this.getNewProjectDefaults()
   }
 
   public cleanupRetention(referenceTime = new Date()): number {

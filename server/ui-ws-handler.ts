@@ -53,6 +53,10 @@ export interface UiWsContext {
   readonly projectVoiceMuteMap: (aFilePath: string) => Promise<ReadonlyMap<number, boolean>>
   /** project-temp-files PTF1.2: папка проекта под рабочие копии расписания; null — проекта ещё нет. */
   readonly projectTempDir: (aFilePath: string) => Promise<string | null>
+  /** new-project NP2.5 (NP-D20): длительность для расписания БЕЗ собственного конца — значение
+   *  `--fallback-duration`. Хранится сервером (умолчания клиентских Настроек, NP-D16); null — их
+   *  ещё не присылали, и тогда движок откажет явной ошибкой вместо пустого wav. */
+  readonly fallbackDurationSec: () => number | null
 }
 
 const socketWatchedPath = new Map<ServerWebSocket<UiSocketData>, string>()
@@ -96,6 +100,9 @@ const getSpectrogramSession = (
       // PTF2.1 (владелец 2026-08-10): рабочая копия расписания уезжает в папку проекта, ссылки в ней
       // переписываются в абсолютные — в папке владельца рядом с .gnaural больше ничего не появляется.
       projectTempDir: aContext.projectTempDir,
+      // new-project NP2.5 (NP-D20): расписание без собственного конца рендерится на длительность из
+      // Настроек. Инъекция по той же причине, что и две строки выше: значение знает хост.
+      fallbackDurationSec: aContext.fallbackDurationSec,
       // JF8.1: the same trail, one line per acquire — the file mtime and fingerprint a picture was
       // actually drawn from. The session's own lines say WHEN it rendered; this says FROM WHAT.
       diag,
