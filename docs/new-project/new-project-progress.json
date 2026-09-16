@@ -160,6 +160,27 @@
       "decidedAt": "2026-09-16",
       "by": "owner",
       "rationale": "Владелец п.18 из вариантов: «Снять в NP1.2». Защита была нужна только из-за старого отказа replaceVoicePoints; после NP1.1 она молча оставляет текущие точки вместо восстановленных."
+    },
+    {
+      "id": "NP-D23",
+      "title": "Умолчания нового проекта: базовая 100 Гц, биения 10 Гц (полная), громкость 0,5/0,5, длительность 60 с, тип binaural",
+      "decidedAt": "2026-09-16",
+      "by": "owner",
+      "rationale": "Владелец 2026-09-16 из вариантов: «Классические 100/10/0,5». Оговорка NP-D16 «сверить с умолчаниями движка» неисполнима: констант умолчаний голоса в Pascal нет (в GnauralSchedule.pas только overallVolume 1.0 и нулевой фолбэк parseFloat; единственные числа в репозитории — генератор примера circle: база 80-200, биения 0,5-5, громкость 0,9). Источник значений — слово владельца, и так это и записывается в evidence NP3.1."
+    },
+    {
+      "id": "NP-D24",
+      "title": "Mute адресуется идентификатором голоса: необязательное voiceId в AudioVoiceMuteItem; сервер переадресует по составу голосов, который загрузил движок",
+      "decidedAt": "2026-09-16",
+      "by": "owner",
+      "rationale": "Владелец 2026-09-16 из вариантов. Находка NP1.4: движок играет расписание, которое ЗАГРУЗИЛ (load только из beginStartSequence), а клиент считает voiceIndex по свежему дампу файла (AudioPage.vue:836) — после удаления голоса и сохранения во время игры тумблер адресует соседний голос. Пересылка полного списка по NP-D17 не лечит (те же новые индексы). Правка SharedPasCore/ts/protocol.ts разрешена владельцем — исключение к NP-D18; voiceIndex остаётся для совместимости."
+    },
+    {
+      "id": "NP-D25",
+      "title": "applyDelta пересчитывает totalTimeSec из точек, как commitEdit",
+      "decidedAt": "2026-09-16",
+      "by": "owner",
+      "rationale": "Владелец 2026-09-16 из вариантов: «Добавить шаг». Предсуществующий дефект, найденный в NP1.2: длительность производна от точек (JF7.6), commitEdit её пересчитывает, applyDelta нет, а signature() включает — после отмены файл остаётся «несохранённым», а журнал с удлиняющим voice-add не сходится по подписи при усыновлении после перезапуска (история теряется). Ломает приёмку NP7.1. Формат журнала не меняется."
     }
   ],
   "steps": [
@@ -368,6 +389,25 @@
       "verify": "bun test ui: одна точка при cyclic=true и false → один entry duration=0, entrycount 1, round-trip через пересобранный Gnaural.exe возвращает одну точку t=0 с теми же значениями; appendPoint в пустой голос под обёрткой сохраняет значения; двухточечные и длиннее — байт-в-байт как раньше"
     },
     {
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": [],
+      "id": "NP1.7",
+      "phase": "1. Модель и журнал",
+      "title": "applyDelta пересчитывает totalTimeSec из точек (NP-D25); замки NP1.2, обходившие дефект, переписаны на новое поведение",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/gtrack-model.test.ts",
+        "GnauralCore/ui/composables/undo-log-adoption.test.ts"
+      ],
+      "verify": "bun test ui: undo после правки конца голоса возвращает signature и снимает isDirty; undo/redo вокруг voice-add с УДЛИНЯЮЩИМ голосом возвращают подпись; реплей из снимка через такой шаг сходится (planUndoLogAdoption принимает журнал)"
+    },
+    {
       "id": "NP2.1",
       "phase": "2. Сервер проектов",
       "title": "POST /api/projects/create-default и reset-default: шаблон noname из умолчаний, присланных клиентом",
@@ -517,9 +557,31 @@
       "evidence": []
     },
     {
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": [],
+      "id": "NP2.7",
+      "phase": "2. Сервер проектов",
+      "title": "Mute по идентификатору (NP-D24): voiceId в AudioVoiceMuteItem, переадресация по составу голосов движка, клиент шлёт id рядом с индексом",
+      "status": "pending",
+      "dependsOn": [
+        "NP1.4",
+        "NP2.5"
+      ],
+      "artifacts": [
+        "SharedPasCore/ts/protocol.ts",
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/server/project-voice-state.ts",
+        "GnauralCore/server/gnaural-session.ts",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
+      "verify": "bun run test сервера: при наличии voiceId индекс считается по getLoadedSchedule() движка, а не по дампу файла; голос удалён и файл сохранён во время игры — тумблер адресует тот же голос; без voiceId поведение прежнее (voiceIndex как есть); bun test ui: клиент шлёт voiceId рядом с индексом"
+    },
+    {
       "id": "NP3.1",
       "phase": "3. Старт, Настройки, меню Проект",
-      "title": "Подсистема «Новый проект» в Настройках: длительность, частоты, громкость, тип по умолчанию; значения сверены с умолчаниями движка",
+      "title": "Подсистема «Новый проект» в Настройках со значениями NP-D23 (100 Гц / 10 Гц / 0,5 / 0,5 / 60 с / binaural); клиент шлёт их серверу (PUT /api/new-project-defaults)",
       "status": "pending",
       "dependsOn": [
         "NP0.2"
@@ -529,7 +591,7 @@
         "GnauralCore/ui/settings/NewProjectSettingsTab.vue",
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
-      "verify": "bun test ui (загрузка/сохранение стора, фолбэк на умолчания); в evidence — источник каждого значения (файл:строка Pascal)",
+      "verify": "bun test ui (загрузка/сохранение стора, фолбэк на умолчания NP-D23, отправка серверу при старте и при смене); в evidence — источник значений: слово владельца 2026-09-16, констант умолчаний голоса в Pascal нет",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -693,7 +755,8 @@
       "dependsOn": [
         "NP5.1",
         "NP1.4",
-        "NP4.1"
+        "NP4.1",
+        "NP2.7"
       ],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue",
@@ -1111,6 +1174,11 @@
       "at": "2026-09-16",
       "step": "NP2.5",
       "note": "Хвост, вынесенный в NP2.6: ключ ТЁПЛОГО анализа в spectrogram-session.ts (шесть вызовов gnauralTileContentHash) про длительность не знает — дисковые кэши ключуются верно, но в живой сессии у расписания без длительности смена Настроек может отдать прежний анализ до переоткрытия сокета."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP3.1",
+      "note": "Слово владельца 2026-09-16 по трём открытым вопросам. (1) Значения умолчаний нового проекта: «Классические 100/10/0,5» — базовая 100 Гц, биения 10 Гц, громкость 0,5/0,5 (NP-D23). Оговорка NP-D16 «сверить с умолчаниями движка» снята как неисполнимая: супервизор проверил Pascal — констант умолчаний голоса нет (GnauralSchedule.pas: только overallVolume 1.0 и нулевой фолбэк parseFloat), единственные числа в репозитории — генератор примера circle (80-200 / 0,5-5 / 0,9). (2) Mute — адресовать идентификатором голоса, правка protocol.ts разрешена (NP-D24, шаг NP2.7, обязателен до NP5.2). (3) totalTimeSec — добавить шаг (NP-D25, шаг NP1.7)."
     }
   ]
 }
