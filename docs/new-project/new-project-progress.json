@@ -448,7 +448,7 @@
       "id": "NP2.4",
       "phase": "2. Сервер проектов",
       "title": "project-api.ts клиента (create-default, reset-default, copy, rename); перенос per-path ключей localStorage и recentFiles; деградация на старом сервере — сообщение, не обрыв инициализации",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP2.2",
         "NP2.3"
@@ -458,10 +458,17 @@
         "GnauralCore/ui/stores/audio.ts"
       ],
       "verify": "bun test ui; bun run test сервера полностью зелёный; ручка 404 → понятное сообщение (память new-endpoint-breaks-mounted)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Код (GnauralCore, коммит NP2.4): ui/project-api.ts (+193) — API_ROUTE_NOT_FOUND_MESSAGE + isApiRouteMissingError (404 И текст «API route not found» старого сервера, server.ts:2575/:2194); describeProjectApiFailure(error) → {kind: 'route-missing'|'gone'|'conflict'|'bad-request'|'network'|'other', message} — единый разбор отказов для NP3.2–NP3.4 (не-ProjectApiError → network; порядок: route-missing до gone); ensureGnauralExtension(name) (регистр существующего расширения сохраняется, точка внутри имени расширением не считается, пустое имя не трогается); локальные типы NewProjectDefaults / DefaultProjectResult / DefaultProjectResetResult / ProjectCopyResult / ProjectRenameResult (зеркало серверных, NP-D18); методы createDefaultProject, resetDefaultProject, copyProject, renameProject по образцу relinkProject. ui/composables/gtrack-storage-keys.ts (новый, без импортов) — пять per-path ключей-карт редактора дорожек + GTRACK_PER_PATH_STORAGE_KEYS (вынесены из композабла, чтобы чистый юнит переносчика не поднимал весь редактор). ui/composables/per-path-storage.ts (новый) — STORAGE_TRACKS_TIME_FORMAT_KEY (литерал продублирован: константа живёт в <script setup> TracksPanel.vue без экспорта), PER_PATH_STORAGE_KEYS (6), renameStoredFileKeys(oldPath, newPath, storage?) → {moved, keptTarget, skipped}: занятый новый ключ НЕ затирается (единственный сид чужого проекта), старый удаляется всегда; битый JSON / не карта / нет хранилища / бросок на записи — пропуск, не отказ; равные пути — ничего. ui/composables/use-gtrack-lanes.ts (+21/−14, CRLF) — импорт констант, прежние короткие имена как алиасы; STORAGE_HEIGHT_KEY остался литералом с пояснением (одно число, не карта). ui/stores/audio.ts (+23, CRLF) — renameRecentFile(oldPath, newPath): замена на той же позиции (подъём наверх сделает переоткрытие), дедуп с сохранением первого вхождения, cap; экспорт.",
+        "Per-path ключи (переносятся, 6): mindwave-gtrack-lanes, -lane-spectrum, -lane-spectrum-range, -lane-spectrum-window, -mix-excluded, mindwave-tracks-timeformat. Глобальные (не переносятся): mindwave-gtrack-lane-height (одно число — задание супервизора ошибочно относило его к картам), -point-drag-mode, -base-scale, шесть mindwave-tracks-* (высоты, волна, порядок, миникарта, overall-folded), mindwave-audio-<scope>-* (scope всегда 'default'), fs-browser/@panel/spectrogram/undo-journal/point-table/follow-viewport/panel-*.",
+        "Замки: ui/project-api.test.ts (14): тело/маршрут каждой из четырёх ручек; 404 «API route not found» → route-missing (и зафиксировано, что isProjectGoneError на нём тоже true — поэтому разбор обязан идти через describeProjectApiFailure); 404 «Project not found» → gone; 409 → conflict; 400 → bad-request; 500 → other; сеть → network; ensureGnauralExtension ×4. ui/composables/per-path-storage.test.ts (9): состав списка; перенос всех шести карт; нет записи — карта не переписана байт в байт; занятый новый ключ; битый JSON; не-карта; равные пути; нет хранилища; бросок на записи. ui/stores/audio-recent-files.test.ts (6): чтение из хранилища; замена на своей позиции + персист; дедуп; «пути нет» и «равные пути» через тождество массива; предел пяти. Red-before подменой копией: снятие защит renameRecentFile → 2 fail; снятие трёх правил renameStoredFileKeys → 3 fail; перестановка 404-веток → 1 fail.",
+        "Verify (супервизор): GnauralCore `bun test ui server` — 1222 pass / 0 fail, 105 файлов, 131.09 с (было 1193); MindWaveCore/server `bun run test` — 249 pass / 0 fail (сервер не менялся); MindWaveCore/ui `bun run typecheck` exit 0, `bun run build` exit 0. Исполнитель: 20 файлов (новые + все импортёры use-gtrack-lanes) — 90 pass / 0 fail; vue-tsc exit 0.",
+        "Целостность: audio.ts 1340 CR/1340 строк, use-gtrack-lanes.ts 4014/4014 (CRLF сохранён); project-api.ts и новые модули/тесты — LF; NUL = 0.",
+        "Новые функции пока никем не вызываются — вызывающие приходят в NP3.2–NP3.4; тесты не входят в typecheck хоста (tsconfig исключает GnauralCore/ui/**/*.test.ts)."
+      ]
     },
     {
       "startedAt": null,
@@ -1034,6 +1041,21 @@
       "at": "2026-09-16",
       "step": "NP2.3",
       "note": "Не проверено (на живом приложении NP7.1): хук с реальной сессией движка и вотчером; маршрут живым HTTP-запросом."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.4",
+      "note": "Исполнитель (Opus, один агент, 89 вызовов, ~33 мин) сдал NP2.4; ревью по диффу и полные наборы зелёные; код закоммичен в GnauralCore. Поправки к контексту плана/заданию: (1) mindwave-gtrack-lane-height — НЕ per-path (одно число на редактор), в перенос не входит; (2) mindwave-tracks-timeformat — per-path (Record<путь, TimeFormat>, TracksPanel.vue:2869-2900) — план (NP-D5 «mindwave-tracks-*») здесь прав, задание супервизора ошибочно объявило все mindwave-tracks-* глобальными; переносится, литерал продублирован (константа в <script setup> без экспорта); (3) ссылка server.ts:2518 на «API route not found» устарела — фактически :2575 (общий хвост роутера) и :2194 (admin)."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.4",
+      "note": "Решения исполнителя (приняты): константы ключей вынесены в отдельный модуль без импортов gtrack-storage-keys.ts (импорт композабла поднимал бы в чистый тест весь редактор); при занятом новом ключе существующая запись сохраняется, старая удаляется (запись на новом пути — единственный сид чужого проекта; перенесённая — лишь сид, секции сервер уже перевёз); renameRecentFile ставит новый путь на место старого, не наверх (наверх поднимет переоткрытие); isProjectGoneError намеренно не сужен (его читают очередь журнала и use-project) — различение через describeProjectApiFailure, порядок route-missing до gone заперт."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.4",
+      "note": "Факт, которого план не предвидел (на NP3.4 или отдельный шаг): gnaural-track-editor-target (ui/composables/track-editor-target-memo.ts:21) хранит одиночный {filePath, voiceIds} — после переименования указывает в никуда, панель редактора трека придёт на «Трек не выбран»; не карта по путям, под NP-D5 не подпадает, файл этим шагом не отдан. ensureGnauralExtension не чистит хвостовые точку/пробел («foo.» → «foo..gnaural», сервер примет) — выглаживание набранного — работа диалога NP3.4."
     }
   ]
 }
