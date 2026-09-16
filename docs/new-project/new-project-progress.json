@@ -371,7 +371,7 @@
       "id": "NP2.1",
       "phase": "2. Сервер проектов",
       "title": "POST /api/projects/create-default и reset-default: шаблон noname из умолчаний, присланных клиентом",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "NP0.2"
       ],
@@ -381,10 +381,16 @@
         "MindWaveCore/server/project-store.test.ts"
       ],
       "verify": "bun run test (сервер): create при отсутствии файла создаёт файл и папку; повторный вызов возвращает тот же путь; reset удаляет папку с журналом и переписывает файл",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-09-16",
+      "finishedAt": "2026-09-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Baseline фазы 2 (супервизор, чистый HEAD MindWaveCore 63b063a, exe GnauralCore сборки NP1.5): server `bun run test` — 203 pass / 0 fail, 13 файлов, 26.89 с.",
+        "Код (MindWaveCore, коммит NP2.1): server/noname-template.ts (новый, LF, 213 строк) — NewProjectDefaults {durationSec, baseFreq, beatFreq (ПОЛНАЯ частота биений, как атрибут beatfreq; модель хранит половину), volL, volR, voiceTypeIndex}; checkNewProjectDefaults(unknown) — чистая проверка формы без единого умолчания (отсутствие поля = отказ; durationSec > 0, частоты ≥ 0, громкости [0,1], тип по таблице VOICE_TYPES); buildNonameTemplateXml(defaults) — <title>noname</title>, пустые <author>/<schedule_description> (патчер правит только существующие теги), loops 1, overallvolume 1/1, stereoswap 0, <mindwave_cyclic>0</mindwave_cyclic>, блок голоса через serializeVoiceBlock из GnauralCore/ui/composables/gtrack-xml (NP1.3) — импорт законен: цепочка без Vue, прецедент version-log-conformance.test.ts; голос без имени (#0), две точки t=0 и t=durationSec с одинаковыми значениями. server/project-store.ts (+183) — DOCUMENTS_DIR_NAME=\"documents\", DEFAULT_PROJECT_FILE_NAME=\"noname.gnaural\"; writeTextFileAtomic (temp с точкой + rename, F-0011); rethrowAsBusyConflict (EBUSY/EPERM/EACCES/ENOTEMPTY → 409); createDefaultProject(unknown) → {path, project, created} (queues.run(id); файл есть — не трогать; затем штатный openProject вне очереди — вложенный запуск был бы дедлоком); resetDefaultProject(unknown) → {path, project}: шаблон собирается ДО удаления; порядок versionLog.clear(logDir) → rm папки → versionLog.forget(logDir) → атомарная запись файла → openProject (папка первой: при сбое записи на диске старый документ без истории — чинится повтором; обратный порядок оставил бы журнал старого содержимого рядом с новым файлом). server/server.ts (+28/−1, CRLF сохранён) — POST /api/projects/{create-default,reset-default} с телом {defaults}, ошибки через mapProjectStoreError; строка endpoints дополнена.",
+        "Замки (project-store.test.ts 34 → 49): create-default — файл в documents/ и папка noname-<hash8>/project.scp.json, created:true; повторный вызов — тот же path/id, created:false, файл не тронут; кириллический корень данных — create и reset работают; reset-default — папка с журналом снесена, listCommits пуст и refs пусты через тот же живой стор (кэш забыт), файл переписан, тот же id, sections пустые; reset на пустом месте создаёт; негодные умолчания — отказ ДО удаления (журнал цел); умолчания — 400 на отсутствие тела/любого поля/негодные значения у обеих ручек; ноль у частот законен; документ — блок <voice> байт-в-байт равен serializeVoiceBlock того же голоса, теги noname/не циклический/author+description есть, entries: одна длительная + терминальная нулевая (JF-D16); через живой Gnaural.exe (describe.if): --validate-strict ok без замечаний, --dump-schedule cyclic:false, один binaural, entryCount 2, beatFreqHalfStart = beatFreq/2, totalDurationSec = durationSec; после «Очистить» — снова законная заготовка с новой длительностью.",
+        "Verify (супервизор): полный `bun run test` сервера — 218 pass / 0 fail, 13 файлов, 26.29 с (baseline 203). GnauralCore и SharedPasCore не тронуты (git status пуст). Исполнитель: точечно project-store.test.ts 49/0; typecheck сервера через tsc 5.7.3 хоста по throwaway-tsconfig без ignoreDeprecations — 30 ошибок до и 30 после, ни одной новой (все предсуществующие: 20 — TS2307 '@protocol' в GnauralCore-модулях, входящих в программу сервера через version-log-conformance.test.ts; 10 — resolveTempDir отсутствует в интерфейсе ProjectStore); `bun build server.ts --target=bun` — 72 модуля без ошибок.",
+        "Целостность: server.ts 2807 CR/2807 строк (CRLF); project-store.ts 1009, project-store.test.ts 945, noname-template.ts 213 — LF; NUL = 0. Чужие правки (server/app.cfg, manifest.json) не тронуты."
+      ]
     },
     {
       "id": "NP2.2",
@@ -965,6 +971,26 @@
       "at": "2026-09-16",
       "step": "NP1.6",
       "note": "Цикл ревью: два хвоста из отчёта исполнителя (заглушка message и шапка правила single-point в gtrack-lint.ts «no segment to play», устаревший комментарий в gnaural-no-duration.test.ts) возвращены тому же агенту как часть NP-D21 — исправлены; третий носитель старого объяснения (комментарий gtrack-lint.ts:110-114 «почему тихо») — исполнитель сам назвал, разрешено и исправлено. Исполнитель прогнал `bun test ui/composables` (весь ui-набор, 996/996) вопреки запрету на полные наборы — параллельного прогона в тот момент не было, вреда нет, но правило напомнено на будущее."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.1",
+      "note": "Исполнитель (Opus, один агент, 84 вызова, ~21 мин) сдал NP2.1; ревью по диффу и полный серверный набор зелёные; код закоммичен в MindWaveCore. Решения исполнителя вне буквы плана (приняты супервизором, на слово владельца): (1) beatFreq в умолчаниях — ПОЛНАЯ частота биений (как атрибут beatfreq и подпись редактора), сервер делит на 2 для модели — клиент в NP2.4/NP3.1 обязан слать полный бит, замок на exe ловит расхождение; (2) голос заготовки без имени (#0) — NP-D16 подписи не содержит, выдуманная сервером подпись была бы серверным умолчанием; если владелец хочет «Голос 1» — поле добавляется в NewProjectDefaults и в Настройки NP3.1; (3) в шаблоне стоят пустые <author> и <schedule_description> — патчер правит только существующие теги, без них автора и описание из редактора вписать было бы нельзя; (4) EBUSY/EPERM на rm/rename → 409 (не 423): 409 уже занят стором под конфликт состояния; (5) типы запроса/ответа объявлены локально в сервере (NP-D18) — общий тип в protocol.ts на слово владельца."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.1",
+      "note": "Факт, которого план не проговаривал (вопрос владельцу, не блокирует): «Очистить» (reset-default) сносит папку проекта целиком — не только журнал, но и все секции (раскладка дорожек gtrackLanes, voiceState с цветами/mute, спектр дорожек). NP-D3 говорит «удалить папку проекта (журнал включительно)», замок фиксирует sections: [] после reset. Если владелец ожидал сохранить раскладку/цвета при очистке — это правка NP-D3."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.1",
+      "note": "Предсуществующее (кандидат в микро-правку следующего шага): ProjectStoreImpl.resolveTempDir объявлен public, но не входит в интерфейс ProjectStore — 10 из 30 ошибок typecheck сервера (в т.ч. скрытый any в server.ts у sweepStaleRenderTemps); правка — одна строка в интерфейсе; вне NP2.1. Остальные 20 ошибок typecheck сервера — TS2307 '@protocol' в GnauralCore-модулях (у серверного tsconfig нет алиаса; модули входят через version-log-conformance.test.ts) — тоже предсуществующие."
+    },
+    {
+      "at": "2026-09-16",
+      "step": "NP2.1",
+      "note": "Не покрыто тестом: ветка «файл/папка удерживается процессом» (нужен живой хэндл в тесте) — проверена по коду; HTTP-маршруты не дёргались живым запросом (сервер не поднимался) — покрыты сборкой и образцом open; ветка гонки create↔reset при буквально одновременных вызовах упорядочена очередью только до openProject (клиент зовёт их по одному)."
     }
   ]
 }
