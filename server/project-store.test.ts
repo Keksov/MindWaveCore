@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs"
+import { closeSync, existsSync, openSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 
 import {
@@ -13,7 +13,9 @@ import {
   TEMP_DIR_NAME,
   UNDO_FILE_NAME,
   UNDO_LOG_DIR_NAME,
+  assertSameVolume,
   copyProjectsTree,
+  mapRenameError,
   resolveProjectLogDir,
   createProjectFileData,
   createProjectStore,
@@ -30,7 +32,7 @@ import {
 import type { ProjectInfo } from "./project-store"
 import { NONAME_TITLE, buildNonameTemplateXml } from "./noname-template"
 import { SHADOW_FILE_NAME, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
-import { createVersionLogStore } from "./version-log-store"
+import { createVersionLogStore, type VersionLogStore } from "./version-log-store"
 import type { GnauralScheduleData } from "./protocol"
 import { extractVoiceBlock, serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
 
@@ -1312,5 +1314,416 @@ describe.if(HAS_NONAME_EXE)("копия глазами движка (NP2.2, жи
 
     // И журнал копии на месте — «работа продолжается в копии» (NP-D4).
     expect((await versionLog.listCommits(resolveProjectLogDir(result.project.dir))).map((aCommit) => aCommit.cid)).toEqual(["c1"])
+  })
+})
+
+// --- new-project NP2.3 (NP-D5): «Переименовать» -----------------------------------------------
+//
+// Отличие от копии — в том, что остаётся ПОСЛЕ: старого пути больше нет. Поэтому замки тут не про
+// «что доехало», а про две вещи, которые ломаются молча.
+//
+// ПЕРВАЯ — держатели старого пути. На Windows `fs.rename` папки, внутри которой открыт хоть один
+// файл, отвечает EPERM (замерено пробой; сам документ при этом переименовывается свободно, даже
+// когда на нём висит хэндл на чтение). Значит тест, который переименовывает «холодный» проект,
+// не доказывает ничего: он зелен и на реализации без единого дренажа. Замок ниже держит файл
+// журнала открытым В МОМЕНТ переименования и требует отказа 409 с кодом ОС и полного отката.
+//
+// ВТОРАЯ — состояние version-log в памяти. Оно ключуется каталогом и переезд папки переживает
+// (F-0013). Поэтому «живой лог» в замке — не фигура речи: журнал наполняется ТЕМ ЖЕ стором,
+// который передан проектному, и после переименования проверяется, что старый ключ забыт, а новый
+// читается и дописывается.
+
+const renameFixture = async (aPrefix?: string): Promise<CopyFixture> => makeCopyFixture(aPrefix)
+
+describe("переименование проекта (NP2.3 / NP-D5)", () => {
+  test("лог живой в момент переименования: старой папки нет, журнал читается и пишется из новой", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Старое имя.gnaural")
+    // Состояние журнала поднято в память тем же стором, что передан проектному, — это и есть
+    // «лог открыт»: после переезда папки кэш по СТАРОМУ каталогу обязан быть забыт (F-0013).
+    const commitsBefore = await fixture.versionLog.listCommits(source.logDir)
+    const refsBefore = await fixture.versionLog.getRefs(source.logDir)
+
+    const result = await fixture.store.renameProject(source.info.id, "Новое имя.gnaural")
+
+    const newPath = join(fixture.filesDir, "Новое имя.gnaural")
+    expect(result.path).toBe(newPath)
+    expect(existsSync(source.path)).toBe(false)
+    expect(await readFile(newPath, "utf8")).toBe(COPY_SOURCE_XML)
+
+    // Папка переехала под новый детерминированный id, старой не осталось ни следа.
+    expect(result.project.id).toBe(projectDirName(newPath))
+    expect(result.project.dir).toBe(join(fixture.root, PROJECTS_DIR_NAME, projectDirName(newPath)))
+    expect(existsSync(source.info.dir)).toBe(false)
+    expect(await readdir(join(fixture.root, PROJECTS_DIR_NAME))).toEqual([result.project.id])
+
+    // Это ТОТ ЖЕ проект: дата рождения, секции, тень и tmp/ на месте, source.path — новый.
+    expect(result.project.createdAt).toBe(source.info.createdAt)
+    expect(result.project.sections).toEqual(["gtrackLanes"])
+    expect((await readProjectFile(result.project.dir, false))?.source.path).toBe(newPath)
+    expect((await readProjectFile(result.project.dir, false))?.sections).toEqual({ gtrackLanes: { order: [2, 1] } })
+    expect((await readScheduleShadow(result.project.dir, newPath)).matchesSource).toBe(true)
+    expect(existsSync(join(result.project.dir, TEMP_DIR_NAME, "ignored.txt"))).toBe(true)
+
+    // Журнал читается ИЗ НОВОЙ папки тем же живым стором и продолжается дальше.
+    const newLogDir = resolveProjectLogDir(result.project.dir)
+    expect(await fixture.versionLog.listCommits(newLogDir)).toEqual(commitsBefore)
+    expect(await fixture.versionLog.getRefs(newLogDir)).toEqual(refsBefore)
+    const appended = await fixture.versionLog.append(
+      newLogDir,
+      [{ cid: "c3", parent: "c2", type: "delta", atMs: 30, payload: { note: "после переименования" } }],
+      { advanceMain: true },
+    )
+    expect(appended.rejectedFrom).toBeNull()
+
+    // А старый каталог журнала не просто пуст — он ЗАБЫТ: продолжение по памяти отвергается.
+    expect(await fixture.versionLog.listCommits(source.logDir)).toEqual([])
+    const orphan = await fixture.versionLog.append(
+      source.logDir,
+      [{ cid: "c4", parent: "c2", type: "delta", atMs: 40, payload: { note: "по старому каталогу" } }],
+      { advanceMain: true },
+    )
+    expect(orphan.rejectedFrom).toBe("c4")
+  })
+
+  test("по старому пути — явный отказ, а не молчание: 404 у openProject и null у getProject", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Был тут.gnaural")
+
+    const result = await fixture.store.renameProject(source.info.id, "Стал там.gnaural")
+
+    // Между переименованием и клиентским переоткрытием любой запрос по старому пути обязан
+    // получить отказ (риск NP-D5): документа там нет, и проект под старым id тоже.
+    await expectStoreError(fixture.store.openProject(source.path), 404)
+    expect(await fixture.store.getProject(source.info.id)).toBeNull()
+
+    // А по новому — штатное открытие БЕЗ второго проекта: клиент переоткрывает именно так.
+    const reopened = await fixture.store.openProject(result.path)
+    expect(reopened.id).toBe(result.project.id)
+    expect(reopened.createdAt).toBe(source.info.createdAt)
+    expect(await readdir(join(fixture.root, PROJECTS_DIR_NAME))).toEqual([result.project.id])
+  })
+
+  test("ЗАМОК: открытый файл журнала держит папку — 409 с кодом ОС и полный откат", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Занятый.gnaural")
+
+    const segmentName = (await readdir(source.logDir)).find((aName) => aName.startsWith("seg-"))
+    expect(segmentName).toBeDefined()
+    // Ровно тот держатель, о котором шаг (2) NP-D5: незакрытый хэндл ВНУТРИ папки проекта.
+    const handle = openSync(join(source.logDir, segmentName as string), "r")
+
+    const filesBefore = await snapshotTree(fixture.filesDir)
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    try {
+      let caught: unknown = null
+      try {
+        await fixture.store.renameProject(source.info.id, "Свободный.gnaural")
+      } catch (error) {
+        caught = error
+      }
+
+      expect(isProjectStoreError(caught)).toBe(true)
+      expect(isProjectStoreError(caught) ? caught.status : 0).toBe(409)
+      // Код ОС в тексте — единственное, чем клиент объяснит владельцу, что файл кем-то занят.
+      expect(isProjectStoreError(caught) ? caught.message : "").toMatch(/\((EPERM|EBUSY|EACCES|ENOTEMPTY)\)/)
+
+      // Документ переименовать успели (хэндл на нём не висит) — значит проверяется именно ОТКАТ:
+      // без него на диске осталась бы половина операции, новое имя файла при старой папке.
+      expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+      expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+      expect(existsSync(source.path)).toBe(true)
+      expect(existsSync(join(fixture.filesDir, "Свободный.gnaural"))).toBe(false)
+      // Отказ не стоил владельцу истории.
+      expect((await fixture.versionLog.listCommits(source.logDir)).length).toBe(2)
+    } finally {
+      closeSync(handle)
+    }
+
+    // Держателя не стало — та же ручка проходит. (НЕГАТИВНАЯ половина замка: красный выше обязан
+    // объясняться ТОЛЬКО открытым хэндлом, а не самим именем или состоянием стора.)
+    const result = await fixture.store.renameProject(source.info.id, "Свободный.gnaural")
+    expect(result.path).toBe(join(fixture.filesDir, "Свободный.gnaural"))
+    expect((await fixture.versionLog.listCommits(resolveProjectLogDir(result.project.dir))).length).toBe(2)
+  })
+
+  test("хук beforeRename зовут РОВНО ОДИН РАЗ, со старым путём и ДО первого rename", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "С хуком.gnaural")
+    const newPath = join(fixture.filesDir, "После хука.gnaural")
+
+    // Шпион смотрит на ДИСК: «до первого rename» — это не про порядок строк в коде, а про то, что
+    // в момент вызова старый документ и старая папка ещё на своих местах.
+    const calls: Array<Record<string, unknown>> = []
+    const result = await fixture.store.renameProject(source.info.id, "После хука.gnaural", {
+      beforeRename: async (aOldPath) => {
+        calls.push({
+          path: aOldPath,
+          oldDocumentThere: existsSync(aOldPath),
+          oldDirThere: existsSync(source.info.dir),
+          newDocumentAbsent: !existsSync(newPath),
+        })
+      },
+    })
+
+    expect(calls).toEqual([
+      { path: source.path, oldDocumentThere: true, oldDirThere: true, newDocumentAbsent: true },
+    ])
+    expect(result.path).toBe(newPath)
+  })
+
+  test("отказ не стоит владельцу сессии: при негодном имени, коллизии и чужом id хук не зовут вовсе", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Без хука.gnaural")
+    await writeFile(join(fixture.filesDir, "Занято.gnaural"), "чужой файл", "utf8")
+
+    let calls = 0
+    const hooks = { beforeRename: async (): Promise<void> => { calls += 1 } }
+
+    await expectStoreError(fixture.store.renameProject(source.info.id, "имя.txt", hooks), 400)
+    await expectStoreError(fixture.store.renameProject(source.info.id, "Занято.gnaural", hooks), 409)
+    await expectStoreError(fixture.store.renameProject(source.info.id, "Без хука.gnaural", hooks), 409)
+    await expectStoreError(fixture.store.renameProject("ghost-00000000", "Любое.gnaural", hooks), 404)
+    await expectStoreError(fixture.store.renameProject("../escape", "Любое.gnaural", hooks), 400)
+
+    // Хук останавливает воспроизведение и снимает вотчер — платить этим за отказ нельзя.
+    expect(calls).toBe(0)
+  })
+
+  test("документа исходника больше нет (sourceStatus: missing) — 404, переименовывать нечего", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Исчезнувший.gnaural")
+    await rm(source.path, { force: true })
+    expect((await fixture.store.getProject(source.info.id))?.sourceStatus).toBe("missing")
+
+    await expectStoreError(fixture.store.renameProject(source.info.id, "Новый.gnaural"), 404)
+    expect(existsSync(join(fixture.filesDir, "Новый.gnaural"))).toBe(false)
+    expect(existsSync(join(source.info.dir, PROJECT_FILE_NAME))).toBe(true)
+  })
+
+  test("коллизии — 409 без единого изменения на диске", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Донор.gnaural")
+
+    // (1) на месте нового имени уже лежит чужой файл.
+    await writeFile(join(fixture.filesDir, "Уже есть.gnaural"), "чужой файл", "utf8")
+    // (2) файла нет, но проект под это имя уже заведён — случай, когда проверка «файла нет, значит
+    // свободно» увела бы папку поверх чужой истории.
+    const ghostPath = join(fixture.filesDir, "Призрак.gnaural")
+    await writeFile(ghostPath, "<gnaural/>", "utf8")
+    const ghost = await fixture.store.openProject(ghostPath)
+    await rm(ghostPath, { force: true })
+
+    const filesBefore = await snapshotTree(fixture.filesDir)
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    await expectStoreErrorMessage(fixture.store.renameProject(source.info.id, "Уже есть.gnaural"), 409, "a file already exists")
+    await expectStoreErrorMessage(fixture.store.renameProject(source.info.id, "Призрак.gnaural"), 409, "project folder")
+    // (3) то же имя — переименовывать нечего, и это не «успех, при котором ничего не случилось».
+    await expectStoreErrorMessage(fixture.store.renameProject(source.info.id, "Донор.gnaural"), 409, "onto itself")
+
+    expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+    expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+    expect(existsSync(join(ghost.dir, PROJECT_FILE_NAME))).toBe(true)
+  })
+
+  test("форма newName: путь, `..`, скрытое имя, чужое расширение, запрещённый символ, хвостовые точка и пробел, пустое, длинное — 400", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Форма.gnaural")
+    const filesBefore = await snapshotTree(fixture.filesDir)
+
+    for (const bad of [
+      "",
+      "   ",
+      "под/каталог.gnaural",
+      "под\\каталог.gnaural",
+      "..",
+      "..\\выход.gnaural",
+      "две..точки.gnaural",
+      ".скрытый.gnaural",
+      "имя.txt",
+      "имя",
+      "имя.gnaural ",
+      "имя.gnaural.",
+      'имя"кавычка.gnaural',
+      "имя?знак.gnaural",
+      "имя|труба.gnaural",
+      `${"я".repeat(250)}.gnaural`,
+    ]) {
+      await expectStoreError(fixture.store.renameProject(source.info.id, bad), 400)
+    }
+
+    expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+  })
+
+  test("смена ТОЛЬКО регистра — законное переименование: файл переименован, папка та же (PR-D2)", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "тихий вечер.gnaural")
+    const newPath = join(fixture.filesDir, "Тихий Вечер.gnaural")
+
+    const result = await fixture.store.renameProject(source.info.id, "Тихий Вечер.gnaural")
+
+    // Файл на диске действительно называется по-новому (NTFS такое переименование делает).
+    expect(await readdir(fixture.filesDir)).toEqual(["Тихий Вечер.gnaural"])
+    expect(result.path).toBe(newPath)
+    expect(result.project.source.path).toBe(newPath)
+    // А идентичность регистр сворачивает — id, папка и журнал остались на месте, никуда не ехали.
+    expect(result.project.id).toBe(source.info.id)
+    expect(result.project.dir).toBe(source.info.dir)
+    expect(result.project.createdAt).toBe(source.info.createdAt)
+    expect((await fixture.versionLog.listCommits(source.logDir)).length).toBe(2)
+    expect((await fixture.store.openProject(newPath)).id).toBe(source.info.id)
+  })
+
+  test("кириллица переживает переименование: и каталог, и оба имени (fpc-rtl-filesystem-codepage)", async () => {
+    const fixture = await renameFixture("проект-переименование-")
+    const source = await seedSourceProject(fixture, "Расписание для сна.gnaural")
+
+    const result = await fixture.store.renameProject(source.info.id, "Расписание для сна (вечер).gnaural")
+
+    const newPath = join(fixture.filesDir, "Расписание для сна (вечер).gnaural")
+    expect(result.path).toBe(newPath)
+    // Байты пути не поехали: папка находится по тому же пути, что вернула ручка, и открывается.
+    expect(await readFile(newPath, "utf8")).toBe(COPY_SOURCE_XML)
+    expect((await fixture.store.openProject(newPath)).id).toBe(result.project.id)
+    expect((await fixture.versionLog.listCommits(resolveProjectLogDir(result.project.dir))).length).toBe(2)
+    expect((await readScheduleShadow(result.project.dir, newPath)).matchesSource).toBe(true)
+  })
+
+  test("правка секции, поставленная перед переименованием, не теряется", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Гонка.gnaural")
+
+    // putSection и renameProject встают в ОДНУ очередь по id проекта; переименование переписывает
+    // project.scp.json целиком, и снимок, снятый до очереди, стёр бы эту правку.
+    const put = fixture.store.putSection(source.info.id, "gtrackLanes", { order: [9, 9, 9] })
+    const renamed = fixture.store.renameProject(source.info.id, "После гонки.gnaural")
+    await put
+    const result = await renamed
+
+    expect((await readProjectFile(result.project.dir, false))?.sections).toEqual({ gtrackLanes: { order: [9, 9, 9] } })
+  })
+})
+
+describe("переименование: том и отказы fs.rename (NP2.3 / NP-D5)", () => {
+  test("assertSameVolume: разные корни — отказ с EXDEV в тексте; тот же корень в другом регистре — ок", () => {
+    let caught: unknown = null
+    try {
+      assertSameVolume(join("C:", "a", "x.gnaural"), join("D:", "b", "y.gnaural"))
+    } catch (error) {
+      caught = error
+    }
+    expect(isProjectStoreError(caught)).toBe(true)
+    expect(isProjectStoreError(caught) ? caught.status : 0).toBe(409)
+    expect(isProjectStoreError(caught) ? caught.message : "").toContain("EXDEV")
+
+    // Регистр буквы диска — не другой том. Корень считается через path.parse, а НЕ через realpath:
+    // асинхронный fs.realpath("D:\\") на Windows срезает разделитель корня диска.
+    expect(() => assertSameVolume(join("C:", "a", "x.gnaural"), join("c:", "a", "y.gnaural"))).not.toThrow()
+    expect(() => assertSameVolume(join("C:", "a", "x.gnaural"), join("C:", "b", "y.gnaural"))).not.toThrow()
+  })
+
+  test("mapRenameError: EXDEV и занятость — 409 с кодом; чужая ошибка проходит насквозь", () => {
+    for (const [code, fragment] of [["EXDEV", "EXDEV"], ["EPERM", "(EPERM)"], ["EBUSY", "(EBUSY)"]] as const) {
+      let caught: unknown = null
+      try {
+        mapRenameError(Object.assign(new Error("rename failed"), { code }), "the project folder")
+      } catch (error) {
+        caught = error
+      }
+      expect(isProjectStoreError(caught)).toBe(true)
+      expect(isProjectStoreError(caught) ? caught.status : 0).toBe(409)
+      expect(isProjectStoreError(caught) ? caught.message : "").toContain(fragment)
+    }
+
+    // Всё, что не про занятость и не про том, — не наш 409: пусть доедет как есть.
+    const foreign = Object.assign(new Error("boom"), { code: "ENOSPC" })
+    expect(() => mapRenameError(foreign, "the project folder")).toThrow(foreign)
+  })
+})
+
+describe.if(HAS_NONAME_EXE)("переименование глазами движка (NP2.3, живой Gnaural.exe)", () => {
+  test("переименованный noname проходит --validate-strict и --dump-schedule по НОВОМУ пути", async () => {
+    const { store, versionLog, path } = await makeDefaultProjectFixture("проект-переименование-exe-")
+    const created = await store.createDefaultProject(NP_DEFAULTS)
+    await versionLog.append(
+      resolveProjectLogDir(created.project.dir),
+      [{ cid: "c1", parent: null, type: "snapshot", atMs: 1, payload: { note: "снимок noname" } }],
+      { advanceMain: true },
+    )
+    const before = await readFile(path, "utf8")
+
+    const result = await store.renameProject(created.project.id, "Расписание для сна.gnaural")
+
+    expect(result.path).toBe(join(dirname(path), "Расписание для сна.gnaural"))
+    expect(existsSync(path)).toBe(false)
+    expect(await readFile(result.path, "utf8")).toBe(before)
+
+    // Замок шага: документ по НОВОМУ (не-ASCII) пути читает не наш код, а движок.
+    const validated = runGnaural(["--validate-strict", result.path])
+    expect(validated.exitCode).toBe(0)
+    expect(JSON.parse(validated.stdout) as unknown).toEqual({ ok: true, issues: [] })
+
+    const dumped = runGnaural(["--dump-schedule", result.path])
+    expect(dumped.exitCode).toBe(0)
+    const dump = JSON.parse(dumped.stdout) as GnauralScheduleData
+    expect(dump.title).toBe(NONAME_TITLE)
+    expect(dump.totalTimeSec).toBe(NP_DEFAULTS.durationSec)
+
+    // И журнал переехал вместе с проектом — работа продолжается под новым именем (NP-D5).
+    expect((await versionLog.listCommits(resolveProjectLogDir(result.project.dir))).map((aCommit) => aCommit.cid)).toEqual(["c1"])
+  })
+})
+
+// Порядок шага (2) NP-D5 не виден ни по диску, ни по итогу: и дренаж, и забывание кэша делают
+// ровно то, чего «не случилось». Поэтому замок смотрит на САМИ ВЫЗОВЫ стора журналов — прокси
+// записывает каждый и отмечает, лежит ли старый документ на своём месте В ЭТОТ МОМЕНТ. Так
+// «дренировали до переименования» и «забыли после» становятся утверждениями о факте, а не о коде.
+describe("переименование: порядок работы со стором журналов (NP2.3 / NP-D5, шаг 2)", () => {
+  test("quiesce зовут ОДИН раз до первого rename, forget — оба каталога после него", async () => {
+    const root = resolve(await makeFixtureDir())
+    const filesDir = resolve(await makeFixtureDir())
+    const sourcePath = join(filesDir, "Порядок.gnaural")
+    const versionLog = createVersionLogStore()
+
+    const trace: string[] = []
+    const traced = new Proxy(versionLog, {
+      get(aTarget, aProp) {
+        const value = Reflect.get(aTarget, aProp, aTarget) as unknown
+        if (typeof value !== "function") {
+          return value
+        }
+
+        return (...aArgs: unknown[]): unknown => {
+          if (aProp === "quiesce" || aProp === "forget") {
+            const when = existsSync(sourcePath) ? "before-rename" : "after-rename"
+            trace.push(`${String(aProp)} ${basename(String(aArgs[0]))} ${when}`)
+          }
+          return (value as (...aInner: unknown[]) => unknown).apply(aTarget, aArgs)
+        }
+      },
+    }) as VersionLogStore
+
+    const store = createProjectStore({ resolveUserDataRoot: () => root, versionLog: traced })
+    await writeFile(sourcePath, COPY_SOURCE_XML, "utf8")
+    const opened = await store.openProject(sourcePath)
+    await versionLog.append(
+      resolveProjectLogDir(opened.dir),
+      [{ cid: "c1", parent: null, type: "snapshot", atMs: 10, payload: { note: "снимок" } }],
+      { advanceMain: true },
+    )
+    trace.length = 0
+
+    await store.renameProject(opened.id, "Порядок новый.gnaural")
+
+    // Дренаж — ровно один и по СТАРОМУ каталогу, пока старый документ ещё на месте. Забывание —
+    // по обоим концам переезда и уже после него: старый ключ иначе продолжил бы журнал по памяти
+    // (F-0013), а под новым мог остаться кэш прежнего жильца этого id.
+    expect(trace).toEqual([
+      `quiesce ${UNDO_LOG_DIR_NAME} before-rename`,
+      `forget ${UNDO_LOG_DIR_NAME} after-rename`,
+      `forget ${UNDO_LOG_DIR_NAME} after-rename`,
+    ])
   })
 })

@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto"
 import type { Dirent } from "node:fs"
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from "node:fs/promises"
 import { homedir } from "node:os"
-import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, parse, resolve, sep } from "node:path"
 import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
 // new-project NP2.1: заготовка noname и форма умолчаний нового проекта. Зависимость односторонняя —
 // noname-template про стор не знает (см. его шапку), поэтому цикла нет.
@@ -331,6 +331,102 @@ const rethrowAsBusyConflict = (aError: unknown, aWhat: string): never => {
   throw aError
 }
 
+/** new-project NP2.3 (NP-D5): переименование не имеет права сменить том. `fs.rename` между томами
+ *  даёт EXDEV, и подменять его копированием мы не станем: копия — отдельная ручка со своими
+ *  правилами (NP-D4), а «переименовал, а получилась копия» владельцу никто не обещал.
+ *
+ *  Том сравнивается по КОРНЮ пути (`path.parse(...).root`), а не через `realpath`: асинхронный
+ *  `fs.realpath("D:\\")` на Windows возвращает "D:" — без разделителя, — и любое сравнение по нему
+ *  разъезжается (память проекта async-realpath-strips-drive-root-sep). Регистр буквы диска не
+ *  значит ничего: `C:\` и `c:\` — один том. */
+export const assertSameVolume = (aFromPath: string, aToPath: string): void => {
+  const fromRoot = parse(resolve(aFromPath)).root.toLowerCase()
+  const toRoot = parse(resolve(aToPath)).root.toLowerCase()
+
+  if (fromRoot !== toRoot) {
+    throw new ProjectStoreError(
+      409,
+      `Cannot rename across volumes (EXDEV): ${fromRoot} -> ${toRoot} — a different volume needs a copy, not a rename`,
+    )
+  }
+}
+
+/** NP2.3: отказы самого `fs.rename`, которым нельзя стать пятисоткой. EXDEV сюда доезжает только
+ *  сюрпризом ОС (junction, уводящий каталог на другой том): по построению нового пути — то же имя
+ *  в том же каталоге — проверка assertSameVolume выше сработать не может, но звучать отказ обязан
+ *  одинаково с ней. Всё остальное — занятость (EBUSY/EPERM/EACCES/ENOTEMPTY), общий 409. */
+export const mapRenameError = (aError: unknown, aWhat: string): never => {
+  const code = isRecordValue(aError) && typeof aError.code === "string" ? aError.code : ""
+  if (code === "EXDEV") {
+    throw new ProjectStoreError(
+      409,
+      `Cannot rename ${aWhat} across volumes (EXDEV) — a different volume needs a copy, not a rename`,
+    )
+  }
+
+  return rethrowAsBusyConflict(aError, aWhat)
+}
+
+/** Предел длины ОДНОГО имени файла у NTFS/Win32 — 255 символов UTF-16 (не выдуманный порог). */
+const NTFS_FILE_NAME_MAX_LENGTH = 255
+
+/** NP2.3 (NP-D5): форма НОВОГО ИМЕНИ документа. Именно имени, а не пути, — ручка переименовывает
+ *  файл НА МЕСТЕ; переезд в другой каталог — это «Сохранить как» (NP-D4), у него свои правила и
+ *  своя ручка. Расширение здесь ТРЕБУЕТСЯ, а не дописывается: у копии оно требуется
+ *  (`requireCopyTargetPath`), и два разных правила на один и тот же вопрос «как называется документ
+ *  проекта» разъехались бы при первой же правке. Дописать `.gnaural` к тому, что набрал владелец, —
+ *  работа клиента (NP2.4), там же, где он предлагает старое имя без расширения. */
+const requireRenameFileName = (aNewName: string): string => {
+  if (aNewName.trim() === "") {
+    throw new ProjectStoreError(400, "newName is required")
+  }
+
+  // Разделитель молча увёл бы документ из его каталога — вместе с ним «переименование» стало бы
+  // перемещением, которого ни владелец, ни NP-D5 не просили.
+  if (aNewName.includes("/") || aNewName.includes("\\") || basename(aNewName) !== aNewName) {
+    throw new ProjectStoreError(400, `newName must be a file name, not a path: ${aNewName}`)
+  }
+
+  if (aNewName.includes("..")) {
+    throw new ProjectStoreError(400, `newName must not contain "..": ${aNewName}`)
+  }
+
+  // Тот же набор, что чистит слаг папки, — правило «что Windows не пускает в имя файла» в сторе
+  // одно. Проверка по коду символа намеренно: escape-диапазон управляющих байтов в исходнике
+  // сделал бы файл двоичным для ripgrep (ловушка NUL-байта в server.ts).
+  for (const char of aNewName) {
+    if (char.charCodeAt(0) < 0x20 || SLUG_FORBIDDEN_CHARS.has(char)) {
+      throw new ProjectStoreError(400, `newName contains a character forbidden in file names: ${aNewName}`)
+    }
+  }
+
+  // F-0011: имя с точки — служебный файл, а не документ; openProject такой откажется открыть, то
+  // есть переименование туда было бы переименованием в никуда.
+  if (aNewName.startsWith(".")) {
+    throw new ProjectStoreError(400, `Temporary or hidden files cannot be a project document: ${aNewName}`)
+  }
+
+  // Windows МОЛЧА срезает хвостовые точку и пробел при создании файла: на диске оказалось бы имя,
+  // отличное от того, что мы записали бы в `source.path`, и проект перестал бы находить свой
+  // документ. Требование расширения ниже закрывает этот же случай, но отказ должен называть
+  // причину, а не расширение.
+  if (aNewName.endsWith(".") || aNewName.endsWith(" ")) {
+    throw new ProjectStoreError(400, `newName must not end with a dot or a space: ${aNewName}`)
+  }
+
+  if (extname(aNewName).toLowerCase() !== PROJECT_SOURCE_EXTENSION) {
+    throw new ProjectStoreError(400, `A project document must be a ${PROJECT_SOURCE_EXTENSION} file: ${aNewName}`)
+  }
+
+  // Без этой проверки набранное владельцем длинное имя доехало бы до `rename` и вернулось
+  // пятисоткой ENAMETOOLONG вместо внятного «слишком длинно».
+  if (aNewName.length > NTFS_FILE_NAME_MAX_LENGTH) {
+    throw new ProjectStoreError(400, `newName is longer than ${NTFS_FILE_NAME_MAX_LENGTH} characters`)
+  }
+
+  return aNewName
+}
+
 /** new-project NP2.2 (NP-D4 + NP-D1): форма пути назначения копии. Каталог по умолчанию
  *  (`documents/`) предлагает КЛИЕНТ — сервер принимает любой абсолютный путь и своего не
  *  подставляет, поэтому проверок ровно три и все они про сам путь. */
@@ -450,6 +546,12 @@ export interface ProjectStore {
    *  в копии — её открывает клиент по возвращённому `path`; исходный проект не меняется ни байтом,
    *  а любая коллизия имени (файл или папка проекта) — отказ 409 ДО первой записи на диск. */
   copyProject(aProjectId: string, aTargetPath: string): Promise<ProjectCopyResult>
+  /** NP-D5 «Переименовать»: документ И папка проекта переезжают под новое имя ОДНОЙ операцией.
+   *  Это ТОТ ЖЕ проект — `createdAt`, секции, тень и журнал остаются его, — но идентичность
+   *  считается от пути, поэтому меняются и id, и имя папки (`<slug'>-<hash8'>`). Всё, что держит
+   *  старый путь на стороне сервера (сессия движка, вотчер расписания, очередь записей
+   *  редактора), отпускает его в `aHooks.beforeRename` — до первого `fs.rename`. */
+  renameProject(aProjectId: string, aNewName: string, aHooks?: ProjectRenameHooks): Promise<ProjectRenameResult>
 }
 
 export interface DefaultProjectResult {
@@ -473,6 +575,26 @@ export interface ProjectCopyResult {
   readonly path: string
   /** Проект копии: новый id `<slug'>-<hash8'>`, своя папка, перенесённые секции и журнал. */
   readonly project: ProjectInfo
+}
+
+/** NP2.3 (NP-D18): тип ответа `rename` живёт ЗДЕСЬ, рядом с `ProjectCopyResult`, а не в
+ *  `SharedPasCore/ts/protocol.ts`: разделяемым он станет тогда, когда его начнёт читать Pascal. */
+export interface ProjectRenameResult {
+  /** Абсолютный путь ПЕРЕИМЕНОВАННОГО документа — его клиент переоткрывает штатным
+   *  `selectExternalPath`, и это пересоздаёт сессию движка, вотчеры и SpectrogramSession (NP-D5). */
+  readonly path: string
+  /** Тот же проект под новой идентичностью: новый id, новая папка, прежние `createdAt` и секции. */
+  readonly project: ProjectInfo
+}
+
+/** NP2.3 (NP-D5, шаги 1-2): стор не знает ни про сессию движка, ни про вотчер расписания, ни про
+ *  редакторский стор — он живёт и в юнитах, и без сервера. Поэтому «отпустить старый путь» он
+ *  получает одним хуком от того, у кого эти подсистемы есть. Вызывается РОВНО ОДИН РАЗ и строго до
+ *  первого `fs.rename`, уже внутри очереди проекта: между хуком и переименованием чужой записи в
+ *  этот проект не случится. Очередь СВОЕГО стора журналов (`versionLog.quiesce`) стор дренирует
+ *  сам, сразу после хука. */
+export interface ProjectRenameHooks {
+  readonly beforeRename?: (aOldSourcePath: string) => Promise<void>
 }
 
 export interface ProjectUndoLogBundle {
@@ -866,6 +988,166 @@ class ProjectStoreImpl implements ProjectStore {
         return rethrowAsBusyConflict(error, "the project copy")
       }
     })
+  }
+
+  // --- new-project NP2.3 (NP-D5): «Переименовать» = документ и папка проекта одной операцией -----
+  //
+  // Отличие от копии (NP-D4) — в том, что остаётся ПОСЛЕ. Копия раздваивает: исходник живёт дальше,
+  // а новая папка заводится с нуля. Переименование ПЕРЕНОСИТ: старого пути после него не существует,
+  // и всё, что о нём знал сервер, обязано отпустить его ЗАРАНЕЕ — иначе Windows отвечает на
+  // `fs.rename` папки EPERM/EBUSY (замерено: один незакрытый хэндл на сегмент журнала внутри папки
+  // роняет её переименование, хотя сам документ при этом переименовывается свободно).
+  //
+  // Кэши `<root>/cache/*` не трогаем (как и копия): они ключуются путём и просто перестроятся.
+  // Держатели старого пути на стороне соединения — `socketWatchedPath` и `SpectrogramSession` —
+  // тоже не наша забота: по NP-D5 их пересоздаёт клиентское переоткрытие нового пути. Молчаливого
+  // «успеха» по старому пути при этом не будет: документа там больше нет, и `openProject(старый)`
+  // отвечает знакомым 404 «Source file not found», а `getProject(старый id)` — null.
+
+  public async renameProject(
+    aProjectId: string,
+    aNewName: string,
+    aHooks: ProjectRenameHooks = {},
+  ): Promise<ProjectRenameResult> {
+    assertSafeProjectId(aProjectId)
+    const newName = requireRenameFileName(aNewName)
+    const { dir: oldDir, data } = await this.requireProjectData(aProjectId)
+    const oldPath = normalizeSourcePath(data.source.path)
+
+    // Все отказы — ДО первого изменения на диске И до хука: остановленная сессия владельца не
+    // должна быть платой за имя, которое ручка всё равно не примет.
+    //
+    // Первым делом сам документ: у проекта бывает `sourceStatus: "missing"` (файл переименовали
+    // мимо нас), и переименовывать тогда нечего. Тем же fingerprintSource, что у open/copy, — чтобы
+    // ответ был знакомым 404, а не 500 от голого ENOENT посреди операции.
+    await fingerprintSource(oldPath)
+
+    const newPath = join(dirname(oldPath), newName)
+    if (newPath === oldPath) {
+      throw new ProjectStoreError(409, `Cannot rename a project onto itself: ${newName}`)
+    }
+
+    // Смена ТОЛЬКО регистра — законное переименование, и у него свой ход: NTFS его выполняет
+    // (замерено пробой), но идентичность проекта регистр сворачивает (PR-D2), поэтому папка при
+    // нём НЕ переезжает и коллизия «файл уже есть» относится к нему же самому.
+    const sameFile = projectIdentityKey(oldPath) === projectIdentityKey(newPath)
+    if (!sameFile && (await pathExists(newPath))) {
+      throw new ProjectStoreError(409, `Cannot rename: a file already exists at ${newPath}`)
+    }
+
+    const projectsRoot = await this.projectsRoot()
+    if (!isInsideDir(projectsRoot, oldDir)) {
+      throw new ProjectStoreError(403, "Project folder is outside the projects root")
+    }
+
+    // Тот же find-or-create, что у openProject/copyProject: имя папки детерминировано путём, но
+    // перелинкованный проект зовётся по СТАРОМУ пути — его находит запасной обход, и занятым
+    // считается именно он. Свой же проект (переименование по регистру) занятым не считается.
+    const target = await this.locateProject(projectsRoot, newPath)
+    const newId = target.id
+    const newDir = target.dir
+    if (newId !== aProjectId) {
+      if ((await readProjectFile(newDir, false)) !== null) {
+        throw new ProjectStoreError(409, `Cannot rename: a project folder for this name already exists (${newId})`)
+      }
+      // Каталог без project.scp.json — не проект, но `rename` на него всё равно не встанет: на
+      // Windows переименование папки поверх существующей даёт EPERM даже когда та ПУСТА (замерено).
+      // Отказ здесь понятнее, чем тот же 409 из середины операции, уже после переименования файла.
+      if (await pathExists(newDir)) {
+        throw new ProjectStoreError(409, `Cannot rename: a folder already exists at ${newDir}`)
+      }
+    }
+
+    const versionLog = this.options.versionLog
+    const oldLogDir = resolveProjectLogDir(oldDir)
+    const newLogDir = resolveProjectLogDir(newDir)
+
+    const body = async (): Promise<ProjectRenameResult> => {
+      // Данные перечитываются ВНУТРИ очереди: между проверками выше и этим местом мог пройти
+      // putSection, а переименование переписывает project.scp.json целиком — снимок, снятый до
+      // очереди, потерял бы его правку (у копии этой опасности нет: она исходник не переписывает).
+      const current = await readProjectFile(oldDir)
+      if (current === null) {
+        throw new ProjectStoreError(404, "Project not found")
+      }
+      if (projectIdentityKey(current.source.path) !== projectIdentityKey(oldPath)) {
+        throw new ProjectStoreError(409, "The project source changed while the rename was queued — reopen and retry")
+      }
+
+      // NP-D5, шаги (1) и (2). Сначала чужие держатели старого пути (сессия движка, вотчер,
+      // очередь записей редактора) — это хук, стор про них не знает. Потом свой стор журналов:
+      // его записи асинхронны, и поставленный ранее append доехал бы до диска уже посреди rename,
+      // воссоздав старую папку. quiesce состояние в памяти не трогает — его забываем ПОСЛЕ
+      // переезда (F-0013).
+      await aHooks.beforeRename?.(oldPath)
+      await versionLog?.quiesce(oldLogDir)
+
+      assertSameVolume(oldPath, newPath)
+      if (newId !== aProjectId) {
+        assertSameVolume(oldDir, newDir)
+      }
+
+      // Окно между проверкой коллизии и rename узкое, но не нулевое, а `rename` МОЛЧА
+      // перезаписывает чужой файл (замерено пробой). Сверяемся ещё раз вплотную: переименование не
+      // имеет права потерять чужие данные, и цена вопроса — один stat.
+      if (!sameFile && (await pathExists(newPath))) {
+        throw new ProjectStoreError(409, `Cannot rename: a file already exists at ${newPath}`)
+      }
+
+      // Порядок шагов — по NP-D5: сначала документ, потом папка. Документ переименовывается почти
+      // всегда (открытый на чтение хэндл ему не мешает), папка — то место, где ломается, поэтому
+      // откат нужен ровно один и ровно здесь.
+      try {
+        await rename(oldPath, newPath)
+      } catch (error) {
+        return mapRenameError(error, `the document ${basename(oldPath)}`)
+      }
+
+      if (newId !== aProjectId) {
+        try {
+          await rename(oldDir, newDir)
+        } catch (error) {
+          // Откат ровно того, что успели сделать. Если и он не доедет (тот же держатель), на диске
+          // останется документ под НОВЫМ именем и папка под старым id с `source.path` на старый
+          // файл: осиротевший проект в списке, но не потеря — журнал и секции целы и лежат на виду.
+          await rename(newPath, oldPath).catch(() => undefined)
+          return mapRenameError(error, "the project folder")
+        }
+      }
+
+      // Состояния version-log ключуются КАТАЛОГОМ и живут в памяти: переезд папки они переживают в
+      // обе стороны. Старый ключ обязан уйти (иначе следующий append сверит родителя по памяти и
+      // примет коммит в журнал, которого нет, — F-0013), новый — тоже: под ним мог остаться кэш от
+      // прежнего жильца этого id, а въезжает туда ЧУЖОЙ журнал. Строго ПОСЛЕ переезда.
+      versionLog?.forget(oldLogDir)
+      versionLog?.forget(newLogDir)
+
+      // `createdAt` сохраняется намеренно: это ТОТ ЖЕ проект, у которого сменилось имя, — в отличие
+      // от копии (NP-D4), где новая дата и есть единственное, чем копия отличима от исходника.
+      const updated: ProjectFileData = {
+        ...current,
+        source: await fingerprintSource(newPath),
+        updatedAt: new Date().toISOString(),
+      }
+      // Если эта запись сорвётся, папка уже стоит под новым id со СТАРЫМ source.path — и это
+      // чинится само: openProject(новый путь) найдёт её первичным поиском по хэшу и перепишет
+      // отпечаток, как делает после любого изменения файла.
+      await writeProjectFile(newDir, updated)
+
+      return { path: newPath, project: await this.buildInfo(newId, newDir, updated) }
+    }
+
+    // Очередей нужно ДВЕ: своя, чтобы никто не писал в проект посреди переезда, и очередь нового
+    // id, чтобы параллельный openProject(новый путь) не завёл там папку нам навстречу. Берутся они
+    // в порядке сравнения ключей: два встречных переименования (A->B и B->A) взяли бы их крест-накрест
+    // и повисли навсегда — у SerialQueues нет ни срока, ни отмены. Совпадение ключей (переименование
+    // по регистру) — отдельная ветка: вложенный запуск ТОГО ЖЕ ключа это дедлок сам по себе.
+    if (newId === aProjectId) {
+      return this.queues.run(aProjectId, body)
+    }
+
+    const [firstKey, secondKey] = aProjectId < newId ? [aProjectId, newId] : [newId, aProjectId]
+    return this.queues.run(firstKey, () => this.queues.run(secondKey, body))
   }
 
   public async getProject(aProjectId: string): Promise<ProjectInfo | null> {

@@ -169,6 +169,13 @@ export interface VersionLogStore {
   importLog(aLogDir: string, aCommits: readonly VersionLogCommit[], aRefs: VersionLogRefs): Promise<void>
   /** S12: back to the initial state — segments and refs removed, next append starts a new root. */
   clear(aLogDir: string): Promise<void>
+  /** new-project NP2.3 (NP-D5, шаг 2): дождаться, пока очередь ЭТОГО каталога опустеет, — и
+   *  больше ничего. Нужно тому, кто собирается переместить или удалить каталог журнала: все
+   *  записи стора асинхронны, и поставленный ранее `append` доедет до диска уже посреди
+   *  `fs.rename`, воссоздав старый каталог. Состояние в памяти при этом НЕ трогается и НЕ
+   *  поднимается с диска (в отличие от любого чтения) — забыть его обязан тот, кто переместил,
+   *  парой `quiesce` -> (rename) -> `forget` (F-0013). */
+  quiesce(aLogDir: string): Promise<void>
   /** Drop the in-memory cache for a dir (tests use it to simulate a process restart). */
   forget(aLogDir: string): void
 }
@@ -636,6 +643,13 @@ class VersionLogStoreImpl implements VersionLogStore {
       await rm(dir, { recursive: true, force: true })
       this.states.delete(this.stateKey(dir))
     })
+  }
+
+  public async quiesce(aLogDir: string): Promise<void> {
+    // НЕ через withDir: тот поднял бы состояние с диска (и пересчитал бы `cachedStateIsStale`) для
+    // каталога, который вызывающий как раз собирается унести, — работа впустую и лишний stat по
+    // пути, которого через миг не будет. Ключ очереди берётся ровно тот же, что у всех операций.
+    await this.queues.run(this.stateKey(resolve(aLogDir)), async () => undefined)
   }
 
   public forget(aLogDir: string): void {

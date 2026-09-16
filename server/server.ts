@@ -26,7 +26,7 @@ import { createLogArchiveStore } from "./log-db"
 import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
-import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
+import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, projectIdentityKey, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
 import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
 import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
 import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
@@ -1365,6 +1365,19 @@ const scheduleWatcher = createScheduleWatcher((filePath) => {
 
 let sessionWatchedPath: string | null = null
 
+// new-project NP2.3 (NP-D5): «это тот же файл?» для держателей старого пути. Сессия движка,
+// вотчер расписания и стор проектов получают путь из РАЗНЫХ рук (resolveAllowedAudioFilePath,
+// `loaded.file` от движка, тело запроса), и регистр у них расходится штатно. Сравнение идёт той же
+// свёрткой, какой стор считает идентичность проекта (PR-D2), — своего второго правила тут заводить
+// нельзя. Пустой/отсутствующий путь (сессия ничего не играет) — не совпадение.
+const isSameProjectPath = (aCandidate: string | undefined | null, aPath: string): boolean => {
+  if (typeof aCandidate !== "string" || aCandidate.trim() === "") {
+    return false
+  }
+
+  return projectIdentityKey(aCandidate) === projectIdentityKey(aPath)
+}
+
 const disposeAudioSession = async (): Promise<void> => {
   if (audioSessionDisposePromise !== null) {
     return audioSessionDisposePromise
@@ -2015,6 +2028,50 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       }
 
       return jsonResponse(await projectStore.copyProject(body.id, body.targetPath))
+    } catch (error) {
+      return mapProjectStoreError(error)
+    }
+  }
+
+  // new-project NP2.3 (NP-D5): «Переименовать» — документ И папка проекта под новым именем одной
+  // серверной операцией. Форму имени, коллизии и порядок шагов проверяет projectStore; маршрут
+  // отвечает ровно за то, чего стор знать не может, — за держателей СТАРОГО пути в этом процессе.
+  // Они отпускаются в хуке, до первого `fs.rename`, иначе Windows отвечает EPERM/EBUSY.
+  if (segments.length === 3 && segments[1] === "projects" && segments[2] === "rename") {
+    if (aRequest.method !== "POST") {
+      return errorResponse(405, "Method not allowed")
+    }
+
+    try {
+      const body = await parseJsonBody(aRequest)
+      if (!isRecord(body) || typeof body.id !== "string" || typeof body.newName !== "string") {
+        return errorResponse(400, "id and newName must be provided as strings")
+      }
+
+      return jsonResponse(
+        await projectStore.renameProject(body.id, body.newName, {
+          async beforeRename(aOldPath) {
+            // Сессия движка держит путь в том виде, в каком его вернул resolveAllowedAudioFilePath,
+            // а вотчер — в том, какой пришёл в `loaded.file` ОТ ДВИЖКА (ExpandFileName). Регистр у
+            // них разойтись может, поэтому сравнение идёт той же свёрткой, какой стор считает
+            // идентичность проекта (PR-D2), а не строкой.
+            if (isSameProjectPath(gnauralSession.getStatus().filePath, aOldPath)) {
+              gnauralSession.stop()
+            }
+            // Вотчер снимается ЯВНО, а не ожиданием события: stop() публикует idle асинхронно, и
+            // обработчик `audio_status idle` (он тоже снимает вотчер) доедет уже после rename.
+            // unwatch по той же строке, под которой вотчер заведён, — он ключуется ею буквально.
+            if (sessionWatchedPath !== null && isSameProjectPath(sessionWatchedPath, aOldPath)) {
+              scheduleWatcher.unwatch(sessionWatchedPath)
+              sessionWatchedPath = null
+            }
+            // Сохранение редактора не атомарно одним вызовом: временный файл рядом, проверка
+            // движком, и только потом rename поверх. Переименовать документ посреди этой тройки
+            // значит потерять правку.
+            await gnauralEditorStore.waitForWrites(aOldPath)
+          },
+        }),
+      )
     } catch (error) {
       return mapProjectStoreError(error)
     }
@@ -2790,7 +2847,7 @@ registerShutdownHandlers()
 console.log(`[server] listening on http://localhost:${server.port}`)
 console.log(`[server] file-browse (loopback-only): ${fsBrowserServer.url}`)
 console.log(`[server] static files: ${publicDir}`)
-console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,create-default,reset-default,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink,copy}`)
+console.log(`[server] endpoints: /ws/ui, /api/logs, /api/log-settings, /api/audio/file, /api/audio/schedule, /api/audio/schedule/voice-state, /api/audio/voice-mute, /api/audio/editor, /api/audio/editor/save, /api/audio/editor/validate, /api/project-settings, /api/projects, /api/projects/{open,create-default,reset-default,info,section,undo-log,undo-log/{append,refs,clear,branches,delete-branch},relink,copy,rename}`)
 if (isUiOnlyMode) {
   console.log("[server] UI-only mode: BodyMonitor.exe autostart disabled")
 }

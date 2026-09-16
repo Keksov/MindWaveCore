@@ -747,3 +747,40 @@ describe("состояние не переживает исчезновение 
     expect((await store.stats(dir)).commits).toBe(4)
   })
 })
+
+// --- new-project NP2.3 (NP-D5): дренаж очереди перед переездом каталога -----------------------
+//
+// Папку проекта переименовывают снаружи (`fs.rename`), а записи журнала асинхронны. Поставленный
+// ранее append доедет до диска уже посреди переименования и воссоздаст СТАРЫЙ каталог — с ним
+// вернётся и F-0013 (журнал, которого нет, продолжается по памяти). `quiesce` — единственный
+// способ узнать, что очередь этого каталога пуста, не ставя в неё новой работы и не поднимая
+// состояние с диска.
+describe("quiesce — дренаж очереди каталога (NP2.3 / NP-D5)", () => {
+  test("два append БЕЗ await: после quiesce оба уже на диске", async () => {
+    const store = createVersionLogStore()
+    const dir = await makeLogDir()
+
+    // Намеренно без await — ровно так их ставит сервер: ручка отвечает, запись доезжает позже.
+    const first = store.append(dir, [snapshot("base", null)], { advanceMain: true })
+    const second = store.append(dir, [delta("step", "base")], { advanceMain: true })
+
+    await store.quiesce(dir)
+
+    // Свежее хранилище читает ТОЛЬКО диск: кэш того стора, чью очередь мы ждали, тут не подскажет.
+    const fresh = createVersionLogStore()
+    expect((await fresh.listCommits(dir)).map((aCommit) => aCommit.cid)).toEqual(["base", "step"])
+    expect((await fresh.getRefs(dir)).main).toBe("step")
+
+    await Promise.all([first, second])
+  })
+
+  test("каталога журнала ещё нет — quiesce просто возвращается и ничего не создаёт", async () => {
+    const store = createVersionLogStore()
+    const dir = await makeLogDir()
+
+    // Переименовать можно и проект без единой правки: пустая очередь не имеет права ни повиснуть,
+    // ни завести каталог журнала по дороге.
+    await store.quiesce(dir)
+    expect(await readdir(dir).catch(() => null)).toBeNull()
+  })
+})
