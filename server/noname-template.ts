@@ -1,54 +1,41 @@
-// new-project NP2.1 (NP-D2, NP-D16) — заготовка проекта noname: форма умолчаний нового проекта и
-// документ `.gnaural`, который из них собирается.
+// new-project NP2.1 (NP-D2, NP-D16) — заготовка проекта noname: ПРОВЕРКА ФОРМЫ умолчаний и выход к
+// самой заготовке, которая живёт в GnauralCore.
 //
-// Умолчания живут в клиентских Настройках (NP-D16), и сервер их НЕ ЗНАЕТ: здесь нет ни одной
-// константы длительности, частоты или громкости — клиент присылает их в теле запроса, этот модуль
-// только проверяет форму и подставляет присланное. Вторая копия тех же чисел на сервере и есть тот
-// самый второй источник, ради которого NP-D16 написано; отсутствующее поле поэтому не «берётся по
-// умолчанию», а отвергается.
+// ГДЕ ТЕПЕРЬ ПРАВИЛО ЗАГОТОВКИ И ПОЧЕМУ ОНО ПЕРЕЕХАЛО (NP3.3). До этого шага документ собирался
+// здесь: голос строился литералом, теги документа — массивом строк рядом. Пока читателем был только
+// сервер, это было ровно одно место. NP3.3 привёл второго читателя — критерий «непуст» (NP-D3,
+// вторая половина: «содержимое отличается от шаблона»), который живёт на клиенте и обязан знать,
+// ЧЕМ была заготовка. Клиент серверный модуль импортировать не может; собрать заготовку у себя
+// заново значило бы завести ВТОРОЙ способ её построить — то самое расхождение, ради устранения
+// которого написано NP-D16. Поэтому правило целиком уехало в
+// `GnauralCore/ui/composables/noname-template.ts`, и ОБЕ стороны зовут его оттуда.
 //
-// Блок `<voice>` собирает serializeVoiceBlock из GnauralCore — тот же код, которым редактор пишет
-// в файл только что созданный голос (NP1.3). Порядок тегов внутри голоса, форма `<entries>` для
-// двух точек при cyclic=false (JF-D16: у последней точки свой терминальный entry нулевой
-// длительности) и правило одной точки (NP-D21) живут там; своя копия здесь разошлась бы с ними
-// молча — ровно в тот день, когда порядок тегов поменяют.
+// НАПРАВЛЕНИЕ ИМПОРТА НЕ НОВОЕ: этот модуль и раньше брал в GnauralCore `GTrackVoice`,
+// `serializeVoiceBlock` и `VOICE_TYPES`. Цепочка gtrack-xml -> gtrack-model -> perf-log чистая (ни
+// Vue, ни DOM — единственное обращение к `document` в perf-log.visibilityInfo само себя проверяет, а
+// модульный PerformanceObserver стоит за выключенным PERF_LOG_ENABLED), и
+// version-log-conformance.test.ts уже поднимает по ней настоящий GTrackModel.
 //
-// Импорт из `GnauralCore/ui/composables` законен и в серверном коде: цепочка gtrack-xml ->
-// gtrack-model -> perf-log чистая (ни Vue, ни DOM — единственное обращение к `document` в
-// perf-log.visibilityInfo само себя проверяет, а модульный PerformanceObserver стоит за выключенным
-// PERF_LOG_ENABLED), и version-log-conformance.test.ts уже поднимает по ней настоящий GTrackModel.
+// БАЙТЫ ФАЙЛА НЕ ИЗМЕНИЛИСЬ. Переезд — это перенос, а не правка: `buildNonameTemplateXml` отдаёт на
+// тех же умолчаниях тот же документ до последнего пробела (замок — noname-template.test.ts, а также
+// прежние замки project-store.test.ts, которые сверяют документ тег за тегом).
 //
-// Модуль намеренно НЕ импортирует project-store (это был бы цикл: стор импортирует его): проверка
-// возвращает СООБЩЕНИЕ, а в ProjectStoreError(400, …) его заворачивает сам стор. Побочная выгода —
-// NP2.5, которому те же умолчания нужны для `--fallback-duration`, переиспользует NewProjectDefaults
-// и checkNewProjectDefaults, не таща за собой хранилище проектов.
+// ЧТО ОСТАЛОСЬ ЗДЕСЬ. Проверка ФОРМЫ присланного тела — это не заготовка, а разбор запроса: она
+// отвечает СООБЩЕНИЕМ, которое стор заворачивает в ProjectStoreError(400, …). Модуль намеренно НЕ
+// импортирует project-store (это был бы цикл: стор импортирует его).
 
-import type { GTrackVoice } from "../../GnauralCore/ui/composables/gtrack-model"
-import { serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
+import {
+  NONAME_TITLE,
+  buildNonameTemplateSchedule,
+  buildNonameTemplateXml,
+  type NewProjectDefaults,
+} from "../../GnauralCore/ui/composables/noname-template"
 import { VOICE_TYPES } from "../../GnauralCore/ui/composables/voice-types"
 
-/**
- * NP-D16: «Умолчания нового проекта» из Настроек — ОДИН объект, который клиент шлёт и в
- * `create-default`/`reset-default`, и (NP2.5) в ручку хранения умолчаний для `--fallback-duration`.
- * Поля названы так, как их видит файл, чтобы между Настройками и XML не было переводчика.
- */
-export interface NewProjectDefaults {
-  /** Длительность расписания, секунды (> 0). Время ВТОРОЙ точки голоса; первая всегда в нуле. */
-  readonly durationSec: number
-  /** Базовая частота, Гц — атрибут `basefreq`. */
-  readonly baseFreq: number
-  /** Частота биений, Гц, ПОЛНАЯ — ровно то, что лежит в атрибуте `beatfreq` и что показывает
-   *  редактор («Beat freq»). Модель хранит половину: beatFreqHalf = beatFreq / 2
-   *  (gtrack-model.pointBeatFreq — обратное ей удвоение). Деление и умножение на 2 в IEEE754
-   *  точны, так что присланное число доезжает до файла без потери. */
-  readonly beatFreq: number
-  /** Громкость левого канала точки, 0..1 — `volume_left`. */
-  readonly volL: number
-  /** Громкость правого канала точки, 0..1 — `volume_right`. */
-  readonly volR: number
-  /** Тип голоса — НОМЕР из таблицы движка (VOICE_TYPES, NP-D8): `<type>`; binaural = 0. */
-  readonly voiceTypeIndex: number
-}
+// Имена, под которыми этот модуль знали `project-store.ts`, `server.ts` и их замки, остаются
+// прежними — переезд правила не должен был стоить ни одному импортёру ни строки.
+export { NONAME_TITLE, buildNonameTemplateSchedule, buildNonameTemplateXml }
+export type { NewProjectDefaults }
 
 /** Результат проверки формы: либо разобранные умолчания, либо причина отказа. Сообщение —
  *  английское, как остальные сообщения стора (ProjectStoreError). */
@@ -129,85 +116,4 @@ export const checkNewProjectDefaults = (aValue: unknown): NewProjectDefaultsChec
   }
 
   return { ok: true, defaults }
-}
-
-/** NP-D2: заголовок заготовки. Совпадает с именем файла — «noname» это и есть имя проекта,
- *  который пользователь ещё не назвал. */
-export const NONAME_TITLE = "noname"
-
-/** Отступ документа. Два пробела — форма, в которой файлы пишет сам редактор (STANDARD_XML);
- *  `<voice>` лежит прямо под корнем, поэтому его собственный отступ и есть один шаг. */
-const XML_INDENT = "  "
-
-/**
- * NP-D2: документ noname целиком — один голос присланного типа с ДВУМЯ точками (t = 0 и
- * t = durationSec) с одинаковыми значениями из умолчаний, обёртка выключена.
- *
- * Почему обёртка выключена: NP-D2 говорит «не циклический», и тег `<mindwave_cyclic>0` — ровно то,
- * чем это выражается в файле (JF-D16). Следствие видно в entries: две точки при cyclic=false дают
- * один entry длительности durationSec и терминальный entry нулевой длительности со значениями
- * последней точки, — их пишет serializeVoiceEntries, здесь про это знать нечего.
- *
- * Пустые `<author>` и `<schedule_description>` стоят в заготовке НЕ для красоты: патчер редактора
- * правит только те теги, которые в документе УЖЕ есть (applyScheduleMeta — «repairs, never invents
- * structure»). Без них владелец никогда не смог бы вписать автора и описание из редактора.
- *
- * `<loops>1</loops>`, `<overallvolume_*>1</>` и `<stereoswap>0</>` — нейтральные значения самого
- * формата (ни петель, ни ослабления, ни подмены каналов), а не умолчания из Настроек: NP-D16
- * перечисляет громкость ТОЧКИ, документной громкости в списке нет. По той же причине
- * `<voice_mute>`/`<voice_mono>` пишутся нулями самим serializeVoiceBlock.
- */
-export const buildNonameTemplateXml = (aDefaults: NewProjectDefaults): string => {
-  const voiceType = VOICE_TYPES.find((aType) => aType.index === aDefaults.voiceTypeIndex)
-  if (voiceType === undefined) {
-    // Недостижимо после checkNewProjectDefaults; бросок стоит здесь, чтобы неоткуда было получить
-    // документ с `<type>`, которого движок не знает (он молча читает такой как binaural).
-    throw new Error(`noname-template: unknown voiceTypeIndex ${aDefaults.voiceTypeIndex}`)
-  }
-
-  // GTrackPoint.id — сессионная идентичность для дельт журнала (BM-D2), в файл она не попадает
-  // никогда; у заготовки журнала ещё нет, так что и мять здесь нечего.
-  const point = (aTimeSec: number): GTrackVoice["points"][number] => {
-    return {
-      id: "",
-      timeSec: aTimeSec,
-      baseFreq: aDefaults.baseFreq,
-      beatFreqHalf: aDefaults.beatFreq / 2,
-      volL: aDefaults.volL,
-      volR: aDefaults.volR,
-    }
-  }
-
-  const voice: GTrackVoice = {
-    id: 0,
-    type: voiceType.name,
-    typeIndex: voiceType.index,
-    // Имени у голоса нет: NP-D16 умолчания подписи не содержит, а выдуманная сервером подпись была
-    // бы ровно тем умолчанием, которого сервер знать не должен. Редактор показывает такой голос как
-    // «#0» (undo-branch-merge: description.trim() === '' -> `#${id}`).
-    description: "",
-    mono: false,
-    color: null,
-    audioFilePath: "",
-    points: [point(0), point(aDefaults.durationSec)],
-    preparse: false,
-  }
-
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    "<gnaural>",
-    `${XML_INDENT}<title>${NONAME_TITLE}</title>`,
-    `${XML_INDENT}<author></author>`,
-    `${XML_INDENT}<schedule_description></schedule_description>`,
-    `${XML_INDENT}<loops>1</loops>`,
-    `${XML_INDENT}<overallvolume_left>1</overallvolume_left>`,
-    `${XML_INDENT}<overallvolume_right>1</overallvolume_right>`,
-    `${XML_INDENT}<stereoswap>0</stereoswap>`,
-    `${XML_INDENT}<mindwave_cyclic>0</mindwave_cyclic>`,
-    // serializeVoiceBlock отдаёт блок БЕЗ отступа первой строки (как extractVoiceBlock), а
-    // остальные строки уже отбиты от переданного indent — поэтому приписывается ровно один отступ.
-    `${XML_INDENT}${serializeVoiceBlock(voice, false, XML_INDENT)}`,
-    "</gnaural>",
-    "",
-  ].join("\n")
 }
