@@ -162,7 +162,10 @@ try {
 
   // --- [C] свойства расписания -------------------------------------------------------------------
   console.log("\n[C] свойства расписания: тултип несёт набранное название")
-  await page.locator('button[aria-label="Свойства расписания"]').first().click({ timeout: 15_000 })
+  // NP3.5 (NP-D10): у КНОПКИ подпись теперь audio.projectPropsTitle «Свойства проекта». Ярлык
+  // ВИДА ШАГА журнала (audio.undoKind_schedule-props) при этом остался «Свойства расписания» —
+  // им ниже и ищется строка, и переименовывать его владелец не просил.
+  await page.locator('button[aria-label="Свойства проекта"]').first().click({ timeout: 15_000 })
   const propsPanel = page.locator(".panel-window:has(.schedule-props__body)")
   await propsPanel.waitFor({ timeout: 15_000 })
   const titleInput = propsPanel.locator('label:has-text("Название") input').first()

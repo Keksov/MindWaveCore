@@ -3,7 +3,7 @@
 // тулбаре правее иконки "Список треков"». Сценарий проверяет ровно это — кнопку на месте, диалог,
 // флажок внутри него, правку описания и то, что обе правки становятся записями журнала.
 // Запуск: node src/scenario-schedule-props.ts [--headed]
-import { chromium } from "playwright"
+import { chromium, type Locator } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
@@ -32,8 +32,10 @@ try {
 
   // (1) Кнопка стоит в общем тулбаре ПРАВЕЕ «Списка треков» — проверяем и наличие, и порядок.
   const listBtn = page.locator('button[aria-label="Список треков"]').first()
-  const propsBtn = page.locator('button[aria-label="Свойства расписания"]').first()
-  check("кнопка «Свойства расписания» есть в тулбаре", await propsBtn.isVisible().catch(() => false))
+  // NP3.5 (NP-D10): кнопка та же (иконка tune, тот же тумблер панели) — переехала ПОДПИСЬ:
+  // audio.schedulePropsTitle «Свойства расписания» → audio.projectPropsTitle «Свойства проекта».
+  const propsBtn = page.locator('button[aria-label="Свойства проекта"]').first()
+  check("кнопка «Свойства проекта» есть в тулбаре", await propsBtn.isVisible().catch(() => false))
   const listBox = await listBtn.boundingBox()
   const propsBox = await propsBtn.boundingBox()
   check(
@@ -43,14 +45,21 @@ try {
   )
 
   // Владелец 2026-08-04: «Поменяй иконку на кнопке "Параметры точки", а то она такая же как у
-  // свойств файла». Две кнопки в одном тулбаре не должны выглядеть одинаково — проверяем это,
-  // а не то, какая именно иконка выбрана.
-  const iconOf = async (aLabel: string): Promise<string> =>
-    (await page.locator(`button[aria-label="${aLabel}"] i`).first().innerText().catch(() => "?")).trim()
-  const propsIcon = await iconOf("Свойства расписания")
-  const pointIcon = await iconOf("Параметры точки")
-  check("иконки «Свойств расписания» и «Параметров точки» различаются", propsIcon !== pointIcon,
-    `свойства=${propsIcon}, точка=${pointIcon}`)
+  // свойств файла» — цитата дословная, панель с тех пор переименована (NP4.2:
+  // audio.gtrackPointDialog → «Свойства точки»), а требование о РАЗЛИЧИИ иконок не менялось.
+  // Две кнопки в одном тулбаре не должны выглядеть одинаково — проверяем это, а не то, какая
+  // именно иконка выбрана.
+  // NP4.4: иконку берём у УЖЕ ОБЪЯВЛЕННОГО локатора кнопки, а не собираем aria-label из
+  // переменной. Подпись в селекторе обязана оставаться литералом: замок
+  // GnauralCore/ui/i18n/uitest-labels.test.ts сверяет литералы aria-label с локалями текстом и
+  // собранный из переменной селектор для него невидим — ровно так эти две строки и умерли молча.
+  const pointBtn = page.locator('button[aria-label="Свойства точки"]').first()
+  const iconOf = async (aButton: Locator): Promise<string> =>
+    (await aButton.locator("i").first().innerText().catch(() => "?")).trim()
+  const propsIcon = await iconOf(propsBtn)
+  const pointIcon = await iconOf(pointBtn)
+  check("иконки «Свойств проекта» и «Свойств точки» различаются", propsIcon !== pointIcon,
+    `проект=${propsIcon}, точка=${pointIcon}`)
 
   // (2) Диалог открывается и показывает свойства документа.
   await propsBtn.click()

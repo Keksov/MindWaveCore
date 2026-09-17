@@ -37,6 +37,7 @@ import { join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { projectDirFor } from "./project-dir.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
@@ -106,11 +107,12 @@ const sandbox = await startSandboxServer({ port: PORT })
 const browser = await chromium.launch({ headless: !headed })
 
 // ---------- дисковая правда о шагах журнала (образец T-52/T-54) ----------------------------------
-const projectDirOf = async (): Promise<string | null> => {
-  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
-  const dirs = await readdir(root).catch(() => [] as string[])
-  return dirs.length === 0 ? null : join(root, dirs[0]!)
-}
+// NP4.4: каталог проекта — ПО ЛИЧНОСТИ открытого файла. Прежний «первый по алфавиту» сломался,
+// когда NP3.2 завёл заготовку noname при старте: «noname» сортируется раньше «points», журнала у
+// свежей заготовки нет — и три проверки ниже читали ноль шагов при восьми дельтах kind=schedule-props
+// в соседнем каталоге.
+const projectDirOf = async (): Promise<string | null> =>
+  projectDirFor(sandbox.sandboxDir, sandbox.fixturePaths[0]!)
 /** Дельта-коммиты журнала (шаги правок; снапшоты/базы не в счёт) с их видами. */
 const stepCommitsOnDisk = async (): Promise<string[]> => {
   const dir = await projectDirOf()
@@ -171,7 +173,9 @@ try {
   }
 
   // Открыть панель — той же кнопкой тулбара, что и владелец (T-04 проверяет её место).
-  const propsBtn = page.locator('button[aria-label="Свойства расписания"]').first()
+  // NP3.5 (NP-D10): подпись кнопки и заголовок панели — audio.projectPropsTitle «Свойства
+  // проекта»; требования владельца выше процитированы дословно и потому зовут её по-старому.
+  const propsBtn = page.locator('button[aria-label="Свойства проекта"]').first()
   await propsBtn.click({ timeout: 15_000 })
   const panel = page.locator(".panel-window:has(.schedule-props__body)")
   await panel.waitFor({ timeout: 15_000 })
@@ -270,7 +274,7 @@ try {
   )
 
   // --- C. Требование 2: Esc закрывает панель, набранное перед Esc не теряется --------------------
-  console.log("\n[C] Esc закрывает «Свойства расписания», набранное фиксируется")
+  console.log("\n[C] Esc закрывает «Свойства проекта», набранное фиксируется")
   const escTitle = "spc esc title"
   await titleInput.click()
   await page.keyboard.press("Control+a")
@@ -286,7 +290,7 @@ try {
     (aVisible) => !aVisible,
     6000,
   )
-  check("Esc закрыл панель «Свойства расписания»", !stillOpen, stillOpen ? "панель осталась открытой" : "")
+  check("Esc закрыл панель «Свойства проекта»", !stillOpen, stillOpen ? "панель осталась открытой" : "")
   check(
     "кнопка тулбара показывает панель закрытой",
     (await propsBtn.getAttribute("aria-expanded")) === "false",

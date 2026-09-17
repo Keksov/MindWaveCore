@@ -151,10 +151,18 @@ try {
   check("список всё ещё открыт", (await cell.count()) === 1)
 
   // Escape: первым закрывается список проблем, инспектор точки остаётся (порядок цепочки прежний).
-  const inspectorBtn = page.locator('[aria-label="Параметры точки"]').locator("visible=true").first()
+  // NP4.2: панель инспектора переименована — audio.gtrackPointDialog «Параметры точки» →
+  // «Свойства точки». Тумблер тулбара по-прежнему адресуем ПОДПИСЬЮ: это и есть та кнопка, по
+  // которой жмёт владелец, и её имя должно быть тем самым.
+  const inspectorBtn = page.locator('[aria-label="Свойства точки"]').locator("visible=true").first()
   await inspectorBtn.click()
   await page.waitForTimeout(400)
-  const inspectorWindow = page.locator('.panel-window:has-text("Параметры точки")')
+  // А вот САМО ОКНО ищем по содержимому, а не по заголовку (NP4.4). Заголовок инспектора
+  // вычисляемый: к подписи приклеивается имя голоса, а в режиме таблицы он целиком другой
+  // (audio.gtrackMultiSelected) — `:has-text(<подпись>)` держался на том, что проба не входит в
+  // эти режимы. Тот же приём уже применён к этой панели в probe-point-form-layout.ts и к панели
+  // свойств в scenario-journal-tooltips.ts.
+  const inspectorWindow = page.locator(".panel-window:has(.point-inspector-panel)")
   check("инспектор точки открыт (предусловие цепочки Escape)", (await inspectorWindow.count()) === 1)
 
   await page.keyboard.press("Escape")

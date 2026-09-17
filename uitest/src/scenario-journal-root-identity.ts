@@ -21,6 +21,7 @@ import { join } from "node:path"
 import { chromium, type Browser, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { projectDirFor } from "./project-dir.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 
@@ -49,12 +50,10 @@ const sandboxDir = join(tmpdir(), "mindwave-uitest", `root-identity-${Date.now()
 let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir })
 let browser: Browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]
-const projectsRoot = join(sandboxDir, "localappdata", "KKSoundCore", "projects")
-
-const projectDir = async (): Promise<string | null> => {
-  const dirs = await readdir(projectsRoot).catch(() => [] as string[])
-  return dirs.length === 0 ? null : join(projectsRoot, dirs[0]!)
-}
+// NP4.4: каталог проекта — ПО ЛИЧНОСТИ открытого файла. Прежний «первый по алфавиту» с приходом
+// заготовки noname (NP3.2) стал указывать на неё: журнала у неё нет, и мера давала ноль.
+// sandbox пересоздаётся по ходу сценария (рестарты), поэтому корень берём у ЖИВОГО sandbox.
+const projectDir = async (): Promise<string | null> => projectDirFor(sandbox.sandboxDir, fixture)
 
 /** Точки корневого снимка и первой дельты — та самая мера, которой был поставлен диагноз. */
 const logIdentity = async (): Promise<{ snapshot: string[]; delta: string[]; commits: number }> => {

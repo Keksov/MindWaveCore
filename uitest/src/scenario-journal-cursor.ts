@@ -21,6 +21,7 @@ import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, laneCanvases } from "./canvas-drag.ts"
+import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -54,13 +55,12 @@ const filePoints = async (): Promise<FilePoint[]> => {
 const show = (aPoints: readonly FilePoint[]): string =>
   aPoints.map((aP) => `${aP.base}@${aP.t.toFixed(1)}`).join(", ")
 
-/** Журнал проекта в песочнице: refs + коммиты. Каталог проекта один — фикстура одна. */
-const projectDir = async (): Promise<string | null> => {
-  const { readdir } = await import("node:fs/promises")
-  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
-  const dirs = await readdir(root).catch(() => [] as string[])
-  return dirs.length === 0 ? null : join(root, dirs[0]!)
-}
+/**
+ * Журнал проекта в песочнице: refs + коммиты. Каталог адресуется ПО ЛИЧНОСТИ открытого файла.
+ * NP4.4: прежняя оговорка «каталог проекта один — фикстура одна» перестала быть правдой, когда
+ * NP3.2 завёл создание заготовки noname при старте; «первый по алфавиту» стал указывать на неё.
+ */
+const projectDir = async (): Promise<string | null> => projectDirFor(sandbox.sandboxDir, fixture)
 const readRefs = async (): Promise<{ main?: string; head?: string } | null> => {
   const dir = await projectDir()
   if (dir === null) return null

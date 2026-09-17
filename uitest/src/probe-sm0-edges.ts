@@ -19,6 +19,7 @@ import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, laneCanvases } from "./canvas-drag.ts"
+import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 import { checkScheduleInvariant } from "./schedule-invariant.ts"
 
@@ -52,8 +53,11 @@ const listProjects = async (): Promise<string[]> => {
   const { readdir } = await import("node:fs/promises")
   return (await readdir(projectsRoot).catch(() => [] as string[])).sort()
 }
-const commitsOf = async (aProject: string): Promise<{ type: string; kind: string }[]> => {
-  const raw = await readFile(join(projectsRoot, aProject, "undo-log", "seg-00000001.jsonl"), "utf8").catch(() => "")
+// NP4.4: берёт АБСОЛЮТНЫЙ каталог проекта (адресуется по личности открытого файла), а не имя из
+// позиции в readdir. `null` — «проекта у этого файла нет», законный исход фаз E2/E3.
+const commitsOf = async (aProjectDir: string | null): Promise<{ type: string; kind: string }[]> => {
+  if (aProjectDir === null) return []
+  const raw = await readFile(join(aProjectDir, "undo-log", "seg-00000001.jsonl"), "utf8").catch(() => "")
   return raw.split("\n").filter((aL) => aL.trim() !== "").map((aL) => {
     // Вид шага лежит либо в payload.step.kind, либо прямо в payload.kind — читаем оба, иначе
     // измерение молча покажет ноль там, где записи есть (поймано на первом же прогоне: Ctrl+Z
@@ -116,8 +120,10 @@ try {
   observe("файл после правки снаружи", (await freqsOf(fixture)).join(", "))
 
   page = await openApp(fixture)
-  const projects1 = await listProjects()
-  const commits1 = await commitsOf(projects1[0]!)
+  // NP4.4: коммиты читаем у проекта ИМЕННО ЭТОГО файла. Прежний `projects1[0]` брал первый по
+  // алфавиту и с приходом заготовки noname (NP3.2) показывал её пустой журнал вместо здешнего.
+  // `listProjects()` ниже остаётся: там оно и задумано как наблюдение за ВСЕМ набором проектов.
+  const commits1 = await commitsOf(await projectDirFor(sandboxDir, fixture))
   observe("строк журнала после переоткрытия", String(await journalRows(page).count()))
   observe("коммитов в журнале", `${commits1.length} (${commits1.map((aC) => aC.kind).join(", ")})`)
   observe("записей kind=external", String(commits1.filter((aC) => aC.kind === "external").length))

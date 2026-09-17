@@ -64,7 +64,9 @@ try {
   await page.waitForTimeout(2000)
 
   // Правка ТОЛЬКО описания — тем же путём, что T-04 (scenario-schedule-props).
-  await page.locator('button[aria-label="Свойства расписания"]').first().click()
+  // NP3.5 (NP-D10): подпись кнопки — audio.projectPropsTitle «Свойства проекта» (была
+  // audio.schedulePropsTitle «Свойства расписания»). Панель и путь правки те же.
+  await page.locator('button[aria-label="Свойства проекта"]').first().click()
   await page.waitForTimeout(800)
   const descField = page.locator('label:has-text("Описание") textarea').first()
   const marker = `метадата-репро ${Date.now()}`

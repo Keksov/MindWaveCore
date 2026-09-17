@@ -34,6 +34,7 @@ import { join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { projectDirFor } from "./project-dir.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
@@ -140,11 +141,10 @@ const browser = await chromium.launch({ headless: !headed })
 // Панельные счётчики для QA-I12 не годятся: «История трека» — УДАЛЁННЫЙ источник и отстаёт от
 // модели (0 строк во время набора — лаг, а не отсутствие шагов), а список виртуальный. Считаем
 // дельта-коммиты в seg-*.jsonl на диске, дождавшись затишья дозаписи (условие, не пауза).
-const projectDirOf = async (): Promise<string | null> => {
-  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
-  const dirs = await readdir(root).catch(() => [] as string[])
-  return dirs.length === 0 ? null : join(root, dirs[0]!)
-}
+// NP4.4: каталог проекта — ПО ЛИЧНОСТИ открытого файла. Прежний «первый по алфавиту» с приходом
+// заготовки noname (NP3.2) стал указывать на неё: журнала у неё нет, и мера давала ноль.
+const projectDirOf = async (): Promise<string | null> =>
+  projectDirFor(sandbox.sandboxDir, sandbox.fixturePaths[0]!)
 /** Дельта-коммиты журнала (шаги правок; снапшоты/базы не в счёт) с их видами. */
 const stepCommitsOnDisk = async (): Promise<string[]> => {
   const dir = await projectDirOf()

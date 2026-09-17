@@ -26,6 +26,7 @@ import { join } from "node:path"
 import { chromium, type Page, type Route } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -45,11 +46,9 @@ const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
 
-const projectDirOf = async (): Promise<string | null> => {
-  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
-  const dirs = await readdir(root).catch(() => [] as string[])
-  return dirs.length === 0 ? null : join(root, dirs[0]!)
-}
+// NP4.4: каталог проекта — ПО ЛИЧНОСТИ открытого файла. Прежний «первый по алфавиту» с приходом
+// заготовки noname (NP3.2) стал указывать на неё: журнала у неё нет, и мера давала ноль.
+const projectDirOf = async (): Promise<string | null> => projectDirFor(sandbox.sandboxDir, fixture)
 const refsOnDisk = async (): Promise<{ main?: string | null; head?: string | null }> => {
   const dir = await projectDirOf()
   if (dir === null) return {}
