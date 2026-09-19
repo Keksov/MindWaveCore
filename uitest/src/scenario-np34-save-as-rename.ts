@@ -485,8 +485,15 @@ try {
 
   const projectsAfterCopy = await readProjectsOnDisk(projectsRoot)
   const nonameAfterProject = projectFor(projectsAfterCopy, nonamePath)
+  // «Папки нет» — это НЕ успех сброса (NP6.4): `reset-default` сносит папку и тут же заводит её
+  // заново штатным openProject, поэтому её отсутствие означает оборванную посередине операцию.
+  // Без этого требования пустой журнал сходился бы сам собой на отсутствующем проекте — ровно тот
+  // класс, который в соседней пробе NP3.3 прикрыл настоящую поломку.
+  check("СОХРАНИТЬ КАК: папка проекта noname на диске ЕСТЬ — она заведена заново",
+    nonameAfterProject !== undefined,
+    nonameAfterProject === undefined ? `проекта по пути ${nonamePath} на диске НЕТ ВОВСЕ` : nonameAfterProject.id)
   check("СОХРАНИТЬ КАК: журнал noname снесён вместе с папкой (NP-D3 «Очистить»)",
-    (nonameAfterProject?.journalFiles.length ?? 0) === 0,
+    nonameAfterProject !== undefined && nonameAfterProject.journalFiles.length === 0,
     `${String(nonameAfterProject?.id)}: ${JSON.stringify(nonameAfterProject?.journalFiles ?? [])}`)
 
   const copyProject = projectFor(projectsAfterCopy, copyPath)

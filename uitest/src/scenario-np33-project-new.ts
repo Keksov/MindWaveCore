@@ -30,8 +30,15 @@
 //     целиком — копия, журнал в копии, заготовка на месте noname); делегирование заперто юнитом
 //     стора. Повторять тот же круг вторым сценарием значило бы платить минутой прогона за уже
 //     известное.
-//   * ОТКАЗЫ ручки `reset-default` (409 EBUSY, старый сервер, молчание сети): в песочнице сервер
-//     всегда свой и свежий; все ветки заперты юнитом стора.
+//   * ВЕТКИ ОТКАЗА ручки `reset-default` (старый сервер, молчание сети) как поведение клиента: они
+//     заперты юнитом стора. Но САМ отказ здесь больше не считается невозможным — NP6.4 переписал
+//     эту строку по замеру. Прежняя редакция говорила «в песочнице сервер всегда свой и свежий», и
+//     это оказалось неверной посылкой: 409 «held by another process (EPERM)» приходит и в
+//     песочнице — `writeTextFileAtomic` переименовывает заготовку ПОВЕРХ документа, а на Windows
+//     это отказывает, если файл в это мгновение открыт кем угодно (хоть опросом самого раннера).
+//     Папка проекта к этому моменту уже снесена, поэтому снаружи отказ выглядит как «Очистить не
+//     доделало». Отсюда две проверки фазы 4 — на статус ручки и на `failure` формы: ЧТО случилось,
+//     а не только ЧТО из этого вышло.
 //   * ДОК И ОТРЫВ формы: у панели выключен отрыв, а место в дереве раскладки проверяет
 //     probe-panel-dock.
 //
@@ -43,13 +50,14 @@
 //
 // Запуск: node src/scenario-np33-project-new.ts [--headed]
 import { rmSync } from "node:fs"
-import { mkdir, readFile, readdir } from "node:fs/promises"
+import { mkdir, readFile, readdir, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -93,6 +101,9 @@ interface StoreSnapshot {
   } | null
   /** Живой запрос формы имени NP3.4 — чтобы «Новый» нельзя было спутать с «Сохранить как». */
   readonly nameRequest: { readonly mode: string } | null
+  /** Отказ последней попытки «Очистить» (`project-new.failure`): форма при отказе ОСТАЁТСЯ, и без
+   *  этого поля её отказ виден только следствиями (NP6.4). */
+  readonly failure: { readonly kind: string; readonly message: string } | null
 }
 
 /** Читает сторы через публичный `$pinia` прод-сборки — тем же способом, что app-driver.ts. */
@@ -102,6 +113,7 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
     type Startup = { defaultProjectPath: string | null }
     type ProjectNew = {
       request: { nonamePath: string; journalStepCount: number; contentDiffers: boolean } | null
+      failure: { kind: string; message: string } | null
     }
     type ProjectName = { request: { mode: string } | null }
     const root = document.querySelector("#q-app") as
@@ -127,6 +139,9 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
       nameRequest: projectName?.request === undefined || projectName.request === null
         ? null
         : { mode: projectName.request.mode },
+      failure: projectNew?.failure === undefined || projectNew.failure === null
+        ? null
+        : { kind: projectNew.failure.kind, message: projectNew.failure.message },
     }
   })
 
@@ -175,35 +190,69 @@ const projectFor = (aProjects: readonly ProjectOnDisk[], aPath: string): Project
 
 // --- жесты --------------------------------------------------------------------------------------
 
-/** Первая базовая частота ПЕРВОГО голоса прямо из файла — оракул «правка дошла до диска». */
-async function firstBaseFreq(aPath: string): Promise<string | null> {
-  const xml = await readFile(aPath, "utf8").catch(() => null)
-  if (xml === null) return null
-  const voice = xml.slice(xml.indexOf("<voice>"), xml.indexOf("</voice>"))
+/** Разбор строки документа: базовая частота первой точки ПЕРВОГО голоса. Объявлен ДО обоих
+ *  вызывающих — и до чтения файла, и до ожидания по метаданным. */
+const baseFreqOf = (aXml: string | null): string | null => {
+  if (aXml === null) return null
+  const voice = aXml.slice(aXml.indexOf("<voice>"), aXml.indexOf("</voice>"))
   return /<entry\b[^>]*\bbasefreq="([\d.]+)"/.exec(voice)?.[1] ?? null
 }
 
-async function waitFileBaseFreq(aPath: string, aValue: string, aTimeoutMs = 15_000): Promise<string | null> {
+/** Первая базовая частота ПЕРВОГО голоса прямо из файла — оракул «правка дошла до диска». */
+async function firstBaseFreq(aPath: string): Promise<string | null> {
+  return baseFreqOf(await readFile(aPath, "utf8").catch(() => null))
+}
+
+/**
+ * ОЖИДАНИЕ, КОТОРОЕ НЕ ДЕРЖИТ ДОКУМЕНТ ОТКРЫТЫМ (NP6.4).
+ *
+ * ЗАЧЕМ. Прежний опрос читал файл каждые 200 мс, начиная с САМОГО жеста, — то есть ровно поверх
+ * того мгновения, в которое сервер переименовывает заготовку на место документа
+ * (`writeTextFileAtomic`: temp + rename). На Windows `rename` ПОВЕРХ файла, открытого кем угодно,
+ * отказывает, и ручка `reset-default` возвращает свой 409 «held by another process (EPERM)», уже
+ * снеся папку проекта. ЗАМЕРЕНО (np64, 150 сбросов на каждый режим): без читателя — 0 отказов;
+ * `readFile` в непрерывном цикле — 93 отказа; `stat` в непрерывном цикле (43 962 опроса) — 0.
+ * То есть измерительный прибор пробы МОГ ломать измеряемую операцию, а `stat` не может.
+ *
+ * КАК. Опрашиваются МЕТАДАННЫЕ (`stat`), а содержимое читается только тогда, когда файл на диске
+ * СМЕНИЛСЯ, — то есть уже ПОСЛЕ переименования, а не во время него. Исходное состояние снимается
+ * `stat`-ом, без чтения. По истечении срока файл дочитывается один раз: к этому моменту операция
+ * давно кончилась, а вызывающему нужно, ЧТО в файле оказалось, — иначе отказ нечем объяснить.
+ *
+ * СЛУЧАЙ «УЖЕ СОВПАДАЕТ И НЕ ИЗМЕНИТСЯ» не потерян: он доживает до дочитывания по сроку и
+ * возвращается как совпадение — медленнее, но с тем же вердиктом.
+ */
+async function waitFileContent(
+  aPath: string,
+  aMatches: (aContent: string | null) => boolean,
+  aTimeoutMs: number,
+): Promise<string | null> {
   const deadline = Date.now() + aTimeoutMs
-  let current = await firstBaseFreq(aPath)
-  while (Date.now() < deadline && current !== aValue) {
-    await new Promise((aResolve) => setTimeout(aResolve, 200))
-    current = await firstBaseFreq(aPath)
+  const mark = async (): Promise<string> => {
+    const info = await stat(aPath).catch(() => null)
+    return info === null ? "нет файла" : `${info.mtimeMs}/${info.size}`
   }
 
-  return current
+  let seen = await mark()
+  while (Date.now() < deadline) {
+    await new Promise((aResolve) => setTimeout(aResolve, 100))
+    const now = await mark()
+    if (now === seen) continue
+    seen = now
+    const content = await readFile(aPath, "utf8").catch(() => null)
+    if (aMatches(content)) return content
+  }
+
+  return await readFile(aPath, "utf8").catch(() => null)
+}
+
+async function waitFileBaseFreq(aPath: string, aValue: string, aTimeoutMs = 15_000): Promise<string | null> {
+  return baseFreqOf(await waitFileContent(aPath, (aContent) => baseFreqOf(aContent) === aValue, aTimeoutMs))
 }
 
 /** Дождаться, пока файл станет ПОБАЙТОВО равен эталону заготовки. */
 async function waitFileEquals(aPath: string, aExpected: string, aTimeoutMs: number): Promise<string | null> {
-  const deadline = Date.now() + aTimeoutMs
-  let current = await readFile(aPath, "utf8").catch(() => null)
-  while (Date.now() < deadline && current !== aExpected) {
-    await new Promise((aResolve) => setTimeout(aResolve, 200))
-    current = await readFile(aPath, "utf8").catch(() => null)
-  }
-
-  return current
+  return waitFileContent(aPath, (aContent) => aContent === aExpected, aTimeoutMs)
 }
 
 const cell = (aPage: Page, aRow: string): Locator =>
@@ -269,6 +318,10 @@ async function waitJournalPanelEmpty(aPage: Page, aTimeoutMs: number): Promise<b
  * этом сценарии) в MRU, — «Сохранить как…» (`save_as`).
  */
 const PROJECT_SECTION = '.app-menu-list:has(.q-item i:text-is("save_as"))'
+
+/** Раздел «Проект» по реестру команд — ожидание состава и порядка (NP6.4). Читается на старте
+ *  прогона: негодный разбор обязан упасть здесь, а не притвориться пустым ожиданием. */
+const PROJECT_SECTION_COMMANDS = menuSection("project")
 
 /**
  * НАСТОЯЩИЙ ЖЕСТ ВЛАДЕЛЬЦА: Меню → Проект → «Новый». Возвращает иконки пунктов РАЗДЕЛА в порядке
@@ -351,6 +404,22 @@ try {
 
   const page = await context.newPage()
   page.on("pageerror", (aError) => errors.push(`pageerror: ${String(aError)}`))
+
+  // ОТВЕТЫ РУЧКИ «ОЧИСТИТЬ» (NP6.4). Запись заводится СИНХРОННО, а тело дописывается, когда его
+  // отдаст браузер: иначе быстрый прогон успел бы прочитать список до того, как в нём что-то
+  // появилось, и «ручку не звали» нельзя было бы отличить от «ещё не дочитали».
+  interface ResetCall { status: number; body: string }
+  const resetDefaultCalls: ResetCall[] = []
+  page.on("response", (aResponse) => {
+    if (!aResponse.url().endsWith("/api/projects/reset-default")) return
+    const call: ResetCall = { status: aResponse.status(), body: "(тело ещё читается)" }
+    resetDefaultCalls.push(call)
+    void aResponse.text().then(
+      (aBody) => { call.body = aBody.slice(0, 300) },
+      (aError) => { call.body = `(тело недоступно: ${String(aError)})` },
+    )
+  })
+
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   const started = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
   check("предусловие: старт открыл noname и путь заготовки известен клиенту",
@@ -372,9 +441,17 @@ try {
   // ПОРЯДОК NP-D10 — НА ЭКРАНЕ, а не только в реестре: между реестром и меню стоят buildMenuModel и
   // AppMenuList, и ни один из них юнитом не проходит. Проверяется здесь один раз — на ПЕРВОМ вызове,
   // пока список недавних команд ещё пуст и раздел заведомо не спутать ни с чем.
-  check("меню: раздел «Проект» = Новый, Сохранить как…, Переименовать…, Свойства проекта (NP-D10)",
-    JSON.stringify(sectionIcons) === JSON.stringify(["note_add", "save_as", "drive_file_rename_outline", "tune"]),
-    JSON.stringify(sectionIcons))
+  //
+  // ОЖИДАНИЕ БЕРЁТСЯ ИЗ РЕЕСТРА, А НЕ ПИШЕТСЯ СПИСКОМ (NP6.4): литеральный список был третьей копией
+  // NP-D10 и протух на первой же законной команде — NP5.2 привёл в раздел «Добавить голос…», и проба
+  // покраснела не на своём предмете. Разбор и довод — в `editor-commands-registry.ts`.
+  check("меню: раздел «Проект» на экране — это раздел реестра, ЦЕЛИКОМ и в его порядке (NP-D10)",
+    JSON.stringify(sectionIcons) === JSON.stringify(PROJECT_SECTION_COMMANDS.map((aCommand) => aCommand.icon)),
+    describeMenuSection(PROJECT_SECTION_COMMANDS, sectionIcons))
+  // ЯКОРЬ ЭТОГО ШАГА, который не протухает: NP-D3 называет «Новый» ПЕРВЫМ пунктом раздела, и этим
+  // он останется, сколько бы команд в раздел ни приехало.
+  check("меню: «Новый» — ПЕРВЫЙ пункт раздела «Проект» (NP-D3)",
+    sectionIcons[0] === "note_add", JSON.stringify(sectionIcons))
   await page.waitForTimeout(NO_DIALOG_QUIET_MS)
   const afterEmpty = await readStores(page)
 
@@ -473,9 +550,27 @@ try {
   check("ОЧИСТИТЬ: ПАНЕЛЬ ЖУРНАЛА ПУСТА (дословно из verify шага)", journalEmpty,
     `заглушка «журнал пуст» видна: ${journalEmpty}`)
 
+  // ОТВЕТ РУЧКИ — ПЕРВЫМ (NP6.4). Отказ `reset-default` виден снаружи только следствиями («файл не
+  // тот», «панель не пуста»), и разбирать их по очереди значит гадать. Спрашиваем прямо: что
+  // ответил сервер и не показывает ли форма отказ.
+  const resetCalls = resetDefaultCalls.slice()
+  const afterClearFailure = (await readStores(page)).failure
+  check("ОЧИСТИТЬ: ручка reset-default позвана и ответила 200",
+    resetCalls.length === 1 && resetCalls[0]?.status === 200,
+    resetCalls.length === 0 ? "ручку не звали вовсе" : JSON.stringify(resetCalls))
+  check("ОЧИСТИТЬ: форма не показывает отказа", afterClearFailure === null, JSON.stringify(afterClearFailure))
+
+  // ПАПКА ПРОЕКТА ОБЯЗАНА БЫТЬ НА МЕСТЕ (NP6.4). `reset-default` сносит её вместе с журналом и тут
+  // же заводит заново штатным openProject — то есть «папки нет» это НЕ успех операции, а признак
+  // того, что она оборвалась посередине. Без этой проверки «журнала нет» сходилось само собой:
+  // ЗАМЕРЕНО в прогоне владельца 2026-09-19 — проверка ПРОШЛА, напечатав `undefined: []`, ровно в
+  // том прогоне, где «Очистить» не довело дело до конца (память «Assertions that pass by themselves»).
   const nonameProjectAfter = projectFor(await readProjectsOnDisk(projectsRoot), nonamePath)
+  check("ОЧИСТИТЬ: папка проекта noname НА ДИСКЕ ЕСТЬ — она заведена заново",
+    nonameProjectAfter !== undefined,
+    nonameProjectAfter === undefined ? `проекта по пути ${nonamePath} на диске НЕТ ВОВСЕ` : nonameProjectAfter.id)
   check("ОЧИСТИТЬ: журнал снесён и НА ДИСКЕ вместе с папкой проекта",
-    (nonameProjectAfter?.journalFiles.length ?? 0) === 0,
+    nonameProjectAfter !== undefined && nonameProjectAfter.journalFiles.length === 0,
     `${String(nonameProjectAfter?.id)}: ${JSON.stringify(nonameProjectAfter?.journalFiles ?? [])}`)
 
   const afterClear = await readStores(page)

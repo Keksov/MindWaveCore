@@ -43,6 +43,7 @@ import { join } from "node:path"
 import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -178,6 +179,12 @@ async function journalRows(aPage: Page, aIcon: string, aExpected: number, aTimeo
  */
 const PROJECT_SECTION = '.app-menu-list:has(.q-item i:text-is("save_as"))'
 const VOICE_SECTION = '.app-menu-list:has(.q-item i:text-is("edit_note"))'
+
+/** Разделы по РЕЕСТРУ команд — ожидание состава и порядка (NP6.4): литеральные списки были третьей
+ *  копией NP-D10 и протухали на первой же законной команде. Довод — в `editor-commands-registry.ts`.
+ *  Читаются на старте прогона: негодный разбор обязан упасть здесь, а не стать пустым ожиданием. */
+const PROJECT_SECTION_COMMANDS = menuSection("project")
+const VOICE_SECTION_COMMANDS = menuSection("voice")
 
 /** Открыть «Меню» → раздел и вернуть иконки его пунктов в порядке отрисовки. */
 async function openMenuSection(aPage: Page, aGroupIcon: string, aSectionSelector: string): Promise<string[]> {
@@ -317,9 +324,13 @@ try {
   // список недавних команд ещё пуст и раздел заведомо не спутать ни с чем.
   console.log("\n[1] Меню: «Добавить голос…» — последний пункт раздела «Проект»")
   const projectIcons = await openMenuSection(page, "folder_special", PROJECT_SECTION)
-  check("меню: раздел «Проект» = Новый, Сохранить как…, Переименовать…, Свойства проекта, Добавить голос… (NP-D10)",
-    JSON.stringify(projectIcons) === JSON.stringify(["note_add", "save_as", "drive_file_rename_outline", "tune", "person_add"]),
-    JSON.stringify(projectIcons))
+  check("меню: раздел «Проект» на экране — это раздел реестра, ЦЕЛИКОМ и в его порядке (NP-D10)",
+    JSON.stringify(projectIcons) === JSON.stringify(PROJECT_SECTION_COMMANDS.map((aCommand) => aCommand.icon)),
+    describeMenuSection(PROJECT_SECTION_COMMANDS, projectIcons))
+  // ЯКОРЬ ЭТОГО ШАГА, который не протухает: NP-D10 называет «Добавить голос…» ПОСЛЕДНИМ пунктом
+  // раздела, и предмет NP5.2 — именно он.
+  check("меню: «Добавить голос…» — ПОСЛЕДНИЙ пункт раздела «Проект» (NP-D10)",
+    projectIcons[projectIcons.length - 1] === "person_add", JSON.stringify(projectIcons))
   await closeMenu(page)
 
   // ── ФАЗА 2. ТУЛБАР: ДОБАВИТЬ ГОЛОС (первая половина verify) ───────────────────────────────────
@@ -405,8 +416,12 @@ try {
     await focusLane(page, laneId)
     const voiceIcons = await openMenuSection(page, "graphic_eq", VOICE_SECTION)
     if (at === 0) {
-      check("меню: раздел «Голос» = Свойства, Удалить…, Добавить дорожку (NP-D10; «Дублировать» — NP5.3)",
-        JSON.stringify(voiceIcons) === JSON.stringify(["edit_note", "person_remove", "add"]), JSON.stringify(voiceIcons))
+      check("меню: раздел «Голос» на экране — это раздел реестра, ЦЕЛИКОМ и в его порядке (NP-D10)",
+        JSON.stringify(voiceIcons) === JSON.stringify(VOICE_SECTION_COMMANDS.map((aCommand) => aCommand.icon)),
+        describeMenuSection(VOICE_SECTION_COMMANDS, voiceIcons))
+      // ЯКОРЬ: предмет NP5.2 в этом разделе — «Удалить…», и жест ниже кликает именно её.
+      check("меню: «Удалить…» есть в разделе «Голос» (NP-D13)",
+        voiceIcons.includes("person_remove"), JSON.stringify(voiceIcons))
     }
     await page.locator(`${VOICE_SECTION} .q-item:has(i:text-is("person_remove"))`).first().click({ timeout: 20_000 })
     await confirmDialog(page).waitFor({ timeout: 20_000 })
