@@ -19,14 +19,12 @@
 //   node src/night-run.ts --dry           — показать план и оценку, ничего не запуская
 import { spawn } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import { join } from "node:path"
 
-const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const mindWaveDir = resolve(uitestDir, "..")
-const workspaceDir = resolve(mindWaveDir, "..")
+// Шаги verify живут отдельным чистым модулем: их читает ещё и validate-qa.js (QA-I67, F-0065).
+import { mindWaveDir, spectrumSteps, uitestDir, verifySteps, type Step } from "./verify-steps.ts"
+
 const testsJsonPath = join(mindWaveDir, "docs", "qa", "tests.json")
-const spectrumScriptsDir = join(workspaceDir, "SpectrumCore", "scripts")
 
 const arg = (aName: string): string | undefined =>
   process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
@@ -34,52 +32,6 @@ const profile = arg("profile") ?? "night"
 const only = arg("only")
 const dry = process.argv.includes("--dry")
 const withVerify = !process.argv.includes("--no-verify")
-
-interface Step {
-  readonly id: string
-  readonly title: string
-  readonly cwd: string
-  readonly cmd: string
-  readonly args: readonly string[]
-  /** Провал этого шага прекращает прогон: дальше проверять нечего. */
-  readonly fatal: boolean
-  /** Замки каталога, которые исполняет ИМЕННО этот шаг (для юнитов, не входящих в чужой verify). */
-  readonly locks?: readonly string[]
-}
-
-// Три команды процедуры verify (AGENTS.md, утверждено владельцем 2026-08-11). Порядок тот же.
-const verifySteps: readonly Step[] = [
-  // Валидатор QA-контура — замок T-103 (F-0059): он сверяет, что каждый юнит каталога кем-то
-  // исполняется, и обязан сам исполняться прогоном, а не только ритуалом docs(qa)-коммита.
-  { id: "qa-validate", title: "validate-qa.js — каталог QA", cwd: workspaceDir, cmd: "bun", args: ["run", "validate-qa.js", "MindWaveCore/docs/qa"], fatal: false, locks: ["T-103"] },
-  { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck"], fatal: true },
-  { id: "ui-build", title: "MindWaveCore/ui — quasar build", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
-  // QS3.2 (2026-08-17, решение QS-D2): набор MindWaveCore/ui вошёл в verify 2026-08-14 (PL-D9,
-  // AGENTS.md п.6), а сюда не попал — и три дня гонялся только вручную. Берём ВСЮ src/components,
-  // а не только panel: tooltip-place.test.ts иначе не запускает никто и никогда (QA-I21).
-  { id: "ui-tests", title: "MindWaveCore/ui — bun test src/components", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["test", "src/components"], fatal: false },
-  { id: "server-tests", title: "MindWaveCore/server — bun run test", cwd: join(mindWaveDir, "server"), cmd: "bun", args: ["run", "test"], fatal: false },
-  { id: "gnaural-tests", title: "GnauralCore — bun test ui server", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["test", "ui", "server"], fatal: false },
-]
-
-// Замки SpectrumCore живут в pwsh-суитах, и их не запускал НИКТО: corpus-runner отбрасывает
-// kind=unit (юниты, мол, едут в verify своего репозитория), а SpectrumCore в процедуре verify
-// отсутствовал вовсе — пять замков числились в профиле full и полный прогон отчитывался за
-// проверку, которой не было (F-0059, 2026-09-06; семейство QS-D1/F-0012). Шаг исполняется, только
-// если профиль эти id называет. Тёплый прогон всех пяти замерен — 31 с (2+23+3+2+1).
-// `locks` — машинная связь с каталогом: validate-qa.js читает её отсюда и требует, чтобы каждый
-// юнит из профиля был кем-то исполнён.
-// ПОРЯДОК — ЗАМОК F-0060: kernel-локи идут ПЕРВЫМИ. Их дефолтное плечо (без дефайна) — тот самый
-// отравитель общего кэша PPU, от которого четыре FFTW-суиты падали рантайм-ошибкой 217. Сборки с
-// дефайном разведены в build\win64\native\dcu; если кто-то заведёт новый бат с дефайном без своего
-// -FU, при таком порядке это покраснеет в этом же прогоне, а при обратном — не показалось бы.
-const spectrumSteps: readonly Step[] = [
-  { id: "spectrum-kernel", title: "SpectrumCore — run-kernel-locks", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-kernel-locks.ps1"], fatal: false, locks: ["T-96"] },
-  { id: "spectrum-parity-unit", title: "SpectrumCore — run-parity-tests -Suite unit", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "unit"], fatal: false, locks: ["T-90"] },
-  { id: "spectrum-parity-golden", title: "SpectrumCore — run-parity-tests -Suite golden", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "golden"], fatal: false, locks: ["T-91"] },
-  { id: "spectrum-parity-contract", title: "SpectrumCore — run-parity-tests -Suite contract", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "contract"], fatal: false, locks: ["T-94"] },
-  { id: "spectrum-ensure-range", title: "SpectrumCore — run-ensure-range-locks", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-ensure-range-locks.ps1"], fatal: false, locks: ["T-95"] },
-]
 
 const uiStep: Step = {
   id: `corpus-${profile}`,

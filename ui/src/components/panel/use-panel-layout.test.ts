@@ -6,7 +6,7 @@
 // the main window's key and quietly rearrange the main window. Every test below is about that.
 //
 // Run (part of the verify procedure, see AGENTS.md):
-//   cd MindWaveCore/ui && bun test src/components/panel
+//   cd MindWaveCore/ui && bun test
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { nextTick } from 'vue'
 

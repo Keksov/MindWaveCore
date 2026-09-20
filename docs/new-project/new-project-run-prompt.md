@@ -37,7 +37,7 @@
    - `GnauralCore`: `bun test ui server`;
    - `MindWaveCore/server`: `bun run test` (только скриптом — он выставляет `NO_PROXY` до старта
      процесса; голый `bun test` даёт 502 в fs-browser, F-0012);
-   - `MindWaveCore/ui`: `bun run typecheck`, `bun run build`, `bun test src/components/panel`.
+   - `MindWaveCore/ui`: `bun run typecheck`, `bun run build`, `bun test`.
 
 ## Цикл на каждый шаг
 

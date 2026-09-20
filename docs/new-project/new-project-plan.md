@@ -491,7 +491,7 @@
 
 - `GnauralCore`: `bun test ui server`.
 - `MindWaveCore/server`: `bun run test` (скриптом, NO_PROXY — F-0012).
-- `MindWaveCore/ui`: `bun run typecheck`, `bun run build`, `bun test src/components/panel`.
+- `MindWaveCore/ui`: `bun run typecheck`, `bun run build`, `bun test`.
 - uitest: `probe-free-hand.ts`, `probe-seek-any-graph.ts`, замок старта (SF20 + noname).
 - После NP1.5 (и любой правки `cli/`): `cli/build_x64.bat`, затем exe-замки `gtrack-xml`,
   `gnaural-cyclic`, `gnaural-validate-strict`, T-107 (`bun test ui server` их включает, если exe
