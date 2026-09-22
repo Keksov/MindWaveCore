@@ -1398,7 +1398,7 @@
       "id": "NP7.9",
       "phase": "7. Приёмка",
       "title": "Диалог создания голоса: переключатель Моно/Стерео и два редактора точки на общих фонах (NP-D35, NP-D36)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/VoiceCreateDialog.vue",
@@ -1406,9 +1406,11 @@
       ],
       "verify": "bun test ui; typecheck и build хоста; scenario-np52-voice-add-remove зелёная; владелец принимает пункт 2 приёмки",
       "startedAt": "2026-09-22",
-      "finishedAt": null,
+      "finishedAt": "2026-09-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 5f22817. Переключатель Моно/Стерео (по умолчанию Стерео) и два редактора точки на подложках; редактор привязан к позиции по времени, номер в шапке выключен полем canNavigate. Попутно исправлены два дефекта HEAD: переход Одна→Две давал отрицательный сегмент, форма на реактивном черновике пропадала после первой правки. Verify по правилу 6a: bun test ui 1434/0, typecheck и build exit 0, scenario-np52-voice-add-remove 35/0. Владелец принял пункт 2 приёмки 2026-09-23 словом «Принято»."
+      ]
     },
     {
       "id": "NP7.2",
