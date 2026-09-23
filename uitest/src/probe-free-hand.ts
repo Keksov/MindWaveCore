@@ -5,6 +5,20 @@
 // равенство); клик правее последней → голос удлинился; вне режима тот же клик → seek (регрессия
 // `probe-seek-any-graph.ts`)».
 //
+// NP7.11 (решения владельца на приёмке NP7.1, пункт 5) ПОМЕНЯЛ ДВА ОБЕЩАНИЯ, и проба переписана под
+// них, а не просто ослаблена:
+//   * NP-D38 — «клик по существующей точке должен быть таким же как и в обычном режиме». Фаза 5
+//     запирала обратное («в режиме панель не открывается»); теперь она требует, чтобы клик по
+//     вершине в режиме открыл «Параметры точки» на ЭТОЙ точке и не добавил новой.
+//   * NP-D39 — «не существует возможности добавить точку справа от последней точки»: в режиме ось
+//     продолжается правее конца расписания на запас. Фаза 2 меряет, что запас появился и что он
+//     шире зоны попадания в концевую вершину; новая фаза 4б кликает в него у САМОГО ДЛИННОГО голоса —
+//     того, у которого до NP7.11 правее последней точки не было ни пикселя; фаза 6 — что после выхода
+//     окно вернулось в прежнюю ось. ВЕЛИЧИНУ запаса эта проба не проверяет: её правило
+//     (`freeHandAxisSec`) заперто юнитами np711-free-hand-axis.test.ts, а харнесс, импортируя модуль
+//     ui с бесрасширенными импортами, в node не запустится — переписывать же правило здесь значило бы
+//     завести вторую его реализацию. Окно проба читает хуком `data-time-view` (VF1.2), а не выводит.
+//
 // ЧТО ЗДЕСЬ ПРОВЕРЯЕТСЯ, ЧЕГО НЕ ВИДЯТ СОРОК ЮНИТОВ NP6.2. Юниты (`np62-free-hand.test.ts`) запирают
 // ПРАВИЛО — `curvePointAt`/`pickFreeHandTarget`/`planFreeHandPoint` и оп `addFreeHandPoint`. Они не
 // могут сказать, что:
@@ -14,8 +28,8 @@
 //     пикселя в величину (`cursorToTimeValue` → `valuePatchForMode` → ось), и проверяемо оно только
 //     ОБРАТНЫМ ходом — точка обязана нарисоваться там, куда ткнули;
 //   * `seek` в режиме вправду подавлен (обработчик один и тот же, и ветка режима стоит ПЕРЕД ним);
-//   * панель «Параметры точки» не открывается ДАЖЕ когда клик попал в существующую вершину — а это
-//     ровно тот клик, который вне режима её открывает;
+//   * клик по ПУСТОМУ месту в режиме панель «Параметры точки» не открывает, а клик по существующей
+//     вершине — открывает, ровно как вне режима (NP-D38; до NP7.11 здесь запиралось обратное);
 //   * шаг попал В ЖУРНАЛ видом `point-insert` (журнал живёт на сервере, клиент держит зеркало);
 //   * Escape вправду выходит из режима (запись стоит первой в цепочке — но цепочка живая);
 //   * правка доехала до ФАЙЛА (write-through) — независимый от клиента оракул.
@@ -31,12 +45,13 @@
 //
 // ПОЧЕМУ СВОЯ ФИКСТУРА, А НЕ `points.gnaural`. Формат .gnaural ЦИКЛИЧЕН: последняя точка голоса —
 // это конец последнего сегмента (`segmentsToPoints` при `cyclic=true` дописывает её), то есть она
-// стоит РОВНО НА ДЛИТЕЛЬНОСТИ голоса. В `points.gnaural` оба голоса длятся все 60 с, а длительность
-// расписания — максимум по голосам, поэтому последние точки обоих голосов сидят на правом краю окна
-// и «кликнуть ПРАВЕЕ последней» там невозможно физически. Нужен голос КОРОЧЕ расписания — здесь
-// второй голос длится 24 с при окне 0..60 с, и справа от него 36 секунд пустого графика. Фикстура
-// кладётся в песочницу (внутрь забора MW_WRITE_FENCE), а не в `uitest/fixtures`: новый файл там
-// сдвинул бы `fixturePaths[0]` у всех соседних сценариев.
+// стоит РОВНО НА ДЛИТЕЛЬНОСТИ голоса. Длительность расписания — максимум по голосам, поэтому
+// последняя точка самого длинного голоса сидит на правом краю оси, и до NP7.11 «кликнуть ПРАВЕЕ
+// последней» у него было невозможно физически. Фикстура держит ОБА случая: второй голос длится 24 с
+// при расписании 60 с (справа от него пустой график и без запаса — фаза 4), первый длится все 60 с
+// (правее него только запас режима — фаза 4б). Фикстура кладётся в песочницу (внутрь забора
+// MW_WRITE_FENCE), а не в `uitest/fixtures`: новый файл там сдвинул бы `fixturePaths[0]` у всех
+// соседних сценариев.
 //
 // ПОЧЕМУ У ПРАВОЙ ВЕТКИ ПРОВЕРЯЕТСЯ ВРЕМЯ, А НЕ ЗНАЧЕНИЕ. Тот же цикличный хвост: на коммите
 // `mirrorCyclicTail` переписывает значения ПОСЛЕДНЕЙ точки значениями первой — в файле их просто
@@ -62,9 +77,9 @@
 // Проба падает, если этот запас не превышает допуск многократно: слабый замок хуже отсутствующего.
 //
 // ЖЕСТ АДРЕСУЕТ ВЬЮПОРТ. Без `scrollIntoViewIfNeeded` клик не случается вовсе, а проба рапортует
-// «ничего не изменилось» (память probe-drag-needs-scroll). Геометрия канвы перечитывается ПЕРЕД
-// КАЖДОЙ фазой: панель точки, если она всё же откроется на сломанной сборке, займёт место в доке и
-// сдвинет графики.
+// «ничего не изменилось» (память probe-drag-needs-scroll). Геометрия канвы И ОКНО ВРЕМЕНИ
+// перечитываются ПЕРЕД КАЖДОЙ фазой: панель точки (фаза 5 открывает её нарочно) занимает место в
+// доке и сдвигает графики, а режим меняет окно (NP-D39).
 //
 // Запуск: node src/probe-free-hand.ts [--headed]   (нужен свежий `bun run build` в MindWaveCore/ui)
 import { readFile, writeFile } from "node:fs/promises"
@@ -203,7 +218,6 @@ const readPositionSec = async (aPage: Page): Promise<number> => {
   const text = (await positionInput(aPage).inputValue()).trim()
   return parseTime(text, text.includes(":") ? "hms" : "sec")
 }
-
 // --- журнал ------------------------------------------------------------------------------------
 // «Журнал операций» — тоггл, состояние читается из `aria-expanded` самой кнопки (приём NP3.3).
 // Панель ОТКРЫВАЕТСЯ ТОЛЬКО НА ВРЕМЯ ЧТЕНИЯ: она плавающая и перекрыла бы графики, по которым вся
@@ -286,10 +300,24 @@ const pointPanels = async (aPage: Page): Promise<number> => await aPage.locator(
 const laneCanvas = (aPage: Page, aIndex: number): Locator =>
   aPage.locator("[data-gtrack-lane]").nth(aIndex).locator("canvas.gtrack-view__canvas").first()
 
-/** Прокрутить канву в вид и вернуть её СВЕЖУЮ геометрию плюс перевод «время ↔ пиксель». */
+/**
+ * Окно времени панели — ИЗ ХУКА `data-time-view` (VF1.2: «full» — окна ещё нет, иначе «start:end»
+ * с тремя знаками). Не выводится из длительности: с NP7.11 режим сам меняет окно (запас правее
+ * конца расписания, NP-D39), и вывод «окно = 0..длительность» мерил бы чужую ось.
+ */
+interface TimeView { readonly startSec: number; readonly endSec: number; readonly raw: string }
+async function readTimeView(aPage: Page, aDurationSec: number): Promise<TimeView> {
+  const raw = (await aPage.locator("[data-time-view]").first().getAttribute("data-time-view")) ?? "(нет хука)"
+  const parts = raw.split(":").map(Number)
+  if (parts.length !== 2 || !parts.every(Number.isFinite)) return { startSec: 0, endSec: aDurationSec, raw }
+  return { startSec: parts[0]!, endSec: parts[1]!, raw }
+}
+
+/** Прокрутить канву в вид и вернуть её СВЕЖУЮ геометрию, окно и перевод «время ↔ пиксель». */
 async function lanePlot(aPage: Page, aCanvas: Locator, aDurationSec: number): Promise<{
   readonly width: number
   readonly height: number
+  readonly view: TimeView
   readonly xOf: (aSec: number) => number
   readonly tOf: (aX: number) => number
 }> {
@@ -298,14 +326,18 @@ async function lanePlot(aPage: Page, aCanvas: Locator, aDurationSec: number): Pr
   const box = await aCanvas.boundingBox()
   if (box === null) throw new Error("канва без геометрии")
   const width = Math.floor(box.width)
+  const view = await readTimeView(aPage, aDurationSec)
+  const span = view.endSec - view.startSec
   // Поля осей — те же, что у harness-перевода xToTime (AXIS_MARGIN в GTrackView.vue: 46 и 8).
-  // Прямой ход берётся обращением ОБРАТНОГО, чтобы второй формулы в пробе не появилось.
+  // Прямой ход берётся обращением ОБРАТНОГО, чтобы второй формулы в пробе не появилось; окно
+  // учитывается сдвигом на его начало, а его ширина идёт туда, где у xToTime длительность.
   const plotW = Math.max(1, width - 46 - 8)
   return {
     width,
     height: box.height,
-    xOf: (aSec: number) => Math.round(46 + (aSec / aDurationSec) * plotW),
-    tOf: (aX: number) => xToTime(aX, aDurationSec, width),
+    view,
+    xOf: (aSec: number) => Math.round(46 + ((aSec - view.startSec) / span) * plotW),
+    tOf: (aX: number) => view.startSec + xToTime(aX, span, width),
   }
 }
 
@@ -363,6 +395,11 @@ try {
   check("предусловие: панель «Параметры точки» закрыта", (await pointPanels(page)) === 0)
 
   const freeHandBtn = page.locator('button[aria-label="Free Hand"]').first()
+  // Окно ДО режима — предусловие фазы 2: «запас появился» ничего не значит, если ось и так тянулась
+  // правее конца (память assertions-that-pass-by-themselves).
+  const viewBefore = await readTimeView(page, durationSec)
+  check("предусловие: вне режима окно — вся ось, и кончается она на конце расписания",
+    viewBefore.startSec <= 0.001 && Math.abs(viewBefore.endSec - durationSec) <= 0.001, `окно ${viewBefore.raw}`)
 
   // ── ФАЗА 1. КОНТРОЛЬ: ВНЕ РЕЖИМА ТОТ ЖЕ КЛИК ПЕРЕМАТЫВАЕТ ────────────────────────────────────
   //
@@ -405,6 +442,22 @@ try {
   check("режим включён: кнопка нажата и статус-строка объясняет, что клик больше не перематывает",
     expandedOn === "true" && hintText.includes("Escape"),
     `aria-expanded=${String(expandedOn)}, статус-строка ${JSON.stringify(hintText)}`)
+
+  // NP-D39: ось в режиме продолжается правее конца расписания, и полный вид остаётся полным — запас
+  // сразу на экране. «Виден и кликабелен» меряется в пикселях и против того, что им мешает: клик в
+  // запасе не должен попадать в концевую вершину, значит, запас обязан быть шире её зоны попадания.
+  {
+    const plot = await lanePlot(page, laneCanvas(page, 0), durationSec)
+    const plotW = plot.width - 46 - 8
+    const marginPx = plot.xOf(plot.view.endSec) - plot.xOf(durationSec)
+    check("в режиме ось продолжается правее конца расписания, и полный вид остался полным",
+      plot.view.startSec <= 0.001 && plot.view.endSec > durationSec + 0.001,
+      `окно ${viewBefore.raw} -> ${plot.view.raw}, конец расписания ${durationSec} с`)
+    check("запас на экране шире зоны попадания в концевую вершину — в него можно кликнуть мимо неё",
+      marginPx > 2 * HIT_RADIUS_PX,
+      `запас ${(plot.view.endSec - durationSec).toFixed(3)} с = ${marginPx} px из ${plotW} px графика `
+      + `(${((100 * marginPx) / plotW).toFixed(1)} %), радиус попадания ${HIT_RADIUS_PX} px`)
+  }
 
   // ── ФАЗА 3. КЛИК ВНУТРИ СЕГМЕНТА: ТОЧКА СО ЗНАЧЕНИЕМ У КУРСОРА ────────────────────────────────
   say("")
@@ -512,16 +565,67 @@ try {
     check("в журнале второй шаг point-insert", rows === 2, `строк ${rows}`)
   }
 
-  // ── ФАЗА 5. КЛИК ПО СУЩЕСТВУЮЩЕЙ ВЕРШИНЕ В РЕЖИМЕ: ПАНЕЛЬ НЕ ОТКРЫВАЕТСЯ ──────────────────────
+  // ── ФАЗА 4б. КЛИК В ЗАПАСЕ ОСИ: УДЛИНЯЕТСЯ САМЫЙ ДЛИННЫЙ ГОЛОС (NP-D39) ───────────────────────
   //
-  // Тот же клик, который ВНЕ режима открывает «Параметры точки» (GT10.25). NP-D14 требует, чтобы в
-  // режиме он её не открывал, и это единственная проверка «панель не открывается», у которой есть
-  // зубы: клик по пустому месту её не открывает и без всякого режима.
+  // Ровно то, чего владелец не мог сделать на приёмке NP7.1: последняя точка самого длинного голоса
+  // стоит на конце расписания, правее неё до NP7.11 пикселя не было. Теперь есть запас режима — клик
+  // в его середину обязан удлинить ЭТОТ голос до времени под курсором, а с ним и всё расписание.
   say("")
-  say("── 5. в режиме: клик по существующей вершине не открывает панель точки")
+  say("── 4б. в режиме: клик В ЗАПАСЕ правее конца расписания удлиняет САМЫЙ ДЛИННЫЙ голос")
   {
     const canvas = laneCanvas(page, 0)
     const plot = await lanePlot(page, canvas, durationSec)
+    const lengthsBefore = await voiceLengthsFromFile(fixture)
+    const longLenBefore = lengthsBefore[0] ?? -1
+    check("предусловие: у этой дорожки самый длинный голос — его конец и есть конец расписания",
+      Math.abs(longLenBefore - durationSec) <= 0.001 && lengthsBefore.every((aLen) => aLen <= longLenBefore),
+      `длины голосов по файлу ${JSON.stringify(lengthsBefore)}, расписание ${durationSec} с`)
+    // Середина видимого запаса — заведомо дальше от концевой вершины, чем её зона попадания (фаза 2).
+    const x = plot.xOf((durationSec + plot.view.endSec) / 2)
+    const y = Math.round(plot.height * 0.7)
+    check("цель клика — в запасе: правее конца расписания и внутри графика",
+      plot.tOf(x) > durationSec && x < plot.width - 8,
+      `клик на ${plot.tOf(x).toFixed(3)} с (x=${x} из ${plot.width}), окно ${plot.view.raw}`)
+    check("цель клика — пустое место, не вершина", !(await hoverIsVertex(page, canvas, x, y)))
+
+    const posBefore = await readPositionSec(page)
+    await canvas.click({ position: { x, y } })
+    await sleep(900)
+    const posAfter = await readPositionSec(page)
+    check("в режиме: seek подавлен и в запасе", Math.abs(posAfter - posBefore) <= 0.001,
+      `${posBefore.toFixed(3)} с -> ${posAfter.toFixed(3)} с`)
+    check("в режиме: панель «Параметры точки» не открылась", (await pointPanels(page)) === 0)
+
+    const wantTime = plot.tOf(x)
+    const secPerPx = plot.tOf(46 + 1) - plot.tOf(46)
+    const longLenAfter = await waitVoiceLength(fixture, 0, wantTime, TOLERANCE_PX * secPerPx)
+    check("самый длинный голос удлинился ровно до времени под курсором",
+      longLenAfter > longLenBefore && Math.abs(longLenAfter - wantTime) <= TOLERANCE_PX * secPerPx,
+      `длина голоса ${longLenBefore} с -> ${longLenAfter} с, под курсором ${wantTime.toFixed(3)} с, `
+      + `допуск ${(TOLERANCE_PX * secPerPx).toFixed(3)} с`)
+    const lengthsNow = await voiceLengthsFromFile(fixture)
+    check("вместе с ним выросло всё расписание — этот голос по-прежнему самый длинный",
+      lengthsNow.every((aLen) => aLen <= (lengthsNow[0] ?? -1)) && (lengthsNow[0] ?? -1) > durationSec,
+      `длины ${JSON.stringify(lengthsNow)}`)
+
+    const rows = await journalInsertRows(page, 3)
+    check("в журнале третий шаг point-insert", rows === 3, `строк ${rows}`)
+  }
+
+  // ── ФАЗА 5. КЛИК ПО СУЩЕСТВУЮЩЕЙ ВЕРШИНЕ В РЕЖИМЕ — КАК ВНЕ РЕЖИМА (NP-D38) ──────────────────
+  //
+  // Владелец на приёмке NP7.1, пункт 5: «клик по существующей точке должен быть таким же как и в
+  // обычном режиме». Вне режима этот клик выделяет точку и открывает «Параметры точки» (GT10.25; это
+  // же запирает probe-seek-any-graph). До NP7.11 здесь запиралось ОБРАТНОЕ — «в режиме панель не
+  // открывается», — а клик по подсвеченной вершине добавлял новый узел. Три зуба: панель открылась,
+  // открылась НА ЭТОЙ точке (номер из снапшота инспектора), и новой точки нет ни в файле, ни в журнале.
+  say("")
+  say("── 5. в режиме: клик по существующей вершине выделяет её и открывает «Параметры точки» (NP-D38)")
+  {
+    const canvas = laneCanvas(page, 0)
+    const plot = await lanePlot(page, canvas, durationSec)
+    // Вершина на 10 с — ВТОРАЯ точка длинного голоса (0, 10, 25, …): фазы 3 и 4б дописывали точки
+    // правее, её номер от них не зависит.
     const x = plot.xOf(10)
     const centre = await vertexCentreY(page, canvas, x)
     if (centre === null) {
@@ -529,17 +633,34 @@ try {
     } else {
       const y = Math.round(centre)
       check("цель клика — существующая вершина", await hoverIsVertex(page, canvas, x, y), `y=${y}`)
+      const countsBefore = await voiceEntryCounts(fixture)
+      // Журнал — ПРИРОСТОМ от прочитанного здесь, а не абсолютом «3»: на сборке без NP7.11 фаза 4б
+      // шага не добавляет, а этот клик добавляет, — и абсолютная тройка сходилась бы сама собой
+      // (так и случилось на red-before прогоне).
+      const rowsBefore = await journalInsertRows(page, 3)
+      const posBefore = await readPositionSec(page)
+      const panelsBefore = await pointPanels(page)
+      check("предусловие: панель «Параметры точки» до клика закрыта", panelsBefore === 0, `панелей ${panelsBefore}`)
       await canvas.click({ position: { x, y } })
       await sleep(900)
       const panels = await pointPanels(page)
-      check("клик по вершине В РЕЖИМЕ не открывает «Параметры точки»", panels === 0, `панелей ${panels}`)
-      if (panels > 0) {
-        // Сломанная сборка: панель заняла место в доке и сдвинула графики — пробуем закрыть, иначе
-        // следующая фаза мерила бы чужую геометрию и краснела бы не по своей причине.
-        await page.keyboard.press("Escape")
-        await sleep(500)
-        info(`панель точки открылась; после Escape панелей ${await pointPanels(page)}`)
-      }
+      check("клик по вершине В РЕЖИМЕ открывает «Параметры точки», как вне режима", panels > panelsBefore,
+        `панелей ${panelsBefore} -> ${panels}`)
+      const number = await page.locator(".point-inspector-panel__identity").first()
+        .getAttribute("data-point-number").catch(() => null)
+      check("и открывает её на ЭТОЙ точке — второй точке длинного голоса", number === "2",
+        `data-point-number=${String(number)}`)
+      const posAfter = await readPositionSec(page)
+      check("клик по вершине не перематывает — ни в режиме, ни вне его", Math.abs(posAfter - posBefore) <= 0.001,
+        `${posBefore.toFixed(3)} с -> ${posAfter.toFixed(3)} с`)
+      // «Новой точки нет» — отсутствие, условием его не дождёшься; выжидается срок, после которого
+      // проверяются и файл, и журнал (журнал к тому же читается с ожиданием прежнего числа строк).
+      await sleep(1500)
+      const countsAfter = await voiceEntryCounts(fixture)
+      check("новой точки нет: записей у голосов столько же", JSON.stringify(countsAfter) === JSON.stringify(countsBefore),
+        `записей ${JSON.stringify(countsBefore)} -> ${JSON.stringify(countsAfter)}`)
+      const rows = await journalInsertRows(page, rowsBefore)
+      check("и шага point-insert в журнале не прибавилось", rows === rowsBefore, `строк ${rowsBefore} -> ${rows}`)
     }
   }
 
@@ -558,6 +679,17 @@ try {
       info("режим выключен кнопкой — дальше меряется поведение ВНЕ режима")
     }
 
+    // NP-D39, второй вопрос брифа: окно было на всю ось режима (фаза 2) — после выхода оно обязано
+    // вернуться на всё РАСПИСАНИЕ, каким оно стало после фазы 4б, — не на окно режима и не на длину
+    // звука. Звук у этой фикстуры КОРОЧЕ расписания (движок обрывает его, когда кончается любой
+    // голос: замер NP7.11 — 24,056 с при 60 с), и выход «по звуку» обрезал бы кривые, которые до
+    // входа в режим были на экране целиком.
+    const viewAfter = await readTimeView(page, durationSec)
+    const scheduleNow = Math.max(...(await voiceLengthsFromFile(fixture)))
+    check("после выхода окно вернулось на всё расписание — от начала до его нового конца",
+      viewAfter.startSec <= 0.001 && Math.abs(viewAfter.endSec - scheduleNow) <= 0.001,
+      `окно ${viewAfter.raw}; конец расписания до фазы 4б ${durationSec} с, после ${scheduleNow.toFixed(3)} с`)
+
     const canvas = laneCanvas(page, 0)
     const plot = await lanePlot(page, canvas, durationSec)
     // ТОТ ЖЕ КЛИК — того же вида (одиночный, без модификаторов, по пустому месту графика), но в
@@ -567,8 +699,8 @@ try {
     const y = Math.round(plot.height * 0.7)
     check("цель клика — пустое место, не вершина", !(await hoverIsVertex(page, canvas, x, y)))
     const lengthsBefore = await voiceLengthsFromFile(fixture)
-    // Считается ПРИРОСТ, а не абсолют: на сборке, где предыдущая фаза открыла панель и та не
-    // закрылась, абсолютная проверка краснела бы не про этот клик.
+    // Считается ПРИРОСТ, а не абсолют: панель точки открыта с фазы 5 (NP-D38 — нарочно), и
+    // абсолютная проверка краснела бы не про этот клик.
     const panelsBefore = await pointPanels(page)
     await canvas.click({ position: { x, y } })
     await sleep(700)
@@ -588,7 +720,7 @@ try {
 
   check("страница без исключений", errors.length === 0, errors.join(" | "))
   say("")
-  say(`ИТОГО: ${failures === 0 ? "Free Hand живой: клик рисует точку у курсора, вне режима перематывает" : `не прошло проверок: ${failures}`}`)
+  say(`ИТОГО: ${failures === 0 ? "Free Hand живой: клик рисует точку у курсора, запас оси удлиняет самый длинный голос, клик по вершине — как вне режима, вне режима перематывает" : `не прошло проверок: ${failures}`}`)
 } finally {
   await browser.close()
   await sandbox.stop()
