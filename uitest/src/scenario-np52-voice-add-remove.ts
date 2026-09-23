@@ -26,9 +26,14 @@
 //     (voice-state-model.test.ts, voice-actions.test.ts) и серверным project-voice-state.test.ts.
 //   * СОДЕРЖИМОЕ ФОРМЫ СОЗДАНИЯ (типы, цвет, mono, значения точек) — это NP5.1 и его юнит
 //     `voice-create-model.test.ts`; здесь форма используется как дверь, а не как предмет.
-//   * «ДУБЛИРОВАТЬ» (NP5.3) и секцию проекта `overallGraphs` (NP5.4) — их ещё нет.
+//   * секцию проекта `overallGraphs` (NP5.4) — её ещё нет.
 //   * ДОК И ОТРЫВ формы создания: у панели выключен отрыв, место в дереве раскладки проверяет
 //     probe-panel-dock.
+//
+// NP7.10 (NP-D37) ДОБАВИЛ ФАЗУ 6 — «Голос → Дублировать» через ТОТ ЖЕ диалог создания: форма
+// открывается засеянной оригиналом (имя «… (копия)», тип погашен, блока точек нет), «Отмена» не
+// делает ничего, выбранный цвет доезжает до копии (дамп сервера И файл), один шаг voice-add,
+// один Ctrl+Z убирает копию.
 //
 // ПОЧЕМУ ФИКСТУРА, А НЕ noname. Предмет шага — состав голосов открытого документа, и он ни в чём
 // не зависит от того, какой это документ. Локальная фикстура `points.gnaural` даёт литеральные
@@ -272,6 +277,94 @@ async function focusLane(aPage: Page, aLaneId: number): Promise<void> {
   await aPage.waitForTimeout(300)
 }
 
+// --- NP7.10: дубль через диалог ---------------------------------------------------------------------
+
+interface DumpVoice {
+  readonly id: number
+  readonly description: string
+  readonly color: string | null
+}
+
+/** Голос из ДАМПА (сервер подмешивает в него секцию voiceState — то, что владелец видит). */
+const readVoice = (aPage: Page, aVoiceId: number): Promise<DumpVoice | null> =>
+  aPage.evaluate((aId): DumpVoice | null => {
+    type Audio = { gnauralSchedule: { voices: { id: number; description: string; color: string | null }[] } | null }
+    const root = document.querySelector("#q-app") as
+      | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, unknown> } } } } }
+      | null
+    const audio = root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio") as Audio | undefined
+    const voice = audio?.gnauralSchedule?.voices.find((aVoice) => aVoice.id === aId)
+    return voice === undefined ? null : { id: voice.id, description: voice.description, color: voice.color }
+  }, aVoiceId)
+
+/** Дождаться голоса, которого не было: id копии = единственный id дампа, кроме оригинала. */
+async function waitCopyId(aPage: Page, aOriginId: number, aTimeoutMs: number): Promise<number> {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    const other = (await readStores(aPage)).voiceIds.filter((aId) => aId !== aOriginId)
+    if (other.length === 1 || Date.now() >= deadline) return other[0] ?? -1
+    await aPage.waitForTimeout(200)
+  }
+}
+
+/** Дождаться, что дамп отдаёт голосу ЭТОТ цвет (дамп перечитывается после записи файла). */
+async function waitVoiceColor(aPage: Page, aVoiceId: number, aColor: string, aTimeoutMs: number): Promise<DumpVoice | null> {
+  const deadline = Date.now() + aTimeoutMs
+  let voice = await readVoice(aPage, aVoiceId)
+  while (Date.now() < deadline && (voice?.color ?? "").toLowerCase() !== aColor) {
+    await aPage.waitForTimeout(200)
+    voice = await readVoice(aPage, aVoiceId)
+  }
+  return voice
+}
+
+/** Сфокусировать дорожку оригинала и нажать «Голос → Дублировать» (иконка `content_copy`). */
+async function openDuplicateDialog(aPage: Page, aLaneId: number): Promise<void> {
+  await focusLane(aPage, aLaneId)
+  await openMenuSection(aPage, "graphic_eq", VOICE_SECTION)
+  await aPage.locator(`${VOICE_SECTION} .q-item:has(i:text-is("content_copy"))`).first().click({ timeout: 20_000 })
+  await createConfirm(aPage).waitFor({ timeout: 20_000 })
+}
+
+interface CreateForm {
+  readonly name: string
+  readonly typeDisabled: boolean
+  readonly pointsToggles: number
+  readonly pointEditors: number
+  readonly colorAuto: boolean
+  readonly confirmLabel: string
+}
+
+/** Что показывает форма. Селекторы — `data-testid` самой формы (NP5.1). */
+const readCreateForm = (aPage: Page): Promise<CreateForm> =>
+  aPage.evaluate((): CreateForm => {
+    const type = document.querySelector('[data-testid="voice-create-type"]')
+    // QSelect кладёт непропсовые атрибуты не на корень поля — берём ближайшее поле в обе стороны.
+    const field = type?.closest(".q-field") ?? type?.querySelector(".q-field") ?? null
+    return {
+      name: (document.querySelector('input[data-testid="voice-create-name"]') as HTMLInputElement | null)?.value ?? "<нет поля>",
+      typeDisabled: field?.classList.contains("q-field--disabled") ?? false,
+      pointsToggles: document.querySelectorAll('[data-testid="voice-create-points"]').length,
+      pointEditors: document.querySelectorAll("[data-point-editor]").length,
+      colorAuto: document.querySelector('[data-testid="voice-create-color"]')?.classList.contains("voice-create__swatch--auto") ?? false,
+      confirmLabel: (document.querySelector('[data-testid="voice-create-confirm"]')?.textContent ?? "").trim(),
+    }
+  })
+
+/** Открыть пикер цвета формы, кликнуть N-ю клетку палитры, закрыть пикер; вернуть цвет свотча (#rrggbb). */
+async function pickPaletteColor(aPage: Page, aCell: number): Promise<string> {
+  await aPage.locator('[data-testid="voice-create-color"]').first().click({ timeout: 20_000 })
+  const cube = aPage.locator(".voice-create__color-popup .q-color-picker__cube").nth(aCell)
+  await cube.click({ timeout: 20_000 })
+  await aPage.locator(".voice-create__color-popup button").first().click({ timeout: 20_000 })
+  await aPage.locator(".voice-create__color-popup").first().waitFor({ state: "detached", timeout: 20_000 })
+  return aPage.evaluate(() => {
+    const swatch = document.querySelector('[data-testid="voice-create-color"]') as HTMLElement | null
+    const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(swatch === null ? "" : getComputedStyle(swatch).backgroundColor)
+    return rgb === null ? "<нет цвета>" : `#${[rgb[1], rgb[2], rgb[3]].map((aPart) => Number(aPart).toString(16).padStart(2, "0")).join("")}`
+  })
+}
+
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `np52-voice-${Date.now()}-${process.pid}`)
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
@@ -451,6 +544,70 @@ try {
     `<voice> в файле: ${await fileVoiceCount(fixture)}`)
   const afterUndo = await readStores(page)
   check("UNDO: расписание перечитано без ошибки", afterUndo.scheduleError === null, String(afterUndo.scheduleError))
+
+  // ── ФАЗА 6. «ГОЛОС → ДУБЛИРОВАТЬ» ЧЕРЕЗ ДИАЛОГ (NP7.10, NP-D37) ────────────────────────────────
+  //
+  // Владелец: «При дублировании нужно показать диалог со свойствами голоса чтобы пользователь мог
+  // выбрать цвет, название и все остальные свойства, если потребуется». Юниты запирают засев и
+  // спецификацию; здесь — живой путь: пункт меню → тот же диалог → модель → файл → журнал → undo.
+  console.log("\n[6] Меню «Голос → Дублировать»: диалог, «Отмена», выбор цвета, копия, undo")
+  const [originLane] = await laneIds(page)
+  const origin = await readVoice(page, afterUndo.voiceIds[0] ?? -1)
+  check("предусловие: один голос, одна дорожка, цвет оригинала — «по палитре»",
+    originLane !== undefined && origin !== null && origin.color === null,
+    `дорожка ${String(originLane)}, голос ${JSON.stringify(origin)}`)
+  const addRowsBeforeDup = await journalRows(page, "person_add", -1, 0)
+
+  await openDuplicateDialog(page, originLane!)
+  const form = await readCreateForm(page)
+  check("ДИАЛОГ: «Дублировать» открывает форму, а не делает копию сразу",
+    (await laneIds(page)).length === 1 && (await fileVoiceCount(fixture)) === 1,
+    `дорожек ${(await laneIds(page)).length}, <voice> ${await fileVoiceCount(fixture)}`)
+  check("ДИАЛОГ: имя — оригинала с пометкой копии", form.name === `${origin?.description ?? "?"} (копия)`, JSON.stringify(form.name))
+  check("ДИАЛОГ: тип показан, но погашен («Тип как у оригинала»)", form.typeDisabled, JSON.stringify(form))
+  check("ДИАЛОГ: блока стартовых точек нет — точки копируются целиком", form.pointsToggles === 0 && form.pointEditors === 0,
+    JSON.stringify(form))
+  check("ДИАЛОГ: цвет — оригинала, «по палитре»", form.colorAuto, JSON.stringify(form))
+  check("ДИАЛОГ: кнопка называет жест — «Дублировать»", form.confirmLabel === "Дублировать", JSON.stringify(form.confirmLabel))
+
+  // «Отмена» — ничего.
+  await page.locator('[data-testid="voice-create-cancel"]').first().click({ timeout: 20_000 })
+  await createConfirm(page).waitFor({ state: "detached", timeout: 20_000 })
+  await page.waitForTimeout(NO_DIALOG_QUIET_MS)
+  check("«ОТМЕНА» в диалоге дубля ничего не создаёт",
+    (await laneIds(page)).length === 1 && (await fileVoiceCount(fixture)) === 1 && (await readStores(page)).voiceIds.length === 1,
+    `дорожек ${(await laneIds(page)).length}, <voice> ${await fileVoiceCount(fixture)}`)
+
+  // Снова — и на этот раз выбрать цвет и подтвердить.
+  await openDuplicateDialog(page, originLane!)
+  const chosen = await pickPaletteColor(page, 10)
+  check("ДИАЛОГ: цвет выбран в пикере", /^#[0-9a-f]{6}$/.test(chosen), chosen)
+  await createConfirm(page).click({ timeout: 20_000 })
+  await createConfirm(page).waitFor({ state: "detached", timeout: 20_000 })
+
+  const lanesAfterDup = await waitLaneCount(page, 2, OPERATION_WAIT_MS)
+  check("ДУБЛЬ: дорожка копии встала сразу за дорожкой оригинала (NP1.4)",
+    lanesAfterDup.length === 2 && lanesAfterDup[0] === originLane, JSON.stringify(lanesAfterDup))
+  check("ДУБЛЬ: копия доехала до ФАЙЛА", (await waitFileVoiceCount(fixture, 2, OPERATION_WAIT_MS)) === 2,
+    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const copyId = await waitCopyId(page, origin?.id ?? -1, OPERATION_WAIT_MS)
+  const copy = await waitVoiceColor(page, copyId, chosen, OPERATION_WAIT_MS)
+  check("ДУБЛЬ: выбранный в диалоге цвет — у копии в дампе сервера (правило NP5.5 его не стёрло)",
+    copy !== null && (copy.color ?? "").toLowerCase() === chosen, `дамп ${JSON.stringify(copy)}, выбрано ${chosen}`)
+  check("ДУБЛЬ: имя копии — из диалога", copy?.description === `${origin?.description ?? "?"} (копия)`, JSON.stringify(copy?.description))
+  const xml = (await readFile(fixture, "utf8").catch(() => "")).toLowerCase()
+  check("ДУБЛЬ: выбранный цвет записан в ФАЙЛ", xml.includes(`<mindwave_color>${chosen}</mindwave_color>`),
+    `тегов mindwave_color: ${(xml.match(/<mindwave_color>[^<]*<\/mindwave_color>/g) ?? []).join(" ")}`)
+  const addRowsAfterDup = await journalRows(page, "person_add", addRowsBeforeDup + 1, OPERATION_WAIT_MS)
+  check("ДУБЛЬ: в журнале ровно ОДИН новый шаг voice-add", addRowsAfterDup === addRowsBeforeDup + 1,
+    `было ${addRowsBeforeDup}, стало ${addRowsAfterDup}`)
+
+  await page.keyboard.press("Control+z")
+  const lanesAfterDupUndo = await waitLaneCount(page, 1, OPERATION_WAIT_MS)
+  check("ДУБЛЬ → UNDO: один Ctrl+Z убирает копию вместе с её дорожкой",
+    lanesAfterDupUndo.length === 1 && lanesAfterDupUndo[0] === originLane, JSON.stringify(lanesAfterDupUndo))
+  check("ДУБЛЬ → UNDO: копия ушла и из ФАЙЛА", (await waitFileVoiceCount(fixture, 1, OPERATION_WAIT_MS)) === 1,
+    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
