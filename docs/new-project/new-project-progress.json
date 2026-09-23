@@ -1423,7 +1423,7 @@
       "id": "NP7.10",
       "phase": "7. Приёмка",
       "title": "«Дублировать» через диалог создания голоса в режиме дублирования (NP-D37)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/VoiceCreateDialog.vue",
@@ -1432,9 +1432,11 @@
       ],
       "verify": "bun test ui; typecheck и build хоста; scenario-np52-voice-add-remove зелёная; владелец принимает пункт 4 приёмки",
       "startedAt": "2026-09-23",
-      "finishedAt": null,
+      "finishedAt": "2026-09-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 884bb2c, MindWaveCore e24a3d1. «Дублировать» открывает диалог создания голоса в режиме дублирования; выбор уходит одним addVoice, один шаг и одна отмена; «По палитре» сохраняется как выбор; у PCM имя закрыто и копия играет тот же wav. Verify по правилу 6a (супервизор): bun test ui 1455/0, typecheck и build exit 0, scenario-np52-voice-add-remove 52/0 с новой фазой дублирования. Нарушение брифа исполнителем: он прогнал полный набор со звуковыми exe-замками (1698/1, красный ESC1.1 по сроку на движке, к правке не относится). Владелец принял пункт 4 приёмки словом «Принято»."
+      ]
     },
     {
       "id": "NP7.2",
