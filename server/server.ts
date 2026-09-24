@@ -43,7 +43,7 @@ import { applyVoiceMuteMap } from "../../GnauralCore/server/gnaural-solo-render"
 // попадает в ключ кэша. ОДНО определение на оба репозитория — HTTP-путь рендера здесь и WS-путь
 // спектрограммы в GnauralCore обязаны ключевать полномиксовый single-loop рендер одинаково, иначе
 // их общая запись кэша расколется надвое.
-import { fallbackDurationArgs, fallbackDurationDiscriminator } from "../../GnauralCore/server/gnaural-fallback-duration"
+import { endRuleDiscriminator, fallbackDurationArgs, fallbackDurationDiscriminator } from "../../GnauralCore/server/gnaural-fallback-duration"
 import { writeScheduleWorkCopy } from "../../GnauralCore/server/gnaural-schedule-refs"
 import { sweepStaleRenderTemps } from "../../GnauralCore/server/stale-render-temps"
 import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogram-bridge"
@@ -678,6 +678,9 @@ const renderGnauralAudioFile = async (
       discriminator: [
         voiceMuteFingerprint(muteMap),
         fallbackDurationDiscriminator(effectiveXml, fallbackDurationSec()),
+        // NP-D40 (NP7.12): ключ этого кэша — size+mtime, отпечатка у него нет, и кусок правила конца
+        // расписания (самый длинный голос) нужен ему явно; пуст у всех незатронутых расписаний.
+        endRuleDiscriminator(effectiveXml),
       ].filter((aPart) => aPart !== "").join("|"),
       stagedGnauralContent,
       extraArgs: renderFallbackDurationArgs(),
