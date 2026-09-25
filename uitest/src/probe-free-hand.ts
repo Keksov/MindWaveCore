@@ -13,8 +13,9 @@
 //   * NP-D39 — «не существует возможности добавить точку справа от последней точки»: в режиме ось
 //     продолжается правее конца расписания на запас. Фаза 2 меряет, что запас появился и что он
 //     шире зоны попадания в концевую вершину; новая фаза 4б кликает в него у САМОГО ДЛИННОГО голоса —
-//     того, у которого до NP7.11 правее последней точки не было ни пикселя; фаза 6 — что после выхода
-//     окно вернулось в прежнюю ось. ВЕЛИЧИНУ запаса эта проба не проверяет: её правило
+//     того, у которого до NP7.11 правее последней точки не было ни пикселя; фаза 4в (NP7.13,
+//     NP-D41) — клики подряд в крайний правый пиксель, после каждого запас обязан вернуться; фаза 6 —
+//     что после выхода окно вернулось в прежнюю ось. ВЕЛИЧИНУ запаса эта проба не проверяет: её правило
 //     (`freeHandAxisSec`) заперто юнитами np711-free-hand-axis.test.ts, а харнесс, импортируя модуль
 //     ui с бесрасширенными импортами, в node не запустится — переписывать же правило здесь значило бы
 //     завести вторую его реализацию. Окно проба читает хуком `data-time-view` (VF1.2), а не выводит.
@@ -113,6 +114,9 @@ const DISCRIMINATION_FACTOR = 8
 const SCAN_STEP_PX = 1
 /** Радиус хит-теста вершины в приложении (HIT_RADIUS_PX в GTrackView.vue) — им ограничен отрезок. */
 const HIT_RADIUS_PX = 8
+/** NP7.13 (NP-D41): кликов подряд в крайнее правое положение — первый проверяет, что запас вернулся,
+ *  следующие — что это повторяется. */
+const EXTEND_CLICKS = 3
 
 let failures = 0
 const say = (aText: string): void => console.log(aText)
@@ -216,6 +220,11 @@ async function waitVoiceEntryCount(aPath: string, aIndex: number, aExpected: num
 const positionInput = (aPage: Page): Locator => aPage.locator(".track-status-bar__input input").first()
 const readPositionSec = async (aPage: Page): Promise<number> => {
   const text = (await positionInput(aPage).inputValue()).trim()
+  return parseTime(text, text.includes(":") ? "hms" : "sec")
+}
+/** Длительность из статус-бара — это длина звука панели (тот же разбор, что у probe-seek-any-graph). */
+const readStatusDurationSec = async (aPage: Page): Promise<number> => {
+  const text = (await aPage.locator(".track-status-bar__duration").first().innerText()).trim()
   return parseTime(text, text.includes(":") ? "hms" : "sec")
 }
 // --- журнал ------------------------------------------------------------------------------------
@@ -446,10 +455,14 @@ try {
   // NP-D39: ось в режиме продолжается правее конца расписания, и полный вид остаётся полным — запас
   // сразу на экране. «Виден и кликабелен» меряется в пикселях и против того, что им мешает: клик в
   // запасе не должен попадать в концевую вершину, значит, запас обязан быть шире её зоны попадания.
+  // Замеренная здесь ширина запаса — эталон фазы 4в: после каждого клика запас обязан вернуться
+  // ТАКИМ ЖЕ, а не каким-нибудь (первый прогон NP7.13 поймал возврат «вполовину»).
+  let entryMarginPx = 0
   {
     const plot = await lanePlot(page, laneCanvas(page, 0), durationSec)
     const plotW = plot.width - 46 - 8
     const marginPx = plot.xOf(plot.view.endSec) - plot.xOf(durationSec)
+    entryMarginPx = marginPx
     check("в режиме ось продолжается правее конца расписания, и полный вид остался полным",
       plot.view.startSec <= 0.001 && plot.view.endSec > durationSec + 0.001,
       `окно ${viewBefore.raw} -> ${plot.view.raw}, конец расписания ${durationSec} с`)
@@ -612,6 +625,55 @@ try {
     check("в журнале третий шаг point-insert", rows === 3, `строк ${rows}`)
   }
 
+  // ── ФАЗА 4в. КЛИКИ ПОДРЯД В КРАЙНЕЕ ПРАВОЕ ПОЛОЖЕНИЕ: ЗАПАС ВОССТАНАВЛИВАЕТСЯ (NP-D41) ─────────
+  //
+  // Владелец на приёмке NP7.11, дословно: «если поставь новую точку в крайнее правое положение, то
+  // новое место не появляется, график продлить невозможно. При добавлении очередной точки правее от
+  // текущей последней нужно автоматически добавлять новое пустое место справа». Поэтому клик идёт
+  // в ПОСЛЕДНИЙ пиксель графика, и не раз: каждый обязан удлинить голос до времени под курсором, и
+  // после каждого справа от нового конца обязан снова быть запас шире зоны попадания в вершину —
+  // иначе следующий клик пришёлся бы на только что поставленную точку. Кликов три: первый проверяет,
+  // что запас вернулся, второй и третий — что это повторяется, а не случилось один раз.
+  say("")
+  say(`── 4в. в режиме: ${EXTEND_CLICKS} клика подряд в крайнее правое положение, после каждого запас снова справа`)
+  for (let click = 1; click <= EXTEND_CLICKS; click += 1) {
+    const canvas = laneCanvas(page, 0)
+    const plot = await lanePlot(page, canvas, durationSec)
+    const lenBefore = (await voiceLengthsFromFile(fixture))[0] ?? -1
+    const marginBefore = plot.xOf(plot.view.endSec) - plot.xOf(lenBefore)
+    check(`клик ${click}: до клика справа от конца голоса есть запас`, marginBefore > 2 * HIT_RADIUS_PX,
+      `конец голоса ${lenBefore} с, окно ${plot.view.raw}, запас ${marginBefore} px`)
+    // Последний пиксель графика: его правая граница — ширина канвы минус правое поле оси (8 px).
+    const x = plot.width - 8 - 1
+    const y = Math.round(plot.height * 0.7)
+    if (await hoverIsVertex(page, canvas, x, y)) {
+      check(`клик ${click}: крайний правый пиксель — пустое место, не вершина`, false,
+        `x=${x}: там вершина — прошлый клик не оставил места правее себя`)
+      break
+    }
+    await canvas.click({ position: { x, y } })
+    await sleep(900)
+    const wantTime = plot.tOf(x)
+    const secPerPx = plot.tOf(46 + 1) - plot.tOf(46)
+    const lenAfter = await waitVoiceLength(fixture, 0, wantTime, TOLERANCE_PX * secPerPx)
+    check(`клик ${click}: голос удлинился до времени под курсором`,
+      lenAfter > lenBefore && Math.abs(lenAfter - wantTime) <= TOLERANCE_PX * secPerPx,
+      `длина ${lenBefore} с -> ${lenAfter} с, под курсором ${wantTime.toFixed(3)} с`)
+    const after = await lanePlot(page, canvas, durationSec)
+    const marginAfter = after.xOf(after.view.endSec) - after.xOf(lenAfter)
+    // «Тот же, что при входе»: полный вид режима всегда ставит конец расписания на одну и ту же долю
+    // графика. Допуск — хвост звука: звук длиннее расписания на доли секунды, и ось режима считается
+    // от большего из них (при входе хвост был, после клика — до перерисовки его ещё нет).
+    check(`клик ${click}: после клика справа от нового конца снова запас — того же размера, что при входе`,
+      marginAfter > 2 * HIT_RADIUS_PX && Math.abs(marginAfter - entryMarginPx) <= 2 * TOLERANCE_PX,
+      `окно ${plot.view.raw} -> ${after.view.raw}, конец голоса ${lenAfter} с, запас ${marginAfter} px `
+      + `(при входе ${entryMarginPx} px)`)
+  }
+  {
+    const rows = await journalInsertRows(page, 3 + EXTEND_CLICKS)
+    check(`в журнале ещё ${EXTEND_CLICKS} шага point-insert`, rows === 3 + EXTEND_CLICKS, `строк ${rows}`)
+  }
+
   // ── ФАЗА 5. КЛИК ПО СУЩЕСТВУЮЩЕЙ ВЕРШИНЕ В РЕЖИМЕ — КАК ВНЕ РЕЖИМА (NP-D38) ──────────────────
   //
   // Владелец на приёмке NP7.1, пункт 5: «клик по существующей точке должен быть таким же как и в
@@ -637,7 +699,7 @@ try {
       // Журнал — ПРИРОСТОМ от прочитанного здесь, а не абсолютом «3»: на сборке без NP7.11 фаза 4б
       // шага не добавляет, а этот клик добавляет, — и абсолютная тройка сходилась бы сама собой
       // (так и случилось на red-before прогоне).
-      const rowsBefore = await journalInsertRows(page, 3)
+      const rowsBefore = await journalInsertRows(page, 3 + EXTEND_CLICKS)
       const posBefore = await readPositionSec(page)
       const panelsBefore = await pointPanels(page)
       check("предусловие: панель «Параметры точки» до клика закрыта", panelsBefore === 0, `панелей ${panelsBefore}`)
@@ -662,6 +724,17 @@ try {
       const rows = await journalInsertRows(page, rowsBefore)
       check("и шага point-insert в журнале не прибавилось", rows === rowsBefore, `строк ${rowsBefore} -> ${rows}`)
     }
+    // Панель открыта нарочно — и закрывается здесь же, её собственной кнопкой: плавающая, она
+    // ложится поверх графиков, и после фаз 4б/4в (ось длиннее — те же секунды левее) накрыла бы
+    // колонку фазы 6 (так и упал первый прогон NP7.13: «point-inspector-panel__body … intercepts
+    // pointer events»). Escape тут не годится — он первым делом выходит из режима.
+    const closeBtn = page.locator('.panel-window:has(.point-inspector-panel) .panel-window__titlebar .q-btn:has(i:text-is("close"))').first()
+    if ((await closeBtn.count()) > 0) {
+      await closeBtn.click({ timeout: 15_000 })
+      await sleep(400)
+    }
+    check("панель «Параметры точки» закрыта перед фазой 6", (await pointPanels(page)) === 0,
+      `панелей ${await pointPanels(page)}`)
   }
 
   // ── ФАЗА 6. ESCAPE ВЫКЛЮЧАЕТ РЕЖИМ, И ТОТ ЖЕ КЛИК СНОВА ПЕРЕМАТЫВАЕТ ──────────────────────────
@@ -679,16 +752,19 @@ try {
       info("режим выключен кнопкой — дальше меряется поведение ВНЕ режима")
     }
 
-    // NP-D39, второй вопрос брифа: окно было на всю ось режима (фаза 2) — после выхода оно обязано
-    // вернуться на всё РАСПИСАНИЕ, каким оно стало после фазы 4б, — не на окно режима и не на длину
-    // звука. Звук у этой фикстуры КОРОЧЕ расписания (движок обрывает его, когда кончается любой
-    // голос: замер NP7.11 — 24,056 с при 60 с), и выход «по звуку» обрезал бы кривые, которые до
-    // входа в режим были на экране целиком.
+    // NP-D39, второй вопрос брифа: окно было на всю ось режима — после выхода оно обязано вернуться на
+    // всё нарисованное: расписание, каким оно стало после фаз 4б/4в, или его звук, если тот длиннее
+    // (звук кончается хвостом блока рендера, а до перерисовки после правки отстаёт от расписания).
+    // Не на окно режима и не на один звук: выход «по звуку» обрезал бы кривые, пока звук отстаёт.
+    // Верхняя граница — длительность в статус-баре (это длина звука; формат там до сотых).
     const viewAfter = await readTimeView(page, durationSec)
     const scheduleNow = Math.max(...(await voiceLengthsFromFile(fixture)))
-    check("после выхода окно вернулось на всё расписание — от начала до его нового конца",
-      viewAfter.startSec <= 0.001 && Math.abs(viewAfter.endSec - scheduleNow) <= 0.001,
-      `окно ${viewAfter.raw}; конец расписания до фазы 4б ${durationSec} с, после ${scheduleNow.toFixed(3)} с`)
+    const audioNow = await readStatusDurationSec(page)
+    check("после выхода окно вернулось на всё нарисованное — от начала до конца расписания или его звука",
+      viewAfter.startSec <= 0.001 && viewAfter.endSec >= scheduleNow - 0.001
+      && viewAfter.endSec <= Math.max(scheduleNow, audioNow) + 0.01,
+      `окно ${viewAfter.raw}; конец расписания до фаз 4б/4в ${durationSec} с, после ${scheduleNow.toFixed(3)} с, `
+      + `звук (статус-бар) ${audioNow.toFixed(3)} с`)
 
     const canvas = laneCanvas(page, 0)
     const plot = await lanePlot(page, canvas, durationSec)
@@ -699,8 +775,8 @@ try {
     const y = Math.round(plot.height * 0.7)
     check("цель клика — пустое место, не вершина", !(await hoverIsVertex(page, canvas, x, y)))
     const lengthsBefore = await voiceLengthsFromFile(fixture)
-    // Считается ПРИРОСТ, а не абсолют: панель точки открыта с фазы 5 (NP-D38 — нарочно), и
-    // абсолютная проверка краснела бы не про этот клик.
+    // Считается ПРИРОСТ, а не абсолют: если конец фазы 5 не смог закрыть панель точки (она открыта
+    // там нарочно, NP-D38), абсолютная проверка краснела бы не про этот клик.
     const panelsBefore = await pointPanels(page)
     await canvas.click({ position: { x, y } })
     await sleep(700)
