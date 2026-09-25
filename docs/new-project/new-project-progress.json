@@ -1470,7 +1470,7 @@
       "id": "NP7.11",
       "phase": "7. Приёмка",
       "title": "Free Hand: клик по точке как в обычном режиме; запас оси справа в режиме (NP-D38, NP-D39)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/GTrackView.vue",
@@ -1479,9 +1479,11 @@
       ],
       "verify": "bun test ui; typecheck и build хоста; probe-free-hand и probe-seek-any-graph зелёные; владелец принимает пункт 5 приёмки",
       "startedAt": "2026-09-23",
-      "finishedAt": null,
+      "finishedAt": "2026-09-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 009be91. NP-D38: клик по существующей точке в режиме — как вне режима. NP-D39: ось режима продолжается правее конца расписания на запас по правилу E = D/(1−REVEAL_MARGIN_FRACTION). NP-D41: после клика в запасе окно переезжает на выросшую ось тем же правилом, длительность из живой модели. Verify по правилу 6a: bun test ui 1498/0, typecheck и build exit 0, probe-free-hand 64/0, probe-seek-any-graph зелёная. Слышимость удлинения обеспечил NP7.12. Владелец принял пункт 5 приёмки словом «Принято»."
+      ]
     },
     {
       "id": "NP7.12",
