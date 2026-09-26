@@ -145,6 +145,36 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
     }
   })
 
+/**
+ * NP7.13: дождаться, пока стор аудио ДОЧИТАЕТ расписание выбранного файла и первая точка первого
+ * голоса в нём будет `aBase` (так опознаётся заготовка — тем же полем, что `firstBaseFreq` читает с
+ * диска). Модель дорожек перестраивается наблюдателем этого же расписания, поэтому после условия
+ * выжидается ещё один кадр — наблюдатель успевает отработать.
+ */
+async function waitScheduleFirstBase(aPage: Page, aBase: number, aTimeoutMs: number): Promise<boolean> {
+  const probe = (): Promise<boolean> =>
+    aPage.evaluate((aExpected: number): boolean => {
+      type Audio = {
+        gnauralScheduleLoading: boolean
+        gnauralSchedule: { voices: { entries: { baseFreqStart: number }[] }[] } | null
+      }
+      const root = document.querySelector("#q-app") as
+        | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, unknown> } } } } }
+        | null
+      const audio = root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio") as Audio | undefined
+      const first = audio?.gnauralSchedule?.voices[0]?.entries[0]?.baseFreqStart
+      return audio?.gnauralScheduleLoading === false && first !== undefined && Math.abs(first - aExpected) < 1e-6
+    }, aBase)
+  const deadline = Date.now() + aTimeoutMs
+  let ok = await probe()
+  while (!ok && Date.now() < deadline) {
+    await aPage.waitForTimeout(100)
+    ok = await probe()
+  }
+  if (ok) await aPage.evaluate(() => new Promise((aResolve) => requestAnimationFrame(() => aResolve(null))))
+  return ok
+}
+
 async function waitForSelected(aPage: Page, aPath: string, aTimeoutMs: number): Promise<StoreSnapshot> {
   const deadline = Date.now() + aTimeoutMs
   let snapshot = await readStores(aPage)
@@ -580,6 +610,19 @@ try {
     `${String(afterClear.selectedPath)} / ${String(afterClear.scheduleError)}`)
 
   // И круг замыкается: очищенный noname снова «пуст», то есть вопроса больше не будет.
+  //
+  // NP7.13: сначала ДОЖДАТЬСЯ, пока редактор перечитает файл. «Очистить» кончается вызовом
+  // `reloadSchedule`, а он асинхронный: файл на диске и пустая панель журнала (обе проверки выше)
+  // истинны СРАЗУ после ручки, а модель доезжает до заготовки только с ответом GET расписания.
+  // Вопрос «пуст ли noname» критерий задаёт МОДЕЛИ (подпись её содержимого), и спрошенный раньше
+  // ответа он честно видит прежнее содержимое: `journalStepCount 0, contentDiffers true`. ЗАМЕРЕНО
+  // 2026-09-26: этот сценарий с задержкой ответа расписания на 1,5 с краснеет ровно этой строкой; в
+  // следе красных прогонов перечитывание шло 370–1440 мс, в зелёных — 30–70 мс. Ждём УСЛОВИЕ
+  // (стор держит расписание заготовки, загрузка закончена), а сколько ждали — печатаем.
+  const reloadWaitStarted = Date.now()
+  const reloaded = await waitScheduleFirstBase(page, Number(nonameTemplateFreq), OPERATION_WAIT_MS)
+  check("ОЧИСТИТЬ: редактор перечитал файл — в сторе расписание заготовки",
+    reloaded, `ждали ${Date.now() - reloadWaitStarted} мс из ${OPERATION_WAIT_MS} мс`)
   await invokeProjectNew(page)
   await page.waitForTimeout(NO_DIALOG_QUIET_MS)
   const afterClearAgain = await readStores(page)
@@ -641,6 +684,12 @@ try {
   check("БЕЗ ЖУРНАЛА: «Очистить» вернуло файл к заготовке",
     (await waitFileEquals(nonamePath, nonameTemplate, OPERATION_WAIT_MS)) === nonameTemplate,
     `basefreq ${String(await firstBaseFreq(nonamePath))}`)
+  // NP7.13: та же гонка, что в фазе 4, — вопрос задаётся модели, а она доезжает до заготовки только
+  // с ответом перечитывания. Ждём условие и печатаем, сколько ждали.
+  const reloadWaitStarted5 = Date.now()
+  const reloaded5 = await waitScheduleFirstBase(page, Number(nonameTemplateFreq), OPERATION_WAIT_MS)
+  check("БЕЗ ЖУРНАЛА: редактор перечитал файл — в сторе расписание заготовки",
+    reloaded5, `ждали ${Date.now() - reloadWaitStarted5} мс из ${OPERATION_WAIT_MS} мс`)
   await invokeProjectNew(page)
   await page.waitForTimeout(NO_DIALOG_QUIET_MS)
   const quiet = await readStores(page)

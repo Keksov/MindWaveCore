@@ -15,7 +15,10 @@
 //     шире зоны попадания в концевую вершину; новая фаза 4б кликает в него у САМОГО ДЛИННОГО голоса —
 //     того, у которого до NP7.11 правее последней точки не было ни пикселя; фаза 4в (NP7.13,
 //     NP-D41) — клики подряд в крайний правый пиксель, после каждого запас обязан вернуться; фаза 6 —
-//     что после выхода окно вернулось в прежнюю ось. ВЕЛИЧИНУ запаса эта проба не проверяет: её правило
+//     что после выхода окно вернулось в прежнюю ось; фаза 7 (NP7.13) — что своя запись при кликах
+//     подряд не поднимает «Файл изменён снаружи», в том числе когда ответ на неё потерян или пришёл
+//     позже уведомления наблюдателя (порядок задаётся перехватом запроса записи). ВЕЛИЧИНУ запаса
+//     эта проба не проверяет: её правило
 //     (`freeHandAxisSec`) заперто юнитами np711-free-hand-axis.test.ts, а харнесс, импортируя модуль
 //     ui с бесрасширенными импортами, в node не запустится — переписывать же правило здесь значило бы
 //     завести вторую его реализацию. Окно проба читает хуком `data-time-view` (VF1.2), а не выводит.
@@ -87,7 +90,7 @@ import { readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { chromium, type Locator, type Page } from "playwright"
+import { chromium, type Locator, type Page, type Response as PwResponse } from "playwright"
 
 import { parseTime } from "../../../GnauralCore/ui/composables/time-format.ts"
 import { preloadFixture } from "./app-driver.ts"
@@ -794,9 +797,168 @@ try {
       `панелей ${panelsBefore} -> ${panelsAfter}`)
   }
 
+  // ── ФАЗА 7. NP7.13: СВОЯ ЗАПИСЬ НЕ ВЫГЛЯДИТ ВНЕШНЕЙ ПРАВКОЙ ────────────────────────────────────
+  //
+  // Владелец, дословно: «добавил две точки во второй голос. После этого получил сообщение: Файл
+  // изменён снаружи … Хотя никто не трогал этот файл». Его след: запись шага легла на диск, а ответ на
+  // неё до клиента не дошёл, — и следующая запись приняла СВОЮ ЖЕ запись за чужую. Юнит
+  // (np713-own-write-race.test.ts) запирает все порядки на стабе; здесь те же сцены на НАСТОЯЩЕМ
+  // сервере и настоящем наблюдателе файла, и порядок снова задаётся конструкцией, а не везением:
+  //   7а — клики подряд без вмешательства, чаще, чем круг записи: записи и уведомления перекрываются;
+  //   7б — сервер запись ПОЛОЖИЛ, а ответ заменён пустым 500 (ровно так отвечает дев-прокси Vite,
+  //        когда у него рвётся связь с бэкендом) — следующий клик обязан записаться без диалога;
+  //   7в — придержаны и ответ, и перезагрузка по уведомлению наблюдателя; проба пропускает их строго
+  //        в порядке «клик (модель ушла вперёд) → перезагрузка → ответ» — диалога нет, файл
+  //        догоняет редактор.
+  // Оракул — ФАЙЛ (длина самого длинного голоса = время под последним кликом, число записей) и
+  // отсутствие диалога «Файл изменён снаружи» (по заголовку на обоих языках).
+  say("")
+  say("── 7. клики подряд правее последней: своя запись не поднимает «Файл изменён снаружи» ни при каком порядке ответа и уведомления")
+  {
+    const CONFLICT_TITLE = /Файл изменён снаружи|File changed on disk/u
+    const conflictDialogs = async (): Promise<number> =>
+      await page.locator(".q-dialog").filter({ hasText: CONFLICT_TITLE }).count()
+    const SAVE_ROUTE = "**/api/audio/editor/save"
+
+    if (btnCount === 1) {
+      await freeHandBtn.click({ timeout: 20_000 })
+      await sleep(400)
+    }
+    check("режим снова включён", btnCount === 1 && (await freeHandBtn.getAttribute("aria-expanded")) === "true")
+    check("предусловие: диалога «Файл изменён снаружи» нет", (await conflictDialogs()) === 0)
+
+    /** Клик в крайний правый пиксель длинного голоса; возвращает время под курсором и допуск. */
+    const clickFarRight = async (): Promise<{ readonly wantSec: number; readonly tolSec: number }> => {
+      const canvas = laneCanvas(page, 0)
+      const plot = await lanePlot(page, canvas, durationSec)
+      const x = plot.width - 8 - 1
+      const y = Math.round(plot.height * 0.7)
+      await canvas.click({ position: { x, y } })
+      return { wantSec: plot.tOf(x), tolSec: TOLERANCE_PX * (plot.tOf(46 + 1) - plot.tOf(46)) }
+    }
+
+    // 7а. Подряд, без вмешательства: пауза короче круга «запись → уведомление → перезагрузка».
+    {
+      const countsBefore = await voiceEntryCounts(fixture)
+      let last = { wantSec: 0, tolSec: 0 }
+      for (let click = 0; click < 3; click += 1) {
+        last = await clickFarRight()
+        await sleep(350)
+      }
+      const len = await waitVoiceLength(fixture, 0, last.wantSec, last.tolSec)
+      await sleep(1500) // хвост: перезагрузки и уведомления последнего круга
+      const counts = await voiceEntryCounts(fixture)
+      check("7а: три клика подряд — файл догнал редактор (длина голоса = время под последним кликом, +3 записи)",
+        Math.abs(len - last.wantSec) <= last.tolSec && counts[0] === (countsBefore[0] ?? 0) + 3,
+        `длина ${len.toFixed(3)} с, под курсором ${last.wantSec.toFixed(3)} с; записей ${countsBefore[0]} -> ${counts[0]}`)
+      check("7а: диалога «Файл изменён снаружи» нет", (await conflictDialogs()) === 0)
+    }
+
+    // 7б. Ответ на ЛЁГШУЮ запись потерян.
+    {
+      let lostStatus: number | null = null
+      let armed = true
+      await page.route(SAVE_ROUTE, async (aRoute) => {
+        if (!armed || aRoute.request().method() !== "POST") return await aRoute.continue()
+        armed = false
+        const real = await aRoute.fetch() // сервер ВПРАВДУ пишет файл
+        lostStatus = real.status()
+        await aRoute.fulfill({ status: 500, contentType: "text/plain", body: "" })
+      })
+      const first = await clickFarRight()
+      const lenFirst = await waitVoiceLength(fixture, 0, first.wantSec, first.tolSec)
+      check("7б: предпосылка — сервер запись положил (200), а клиент ответа не получил",
+        lostStatus === 200 && Math.abs(lenFirst - first.wantSec) <= first.tolSec,
+        `ответ сервера ${String(lostStatus)}, длина в файле ${lenFirst.toFixed(3)} с, под курсором ${first.wantSec.toFixed(3)} с`)
+      await sleep(1500) // уведомление наблюдателя и его перезагрузка успевают прийти
+      const second = await clickFarRight()
+      const lenSecond = await waitVoiceLength(fixture, 0, second.wantSec, second.tolSec)
+      await sleep(1000)
+      check("7б: следующий клик записался — своя потерянная запись не принята за чужую",
+        Math.abs(lenSecond - second.wantSec) <= second.tolSec,
+        `длина ${lenSecond.toFixed(3)} с, под курсором ${second.wantSec.toFixed(3)} с`)
+      check("7б: диалога «Файл изменён снаружи» нет", (await conflictDialogs()) === 0)
+      await page.unroute(SAVE_ROUTE)
+    }
+
+    // 7в. Уведомление обгоняет ответ, а модель уже ушла вперёд. ОБА конца гонки держит проба, а не
+    // время: перехватываются и ответ на запись, и перезагрузка расписания, которую вызывает
+    // уведомление наблюдателя. Первая редакция держала только ответ и ждала, что перезагрузка сама
+    // придёт после клика, — у координатора она трижды из трёх успевала раньше (пока шёл route.fetch),
+    // и предпосылка краснела. Теперь порядок такой, и только такой:
+    //   запись легла → перезагрузка по уведомлению ЗАПРОШЕНА и придержана → клик (модель ушла вперёд)
+    //   → перезагрузка отпущена и дошла до модели → только потом отпущен ответ на запись.
+    {
+      const SCHEDULE_ROUTE = "**/api/audio/schedule**"
+      let scheduleRequests = 0
+      let scheduleResponses = 0
+      const onResponse = (aResponse: PwResponse): void => {
+        if (aResponse.url().includes("/api/audio/schedule")) scheduleResponses += 1
+      }
+      page.on("response", onResponse)
+      let openScheduleGate: () => void = () => undefined
+      let scheduleGate: Promise<void> = Promise.resolve()
+      await page.route(SCHEDULE_ROUTE, async (aRoute) => {
+        scheduleRequests += 1
+        await scheduleGate
+        await aRoute.continue()
+      })
+      let held = false
+      let reloadBeforeAnswer = false
+      let nextClick: { readonly wantSec: number; readonly tolSec: number } | null = null
+      // Предпосылка читается, только когда обработчик ДОРАБОТАЛ: первая редакция проверяла её, едва
+      // появлялся второй клик, — а ждать перезагрузку обработчик начинает после него. Отсюда красное
+      // «перезагрузка до ответа false» у координатора: проверка успевала раньше, чем было что проверять.
+      let handlerFinished: () => void = () => undefined
+      const handlerDone = new Promise<void>((aResolve) => { handlerFinished = aResolve })
+      let armed = true
+      await page.route(SAVE_ROUTE, async (aRoute) => {
+        if (!armed || aRoute.request().method() !== "POST") return await aRoute.continue()
+        armed = false
+        // Ворота закрываются ДО того, как сервер положит файл: перезагрузка по уведомлению не
+        // проскочит, как бы быстро наблюдатель ни заговорил.
+        scheduleGate = new Promise<void>((aResolve) => { openScheduleGate = aResolve })
+        const requestsBefore = scheduleRequests
+        const responsesBefore = scheduleResponses
+        const real = await aRoute.fetch() // файл на диске, наблюдатель заговорит
+        held = true
+        const deadline = Date.now() + 10_000
+        while (scheduleRequests === requestsBefore && Date.now() < deadline) await sleep(50)
+        const reloadRequested = scheduleRequests > requestsBefore
+        nextClick = await clickFarRight() // модель уходит вперёд, пока ни перезагрузки, ни ответа нет
+        await sleep(100)
+        openScheduleGate()
+        while (scheduleResponses === responsesBefore && Date.now() < deadline) await sleep(50)
+        reloadBeforeAnswer = reloadRequested && scheduleResponses > responsesBefore
+        await sleep(300) // перезагрузка уведомления доходит до модели
+        await aRoute.fulfill({ response: real })
+        handlerFinished()
+      })
+      await clickFarRight()
+      await Promise.race([handlerDone, sleep(OPERATION_WAIT_MS)])
+      const want = nextClick as { readonly wantSec: number; readonly tolSec: number } | null
+      check("7в: предпосылка — ответ придержан, перезагрузка по уведомлению запрошена и дошла РАНЬШЕ него, уже после клика",
+        held && reloadBeforeAnswer && want !== null, `придержан ${held}, перезагрузка до ответа ${reloadBeforeAnswer}`)
+      if (want !== null) {
+        const len = await waitVoiceLength(fixture, 0, want.wantSec, want.tolSec)
+        await sleep(1000)
+        check("7в: файл догнал редактор — длина голоса = время под вторым кликом",
+          Math.abs(len - want.wantSec) <= want.tolSec, `длина ${len.toFixed(3)} с, под курсором ${want.wantSec.toFixed(3)} с`)
+      }
+      check("7в: диалога «Файл изменён снаружи» нет", (await conflictDialogs()) === 0)
+      openScheduleGate()
+      await page.unroute(SAVE_ROUTE)
+      await page.unroute(SCHEDULE_ROUTE)
+      page.off("response", onResponse)
+    }
+
+    await page.keyboard.press("Escape")
+    await sleep(400)
+  }
+
   check("страница без исключений", errors.length === 0, errors.join(" | "))
   say("")
-  say(`ИТОГО: ${failures === 0 ? "Free Hand живой: клик рисует точку у курсора, запас оси удлиняет самый длинный голос, клик по вершине — как вне режима, вне режима перематывает" : `не прошло проверок: ${failures}`}`)
+  say(`ИТОГО: ${failures === 0 ? "Free Hand живой: клик рисует точку у курсора, запас оси удлиняет самый длинный голос, клик по вершине — как вне режима, вне режима перематывает; своя запись не поднимает «Файл изменён снаружи»" : `не прошло проверок: ${failures}`}`)
 } finally {
   await browser.close()
   await sandbox.stop()
