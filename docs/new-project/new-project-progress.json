@@ -1399,16 +1399,19 @@
       "id": "NP7.6",
       "phase": "7. Приёмка",
       "title": "Отмена удаления голоса возвращает исключение из общих графиков (NP-D29)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юнит: удалить исключённый голос, отменить — исключение на месте",
       "startedAt": "2026-09-27",
-      "finishedAt": null,
+      "finishedAt": "2026-09-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит NP7.6): mixExcluded в lifecycle-дельте рядом с voiceState; правило mixExcludedAfterLifecycleStep; applyLifecycleProjectState на живом жесте и при переигрывании журнала; замки np76-mix-exclusion-undo.test.ts (9), voice-state-model.test.ts (+7), np14-voice-lanes.test.ts переписан под NP-D29.",
+        "verify (правило 6a): bun test ui 1583 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0. Red-before на HEAD: 13 pass / 9 fail."
+      ]
     },
     {
       "id": "NP7.7",
@@ -2667,6 +2670,11 @@
       "at": "2026-09-27",
       "step": "NP7.7",
       "note": "startedAt проставлен задним числом: шаг шёл параллельно с NP7.3 в тот же день, но не был переведён в active; валидатор поймал это уже после коммита — его код выхода скрыл конвейер в tail."
+    },
+    {
+      "at": "2026-09-27",
+      "step": "NP7.6",
+      "note": "NP7.6 закрыт. Оговорки исполнителя: повтор возвращает значение, записанное в шаге (как цвет/приглушение NP5.5); догон хвоста журнала при открытии (F-0006, use-gtrack-lanes.ts ~1351) делает redo мимо applyLifecycleStep — дорожки, voiceState и микс там не переигрываются; дыра существовала до шага — зарегистрировать находкой в NP7.2."
     }
   ]
 }
