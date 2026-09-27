@@ -21,15 +21,22 @@
 //     которые придумал сам; здесь обе подписи настоящие — одну клиент собрал из умолчаний
 //     Настроек, другую снял с расписания, пришедшего из файла через движок.
 //
+// NP7.4 — ФАЗЫ 6 И 7, два решения владельца дословно:
+//   [6] NP-D27 «Проект → Новый → „Сохранить как“: после копии открывается чистый noname» — копия
+//       легла на диск (с правкой и журналом), редактор её НЕ открывал, noname очищен и перечитан, и
+//       плашка говорит правду: где копия и что открыт новый проект;
+//   [7] NP-D30 «„Очистить“ всегда возвращает раскладку графиков к заготовке, даже если файл уже
+//       совпадал с ней» — раскладка перекроена, правка сделана и отменена (журнал непуст, содержимое
+//       снова заготовка), и «Очистить» всё равно возвращает base+beat — и в секцию проекта тоже.
+//
 // ЧЕГО ЭТОТ СЦЕНАРИЙ НЕ ПРОВЕРЯЕТ (названо нарочно):
 //   * СТЫК «модель заготовки == файл сервера» сам по себе: подписи сходятся на живом движке, и
 //     это `MindWaveCore/server/noname-template.test.ts`. Здесь проверяется, что ЖИВОЙ клиент этим
 //     стыком пользуется, — а не то, что стык верен.
-//   * КНОПКУ «СОХРАНИТЬ КАК» диалога. Она зовёт точку входа NP3.4, чья живая половина уже заперта
-//     сценарием `scenario-np34-save-as-rename.ts` (там «Сохранить как» из noname проверено
-//     целиком — копия, журнал в копии, заготовка на месте noname); делегирование заперто юнитом
-//     стора. Повторять тот же круг вторым сценарием значило бы платить минутой прогона за уже
-//     известное.
+//   * МЕХАНИКУ КОПИИ как таковую (имя, папка, отказы ручки copy) — её живая половина заперта
+//     сценарием `scenario-np34-save-as-rename.ts`, делегирование — юнитами сторов. Кнопка
+//     «Сохранить как» ЭТОГО диалога проверяется здесь (фаза 6, NP7.4) ровно в том, чем её путь
+//     отличается от пункта меню: после копии открыт чистый noname, а не копия (NP-D27).
 //   * ВЕТКИ ОТКАЗА ручки `reset-default` (старый сервер, молчание сети) как поведение клиента: они
 //     заперты юнитом стора. Но САМ отказ здесь больше не считается невозможным — NP6.4 переписал
 //     эту строку по замеру. Прежняя редакция говорила «в песочнице сервер всегда свой и свежий», и
@@ -89,6 +96,9 @@ const samePath = (aLeft: string | null, aRight: string | null): boolean =>
   aLeft !== null && aRight !== null &&
   aLeft.replace(/\\/g, "/").toLowerCase() === aRight.replace(/\\/g, "/").toLowerCase()
 
+/** Есть ли файл — метаданными, без чтения (NP6.4: чтение поверх переименования ломает ручку). */
+const exists = (aPath: string): Promise<boolean> => stat(aPath).then(() => true, () => false)
+
 interface StoreSnapshot {
   readonly selectedPath: string | null
   readonly scheduleError: string | null
@@ -99,23 +109,27 @@ interface StoreSnapshot {
     readonly journalStepCount: number
     readonly contentDiffers: boolean
   } | null
-  /** Живой запрос формы имени NP3.4 — чтобы «Новый» нельзя было спутать с «Сохранить как». */
-  readonly nameRequest: { readonly mode: string } | null
+  /** Живой запрос формы имени NP3.4 — чтобы «Новый» нельзя было спутать с «Сохранить как». NP7.4:
+   *  с ним — опознан ли noname и КТО продолжит после копии (`afterCopy`, NP-D27). */
+  readonly nameRequest: { readonly mode: string; readonly noname: boolean; readonly afterCopy: string | null } | null
   /** Отказ последней попытки «Очистить» (`project-new.failure`): форма при отказе ОСТАЁТСЯ, и без
    *  этого поля её отказ виден только следствиями (NP6.4). */
   readonly failure: { readonly kind: string; readonly message: string } | null
+  /** NP7.4: «недавние» — открытие ШТАТНОЙ точкой всегда записывает туда путь, поэтому «копии в них
+   *  нет» и есть оракул «редактор копию не открывал». */
+  readonly recentFiles: readonly string[]
 }
 
 /** Читает сторы через публичный `$pinia` прод-сборки — тем же способом, что app-driver.ts. */
 const readStores = (aPage: Page): Promise<StoreSnapshot> =>
   aPage.evaluate((): StoreSnapshot => {
-    type Audio = { selectedPath: string | null; gnauralScheduleError: string | null }
+    type Audio = { selectedPath: string | null; gnauralScheduleError: string | null; recentFiles: string[] }
     type Startup = { defaultProjectPath: string | null }
     type ProjectNew = {
       request: { nonamePath: string; journalStepCount: number; contentDiffers: boolean } | null
       failure: { kind: string; message: string } | null
     }
-    type ProjectName = { request: { mode: string } | null }
+    type ProjectName = { request: { mode: string; noname: boolean; afterCopy?: string } | null }
     const root = document.querySelector("#q-app") as
       | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, unknown> } } } } }
       | null
@@ -138,10 +152,15 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
         },
       nameRequest: projectName?.request === undefined || projectName.request === null
         ? null
-        : { mode: projectName.request.mode },
+        : {
+          mode: projectName.request.mode,
+          noname: projectName.request.noname,
+          afterCopy: projectName.request.afterCopy ?? null,
+        },
       failure: projectNew?.failure === undefined || projectNew.failure === null
         ? null
         : { kind: projectNew.failure.kind, message: projectNew.failure.message },
+      recentFiles: audio === undefined ? [] : [...audio.recentFiles],
     }
   })
 
@@ -391,6 +410,99 @@ async function invokeProjectNew(aPage: Page): Promise<string[]> {
 /** Форма NP3.3 на экране? Кнопка «Очистить» — её единственный обязательный элемент. */
 const clearButton = (aPage: Page): Locator => aPage.locator('[data-testid="project-new-clear"]').first()
 
+// --- NP7.4: форма имени, плашки исхода, раскладка дорожек ------------------------------------------
+
+/** Поле имени формы NP3.4 — `data-testid` QInput проваливает на НАТИВНЫЙ input (замер NP3.4). */
+const nameField = (aPage: Page): Locator => aPage.locator('input[data-testid="project-name-input"]').first()
+
+/** ru.json дословно: подсказка формы имени, когда её попросила форма «Новый» (NP-D27). */
+const NONAME_NEW_HINT = "Копия сохранится, а noname вернётся к заготовке и откроется как новый проект."
+/** ru.json `audio.projectNewSavedAsCopy` дословно, до имени — и хвост, который называет открытое. */
+const savedAsCopyPrefix = (aFileName: string): string => `Копия сохранена: «${aFileName}» в папке `
+const SAVED_AS_COPY_TAIL = ". Открыт новый проект."
+/** ru.json `audio.projectNewSavedAsCopyClearFailed` — отличительный кусок: копия есть, очистки нет. */
+const SAVED_AS_COPY_CLEAR_FAILED = "но noname не удалось очистить"
+
+/**
+ * КОНЕЦ РАЗГОВОРА «Новый → Сохранить как» — плашка исхода, а не смена выбранного файла: выбранным
+ * файлом этот путь и не должен становиться (NP-D27). Плашка ставится ПОСЛЕ сброса noname, поэтому
+ * к моменту, когда она видна, диск уже в итоговом состоянии. Опрос частый: плашка живёт секунды.
+ */
+async function waitSavedAsCopyOutcome(
+  aPage: Page,
+  aFileName: string,
+  aTimeoutMs: number,
+): Promise<{ readonly text: string | null; readonly notices: readonly string[] }> {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    const notices = (await aPage.locator(".q-notification__message").allInnerTexts()).map((aText) => aText.trim())
+    const text = notices.find((aText) => aText.startsWith(savedAsCopyPrefix(aFileName))) ?? null
+    if (text !== null || Date.now() > deadline) return { text, notices }
+    await aPage.waitForTimeout(100)
+  }
+}
+
+/** Id дорожек В ПОРЯДКЕ ОТРИСОВКИ (приём scenario-np56): бар есть у каждой видимой дорожки. */
+const laneIds = (aPage: Page): Promise<number[]> =>
+  aPage.evaluate(() => [...document.querySelectorAll("[data-gtrack-lane-bar]")]
+    .map((aEl) => Number(aEl.getAttribute("data-gtrack-lane-bar"))))
+
+/** Все графики ВСЕХ дорожек (`mode:base`, `mode:beat`, …) — число дорожек и что в каждой. */
+async function laneGraphs(aPage: Page): Promise<string[][]> {
+  const out: string[][] = []
+  for (const id of await laneIds(aPage)) {
+    out.push(await aPage.evaluate((aId) => [...document.querySelectorAll(`[data-graph-lane="${aId}"]`)]
+      .map((aEl) => aEl.getAttribute("data-graph-id") ?? ""), id))
+  }
+
+  return out
+}
+
+async function waitLaneGraphsWhere(
+  aPage: Page,
+  aOk: (aGraphs: string[][]) => boolean,
+  aTimeoutMs: number,
+): Promise<string[][]> {
+  const deadline = Date.now() + aTimeoutMs
+  let seen = await laneGraphs(aPage)
+  while (Date.now() < deadline && !aOk(seen)) {
+    await aPage.waitForTimeout(200)
+    seen = await laneGraphs(aPage)
+  }
+
+  return seen
+}
+
+/** Раскладка заготовки NP-D9 глазами экрана: одна дорожка, две кривые (scenario-np56). */
+const TEMPLATE_GRAPHS = JSON.stringify([["mode:base", "mode:beat"]])
+const hasTemplateGraphs = (aGraphs: string[][]): boolean => JSON.stringify(aGraphs) === TEMPLATE_GRAPHS
+const hasVolume = (aGraphs: string[][]): boolean => aGraphs[0]?.includes("mode:volume") === true
+
+/**
+ * Добавить дорожке режим «Громкость» в её выпадашке — режим, которого у заготовки НЕ бывает никогда
+ * (довод scenario-np56: снять «биения» было бы негодной порчей — тоггл). Строки режимов идут в
+ * каноническом порядке GTRACK_MODES, «Громкость» — третья.
+ */
+async function addVolumeMode(aPage: Page): Promise<void> {
+  const laneId = (await laneIds(aPage))[0]
+  if (laneId === undefined) throw new Error("на экране нет ни одной дорожки — добавлять режим некуда")
+  await aPage.locator(`[data-gtrack-lane-bar="${laneId}"] .lane-view__caret`).first().click({ timeout: 20_000 })
+  const menu = aPage.locator(".lane-view__menu").first()
+  await menu.waitFor({ timeout: 20_000 })
+  await menu.locator(".lane-view__mode-row .lane-view__mode-box").nth(2).click({ timeout: 20_000 })
+  await aPage.keyboard.press("Escape")
+  await aPage.waitForTimeout(600)
+}
+
+/** Ctrl+Z с убранным фокусом (приём scenario-np34): в поле ввода сочетание ушло бы полю. */
+async function undoByKeyboard(aPage: Page): Promise<void> {
+  await aPage.evaluate(() => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
+  })
+  await aPage.keyboard.press("Control+z")
+}
+
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `np33-new-${Date.now()}-${process.pid}`)
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
@@ -425,6 +537,8 @@ try {
       "track-editor": { x: 20, y: 240, w: 800, h: 700 },
       "undo-journal": { x: 840, y: 240, w: 400, h: 480 },
       "project-new": { x: 900, y: 760, w: 560, h: 320 },
+      // NP7.4: форма имени — в правом верхнем углу, как у scenario-np34: плашки всплывают снизу.
+      "project-name": { x: 1250, y: 40, w: 440, h: 320 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
       localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
@@ -695,6 +809,162 @@ try {
   const quiet = await readStores(page)
   check("БЕЗ ЖУРНАЛА: подписи СХОДЯТСЯ на нетронутой заготовке — вопроса нет",
     quiet.newRequest === null, JSON.stringify(quiet.newRequest))
+
+  // ── ФАЗА 6. NP7.4 (NP-D27): «НОВЫЙ» → «СОХРАНИТЬ КАК» ОТКРЫВАЕТ ЧИСТЫЙ noname ────────────────
+  //
+  // Решение владельца дословно: «Проект → Новый → „Сохранить как“: после копии открывается чистый
+  // noname» — «владелец нажимал „Новый“ и ждёт новый проект». Пункт меню «Сохранить как…» при этом
+  // НЕ меняется (его круг — scenario-np34, фаза 2: там редактор уходит В КОПИЮ).
+  console.log("\n[6] «Новый» → «Сохранить как»: копия на диске, открыт чистый noname")
+  const COPY_NAME = "Копия NP74"
+  const copyPath = join(userDataRoot, "documents", `${COPY_NAME}.gnaural`)
+  check("предусловие: копии под этим именем ещё нет", !(await exists(copyPath)), copyPath)
+
+  await page.waitForTimeout(SETTLE_MS)
+  const graphsBefore6 = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)
+  check("предусловие: у очищенного noname раскладка заготовки (база + биения)",
+    hasTemplateGraphs(graphsBefore6), JSON.stringify(graphsBefore6))
+  // Владелец перекраивает ВИД и правит ДАННЫЕ — и то и другое новый проект наследовать не должен.
+  await addVolumeMode(page)
+  const spoiled6 = await waitLaneGraphsWhere(page, hasVolume, 10_000)
+  check("предусловие: раскладка перекроена — добавлена «Громкость»", hasVolume(spoiled6), JSON.stringify(spoiled6))
+  await openTrackEditor(page)
+  await editFirstPoint(page, "555")
+  check("предусловие: правка дошла до noname",
+    (await waitFileBaseFreq(nonamePath, "555")) === "555", String(await firstBaseFreq(nonamePath)))
+  const resetCallsBefore6 = resetDefaultCalls.length
+
+  await invokeProjectNew(page)
+  await clearButton(page).waitFor({ timeout: 20_000 })
+  await page.locator('[data-testid="project-new-save-as"]').first().click({ timeout: 20_000 })
+  await nameField(page).waitFor({ timeout: 20_000 })
+  const askedName = await readStores(page)
+  check("ИЗ «НОВОГО»: форма имени в режиме «Сохранить как», noname опознан, разговор вернётся «Новому»",
+    askedName.nameRequest?.mode === "save-as" && askedName.nameRequest.noname &&
+      askedName.nameRequest.afterCopy === "hand-over",
+    JSON.stringify(askedName.nameRequest))
+  // Нет подсказки — это вердикт, а не провал обвязки: читаем с запасным значением, а не бросаем.
+  const hint = (await page.locator('[data-testid="project-name-noname-hint"]').first()
+    .innerText({ timeout: 10_000 }).catch(() => "(подсказки noname в форме нет)")).trim()
+  check("ИЗ «НОВОГО»: подсказка формы обещает НОВЫЙ проект, а не работу в копии", hint === NONAME_NEW_HINT, hint)
+
+  await nameField(page).fill(COPY_NAME)
+  await page.locator('[data-testid="project-name-confirm"]').first().click({ timeout: 20_000 })
+  const outcome6 = await waitSavedAsCopyOutcome(page, `${COPY_NAME}.gnaural`, OPERATION_WAIT_MS)
+  for (const notice of outcome6.notices) info(`плашка: ${notice}`)
+  check("ИЗ «НОВОГО»: операция ЗАВЕРШЕНА — плашка исхода появилась", outcome6.text !== null,
+    outcome6.text !== null ? "" : `за ${OPERATION_WAIT_MS} мс плашки нет; плашки: ${JSON.stringify(outcome6.notices)}`)
+  // ПЛАШКА ГОВОРИТ ПРАВДУ: где лежит копия и что открыто теперь. Папка вынимается из текста и
+  // сверяется как путь (разделители и регистр буквы диска приходят разные).
+  const text6 = outcome6.text ?? ""
+  const folder6 = text6.endsWith(SAVED_AS_COPY_TAIL)
+    ? text6.slice(savedAsCopyPrefix(`${COPY_NAME}.gnaural`).length, text6.length - SAVED_AS_COPY_TAIL.length)
+    : null
+  check("ПЛАШКА: копия — в documents/, и открыт НОВЫЙ проект (очистка не отказала)",
+    folder6 !== null && samePath(folder6, join(userDataRoot, "documents")) && !text6.includes(SAVED_AS_COPY_CLEAR_FAILED),
+    text6)
+
+  const afterSaveAs = await readStores(page)
+  check("ИЗ «НОВОГО»: ни одной формы на экране", afterSaveAs.newRequest === null && afterSaveAs.nameRequest === null,
+    `${JSON.stringify(afterSaveAs.newRequest)} / ${JSON.stringify(afterSaveAs.nameRequest)}`)
+  // ГЛАВНЫЕ ПРОВЕРКИ ФАЗЫ.
+  check("ИЗ «НОВОГО»: РЕДАКТОР НА noname, расписание без ошибки",
+    samePath(afterSaveAs.selectedPath, nonamePath) && afterSaveAs.scheduleError === null,
+    `${String(afterSaveAs.selectedPath)} / ${String(afterSaveAs.scheduleError)}`)
+  // «Редактор сейчас на noname» прошло бы и тогда, когда копию открыли, а потом вернулись: оракул
+  // того, что копию НЕ ОТКРЫВАЛИ, — «недавние» (штатное открытие всегда записывает туда путь).
+  check("ИЗ «НОВОГО»: КОПИЮ РЕДАКТОР НЕ ОТКРЫВАЛ — в «недавних» её нет",
+    !afterSaveAs.recentFiles.some((aPath) => samePath(aPath, copyPath)), JSON.stringify(afterSaveAs.recentFiles))
+  check("ИЗ «НОВОГО»: КОПИЯ НА ДИСКЕ — с правкой владельца",
+    (await firstBaseFreq(copyPath)) === "555", `${copyPath}: ${String(await firstBaseFreq(copyPath))}`)
+
+  const restored6 = await waitFileEquals(nonamePath, nonameTemplate, OPERATION_WAIT_MS)
+  check("ИЗ «НОВОГО»: noname ПОБАЙТОВО вернулся к заготовке",
+    restored6 === nonameTemplate, `basefreq ${String(baseFreqOf(restored6))}, эталон ${String(nonameTemplateFreq)}`)
+  const projects6 = await readProjectsOnDisk(projectsRoot)
+  const copyProject6 = projectFor(projects6, copyPath)
+  const nonameProject6 = projectFor(projects6, nonamePath)
+  check("ИЗ «НОВОГО»: журнал уехал В КОПИЮ — работу можно продолжить с историей",
+    (copyProject6?.journalFiles.length ?? 0) > 0,
+    `${String(copyProject6?.id)}: ${JSON.stringify(copyProject6?.journalFiles ?? [])}`)
+  check("ИЗ «НОВОГО»: папка noname заведена заново и журнал в ней пуст",
+    nonameProject6 !== undefined && nonameProject6.journalFiles.length === 0,
+    nonameProject6 === undefined ? `проекта по пути ${nonamePath} на диске НЕТ ВОВСЕ` : JSON.stringify(nonameProject6.journalFiles))
+  const reset6 = resetDefaultCalls.slice(resetCallsBefore6)
+  check("ИЗ «НОВОГО»: reset-default позвана ОДИН раз и ответила 200",
+    reset6.length === 1 && reset6[0]?.status === 200, JSON.stringify(reset6))
+  check("ИЗ «НОВОГО»: панель журнала пуста", await waitJournalPanelEmpty(page, OPERATION_WAIT_MS))
+  const reload6Started = Date.now()
+  const reloaded6 = await waitScheduleFirstBase(page, Number(nonameTemplateFreq), OPERATION_WAIT_MS)
+  check("ИЗ «НОВОГО»: редактор перечитал noname — в сторе расписание заготовки",
+    reloaded6, `ждали ${Date.now() - reload6Started} мс из ${OPERATION_WAIT_MS} мс`)
+  const graphs6 = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPERATION_WAIT_MS)
+  check("ИЗ «НОВОГО»: вид нового проекта — раскладка заготовки, «Громкость» не унаследована",
+    hasTemplateGraphs(graphs6), JSON.stringify(graphs6))
+  await invokeProjectNew(page)
+  await page.waitForTimeout(NO_DIALOG_QUIET_MS)
+  const fresh6 = await readStores(page)
+  check("ИЗ «НОВОГО»: открытый noname — уже новый проект, «Новый» больше не спрашивает",
+    fresh6.newRequest === null, JSON.stringify(fresh6.newRequest))
+
+  // ── ФАЗА 7. NP7.4 (NP-D30): «ОЧИСТИТЬ» ПРИ СОДЕРЖИМОМ, УЖЕ РАВНОМ ЗАГОТОВКЕ ─────────────────
+  //
+  // Решение владельца дословно: «„Очистить“ всегда возвращает раскладку графиков к заготовке, даже
+  // если файл уже совпадал с ней». Состояние собирается так, как его собирает владелец: раскладка
+  // перекроена, точка поправлена и правка ОТМЕНЕНА — журнал непуст (иначе «Новый» не спросил бы
+  // вовсе), а содержимое снова заготовка. Перечитанный после «Очистить» файл совпадает с базой
+  // модели, и до правки ворота buildModel пропускали его без перестройки — раскладка оставалась.
+  console.log("\n[7] «Очистить» при файле, уже равном заготовке: раскладка всё равно возвращается")
+  await addVolumeMode(page)
+  const spoiled7 = await waitLaneGraphsWhere(page, hasVolume, 10_000)
+  check("предусловие: раскладка перекроена — добавлена «Громкость»", hasVolume(spoiled7), JSON.stringify(spoiled7))
+  await openTrackEditor(page)
+  await editFirstPoint(page, "444")
+  check("предусловие: правка дошла до noname",
+    (await waitFileBaseFreq(nonamePath, "444")) === "444", String(await firstBaseFreq(nonamePath)))
+  await undoByKeyboard(page)
+  // Запись файла форматирует числа по-своему, поэтому сверка ЧИСЛОМ, а не строкой.
+  const sameFreq = (aValue: string | null): boolean =>
+    aValue !== null && nonameTemplateFreq !== null && Math.abs(Number(aValue) - Number(nonameTemplateFreq)) < 1e-6
+  const undoneFreq = baseFreqOf(await waitFileContent(nonamePath, (aContent) => sameFreq(baseFreqOf(aContent)), 15_000))
+  check("предусловие: отмена вернула в файл значение заготовки",
+    sameFreq(undoneFreq), `в файле ${String(undoneFreq)}, эталон ${String(nonameTemplateFreq)}`)
+  await page.waitForTimeout(SETTLE_MS)
+
+  await invokeProjectNew(page)
+  await clearButton(page).waitFor({ timeout: 20_000 })
+  const asked7 = await readStores(page)
+  // ПРЕДПОСЫЛКА ФАЗЫ ЦЕЛИКОМ: спросил ЖУРНАЛ, а содержимое — заготовка. Без неё «раскладка вернулась»
+  // ниже ничего не значит: при отличающемся содержимом перестройка была и до правки (фаза 4).
+  check("предусловие: «Новый» спросил из-за ЖУРНАЛА, а содержимое равно заготовке",
+    asked7.newRequest !== null && asked7.newRequest.journalStepCount > 0 && !asked7.newRequest.contentDiffers,
+    JSON.stringify(asked7.newRequest))
+  const resetCallsBefore7 = resetDefaultCalls.length
+  await clearButton(page).click({ timeout: 20_000 })
+
+  const graphs7 = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPERATION_WAIT_MS)
+  check("ОЧИСТИТЬ ПРИ ФАЙЛЕ = ЗАГОТОВКЕ: раскладка вернулась к заготовке (NP-D30)",
+    hasTemplateGraphs(graphs7), JSON.stringify(graphs7))
+  const reset7 = resetDefaultCalls.slice(resetCallsBefore7)
+  check("ОЧИСТИТЬ ПРИ ФАЙЛЕ = ЗАГОТОВКЕ: reset-default позвана ОДИН раз и ответила 200",
+    reset7.length === 1 && reset7[0]?.status === 200, JSON.stringify(reset7))
+  check("ОЧИСТИТЬ ПРИ ФАЙЛЕ = ЗАГОТОВКЕ: панель журнала пуста", await waitJournalPanelEmpty(page, OPERATION_WAIT_MS))
+  const state7 = await readStores(page)
+  check("ОЧИСТИТЬ ПРИ ФАЙЛЕ = ЗАГОТОВКЕ: редактор на noname, расписание без ошибки",
+    samePath(state7.selectedPath, nonamePath) && state7.scheduleError === null,
+    `${String(state7.selectedPath)} / ${String(state7.scheduleError)}`)
+
+  // Раскладка принадлежит ПРОЕКТУ: перезапуск окна (метки нет — файл лежит, `created: false`)
+  // поднимает её из секции. До правки в секции и в per-path записи осталась бы «Громкость».
+  await page.waitForTimeout(SETTLE_MS)
+  await page.reload({ waitUntil: "load" })
+  const reopened7 = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
+  check("предусловие: после перезапуска редактор снова в noname",
+    samePath(reopened7.selectedPath, nonamePath) && reopened7.scheduleError === null,
+    `${String(reopened7.selectedPath)} / ${String(reopened7.scheduleError)}`)
+  const graphsRestart7 = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)
+  check("ПЕРЕЗАПУСК: раскладка заготовки приехала из проекта — «Громкость» не вернулась",
+    hasTemplateGraphs(graphsRestart7), JSON.stringify(graphsRestart7))
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
