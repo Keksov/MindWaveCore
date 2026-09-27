@@ -1373,14 +1373,14 @@
       "id": "NP7.4",
       "phase": "7. Приёмка",
       "title": "«Новый» → «Сохранить как» открывает чистый noname; «Очистить» всегда возвращает раскладку к заготовке (NP-D27, NP-D30)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/stores/project-new.ts",
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юниты на оба пути; живая проба «Нового»",
-      "startedAt": null,
+      "startedAt": "2026-09-27",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
