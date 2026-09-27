@@ -1347,7 +1347,7 @@
       "id": "NP7.3",
       "phase": "7. Приёмка",
       "title": "«Сохранить как…»: кнопка выбора папки, полный путь в поле имени, сообщение отказа на одном языке и с верной причиной (NP-D26)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/ProjectNameDialog.vue",
@@ -1355,9 +1355,12 @@
       ],
       "verify": "юнит на разбор полного пути и на текст отказа «копия в самого себя»; живая проба: выбор папки и сохранение по полному пути",
       "startedAt": "2026-09-27",
-      "finishedAt": null,
+      "finishedAt": "2026-09-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 387a4b2 + MindWaveCore uitest eb81079: кнопка выбора папки слева от имени папки (FileOpenDialog, проп pick-folder / событие folder), полный путь в поле разбирается checkProjectTarget, отказы без сырого серверного текста (своя причина «копия в самого себя»).",
+        "verify (правило 6a, вместе с NP7.7): bun test ui 1567 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; scenario-np34-save-as-rename 3 прогона подряд зелёные."
+      ]
     },
     {
       "id": "NP7.4",
@@ -1411,7 +1414,7 @@
       "id": "NP7.7",
       "phase": "7. Приёмка",
       "title": "Строка состояния: длительность расписания; подсказка Free Hand про цикличный хвост (NP-D31, NP-D32)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/TrackStatusBar.vue",
@@ -1419,9 +1422,12 @@
       ],
       "verify": "юнит на источник длительности и на подсказку; обе локали",
       "startedAt": null,
-      "finishedAt": null,
+      "finishedAt": "2026-09-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 766c0e2 + MindWaveCore uitest c310c92: строка состояния для .gnaural показывает длину расписания из живой модели (statusDurationSec), подсказка audio.freeHandCyclicTail при клике правее последней точки цикличного расписания, только когда значение потеряно (clickValueWrapsToFirst).",
+        "verify (правило 6a, вместе с NP7.3): bun test ui 1567 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; probe-free-hand 0 bad, probe-seek-any-graph 0 bad."
+      ]
     },
     {
       "id": "NP7.8",
@@ -2651,6 +2657,11 @@
       "at": "2026-09-27",
       "by": "claude",
       "text": "NP7.5: реализация NP-D28 выбрана по ЦЕЛИ решения («при неудаче не меняется ничего»), а не по букве порядка. Буквальный порядок «сначала файл, потом папка» при сбое второго шага оставил бы журнал СТАРОГО содержимого рядом с НОВЫМ файлом — дыру, ради которой нынешний порядок и был выбран (комментарий project-store.ts около 843-847). Вместо этого: папка журнала переименовывается в сторону, файл переписывается, при сбое папка возвращается, при успехе отложенная папка удаляется. NP7.3 и NP7.5 идут параллельно: файлы не пересекаются (GnauralCore/ui против MindWaveCore/server/project-store.ts), каждому запрещена территория другого."
+    },
+    {
+      "at": "2026-09-27",
+      "step": "NP7.3",
+      "note": "NP7.3 закрыт (387a4b2, eb81079). Исполнитель один раз видел красную фазу 2 np34 (noname не сброшен, журнал остался) — подозрение на EPERM переименования папки с открытым журналом после NP7.5; у супервизора 3/3 зелёные; передано на разбор исполнителю NP7.5. Mkdir Bun на несуществующем диске даёт EPERM, неотличимый от прав без серверной правки — отказ показывается как «нет доступа»."
     }
   ]
 }
