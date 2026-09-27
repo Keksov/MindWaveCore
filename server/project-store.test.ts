@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { closeSync, existsSync, openSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -763,6 +764,275 @@ describe("проект по умолчанию noname: reset-default (NP2.1 / NP
     expect((await versionLog.listCommits(logDir)).length).toBe(1)
     expect(existsSync(join(created.project.dir, UNDO_LOG_DIR_NAME))).toBe(true)
     expect(await readFile(path, "utf8")).toBe(buildNonameTemplateXml(NP_DEFAULTS))
+  })
+})
+
+// --- new-project NP7.5 (NP-D28): «Очистить» — всё или ничего -------------------------------------
+//
+// Решение владельца: «при неудаче не меняется ничего». Находка NP6.4 — прежний порядок (папка
+// проекта сносится первой) при занятом документе отвечал отказом, а журнал к тому моменту уже был
+// удалён. Теперь папка отодвигается в `projects/.reset-trash/<id>.<uuid>/`, документ переписывается,
+// и только после его удачи отодвинутое удаляется. Три замка: отказ ничего не меняет (а), удача не
+// оставляет следа (б), сорванное удаление отодвинутого не становится журналом проекта ни у кого (в).
+
+/** Имя каталога отложенных папок НА ДИСКЕ. Литерал, а не импорт: это формат диска, от которого
+ *  зависят одноуровневые читатели `projects/` вне стора (пробы uitest), — и замок (в) сверяет его
+ *  с тем, что оставляет настоящий сброс, так что разъехаться молча они не могут. */
+const RESET_TRASH_ON_DISK = ".reset-trash"
+
+const NONAME_OWNER_XML = "<gnaural><title>наработки владельца</title></gnaural>\n"
+const RESET_DEFAULTS = { ...NP_DEFAULTS, durationSec: 30 } as const
+
+interface SeededNoname {
+  readonly project: ProjectInfo
+  readonly logDir: string
+  readonly projectsRoot: string
+}
+
+/** noname «в работе»: журнал из двух коммитов, секция, рабочая копия в tmp/ и правленый документ —
+ *  иначе «переписан» не отличить от «не тронут», а «вернулась» — от «пустая папка на месте». */
+const seedNonameInWork = async (aFixture: DefaultProjectFixture): Promise<SeededNoname> => {
+  const created = await aFixture.store.createDefaultProject(NP_DEFAULTS)
+  const logDir = resolveProjectLogDir(created.project.dir)
+  await aFixture.versionLog.append(
+    logDir,
+    [
+      { cid: "c1", parent: null, type: "snapshot", atMs: 10, payload: { note: "снимок" } },
+      { cid: "c2", parent: "c1", type: "delta", atMs: 20, payload: { note: "шаг" } },
+    ],
+    { advanceMain: true },
+  )
+  await aFixture.store.putSection(created.project.id, "gtrackLanes", { order: [2, 1] })
+  await mkdir(join(created.project.dir, TEMP_DIR_NAME), { recursive: true })
+  await writeFile(join(created.project.dir, TEMP_DIR_NAME, "render.gnaural"), "рабочая копия", "utf8")
+  await writeFile(aFixture.path, NONAME_OWNER_XML, "utf8")
+
+  return { project: created.project, logDir, projectsRoot: join(aFixture.root, PROJECTS_DIR_NAME) }
+}
+
+/** Каталоги `projects/`, которые прочтутся проектом у читателя ОДНОГО уровня — так смотрят и стор
+ *  (listProjects, обход locateProject), и пробы uitest (`project-dir.ts`, np33): есть
+ *  `projects/<имя>/project.scp.json`. */
+const projectDirsOnDisk = async (aProjectsRoot: string): Promise<string[]> => {
+  const out: string[] = []
+  for (const name of await readdir(aProjectsRoot).catch(() => [] as string[])) {
+    if (existsSync(join(aProjectsRoot, name, PROJECT_FILE_NAME))) {
+      out.push(name)
+    }
+  }
+  return out.sort()
+}
+
+describe("«Очистить» — всё или ничего (NP7.5 / NP-D28)", () => {
+  test("ЗАМОК (а): документ занят — 409 «stop playback and retry», и НИ журнал, НИ файл не изменились", async () => {
+    const fixture = await makeDefaultProjectFixture()
+    const seeded = await seedNonameInWork(fixture)
+    const documentsDir = join(fixture.root, DOCUMENTS_DIR_NAME)
+    const projectsBefore = await snapshotTree(seeded.projectsRoot)
+    const projectNamesBefore = (await readdir(seeded.projectsRoot)).sort()
+    const documentsBefore = await snapshotTree(documentsDir)
+
+    // Держатель из замера NP6.4: документ открыт на чтение. `rename` ПОВЕРХ открытого файла на
+    // Windows — EPERM (замерено: Bun, openSync "r"), а заготовку writeTextFileAtomic кладёт именно
+    // так. Папку проекта этот держатель не держит — значит отказ случается на ВТОРОМ шаге, и
+    // проверяется именно возврат отодвинутой папки.
+    const handle = openSync(fixture.path, "r")
+    try {
+      let caught: unknown = null
+      try {
+        await fixture.store.resetDefaultProject(RESET_DEFAULTS)
+      } catch (error) {
+        caught = error
+      }
+
+      expect(isProjectStoreError(caught)).toBe(true)
+      expect(isProjectStoreError(caught) ? caught.status : 0).toBe(409)
+      const message = isProjectStoreError(caught) ? caught.message : ""
+      expect(message).toMatch(/noname\.gnaural is held by another process \((EPERM|EBUSY|EACCES)\)/)
+      expect(message).toContain("stop playback and retry")
+
+      // Файл прежний, и рядом с ним ничего не легло.
+      expect(await readFile(fixture.path, "utf8")).toBe(NONAME_OWNER_XML)
+      expect(await snapshotTree(documentsDir)).toEqual(documentsBefore)
+      // Папка проекта вернулась побайтно — журнал, секции, tmp/, — и в `projects/` нет ни лишнего
+      // каталога, ни отложенной папки.
+      expect(await snapshotTree(seeded.projectsRoot)).toEqual(projectsBefore)
+      expect((await readdir(seeded.projectsRoot)).sort()).toEqual(projectNamesBefore)
+      // Журнал читается ТЕМ ЖЕ живым стором и продолжается: отказ не стоил владельцу истории.
+      expect((await fixture.versionLog.listCommits(seeded.logDir)).map((aCommit) => aCommit.cid)).toEqual(["c1", "c2"])
+      const continued = await fixture.versionLog.append(
+        seeded.logDir,
+        [{ cid: "c3", parent: "c2", type: "delta", atMs: 30, payload: { note: "после отказа" } }],
+        { advanceMain: true },
+      )
+      expect(continued.rejectedFrom).toBeNull()
+    } finally {
+      closeSync(handle)
+    }
+
+    // Держателя не стало — та же ручка проходит. (НЕГАТИВНАЯ половина: красный выше обязан
+    // объясняться ТОЛЬКО открытым документом.)
+    const reset = await fixture.store.resetDefaultProject(RESET_DEFAULTS)
+    expect(await readFile(fixture.path, "utf8")).toBe(buildNonameTemplateXml(RESET_DEFAULTS))
+    expect(reset.project.sections).toEqual([])
+    expect(await fixture.versionLog.listCommits(seeded.logDir)).toEqual([])
+  })
+
+  test("ЗАМОК (б): штатный сброс — файл равен заготовке, журнала нет, отложенной папки не осталось", async () => {
+    const fixture = await makeDefaultProjectFixture()
+    const seeded = await seedNonameInWork(fixture)
+
+    const reset = await fixture.store.resetDefaultProject(RESET_DEFAULTS)
+
+    expect(reset.path).toBe(fixture.path)
+    expect(await readFile(fixture.path, "utf8")).toBe(buildNonameTemplateXml(RESET_DEFAULTS))
+    // Тот же проект (путь не менялся) — заведённый заново: ни секций, ни журнала, ни tmp/.
+    expect(reset.project.id).toBe(seeded.project.id)
+    expect(reset.project.dir).toBe(seeded.project.dir)
+    expect(reset.project.sections).toEqual([])
+    expect(reset.project.undoJournalBytes).toBeNull()
+    expect(await readdir(reset.project.dir)).toEqual([PROJECT_FILE_NAME])
+    // Отложенная папка удалена, а с ней и пустой `.reset-trash`: в `projects/` ровно проект.
+    expect(await readdir(seeded.projectsRoot)).toEqual([seeded.project.id])
+    // F-0013: журнал забыт и живым стором — продолжение по памяти отвергается.
+    expect(await fixture.versionLog.listCommits(seeded.logDir)).toEqual([])
+    const orphan = await fixture.versionLog.append(
+      seeded.logDir,
+      [{ cid: "c3", parent: "c2", type: "delta", atMs: 30, payload: { note: "по забытому журналу" } }],
+      { advanceMain: true },
+    )
+    expect(orphan.rejectedFrom).toBe("c3")
+  })
+
+  // Сорвать удаление по-настоящему. Открытый хэндл Bun этого не умеет: его rm удаляет и открытые
+  // файлы (замерено), а открытый файл внутри папки сорвал бы уже её rename (шаг 1). Запрет удаления
+  // в ACL даёт ровно нужное (замерено): rename папки проходит, rm отодвинутой — EACCES, и на диске
+  // остаётся её часть. Запрещено и само удаление файла (DE), и удаление детей у его каталога (DC):
+  // любого одного права NTFS хватает, чтобы удалить. Простое право `D` не годится — оно запрещает
+  // и ЧТЕНИЕ (замерено: EPERM), и остаток был бы безопасен сам по себе. Запрет стоит на
+  // project.scp.json и сегменте журнала — остаток обязан быть тем, что опасно: ЧИТАЕМЫМ файлом
+  // проекта с `source.path` на noname и журналом старого документа.
+  describe.if(process.platform === "win32")("отложенную папку не удалось удалить (ACL: запрет удаления)", () => {
+    const EVERYONE = "*S-1-1-0"
+
+    const deny = (aPath: string, aRight: "DE" | "DC"): void => {
+      const proc = Bun.spawnSync(["icacls", aPath, "/deny", `${EVERYONE}:(${aRight})`])
+      if (proc.exitCode !== 0) {
+        throw new Error(`icacls /deny failed for ${aPath}: ${proc.stdout.toString()}${proc.stderr.toString()}`)
+      }
+    }
+
+    const denyDelete = (aFilePath: string): void => {
+      deny(dirname(aFilePath), "DC")
+      deny(aFilePath, "DE")
+    }
+
+    const liftDenies = (aRoot: string): void => {
+      Bun.spawnSync(["icacls", aRoot, "/remove:d", EVERYONE, "/T", "/C", "/Q"])
+    }
+
+    test("ЗАМОК (в): документ новый, журнала проекта нет, остаток проектом не считается; старт его подбирает", async () => {
+      const fixture = await makeDefaultProjectFixture()
+      const seeded = await seedNonameInWork(fixture)
+      const segment = (await readdir(seeded.logDir)).find((aName) => aName.startsWith("seg-"))
+      expect(segment).toBeDefined()
+      const segmentName = segment as string
+
+      try {
+        denyDelete(join(seeded.project.dir, PROJECT_FILE_NAME))
+        denyDelete(join(seeded.logDir, segmentName))
+
+        // Уборка после удачной записи не имеет права стать отказом — документ уже новый.
+        const reset = await fixture.store.resetDefaultProject(RESET_DEFAULTS)
+
+        // Предпосылка замка: остаток ДЕЙСТВИТЕЛЬНО пережил сброс и он опасен — без этого проверки
+        // ниже были бы зелёными сами по себе.
+        const others = (await readdir(seeded.projectsRoot)).filter((aName) => aName !== seeded.project.id)
+        expect(others).toEqual([RESET_TRASH_ON_DISK])
+        const trashDir = join(seeded.projectsRoot, RESET_TRASH_ON_DISK)
+        const leftovers = await readdir(trashDir)
+        expect(leftovers.length).toBe(1)
+        expect(leftovers[0]!.startsWith(`${seeded.project.id}.`)).toBe(true)
+        const leftover = join(trashDir, leftovers[0]!)
+        expect((await readProjectFile(leftover, false))?.source.path).toBe(fixture.path)
+        expect(existsSync(join(leftover, UNDO_LOG_DIR_NAME, segmentName))).toBe(true)
+
+        // Документ новый, проект заведён заново, журнала у него нет — ни на диске, ни в памяти.
+        expect(await readFile(fixture.path, "utf8")).toBe(buildNonameTemplateXml(RESET_DEFAULTS))
+        expect(reset.project.id).toBe(seeded.project.id)
+        expect(reset.project.dir).toBe(seeded.project.dir)
+        expect(reset.project.sections).toEqual([])
+        expect(reset.project.undoJournalBytes).toBeNull()
+        expect(existsSync(join(reset.project.dir, UNDO_LOG_DIR_NAME))).toBe(false)
+        expect(await fixture.versionLog.listCommits(seeded.logDir)).toEqual([])
+
+        // Остаток не проект ни для кого: ни для списка, ни для одноуровневого читателя проб.
+        expect((await fixture.store.listProjects()).map((aInfo) => aInfo.id)).toEqual([seeded.project.id])
+        expect(await projectDirsOnDisk(seeded.projectsRoot)).toEqual([seeded.project.id])
+
+        // И не журнал noname: даже когда папки проекта нет и открытие идёт запасным обходом по
+        // source.path (тот самый, что находит перелинкованные проекты), проект заводится заново по
+        // своему id, а не усыновляет отложенную папку.
+        await rm(reset.project.dir, { recursive: true, force: true })
+        const reopened = await fixture.store.openProject(fixture.path)
+        expect(reopened.id).toBe(seeded.project.id)
+        expect(reopened.dir).toBe(seeded.project.dir)
+        expect(reopened.sections).toEqual([])
+        expect(reopened.undoJournalBytes).toBeNull()
+
+        // Старт программы при живом держателе: подобрать не вышло — не беда, отказа нет, документ
+        // не тронут, остаток лежит где лежал.
+        const restarted = await fixture.store.createDefaultProject(NP_DEFAULTS)
+        expect(restarted.created).toBe(false)
+        expect(restarted.project.dir).toBe(seeded.project.dir)
+        expect(restarted.project.undoJournalBytes).toBeNull()
+        expect(await readFile(fixture.path, "utf8")).toBe(buildNonameTemplateXml(RESET_DEFAULTS))
+        expect(existsSync(leftover)).toBe(true)
+      } finally {
+        liftDenies(fixture.root)
+      }
+
+      // Держателя не стало — следующий старт подбирает остаток, и `.reset-trash` уходит с ним.
+      const started = await fixture.store.createDefaultProject(NP_DEFAULTS)
+      expect(started.created).toBe(false)
+      expect(await readdir(seeded.projectsRoot)).toEqual([seeded.project.id])
+    })
+  })
+
+  test("следующий сброс подбирает остатки СВОЕГО проекта и не трогает чужие", async () => {
+    const fixture = await makeDefaultProjectFixture()
+    const seeded = await seedNonameInWork(fixture)
+    const trashDir = join(seeded.projectsRoot, RESET_TRASH_ON_DISK)
+
+    // Остаток прошлого сброса — в той опасной форме, в какой его оставляет сорванное удаление.
+    const own = join(trashDir, `${seeded.project.id}.${randomUUID()}`)
+    await mkdir(join(own, UNDO_LOG_DIR_NAME), { recursive: true })
+    await writeFile(join(own, PROJECT_FILE_NAME), await readFile(join(seeded.project.dir, PROJECT_FILE_NAME)))
+    // Чужой: id, который НАЧИНАЕТСЯ с нашего id и точки (слаг с точкой законен), — префиксом его не взять.
+    const foreign = join(trashDir, `${seeded.project.id}.b-87654321.${randomUUID()}`)
+    await mkdir(foreign, { recursive: true })
+
+    await fixture.store.resetDefaultProject(RESET_DEFAULTS)
+
+    expect(existsSync(own)).toBe(false)
+    expect(existsSync(foreign)).toBe(true)
+    expect(await readdir(trashDir)).toEqual([basename(foreign)])
+    expect(await projectDirsOnDisk(seeded.projectsRoot)).toEqual([seeded.project.id])
+  })
+
+  test("перенос корня данных не тащит `.reset-trash` (copyProjectsTree)", async () => {
+    const fromRoot = await makeFixtureDir()
+    const toRoot = await makeFixtureDir()
+    const store = createProjectStore({ resolveUserDataRoot: () => fromRoot })
+    const source = join(fromRoot, "Мигрант.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const opened = await store.openProject(source)
+    const leftover = join(fromRoot, PROJECTS_DIR_NAME, RESET_TRASH_ON_DISK, `${opened.id}.${randomUUID()}`)
+    await mkdir(leftover, { recursive: true })
+    await writeFile(join(leftover, PROJECT_FILE_NAME), await readFile(join(opened.dir, PROJECT_FILE_NAME)))
+
+    expect(await copyProjectsTree(fromRoot, toRoot)).toEqual({ copied: 1, skipped: 0 })
+    expect(await readdir(join(toRoot, PROJECTS_DIR_NAME))).toEqual([opened.id])
   })
 })
 

@@ -9,7 +9,7 @@
 
 import { createHash, randomUUID } from "node:crypto"
 import type { Dirent } from "node:fs"
-import { copyFile, mkdir, readFile, readdir, rename, rm, stat } from "node:fs/promises"
+import { copyFile, mkdir, readFile, readdir, rename, rm, rmdir, stat } from "node:fs/promises"
 import { homedir } from "node:os"
 import { basename, dirname, extname, isAbsolute, join, parse, resolve, sep } from "node:path"
 import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
@@ -42,6 +42,16 @@ export const PROJECT_FILE_NAME = "project.scp.json"
 export const UNDO_FILE_NAME = "undo.json"
 /** undo-versioned-log VL3.1: the per-project append-only commit log folder (version-log-store). */
 export const UNDO_LOG_DIR_NAME = "undo-log"
+/** new-project NP7.5 (NP-D28): куда «Очистить» отодвигает папку проекта, пока переписывает
+ *  документ. Каталог С ТОЧКИ внутри `projects/`, а отложенная папка лежит в нём УРОВНЕМ НИЖЕ:
+ *  `projects/.reset-trash/<id>.<uuid>/`. Глубина здесь и есть защита. Всё, что ищет проекты, —
+ *  listProjects, запасной обход locateProject, а за пределами стора пробы uitest (`project-dir.ts`,
+ *  `readProjectsOnDisk` сценария np33, откат корпуса) — читает `projects/<имя>/project.scp.json`
+ *  ровно на один уровень. У самого `.reset-trash` такого файла нет никогда, поэтому ни отложенная
+ *  папка, ни её уцелевший `project.scp.json` с `source.path` на noname проектом не прочтутся — даже
+ *  у того, кто про неё не знает. Отложенную папку рядом, на уровне проектов, те же пробы приняли бы
+ *  за проект noname. */
+export const RESET_TRASH_DIR_NAME = ".reset-trash"
 // JF4.2 (JF-D23): the per-track editor used to keep DRAFT journals in `track-drafts/<name>/`, one
 // subfolder per voice, with their own lifecycle so clearing the project history could not wipe
 // unapplied drafts. Drafts are gone (journal-first: one document, one journal), and with them the
@@ -367,6 +377,53 @@ export const mapRenameError = (aError: unknown, aWhat: string): never => {
   return rethrowAsBusyConflict(aError, aWhat)
 }
 
+// --- NP7.5 (NP-D28): отложенная папка «Очистить» -------------------------------------------------
+
+const resetTrashDir = (aProjectsRoot: string): string => join(aProjectsRoot, RESET_TRASH_DIR_NAME)
+
+const RESET_TOMBSTONE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/** Имя отложенной папки проекта — `<id>.<uuid>`. uuid делает каждое «Очистить» своим: повтор после
+ *  неудачи не споткнётся об остаток предыдущего. */
+const resetTombstoneName = (aProjectId: string): string => `${aProjectId}.${randomUUID()}`
+
+/** Отложенная папка ИМЕННО этого проекта. Хвост сверяется целиком, а не префиксом: id сам может
+ *  содержать точку (`a-12345678.b-87654321` — законный id со слагом `a-12345678.b`), и префикс
+ *  `a-12345678.` задел бы чужое. */
+const isResetTombstoneOf = (aName: string, aProjectId: string): boolean => {
+  return aName.startsWith(`${aProjectId}.`) && RESET_TOMBSTONE_UUID.test(aName.slice(aProjectId.length + 1))
+}
+
+/** Пустой `.reset-trash` не оставляем: пробы uitest и откат корпуса считают записи `projects/`
+ *  поштучно, и лишний каталог стал бы «проектом» в их счёте. Непустой (остаток неудачного удаления)
+ *  `rmdir` не тронет — ENOTEMPTY глотается намеренно. */
+const removeResetTrashIfEmpty = async (aProjectsRoot: string): Promise<void> => {
+  await rmdir(resetTrashDir(aProjectsRoot)).catch(() => undefined)
+}
+
+/** Подобрать остатки прошлых «Очистить» этого проекта. Отложенная папка — мусор ПО ПОСТРОЕНИЮ: в ней
+ *  лежит история, которую владелец велел стереть, и стор её обратно журналом не сделает никогда (см.
+ *  resetDefaultProject). Удаление — по возможности: тот же держатель, что сорвал его в прошлый раз,
+ *  может жить и сейчас, и отказ здесь не повод ронять ни старт программы, ни следующий сброс.
+ *  Зовётся ТОЛЬКО из очереди проекта `aProjectId` — поэтому не может снести отложенную папку, которую
+ *  параллельный сброс того же проекта ещё собирается вернуть на место. */
+const sweepResetTombstones = async (aProjectsRoot: string, aProjectId: string): Promise<void> => {
+  const trashDir = resetTrashDir(aProjectsRoot)
+  const names = await readdir(trashDir).catch(() => [] as string[])
+
+  for (const name of names) {
+    if (!isResetTombstoneOf(name, aProjectId)) {
+      continue
+    }
+
+    await rm(join(trashDir, name), { recursive: true, force: true }).catch((aError: unknown) => {
+      console.warn(`[project-store] reset leftover not removed yet (${String(aError)}): ${join(trashDir, name)}`)
+    })
+  }
+
+  await removeResetTrashIfEmpty(aProjectsRoot)
+}
+
 /** Предел длины ОДНОГО имени файла у NTFS/Win32 — 255 символов UTF-16 (не выдуманный порог). */
 const NTFS_FILE_NAME_MAX_LENGTH = 255
 
@@ -540,7 +597,8 @@ export interface ProjectStore {
    *  иначе у каждого следующего вызывающего была бы своя проверка и свой 400. */
   createDefaultProject(aDefaults: unknown): Promise<DefaultProjectResult>
   /** NP-D3 «Очистить»: снести папку проекта вместе с журналом, переписать файл заготовкой и
-   *  открыть заново. Путь и id те же — это тот же проект, у которого больше нет истории. */
+   *  открыть заново. Путь и id те же — это тот же проект, у которого больше нет истории.
+   *  NP-D28: всё или ничего — отказ оставляет на диске и документ, и журнал ровно прежними. */
   resetDefaultProject(aDefaults: unknown): Promise<DefaultProjectResetResult>
   /** NP-D4 «Сохранить как»: копия документа И папки проекта под новым путём. Работа продолжается
    *  в копии — её открывает клиент по возвращённому `path`; исходный проект не меняется ни байтом,
@@ -801,12 +859,16 @@ class ProjectStoreImpl implements ProjectStore {
 
   public async createDefaultProject(aDefaults: unknown): Promise<DefaultProjectResult> {
     const defaults = requireNewProjectDefaults(aDefaults)
-    const { path, id } = await this.locateDefaultProject()
+    const { path, id, projectsRoot } = await this.locateDefaultProject()
 
     // Очередь по id проекта: старт клиента и «Очистить» адресуют ОДИН файл, и два одновременных
     // create не должны оба решить «файла нет». Ключ тот же, что у reset ниже, — их порядок
     // определён, а не случаен.
     const created = await this.queues.run(id, async () => {
+      // NP7.5 (NP-D28): «при следующем открытии» — старт программы подбирает то, что прошлое
+      // «Очистить» не смогло удалить. Внутри очереди: сброс того же проекта сюда не вклинится.
+      await sweepResetTombstones(projectsRoot, id)
+
       // NP-D2: файл есть — не трогать его ни байтом. Заготовка нужна только тому, у кого файла нет.
       if (await Bun.file(path).exists()) {
         return false
@@ -840,37 +902,93 @@ class ProjectStoreImpl implements ProjectStore {
       const versionLog = this.options.versionLog
       const logDir = resolveProjectLogDir(dir)
 
-      // Порядок шагов выбран по тому, что остаётся ПОСЛЕ сбоя второго из них.
-      // Папка (с журналом) сносится ПЕРВОЙ: если после этого не удастся переписать файл, на диске
-      // останется старый документ БЕЗ истории — состояние честное и восстановимое повторным
-      // вызовом. Обратный порядок в том же окне оставил бы журнал СТАРОГО содержимого рядом с УЖЕ
-      // новым файлом, то есть историю, описывающую не тот документ, — и повтор её бы не починил.
-      if (versionLog !== undefined) {
-        // Кэш состояний журнала живёт в памяти и переживает rm папки: забыть его обязан тот, кто
-        // удаляет (F-0013 — иначе следующий append сверит родителя по памяти и примет коммит в
-        // журнал, которого нет). clear() делает и то и другое, причём в собственной очереди стора
-        // журналов — то есть не наперегонки с чужой незавершённой записью.
+      // Порядок шагов выбран по тому, что остаётся ПОСЛЕ сбоя каждого из них (NP-D28: «при
+      // неудаче не меняется ничего»). Две дыры, которые нельзя открыть:
+      //   * журнал сносится, а файл переписать не удалось — старый документ без истории. Так
+      //     работал прежний порядок «папка первой»: занятый документ (Windows, EPERM на rename поверх
+      //     открытого файла) стоил владельцу журнала при ответе «отказ» (находка NP6.4);
+      //   * файл переписан, а журнал удалить не удалось — журнал СТАРОГО содержимого рядом с УЖЕ
+      //     новым файлом, история не того документа, которую повтор не починит. Её открыл бы
+      //     буквальный обратный порядок «сначала файл, потом папка».
+      // Поэтому папка сначала не удаляется, а ОТОДВИГАЕТСЯ одним rename (обратимо и атомарно), файл
+      // переписывается вторым шагом, а удаляется папка только после его удачи:
+      //   (1) отодвинуть не вышло — не изменилось ничего, отказ;
+      //   (2) файл не переписан — папка возвращается тем же rename назад, отказ; на диске всё как
+      //       было;
+      //   (3) файл переписан — отодвинутая папка уже не журнал проекта, а мусор (RESET_TRASH_DIR_NAME
+      //       — почему проектом она не прочтётся), и сбой её удаления документу не вредит: остаток
+      //       подберёт следующий старт программы или следующий сброс (sweepResetTombstones).
+      //
+      // Сначала — остатки прошлых сбросов: в них история, которую владелец уже велел стереть.
+      await sweepResetTombstones(projectsRoot, id)
+
+      // Кэш состояний журнала живёт в памяти по КАТАЛОГУ и переживает переезд папки (F-0013 — иначе
+      // следующий append сверит родителя по памяти и примет коммит в журнал, которого на этом месте
+      // уже нет). Прежде clear() делал здесь и снос, и забывание; сносить до записи файла теперь
+      // нельзя, поэтому работа разложена на пару, заведённую для переезда каталога журнала:
+      // quiesce -> rename -> forget (контракт VersionLogStore.quiesce). quiesce дренирует очередь
+      // стора журналов: поставленный раньше append не доедет до диска посреди rename.
+      await versionLog?.quiesce(logDir)
+
+      let tombstone: string | null = null
+      // Папки может не быть (сброс на пустом месте) — тогда отодвигать нечего, и шаг (2) остаётся
+      // единственным изменением.
+      if (await pathExists(dir)) {
+        const candidate = join(resetTrashDir(projectsRoot), resetTombstoneName(id))
         try {
-          await versionLog.clear(logDir)
+          await mkdir(resetTrashDir(projectsRoot), { recursive: true })
+          await rename(dir, candidate)
         } catch (error) {
-          rethrowAsBusyConflict(error, "the noname project journal")
+          await removeResetTrashIfEmpty(projectsRoot)
+          // Держатель ВНУТРИ папки (рабочая копия расписания в tmp/, открытая движком) — EPERM на
+          // rename папки; прежний rm в том же случае успевал снести часть папки до отказа.
+          return mapRenameError(error, "the noname project folder")
         }
+        tombstone = candidate
+        versionLog?.forget(logDir)
       }
-
-      try {
-        await rm(dir, { recursive: true, force: true })
-      } catch (error) {
-        rethrowAsBusyConflict(error, "the noname project folder")
-      }
-
-      // Между clear() и rm() чужой append мог воссоздать и папку журнала, и запись в кэше — тогда
-      // кэш пережил бы это удаление. forget() синхронен и идемпотентен, он закрывает это окно.
-      versionLog?.forget(logDir)
 
       try {
         await writeTextFileAtomic(path, templateXml)
       } catch (error) {
-        rethrowAsBusyConflict(error, DEFAULT_PROJECT_FILE_NAME)
+        if (tombstone !== null) {
+          try {
+            await rename(tombstone, dir)
+            await removeResetTrashIfEmpty(projectsRoot)
+          } catch (rollbackError) {
+            // Держатель, пустивший папку в сторону мгновение назад, не пускает её обратно — окно
+            // здесь узкое (очередь проекта наша, стор журналов дренирован), но не нулевое. Тогда на
+            // диске ПРЕЖНИЙ документ без истории: ровно то состояние, которое прежний порядок
+            // оставлял при любом сбое записи, — честное и доводимое до конца повтором. История
+            // остаётся в отложенной папке и журналом больше не станет: следующая уборка снесёт её,
+            // как любую другую, — это та история, которую владелец велел стереть. Дыры «журнал
+            // старого содержимого рядом с новым файлом» нет и здесь: файл не переписан.
+            console.error(
+              `[project-store] reset-default rollback failed (${String(rollbackError)}): the noname journal stays in ${tombstone}`,
+            )
+          }
+          versionLog?.forget(logDir)
+        }
+        return rethrowAsBusyConflict(error, DEFAULT_PROJECT_FILE_NAME)
+      }
+
+      // Файл новый — дальше идёт только уборка, и её сбой не имеет права стать отказом: отказ
+      // после изменённого документа соврал бы клиенту о том, что лежит на диске.
+      //
+      // clear() — в собственной очереди стора журналов, то есть после любой записи, успевшей
+      // встать в неё после quiesce: такая запись воссоздала бы под старым путём журнал СТАРОГО
+      // документа рядом с новым файлом. clear() сносит её и забывает состояние.
+      if (versionLog !== undefined) {
+        await versionLog.clear(logDir).catch((aError: unknown) => {
+          console.warn(`[project-store] reset-default: journal cleanup failed (${String(aError)}): ${logDir}`)
+        })
+      }
+
+      if (tombstone !== null) {
+        await rm(tombstone, { recursive: true, force: true }).catch((aError: unknown) => {
+          console.warn(`[project-store] reset-default: moved-aside folder not removed yet (${String(aError)}): ${tombstone}`)
+        })
+        await removeResetTrashIfEmpty(projectsRoot)
       }
     })
 
@@ -1492,7 +1610,9 @@ export const copyProjectsTree = async (aFromRoot: string, aToRoot: string): Prom
   let copied = 0
   let skipped = 0
   for (const entry of entries) {
-    if (!entry.isDirectory()) {
+    // NP7.5: отложенные папки «Очистить» — мусор, а не проекты. В новом корне их не подобрал бы
+    // никто: noname там — другой путь, другой id, и остаток старого id не совпал бы ни с одним.
+    if (!entry.isDirectory() || entry.name === RESET_TRASH_DIR_NAME) {
       continue
     }
 
