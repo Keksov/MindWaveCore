@@ -28,6 +28,8 @@ export interface Step {
   readonly fatal: boolean
   /** Замки каталога, которые исполняет ИМЕННО этот шаг (для юнитов, не входящих в чужой verify). */
   readonly locks?: readonly string[]
+  /** Переменные окружения шага поверх окружения прогона (NP7.8: флаг звуковых замков NP-D34). */
+  readonly env?: Readonly<Record<string, string>>
 }
 
 // Три команды процедуры verify (AGENTS.md, утверждено владельцем 2026-08-11). Порядок тот же.
@@ -47,7 +49,10 @@ export const verifySteps: readonly Step[] = [
   // 24 больше — 72 в 4 файлах против 48 в 3.
   { id: "ui-tests", title: "MindWaveCore/ui — bun test", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["test"], fatal: false },
   { id: "server-tests", title: "MindWaveCore/server — bun run test", cwd: join(mindWaveDir, "server"), cmd: "bun", args: ["run", "test"], fatal: false },
-  { id: "gnaural-tests", title: "GnauralCore — bun test ui server", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["test", "ui", "server"], fatal: false },
+  // NP7.8 (NP-D34): звуковой замок gnaural-start-cancel без флага пропускается; ночной прогон — одно
+  // из мест, где звук и есть предмет проверки. validate-qa.js требует этот флаг у шага, который
+  // достаёт файл, импортирующий server/gnaural-audio-locks.ts.
+  { id: "gnaural-tests", title: "GnauralCore — bun test ui server", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["test", "ui", "server"], fatal: false, env: { GNAURAL_AUDIO_TESTS: "1" } },
 ]
 
 // Замки SpectrumCore живут в pwsh-суитах, и их не запускал НИКТО: corpus-runner отбрасывает

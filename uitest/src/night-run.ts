@@ -70,7 +70,11 @@ const run = (aStep: Step): Promise<{ code: number; ms: number; tail: string }> =
   new Promise((aResolve) => {
     const started = Date.now()
     const chunks: string[] = []
-    const child = spawn(aStep.cmd, [...aStep.args], { cwd: aStep.cwd, shell: process.platform === "win32" })
+    const child = spawn(aStep.cmd, [...aStep.args], {
+      cwd: aStep.cwd,
+      shell: process.platform === "win32",
+      env: { ...process.env, ...aStep.env },
+    })
     const take = (aData: Buffer): void => {
       const text = aData.toString()
       chunks.push(text)

@@ -1418,7 +1418,7 @@
       "id": "T-70",
       "title": "Отменяющая команда отменяет старт В САМОМ ДВИЖКЕ: пачка одной записью, stop за 256 байт, stop внутрь окна открытия устройства, полоса отмены с ИЗМЕРЕННЫМ окном — обе стороны (замок ESC1.1 → ESR2.1)",
       "file": "../GnauralCore/server/gnaural-start-cancel.test.ts",
-      "cmd": "bun test server/gnaural-start-cancel.test.ts (в GnauralCore; входит в bun test ui server)",
+      "cmd": "GNAURAL_AUDIO_TESTS=1 bun test server/gnaural-start-cancel.test.ts (в GnauralCore; входит в bun test ui server шага gnaural-tests, который ставит флаг; без флага — skip, NP-D34)",
       "kind": "unit",
       "guards": [
         "QA-I48",
