@@ -1399,13 +1399,13 @@
       "id": "NP7.6",
       "phase": "7. Приёмка",
       "title": "Отмена удаления голоса возвращает исключение из общих графиков (NP-D29)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юнит: удалить исключённый голос, отменить — исключение на месте",
-      "startedAt": null,
+      "startedAt": "2026-09-27",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -1433,13 +1433,13 @@
       "id": "NP7.8",
       "phase": "7. Приёмка",
       "title": "Звуковые exe-замки — только по флагу (NP-D34); заодно явные сроки у exe-тестов набора ui (gnaural-no-duration, <mindwave_cyclic> JF6.1 падали по умолчательным 5 с)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/server/gnaural-start-cancel.test.ts"
       ],
       "verify": "без флага четыре файла пропускаются; с флагом идут; AGENTS.md п. 6b указывает флаг",
-      "startedAt": null,
+      "startedAt": "2026-09-27",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
