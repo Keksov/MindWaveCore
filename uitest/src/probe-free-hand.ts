@@ -23,6 +23,14 @@
 //     ui с бесрасширенными импортами, в node не запустится — переписывать же правило здесь значило бы
 //     завести вторую его реализацию. Окно проба читает хуком `data-time-view` (VF1.2), а не выводит.
 //
+// NP7.7 (решения владельца на приёмке NP7.1) добавил СТРОКУ СОСТОЯНИЯ:
+//   * NP-D31 — поле длительности показывает длину расписания, а не звука: фаза 0 (открытие) и фаза 4б
+//     (расписание удлинилось, звук отстаёт); длина звука, которую фаза 6 раньше брала из того же
+//     поля, читается теперь хуком `data-audio-sec`;
+//   * NP-D32 — после клика, чьё значение забрал цикличный хвост, строка это объясняет: фазы 4 и 4б
+//     (дописывание — подсказка есть), фаза 3 (вставка внутри — подсказки нет). Правило «когда»
+//     заперто юнитами np77-status-bar.test.ts, в том числе против настоящей модели.
+//
 // ЧТО ЗДЕСЬ ПРОВЕРЯЕТСЯ, ЧЕГО НЕ ВИДЯТ СОРОК ЮНИТОВ NP6.2. Юниты (`np62-free-hand.test.ts`) запирают
 // ПРАВИЛО — `curvePointAt`/`pickFreeHandTarget`/`planFreeHandPoint` и оп `addFreeHandPoint`. Они не
 // могут сказать, что:
@@ -225,11 +233,39 @@ const readPositionSec = async (aPage: Page): Promise<number> => {
   const text = (await positionInput(aPage).inputValue()).trim()
   return parseTime(text, text.includes(":") ? "hms" : "sec")
 }
-/** Длительность из статус-бара — это длина звука панели (тот же разбор, что у probe-seek-any-graph). */
-const readStatusDurationSec = async (aPage: Page): Promise<number> => {
+/**
+ * Длительность из статус-бара. С NP7.7 (NP-D31) это длина РАСПИСАНИЯ живой модели, а не звука.
+ * Вместе с числом возвращается его ТОЧНОСТЬ — половина младшего разряда напечатанного: поле
+ * округляет по своему формату, и сверять его точнее, чем оно печатает, значило бы требовать
+ * невозможного, а грубее — не различать.
+ */
+const readStatusDuration = async (aPage: Page): Promise<{ readonly sec: number; readonly tolSec: number; readonly text: string }> => {
   const text = (await aPage.locator(".track-status-bar__duration").first().innerText()).trim()
-  return parseTime(text, text.includes(":") ? "hms" : "sec")
+  const decimals = /\.(\d+)$/u.exec(text)?.[1]?.length ?? 0
+  return { sec: parseTime(text, text.includes(":") ? "hms" : "sec"), tolSec: 0.5 * 10 ** -decimals + 1e-9, text }
 }
+/** Длина ЗВУКА панели — хук `data-audio-sec` у корня (NP7.7): в поле длительности её больше нет. */
+const readAudioSec = async (aPage: Page): Promise<number> =>
+  Number(await aPage.locator("[data-audio-sec]").first().getAttribute("data-audio-sec"))
+
+// --- строка сообщений статус-бара (NP7.7, NP-D32) -----------------------------------------------
+// Подпись про цикличный хвост сверяется с ОБЕИМИ локалями модуля (язык песочницы проба не выбирает),
+// читанными из самих файлов — своя копия текста разошлась бы с ними при первой правке.
+const I18N_DIR = new URL("../../../GnauralCore/ui/i18n/", import.meta.url)
+const CYCLIC_TAIL_TEXTS: readonly string[] = await Promise.all(["ru.json", "en.json"].map(async (aFile) => {
+  const tree = JSON.parse(await readFile(new URL(aFile, I18N_DIR), "utf8")) as { audio: Record<string, string> }
+  const text = tree.audio.freeHandCyclicTail
+  if (typeof text !== "string" || text === "") throw new Error(`нет audio.freeHandCyclicTail в ${aFile}`)
+  return text
+}))
+const readHint = async (aPage: Page): Promise<{ readonly text: string; readonly alert: boolean }> => {
+  const hint = aPage.locator(".track-status-bar__hint").first()
+  if ((await hint.count()) === 0) return { text: "", alert: false }
+  const text = (await hint.innerText().catch(() => "")).trim()
+  const cls = (await hint.getAttribute("class").catch(() => null)) ?? ""
+  return { text, alert: cls.includes("track-status-bar__hint--alert") }
+}
+const isCyclicTailHint = (aText: string): boolean => CYCLIC_TAIL_TEXTS.includes(aText)
 // --- журнал ------------------------------------------------------------------------------------
 // «Журнал операций» — тоггл, состояние читается из `aria-expanded` самой кнопки (приём NP3.3).
 // Панель ОТКРЫВАЕТСЯ ТОЛЬКО НА ВРЕМЯ ЧТЕНИЯ: она плавающая и перекрыла бы графики, по которым вся
@@ -395,6 +431,21 @@ try {
   check("предусловие: ось времени — вся длительность расписания",
     modelDuration === durationSec, `по файлу ${durationSec} с, у расписания ${String(modelDuration)} с`)
 
+  // NP7.7 (NP-D31): поле длительности — длина РАСПИСАНИЯ, а не звука. Звук кончается хвостом блока
+  // рендера и потому длиннее; различает ли замок, видно по печати, а доказано — в фазе 4б, где звук
+  // ещё и отстаёт от удлинённого расписания (там же проверка «замок различает»).
+  // Звук рендерится после открытия — ждём, пока хук его покажет, иначе «различие» мерилось бы с нулём.
+  let audio0 = await readAudioSec(page)
+  for (const deadline = Date.now() + OPEN_WAIT_MS; !(audio0 > 0) && Date.now() < deadline; audio0 = await readAudioSec(page)) {
+    await sleep(250)
+  }
+  const status0 = await readStatusDuration(page)
+  check("строка состояния: длительность — длина расписания, а не звука (NP-D31)",
+    Math.abs(status0.sec - durationSec) <= status0.tolSec,
+    `в поле «${status0.text}» = ${status0.sec} с (точность ±${status0.tolSec.toFixed(4)} с), расписание ${durationSec} с, `
+    + `звук ${audio0.toFixed(3)} с`)
+  let durationDiscriminated = Math.abs(audio0 - durationSec) > status0.tolSec
+
   const lanes = await page.locator("[data-gtrack-lane]").count()
   check("предусловие: два голоса — две дорожки (по одной кривой на каждой)", lanes === 2, `дорожек ${lanes}`)
   const lengths0 = await voiceLengthsFromFile(fixture)
@@ -500,6 +551,12 @@ try {
     await canvas.click({ position: { x, y } })
     await sleep(900)
 
+    // NP7.7 (NP-D32): вставка внутри набора значение не теряет — строка остаётся пояснением режима.
+    // Читается сразу после клика: ответ на жест живёт в строке несколько секунд.
+    const hint = await readHint(page)
+    check("вставка внутри: строка состояния НЕ говорит про цикличный хвост — значение клика сохранилось",
+      !isCyclicTailHint(hint.text) && !hint.alert && hint.text.includes("Escape"),
+      `строка ${JSON.stringify(hint.text)}, предупреждение ${hint.alert}`)
     const posAfter = await readPositionSec(page)
     check("в режиме: seek подавлен — позиция не поехала за кликом",
       Math.abs(posAfter - posBefore) <= 0.001, `${posBefore.toFixed(3)} с -> ${posAfter.toFixed(3)} с`)
@@ -558,9 +615,27 @@ try {
       plot.tOf(x) > shortLenBefore, `клик на ${plot.tOf(x).toFixed(3)} с, голос кончается на ${shortLenBefore} с`)
     check("цель клика — пустое место, не вершина", !(await hoverIsVertex(page, canvas, x, y)))
 
+    // NP7.7 (NP-D32): подсказка про хвост обещана только цикличному расписанию, поэтому предусловие —
+    // флаг самого расписания (у фикстуры тега нет, а отсутствие по формату и значит «цикличное»).
+    const cyclicFlag = await page.evaluate(() => {
+      const root = document.querySelector("#q-app") as
+        | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, unknown> } } } } } | null
+      const audio = root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio") as
+        | { gnauralSchedule: { cyclic?: boolean } | null } | undefined
+      return audio?.gnauralSchedule === null || audio?.gnauralSchedule === undefined ? null : audio.gnauralSchedule.cyclic ?? true
+    })
+    check("предусловие: расписание цикличное — значение последней точки у него равно первой", cyclicFlag === true,
+      `cyclic=${String(cyclicFlag)}`)
+    const hintBefore = await readHint(page)
+    check("предусловие: до клика строка не говорит про цикличный хвост", !isCyclicTailHint(hintBefore.text),
+      `строка ${JSON.stringify(hintBefore.text)}`)
+
     const posBefore = await readPositionSec(page)
     await canvas.click({ position: { x, y } })
     await sleep(900)
+    const hint = await readHint(page)
+    check("клик правее последней на цикличном расписании: строка состояния объясняет, что значение взято у первой точки (NP-D32)",
+      isCyclicTailHint(hint.text) && hint.alert, `строка ${JSON.stringify(hint.text)}, предупреждение ${hint.alert}`)
     const posAfter = await readPositionSec(page)
     check("в режиме: seek подавлен и здесь", Math.abs(posAfter - posBefore) <= 0.001,
       `${posBefore.toFixed(3)} с -> ${posAfter.toFixed(3)} с`)
@@ -604,9 +679,22 @@ try {
       `клик на ${plot.tOf(x).toFixed(3)} с (x=${x} из ${plot.width}), окно ${plot.view.raw}`)
     check("цель клика — пустое место, не вершина", !(await hoverIsVertex(page, canvas, x, y)))
 
+    // Ответ фазы 4 мог ещё не погаснуть — тогда «подсказка появилась» прошла бы сама собой (память
+    // assertions-that-pass-by-themselves). Ждём, пока строка вернётся к пояснению режима, и проверяем.
+    {
+      let before = await readHint(page)
+      for (const deadline = Date.now() + OPERATION_WAIT_MS; isCyclicTailHint(before.text) && Date.now() < deadline; before = await readHint(page)) {
+        await sleep(250)
+      }
+      check("предусловие: до клика в запасе строка не говорит про цикличный хвост", !isCyclicTailHint(before.text),
+        `строка ${JSON.stringify(before.text)}`)
+    }
     const posBefore = await readPositionSec(page)
     await canvas.click({ position: { x, y } })
     await sleep(900)
+    const hint = await readHint(page)
+    check("клик в запасе — тоже дописывание: строка объясняет цикличный хвост (NP-D32)",
+      isCyclicTailHint(hint.text) && hint.alert, `строка ${JSON.stringify(hint.text)}, предупреждение ${hint.alert}`)
     const posAfter = await readPositionSec(page)
     check("в режиме: seek подавлен и в запасе", Math.abs(posAfter - posBefore) <= 0.001,
       `${posBefore.toFixed(3)} с -> ${posAfter.toFixed(3)} с`)
@@ -623,6 +711,19 @@ try {
     check("вместе с ним выросло всё расписание — этот голос по-прежнему самый длинный",
       lengthsNow.every((aLen) => aLen <= (lengthsNow[0] ?? -1)) && (lengthsNow[0] ?? -1) > durationSec,
       `длины ${JSON.stringify(lengthsNow)}`)
+
+    // NP7.7 (NP-D31): поле длительности идёт за расписанием ЖИВОЙ модели — сразу, а не после
+    // перерисовки звука. Звук здесь либо ещё старый, либо уже перерисован с хвостом блока — в обоих
+    // случаях он не равен расписанию, и именно здесь замок различает «расписание» и «звук».
+    const status = await readStatusDuration(page)
+    const audioNow = await readAudioSec(page)
+    check("строка состояния: длительность выросла вместе с расписанием (NP-D31)",
+      Math.abs(status.sec - longLenAfter) <= status.tolSec,
+      `в поле «${status.text}» = ${status.sec} с, расписание по файлу ${longLenAfter.toFixed(3)} с, звук ${audioNow.toFixed(3)} с`)
+    durationDiscriminated ||= Math.abs(audioNow - longLenAfter) > status.tolSec
+    check("замок длительности различает: хотя бы раз длина звука отличалась от длины расписания больше точности поля",
+      durationDiscriminated, `фаза 0: звук ${audio0.toFixed(3)} с при расписании ${durationSec} с; `
+      + `здесь: звук ${audioNow.toFixed(3)} с при расписании ${longLenAfter.toFixed(3)} с`)
 
     const rows = await journalInsertRows(page, 3)
     check("в журнале третий шаг point-insert", rows === 3, `строк ${rows}`)
@@ -759,15 +860,17 @@ try {
     // всё нарисованное: расписание, каким оно стало после фаз 4б/4в, или его звук, если тот длиннее
     // (звук кончается хвостом блока рендера, а до перерисовки после правки отстаёт от расписания).
     // Не на окно режима и не на один звук: выход «по звуку» обрезал бы кривые, пока звук отстаёт.
-    // Верхняя граница — длительность в статус-баре (это длина звука; формат там до сотых).
+    // Верхняя граница — длина звука. До NP7.7 она читалась из поля длительности статус-бара (с
+    // точностью до сотых), с NP-D31 там расписание, и звук читается хуком `data-audio-sec`: три знака,
+    // как у окна, — отсюда допуск 0,001 (два округления по 0,0005).
     const viewAfter = await readTimeView(page, durationSec)
     const scheduleNow = Math.max(...(await voiceLengthsFromFile(fixture)))
-    const audioNow = await readStatusDurationSec(page)
+    const audioNow = await readAudioSec(page)
     check("после выхода окно вернулось на всё нарисованное — от начала до конца расписания или его звука",
       viewAfter.startSec <= 0.001 && viewAfter.endSec >= scheduleNow - 0.001
-      && viewAfter.endSec <= Math.max(scheduleNow, audioNow) + 0.01,
+      && viewAfter.endSec <= Math.max(scheduleNow, audioNow) + 0.001,
       `окно ${viewAfter.raw}; конец расписания до фаз 4б/4в ${durationSec} с, после ${scheduleNow.toFixed(3)} с, `
-      + `звук (статус-бар) ${audioNow.toFixed(3)} с`)
+      + `звук (data-audio-sec) ${audioNow.toFixed(3)} с`)
 
     const canvas = laneCanvas(page, 0)
     const plot = await lanePlot(page, canvas, durationSec)
