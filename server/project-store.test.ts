@@ -904,6 +904,39 @@ describe("«Очистить» — всё или ничего (NP7.5 / NP-D28)",
     expect(orphan.rejectedFrom).toBe("c3")
   })
 
+  // Путь «Сохранить как» из noname (NP-D4): копия читает журнал noname ТЕМ ЖЕ стором, клиент тут же
+  // уходит в копию и шлёт reset-default, а последний шаг правки ещё может стоять в очереди стора.
+  // Отодвинуть папку по rename нельзя, пока внутри открыт хоть один файл (EPERM, замерено), — поэтому
+  // замок держит журнал «живым» ровно так, как это бывает в жизни: состояние поднято в память, копия
+  // только что его прочла, дописка в полёте. Своих ДОЛГИХ хэндлов у журнала нет (appendFile
+  // открывает и закрывает сегмент на каждую запись), а дописку в полёте дренирует quiesce, — сброс
+  // обязан пройти, а не отказать собственному журналу проекта.
+  test("живой журнал самого проекта сброс не держит: копия, дописка в полёте, сброс проходит", async () => {
+    const fixture = await makeDefaultProjectFixture()
+    const seeded = await seedNonameInWork(fixture)
+    const copyPath = join(fixture.root, DOCUMENTS_DIR_NAME, "Копия noname.gnaural")
+    const copy = await fixture.store.copyProject(seeded.project.id, copyPath)
+
+    // Не ждём: дописка встаёт в очередь стора журналов раньше, чем сброс до неё дойдёт.
+    const inFlight = fixture.versionLog.append(
+      seeded.logDir,
+      [{ cid: "c3", parent: "c2", type: "delta", atMs: 30, payload: { note: "последний шаг перед копией" } }],
+      { advanceMain: true },
+    )
+    const reset = await fixture.store.resetDefaultProject(RESET_DEFAULTS)
+
+    // Дописка доехала ДО отодвигания (quiesce), а не воссоздала журнал после него.
+    expect((await inFlight).rejectedFrom).toBeNull()
+    expect(await readFile(fixture.path, "utf8")).toBe(buildNonameTemplateXml(RESET_DEFAULTS))
+    expect(reset.project.undoJournalBytes).toBeNull()
+    expect(existsSync(join(reset.project.dir, UNDO_LOG_DIR_NAME))).toBe(false)
+    expect(await fixture.versionLog.listCommits(seeded.logDir)).toEqual([])
+    expect((await readdir(seeded.projectsRoot)).sort()).toEqual([copy.project.id, seeded.project.id].sort())
+    // Копия живёт своей историей — сброс noname её не тронул.
+    expect((await fixture.versionLog.listCommits(resolveProjectLogDir(copy.project.dir))).map((aCommit) => aCommit.cid))
+      .toEqual(["c1", "c2"])
+  })
+
   // Сорвать удаление по-настоящему. Открытый хэндл Bun этого не умеет: его rm удаляет и открытые
   // файлы (замерено), а открытый файл внутри папки сорвал бы уже её rename (шаг 1). Запрет удаления
   // в ACL даёт ровно нужное (замерено): rename папки проходит, rm отодвинутой — EACCES, и на диске

@@ -318,6 +318,45 @@ async function formTargetPath(aPage: Page): Promise<string> {
   return text.replace(/^[^:]*:\s*/, "")
 }
 
+/** Плашка успеха «Сохранить как» — ru.json `audio.projectNameSavedAs` дословно, до конца имени. */
+const savedAsText = (aFileName: string): string => `Проект сохранён как «${aFileName}»`
+/** Плашка отказа сброса noname — ru.json `audio.projectNameNonameResetFailed` дословно, до причины. */
+const NONAME_RESET_FAILED_TEXT = "Копия создана, но noname не удалось вернуть к заготовке"
+
+interface CommitOutcome {
+  /** Появилась плашка успеха ИМЕННО этой операции (по имени файла). */
+  readonly savedAs: boolean
+  /** Текст плашки «noname не вернулся к заготовке» — или null, если её нет. */
+  readonly resetFailure: string | null
+  /** Все плашки страницы в момент исхода — чтобы красное называло причину. */
+  readonly notices: readonly string[]
+}
+
+/**
+ * КОНЕЦ РАЗГОВОРА «Сохранить как», а не смена выбранного файла.
+ *
+ * Редактор уходит в копию ДО `reset-default` (stores/project-name.ts: сначала `openPath`, потом
+ * сброс noname), а плашки AudioPage показывает только когда `commit` РАЗРЕШИЛСЯ — после сброса. Поэтому
+ * «выбор сменился» + фиксированная пауза сверяла диск с операцией на полпути: замерено (NP7.5, задержка
+ * 2.5 с на входе reset-default) — «noname ПУСТ … basefreq 777» и «журнал noname … ["refs.json",…]» при
+ * сбросе, который доезжал позже, а в окне между отодвиганием папки и её новым заведением — «проекта
+ * на диске НЕТ ВОВСЕ». Ждём ТЕРМИНАЛЬНЫЙ исход: плашку успеха этой операции ИЛИ плашку отказа сброса.
+ * Обе ставятся одним синхронным блоком (успех первой), так что в момент, когда видна плашка успеха,
+ * плашка отказа — если она есть — уже в DOM. Опрос частый: плашка успеха живёт считанные секунды.
+ */
+async function waitCommitOutcome(aPage: Page, aFileName: string, aTimeoutMs: number): Promise<CommitOutcome> {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    const notices = (await aPage.locator(".q-notification__message").allInnerTexts()).map((aText) => aText.trim())
+    const savedAs = notices.some((aText) => aText.startsWith(savedAsText(aFileName)))
+    const resetFailure = notices.find((aText) => aText.startsWith(NONAME_RESET_FAILED_TEXT)) ?? null
+    if (savedAs || resetFailure !== null || Date.now() > deadline) {
+      return { savedAs, resetFailure, notices }
+    }
+    await aPage.waitForTimeout(100)
+  }
+}
+
 /** Отказ ручки В ФОРМЕ (q-banner): ждём его появления — ручка асинхронна. */
 async function formFailureText(aPage: Page): Promise<string> {
   const banner = aPage.locator('[data-testid="project-name-failure"]').first()
@@ -554,10 +593,16 @@ try {
   check("СОХРАНИТЬ КАК: правка владельца — в копии",
     (await firstBaseFreq(copyPath)) === "777", String(await firstBaseFreq(copyPath)))
 
-  // Плашки страницы после «Сохранить как» — чтобы красное «noname не пуст» ниже называло причину, а
-  // не только следствие (сброс noname отказал — плашка «Копия создана, но noname …» говорит почему).
-  await page.waitForTimeout(SETTLE_MS)
-  for (const notice of await page.locator(".q-notification__message").allInnerTexts()) info(`плашка: ${notice}`)
+  // Диск noname сверяется только ПОСЛЕ исхода всей операции: сброс noname идёт ПОСЛЕ ухода редактора
+  // в копию (см. waitCommitOutcome). Отказ сброса — красное с его же текстом, а не повод ждать дальше.
+  const copyOutcome = await waitCommitOutcome(page, basename(copyPath), OPERATION_WAIT_MS)
+  for (const notice of copyOutcome.notices) info(`плашка: ${notice}`)
+  const copyFinished = copyOutcome.savedAs || copyOutcome.resetFailure !== null
+  check("СОХРАНИТЬ КАК: операция ЗАВЕРШЕНА — плашка исхода появилась", copyFinished,
+    copyFinished
+      ? `плашек: ${copyOutcome.notices.length}`
+      : `за ${OPERATION_WAIT_MS} мс ни плашки «${savedAsText(basename(copyPath))}», ни плашки отказа сброса; плашки: ${JSON.stringify(copyOutcome.notices)}`)
+  check("СОХРАНИТЬ КАК: сброс noname НЕ отказал", copyOutcome.resetFailure === null, String(copyOutcome.resetFailure))
 
   // «noname пуст» — ДВА независимых оракула: содержимое файла и отсутствие журнала.
   const nonameAfter = await readFile(nonamePath, "utf8")
