@@ -5,7 +5,7 @@
   "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
   "status": "active",
   "createdAt": "2026-09-15",
-  "updatedAt": "2026-09-26",
+  "updatedAt": "2026-09-27",
   "decisions": [
     {
       "id": "NP-D1",
@@ -1424,7 +1424,7 @@
     {
       "id": "NP7.8",
       "phase": "7. Приёмка",
-      "title": "Звуковые exe-замки — только по флагу (NP-D34)",
+      "title": "Звуковые exe-замки — только по флагу (NP-D34); заодно явные сроки у exe-тестов набора ui (gnaural-no-duration, <mindwave_cyclic> JF6.1 падали по умолчательным 5 с)",
       "status": "pending",
       "dependsOn": [],
       "artifacts": [
@@ -1530,16 +1530,19 @@
       "id": "NP7.14",
       "phase": "7. Приёмка",
       "title": "Настройки → Новый проект: раскладка формы в две колонки (NP-D42)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
-        "GnauralCore/ui/settings/NewProjectSettingsTab.vue"
+        "GnauralCore/ui/settings/NewProjectSettingsTab.vue",
+        "GnauralCore/ui/settings/np714-new-project-form-layout.test.ts"
       ],
       "verify": "замок на порядок и раскладку полей; bun test ui; typecheck и build хоста; владелец принимает пункт 9",
       "startedAt": "2026-09-26",
-      "finishedAt": null,
+      "finishedAt": "2026-09-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 7c4b90d. Форма «Новый проект» в две колонки по NP-D42; замок SSR-рендером компонента. Verify по 6a: bun test ui 1515/0 (в одном из двух прогонов по сроку упал exe-тест JF6.1 — к раскладке не относится, сроки exe-тестов вынесены в NP7.8), typecheck и build exit 0. Владелец принял пункт 9 словом «Принято»."
+      ]
     },
     {
       "id": "NP7.2",
