@@ -1373,7 +1373,7 @@
       "id": "NP7.4",
       "phase": "7. Приёмка",
       "title": "«Новый» → «Сохранить как» открывает чистый noname; «Очистить» всегда возвращает раскладку к заготовке (NP-D27, NP-D30)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/stores/project-new.ts",
@@ -1381,9 +1381,12 @@
       ],
       "verify": "юниты на оба пути; живая проба «Нового»",
       "startedAt": "2026-09-27",
-      "finishedAt": null,
+      "finishedAt": "2026-09-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит NP7.4) + MindWaveCore uitest: NP-D27 — requestSaveAs('hand-over') для копии noname из формы «Новый», исход copied, «Новый» очищает noname через resetNonameAndReopen, плашка «Копия сохранена… Открыт новый проект»; NP-D30 — isGtrackLanesTemplatePending обходит ворота buildModel, полная перестройка снимает метку.",
+        "verify (правило 6a): bun test ui 1596 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; scenario-np33-project-new OK ×2 (фазы 6 и 7 новые), scenario-np34-save-as-rename OK. Red-before: юниты 58/11, живая без NP-D30 — 2 FAILURES (раскладка не вернулась к заготовке), живая HEAD — 13 FAILURES."
+      ]
     },
     {
       "id": "NP7.5",
@@ -2696,6 +2699,11 @@
       "at": "2026-09-27",
       "step": "NP7.8",
       "note": "NP7.8 закрыт. Предпосылка NP-D34 «четыре файла играют звук» (текст супервизора в AGENTS.md 6b) была неверной — выяснено замером исполнителя под sound-guard; владелец выбрал флаг только на звучащем (NP-D43). Падения JF6.1/cyclic по 5 с в сохранённых логах нет — упал тест из gnaural-no-duration; срок дан обоим и ещё двум файлам с exe-блоками."
+    },
+    {
+      "at": "2026-09-27",
+      "step": "NP7.4",
+      "note": "NP7.4 закрыт. Исполнитель видел один раз из пяти красное в фазе 3 np33 (write-through правки не дошёл до файла за 15 с; путь без метки заготовки, изменение не участвует) — у супервизора 2/2 зелёные; находка для NP7.2. Вне объёма, владельцу на приёмку: (1) пункт меню «Сохранить как» из noname сбрасывает noname, но не зовёт applyNonameViewTemplate — после перезапуска вернётся прежняя раскладка noname (класс NP5.6); (2) копия пути NP-D27 не открывается и потому не попадает в «Недавние»."
     }
   ]
 }
