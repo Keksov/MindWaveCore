@@ -15,12 +15,25 @@
 //   * «Сохранить как» из noname правда оставляет заготовку — то есть `reset-default` доехал ПОСЛЕ
 //     открытия копии и ничего не сломал ни в копии, ни в noname.
 //
+// NP7.3 (NP-D26) — ФАЗЫ 3-5. Решение владельца дословно: «Слева от имени текщей папки нужна кнопка
+// для выбора папки, если пользователь захочет выбрать другую, то он должен это суметь сделать», и
+// два отказа, им найденные: «сообщение на двух языках: Не удалось сохранить копию проекта: имя уже
+// занято (Cannot copy a project onto itself: noname.gnaural)» и «Невозможно сохранить проект,
+// указав имя файла C:\…\documents\noname1.gnaural — Имя не может содержать разделители пути».
+//   [3] папка выбрана КНОПКОЙ формы в ШТАТНОМ обозревателе (режим папки) → копия легла туда;
+//   [4] полный путь набран В ПОЛЕ → копия легла туда (папки ещё нет — сервер её заводит);
+//   [5] отказы ГОВОРЯТ ПО-РУССКИ, по живому серверу: копия в самого себя, диск, которого нет,
+//       папка без права записи. Юнит запирает разбор по фразам сервера; здесь — что живой сервер
+//       (Bun, настоящая ФС Windows) говорит именно те фразы и коды, по которым разбор различает.
+//
 // ЧЕГО ЭТОТ СЦЕНАРИЙ НЕ ПРОВЕРЯЕТ (названо нарочно):
 //   * ФОРМУ ИМЕНИ как правило: запрещённые символы, зарезервированные имена (CON/NUL), длину и
 //     хвостовую точку. Это чистая функция, и она заперта юнитом целиком; окно добавило бы к этому
 //     только медленный способ набрать те же строки.
-//   * ОТКАЗЫ ручек (409 «имя занято», EXDEV, старый сервер, молчание сети). В песочнице сервер
-//     всегда свой и свежий, а том один; все четыре ветки заперты юнитом стора.
+//   * Остальные ОТКАЗЫ ручек (EXDEV, старый сервер, молчание сети). В песочнице сервер всегда свой
+//     и свежий, а том один; эти ветки заперты юнитом стора и `project-name-failure-text.test.ts`.
+//   * ОТСОЕДИНЁННЫЙ обозреватель в режиме папки (снимок bridge-state): отрыв панели как механизм
+//     проверяет probe-panel-dock, а режим едет тем же снимком, что и у остальных remote-панелей.
 //   * ДИАЛОГ «Проект→Новый» и его кнопку «Сохранить как» — это NP3.3, следующий шаг. Здесь
 //     проверяется только то, что механику можно позвать (её зовёт пункт меню).
 //   * ДОК И ОТРЫВ формы: у панели выключен отрыв, а место в дереве раскладки проверяет
@@ -32,6 +45,8 @@
 // создался бы, но его расписание не загрузилось бы (403), и сценарий мерил бы не то.
 //
 // Запуск: node src/scenario-np34-save-as-rename.ts [--headed]
+import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
 import { mkdir, readFile, readdir, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
@@ -55,6 +70,12 @@ const SETTLE_MS = 1_500
 /** Имена, которые набирает «владелец». Пробел внутри — нарочно: слаг папки его переваривает. */
 const RENAMED_TO = "Вечер NP34"
 const COPY_TO = "Копия NP34"
+/** NP7.3: копия в папку, выбранную кнопкой, и копия по полному пути, набранному в поле. */
+const PICKED_TO = "Папка NP73"
+const TYPED_TO = "Путь NP73"
+/** Подпись отказа копии, когда писать в папку нельзя (нет прав или нет диска) — ru.json дословно. */
+const ACCESS_TEXT =
+  "Не удалось сохранить копию проекта: нет доступа на запись — такого диска нет, папка защищена от записи или занята другой программой"
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -232,9 +253,31 @@ const nameField = (aPage: Page): Locator => aPage.locator('input[data-testid="pr
  * «Переименовать…» — `drive_file_rename_outline` (реестр composables/editor-commands.ts).
  */
 async function invokeProjectCommand(aPage: Page, aIcon: "save_as" | "drive_file_rename_outline"): Promise<void> {
-  await aPage.locator(".audio-page__menu-file").first().click({ timeout: 20_000 })
-  await aPage.locator('.app-menu-list .q-item:has(i:text-is("folder_special"))').first().click({ timeout: 20_000 })
-  await aPage.locator(`.app-menu-list .q-item:has(i:text-is("${aIcon}"))`).first().click({ timeout: 20_000 })
+  // NP7.3: пункт бывает СЕРЫМ — сразу после «Сохранить как» копия уже выбрана, но её проект и
+  // расписание ещё открываются (`enabled: hasSchedule() && hasProject()`), а клик по серому QItem не
+  // делает ничего. Замерено второй редакцией пробы: фаза 4 звала пункт через доли секунды после
+  // фазы 3 и ждала форму, которой никто не просил. Ждём, пока пункт станет доступен, — тем же жестом.
+  const deadline = Date.now() + OPEN_WAIT_MS
+  let greyed = 0
+  for (;;) {
+    await aPage.locator(".audio-page__menu-file").first().click({ timeout: 20_000 })
+    await aPage.locator('.app-menu-list .q-item:has(i:text-is("folder_special"))').first().click({ timeout: 20_000 })
+    const item = aPage.locator(`.app-menu-list .q-item:has(i:text-is("${aIcon}"))`).first()
+    await item.waitFor({ timeout: 20_000 })
+    const disabled = await item.evaluate((aElement) =>
+      aElement.classList.contains("disabled") || aElement.getAttribute("aria-disabled") === "true")
+    if (!disabled) {
+      if (greyed > 0) info(`пункт «${aIcon}» был серым ${greyed} раз(а) — ждали открытия проекта`)
+      await item.click({ timeout: 20_000 })
+      break
+    }
+    greyed += 1
+    if (Date.now() > deadline) throw new Error(`пункт «${aIcon}» так и остался серым`)
+    await aPage.keyboard.press("Escape")
+    await aPage.keyboard.press("Escape")
+    await aPage.locator(".app-menu-list").first().waitFor({ state: "hidden", timeout: 5_000 }).catch(() => undefined)
+    await aPage.waitForTimeout(500)
+  }
   try {
     await nameField(aPage).waitFor({ timeout: 20_000 })
   } catch (aError) {
@@ -267,6 +310,35 @@ async function invokeProjectCommand(aPage: Page, aIcon: "save_as" | "drive_file_
 async function submitProjectName(aPage: Page, aName: string): Promise<void> {
   await nameField(aPage).fill(aName)
   await aPage.locator('[data-testid="project-name-confirm"]').first().click({ timeout: 20_000 })
+}
+
+/** Строка «Будет: …» формы — итоговый путь, который форма обещает ручке. Без подписи «Будет: ». */
+async function formTargetPath(aPage: Page): Promise<string> {
+  const text = (await aPage.locator('[data-testid="project-name-target"]').first().innerText({ timeout: 10_000 })).trim()
+  return text.replace(/^[^:]*:\s*/, "")
+}
+
+/** Отказ ручки В ФОРМЕ (q-banner): ждём его появления — ручка асинхронна. */
+async function formFailureText(aPage: Page): Promise<string> {
+  const banner = aPage.locator('[data-testid="project-name-failure"]').first()
+  await banner.waitFor({ timeout: OPERATION_WAIT_MS })
+  return (await banner.innerText()).trim()
+}
+
+/** Буква диска, которого на этой машине нет: на неё «сохранить» нельзя по построению. */
+function missingDriveLetter(): string | null {
+  for (const letter of "QRSTUVWXYZ") {
+    if (!existsSync(`${letter}:\\`)) return letter
+  }
+  return null
+}
+
+/** Папка песочницы, в которую текущему пользователю запрещено ДОБАВЛЯТЬ файлы (icacls, Everyone). */
+function denyWrite(aDir: string, aDeny: boolean): boolean {
+  // Только «создать файл» и «создать папку» (WD, AD): полное (W) несёт SYNCHRONIZE и запрещает даже
+  // перечислить папку — замерено первой редакцией пробы (EPERM на scandir).
+  const args = aDeny ? [aDir, "/deny", "*S-1-1-0:(WD,AD)"] : [aDir, "/remove:d", "*S-1-1-0"]
+  return spawnSync("icacls", args, { stdio: "ignore" }).status === 0
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `np34-name-${Date.now()}-${process.pid}`)
@@ -302,15 +374,20 @@ try {
   // Формы и панели — плавающими в известных местах: доковые ячейки зависят от раскладки владельца,
   // а жест обязан быть воспроизводимым (тот же приём, что у scenario-restart-journal).
   await context.addInitScript(() => {
+    // NP7.3: форма имени — в правом верхнем углу, в стороне от остальных панелей: плашки отказов
+    // (фаза 5) всплывают снизу, и у нижнего края они накрывали бы её кнопки.
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
       "track-editor": { x: 20, y: 240, w: 800, h: 700 },
       "undo-journal": { x: 840, y: 240, w: 400, h: 480 },
-      "project-name": { x: 900, y: 740, w: 560, h: 300 },
+      "project-name": { x: 1250, y: 40, w: 440, h: 320 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
       localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
       localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
     }
+    // NP7.3: штатный обозреватель (у него legacy-ключи PW-D3) — плавающим, поверх редактора дорожки.
+    localStorage.setItem("mindwave-fs-browser-win-mode", "floating")
+    localStorage.setItem("mindwave-fs-browser-float", JSON.stringify({ x: 20, y: 20, w: 820, h: 560 }))
   })
 
   const page = await context.newPage()
@@ -477,6 +554,11 @@ try {
   check("СОХРАНИТЬ КАК: правка владельца — в копии",
     (await firstBaseFreq(copyPath)) === "777", String(await firstBaseFreq(copyPath)))
 
+  // Плашки страницы после «Сохранить как» — чтобы красное «noname не пуст» ниже называло причину, а
+  // не только следствие (сброс noname отказал — плашка «Копия создана, но noname …» говорит почему).
+  await page.waitForTimeout(SETTLE_MS)
+  for (const notice of await page.locator(".q-notification__message").allInnerTexts()) info(`плашка: ${notice}`)
+
   // «noname пуст» — ДВА независимых оракула: содержимое файла и отсутствие журнала.
   const nonameAfter = await readFile(nonamePath, "utf8")
   check("СОХРАНИТЬ КАК: noname ПУСТ — файл побайтово вернулся к заготовке",
@@ -507,8 +589,140 @@ try {
     JSON.stringify(afterCopy.recentFiles))
 
   await checkInvariantIn(copyPath, check, undefined, "в копии: точки упорядочены и не размножились (QA-I14)")
-  check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
   info(`имя копии на диске: ${basename(copyPath)}`)
+
+  // ── ФАЗА 3. NP7.3: ПАПКА ВЫБРАНА КНОПКОЙ В ШТАТНОМ ОБОЗРЕВАТЕЛЕ (NP-D26) ─────────────────────
+  console.log("\n[3] «Сохранить как»: папка — кнопкой формы, в штатном обозревателе")
+  // Папка вне documents/, но внутри заборчика MW_WRITE_FENCE: иначе копия создалась бы, а её
+  // расписание не открылось бы (403), и фаза мерила бы не то.
+  const pickedDir = join(sandbox.filesDir, "np73-picked")
+  await mkdir(pickedDir, { recursive: true })
+  const pickedPath = join(pickedDir, `${PICKED_TO}.gnaural`)
+  // Предпосылка «копия легла ТУДА» (память «Assertions that pass by themselves»): до жеста её нет.
+  check("предусловие: в выбранной папке копии ещё нет", !(await exists(pickedPath)), pickedPath)
+
+  await invokeProjectCommand(page, "save_as")
+  const defaultTarget = await formTargetPath(page)
+  check("форма предлагает documents/ по умолчанию (NP-D1)",
+    samePath(dirname(defaultTarget), join(userDataRoot, "documents")), defaultTarget)
+
+  await page.locator('[data-testid="project-name-folder"]').first().click({ timeout: 20_000 })
+  const pickButton = page.locator('[data-testid="file-open-pick-folder"]').first()
+  await pickButton.waitFor({ timeout: 25_000 })
+  const folderTarget = page.locator('[data-testid="file-open-folder-target"]').first()
+  // Обозреватель начинает с ТЕКУЩЕЙ папки копии — с того, от чего владелец отталкивается.
+  await page.waitForFunction(
+    (aExpected) => {
+      const text = document.querySelector('[data-testid="file-open-folder-target"]')?.textContent ?? ""
+      return text.trim().replace(/\\/g, "/").toLowerCase() === aExpected
+    },
+    join(userDataRoot, "documents").replace(/\\/g, "/").toLowerCase(),
+    { timeout: 25_000 },
+  ).catch(() => undefined)
+  check("обозреватель открылся в РЕЖИМЕ ПАПКИ и начал с папки копии",
+    samePath((await folderTarget.innerText()).trim(), join(userDataRoot, "documents")),
+    (await folderTarget.innerText()).trim())
+  check("в режиме папки кнопки «Открыть» нет — открыть файл отсюда нельзя",
+    (await page.locator('.file-open-panel .file-open-panel__footer button:not([data-testid])').count()) === 1,
+    `кнопок без testid в подвале: ${await page.locator('.file-open-panel .file-open-panel__footer button:not([data-testid])').count()}`)
+
+  // Жест владельца: крошка «files» (вверх по пути), клик по папке, «Выбрать эту папку».
+  await page.locator(".file-open-panel .fs-entry-list__crumb").filter({ hasText: /^files$/ }).first().click({ timeout: 20_000 })
+  const pickedRow = page.locator('.file-open-panel .fs-entry-list__row-name:text-is("np73-picked")').first()
+  await pickedRow.waitFor({ timeout: 25_000 })
+  await pickedRow.click({ timeout: 20_000 })
+  check("подвал обозревателя называет ВЫБРАННУЮ папку", samePath((await folderTarget.innerText()).trim(), pickedDir),
+    (await folderTarget.innerText()).trim())
+  await pickButton.click({ timeout: 20_000 })
+
+  await page.locator(".file-open-panel").first().waitFor({ state: "detached", timeout: 20_000 }).catch(() => undefined)
+  check("плавающий обозреватель закрылся после выбора (то же правило, что у «Открыть»)",
+    (await page.locator(".file-open-panel").count()) === 0, `панелей: ${await page.locator(".file-open-panel").count()}`)
+  const pickedTarget = await formTargetPath(page)
+  check("ВЫБОР ПАПКИ МЕНЯЕТ ИТОГОВЫЙ ПУТЬ: «Будет:» — в выбранной папке",
+    samePath(dirname(pickedTarget), pickedDir), pickedTarget)
+
+  await submitProjectName(page, PICKED_TO)
+  const afterPicked = await waitForSelected(page, pickedPath, OPERATION_WAIT_MS)
+  check("ПАПКА КНОПКОЙ: копия ЛЕГЛА В ВЫБРАННУЮ ПАПКУ", await exists(pickedPath), pickedPath)
+  check("ПАПКА КНОПКОЙ: редактор в копии, расписание загружено без ошибки",
+    samePath(afterPicked.selectedPath, pickedPath) && afterPicked.scheduleError === null,
+    `${String(afterPicked.selectedPath)} / ${String(afterPicked.scheduleError)}`)
+  check("ПАПКА КНОПКОЙ: в documents/ под этим именем ничего не появилось",
+    !(await exists(join(userDataRoot, "documents", `${PICKED_TO}.gnaural`))))
+
+  // ── ФАЗА 4. NP7.3: ПОЛНЫЙ ПУТЬ В ПОЛЕ ИМЕНИ ───────────────────────────────────────────────────
+  console.log("\n[4] «Сохранить как»: полный путь — прямо в поле имени")
+  // Папки `новая` НЕТ: сервер (`copyFileAtomic` → mkdir recursive) заводит её сам, и форма этому
+  // не мешает — решение NP7.3, названное в отчёте шага.
+  const typedDir = join(sandbox.filesDir, "np73-typed", "новая")
+  const typedPath = join(typedDir, `${TYPED_TO}.gnaural`)
+  check("предусловие: папки из набранного пути ещё нет", !(await exists(typedDir)), typedDir)
+
+  await invokeProjectCommand(page, "save_as")
+  await nameField(page).fill(join(typedDir, TYPED_TO))
+  const typedTarget = await formTargetPath(page)
+  check("форма разобрала путь: «Будет:» — ровно набранный путь с расширением", samePath(typedTarget, typedPath), typedTarget)
+  check("полный путь в поле — не ошибка: кнопка «Сохранить» доступна",
+    await page.locator('[data-testid="project-name-confirm"]').first().isEnabled())
+  await page.locator('[data-testid="project-name-confirm"]').first().click({ timeout: 20_000 })
+
+  const afterTyped = await waitForSelected(page, typedPath, OPERATION_WAIT_MS)
+  check("ПОЛНЫЙ ПУТЬ: копия ЛЕГЛА ПО НАБРАННОМУ ПУТИ", await exists(typedPath), typedPath)
+  check("ПОЛНЫЙ ПУТЬ: редактор в копии, расписание загружено без ошибки",
+    samePath(afterTyped.selectedPath, typedPath) && afterTyped.scheduleError === null,
+    `${String(afterTyped.selectedPath)} / ${String(afterTyped.scheduleError)}`)
+  check("ПОЛНЫЙ ПУТЬ: правка владельца доехала и в эту копию",
+    (await firstBaseFreq(typedPath)) === "777", String(await firstBaseFreq(typedPath)))
+
+  // ── ФАЗА 5. NP7.3: ОТКАЗЫ — НА ЯЗЫКЕ ИНТЕРФЕЙСА, ПО ЖИВОМУ СЕРВЕРУ ──────────────────────────
+  console.log("\n[5] Отказы «Сохранить как» — по-русски и со своей причиной")
+  await invokeProjectCommand(page, "save_as")
+
+  // (а) Отказ владельца: копия в самого себя. Путь текущего документа — полным путём в поле.
+  await submitProjectName(page, typedPath)
+  const selfText = await formFailureText(page)
+  check("КОПИЯ В САМОГО СЕБЯ: своя причина, ни одного латинского слова",
+    selfText === "Не удалось сохранить копию проекта: это тот же самый файл — укажите другое имя или другую папку",
+    selfText)
+
+  // (б) Диск, которого нет. ЗАМЕРЕНО первой редакцией пробы: Bun 1.3 на `mkdir('Q:\np73',
+  // { recursive: true })` отвечает не ENOENT, а «EPERM: operation not permitted, mkdir '\'», и сервер
+  // заворачивает это в 409 «held by another process (EPERM)» — «нет диска» от «нет прав» по ответу
+  // не отличить. Подпись поэтому называет обе причины (NP7.3), и ждём именно её.
+  const letter = missingDriveLetter()
+  if (letter === null) {
+    info("свободной буквы диска Q..Z нет — ветка «нет такого диска» пропущена")
+  } else {
+    await submitProjectName(page, `${letter}:\\np73\\Диск NP73`)
+    const driveText = await formFailureText(page)
+    check(`НЕТ ДИСКА ${letter}: — «нет доступа на запись: такого диска нет…», по-русски`,
+      driveText === ACCESS_TEXT, driveText)
+  }
+
+  // (в) Папка без права записи: EPERM/EACCES под 409 «held by another process» → «нет доступа».
+  const lockedDir = join(sandbox.filesDir, "np73-locked")
+  await mkdir(lockedDir, { recursive: true })
+  const locked = denyWrite(lockedDir, true)
+  try {
+    if (!locked) {
+      info("icacls не поставил запрет записи — ветка «нет прав» пропущена")
+    } else {
+      await submitProjectName(page, join(lockedDir, "Замок NP73"))
+      const accessText = await formFailureText(page)
+      check("ПАПКА БЕЗ ПРАВ — «нет доступа на запись», по-русски", accessText === ACCESS_TEXT, accessText)
+      check("ПАПКА БЕЗ ПРАВ: на диске ничего не осталось", (await readdir(lockedDir)).length === 0,
+        JSON.stringify(await readdir(lockedDir)))
+    }
+  } finally {
+    if (locked) denyWrite(lockedDir, false)
+  }
+
+  check("после отказов форма ОТКРЫТА — владелец правит, а не начинает заново",
+    (await readStores(page)).nameRequest?.mode === "save-as")
+  await page.locator('[data-testid="project-name-cancel"]').first().click({ timeout: 20_000 })
+
+  check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
