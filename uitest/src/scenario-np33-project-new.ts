@@ -28,6 +28,8 @@
 //   [7] NP-D30 «„Очистить“ всегда возвращает раскладку графиков к заготовке, даже если файл уже
 //       совпадал с ней» — раскладка перекроена, правка сделана и отменена (журнал непуст, содержимое
 //       снова заготовка), и «Очистить» всё равно возвращает base+beat — и в секцию проекта тоже.
+// NP7.15 — фаза 6 дополнена решением NP-D45 («Добавлять»): копия — в «Недавних», первой, хотя её не
+// открывали. Оракул «не открывали» поэтому сменён: теперь это запись каждого выбора файла за операцию.
 //
 // ЧЕГО ЭТОТ СЦЕНАРИЙ НЕ ПРОВЕРЯЕТ (названо нарочно):
 //   * СТЫК «модель заготовки == файл сервера» сам по себе: подписи сходятся на живом движке, и
@@ -494,6 +496,40 @@ async function addVolumeMode(aPage: Page): Promise<void> {
   await aPage.waitForTimeout(600)
 }
 
+/**
+ * NP7.15: записывать КАЖДУЮ смену выбранного файла стора аудио — синхронно, подпиской Pinia. Оракул
+ * «копию не открывали»: открытие идёт только штатной точкой выбора, а она всегда меняет `selectedPath`.
+ * Опрос вместо подписки пропустил бы короткий заход в копию и обратно.
+ */
+async function startSelectionRecorder(aPage: Page): Promise<void> {
+  await aPage.evaluate(() => {
+    type Audio = { selectedPath: string | null; $subscribe: (aCb: (aMutation: unknown, aState: { selectedPath: string | null }) => void, aOptions: { detached: boolean; flush: string }) => () => void }
+    const root = document.querySelector("#q-app") as
+      | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, unknown> } } } } }
+      | null
+    const audio = root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio") as Audio | undefined
+    const host = window as unknown as { __np715Selected?: (string | null)[]; __np715Stop?: () => void }
+    host.__np715Stop?.()
+    host.__np715Selected = []
+    if (audio === undefined) throw new Error("стор аудио не найден — записывать выбор нечем")
+    let last = audio.selectedPath
+    host.__np715Stop = audio.$subscribe((_aMutation, aState) => {
+      if (aState.selectedPath === last) return
+      last = aState.selectedPath
+      host.__np715Selected?.push(aState.selectedPath)
+    }, { detached: true, flush: "sync" })
+  })
+}
+
+async function readSelectionRecord(aPage: Page): Promise<(string | null)[]> {
+  return aPage.evaluate(() => {
+    const host = window as unknown as { __np715Selected?: (string | null)[]; __np715Stop?: () => void }
+    host.__np715Stop?.()
+    host.__np715Stop = undefined
+    return host.__np715Selected ?? []
+  })
+}
+
 /** Ctrl+Z с убранным фокусом (приём scenario-np34): в поле ввода сочетание ушло бы полю. */
 async function undoByKeyboard(aPage: Page): Promise<void> {
   await aPage.evaluate(() => {
@@ -627,8 +663,14 @@ try {
   check("предусловие: панель журнала чужого файла НЕ пуста",
     !(await journalPanelIsEmpty(page)), `заглушка «журнал пуст» видна: ${await journalPanelIsEmpty(page)}`)
 
+  // NP7.15: запись выбора файлов проверяется ЗДЕСЬ, где выбор заведомо меняется: в фазе 6 она служит
+  // оракулом «копию не открывали», и пустая запись там ничего бы не значила, не умей она записывать.
+  await startSelectionRecorder(page)
   await invokeProjectNew(page)
   const afterSwitch = await waitForSelected(page, nonamePath, OPERATION_WAIT_MS)
+  const selected2 = await readSelectionRecord(page)
+  check("обвязка: запись выбора файлов ловит смену документа (её оракул нужен фазе 6)",
+    selected2.some((aPath) => samePath(aPath, nonamePath)), JSON.stringify(selected2))
 
   check("ЧУЖОЙ ФАЙЛ: редактор переключился на noname", samePath(afterSwitch.selectedPath, nonamePath),
     String(afterSwitch.selectedPath))
@@ -849,6 +891,8 @@ try {
   check("ИЗ «НОВОГО»: подсказка формы обещает НОВЫЙ проект, а не работу в копии", hint === NONAME_NEW_HINT, hint)
 
   await nameField(page).fill(COPY_NAME)
+  // NP7.15: с этого мгновения записывается КАЖДЫЙ выбранный файл — оракул «копию не открывали».
+  await startSelectionRecorder(page)
   await page.locator('[data-testid="project-name-confirm"]').first().click({ timeout: 20_000 })
   const outcome6 = await waitSavedAsCopyOutcome(page, `${COPY_NAME}.gnaural`, OPERATION_WAIT_MS)
   for (const notice of outcome6.notices) info(`плашка: ${notice}`)
@@ -872,9 +916,16 @@ try {
     samePath(afterSaveAs.selectedPath, nonamePath) && afterSaveAs.scheduleError === null,
     `${String(afterSaveAs.selectedPath)} / ${String(afterSaveAs.scheduleError)}`)
   // «Редактор сейчас на noname» прошло бы и тогда, когда копию открыли, а потом вернулись: оракул
-  // того, что копию НЕ ОТКРЫВАЛИ, — «недавние» (штатное открытие всегда записывает туда путь).
-  check("ИЗ «НОВОГО»: КОПИЮ РЕДАКТОР НЕ ОТКРЫВАЛ — в «недавних» её нет",
-    !afterSaveAs.recentFiles.some((aPath) => samePath(aPath, copyPath)), JSON.stringify(afterSaveAs.recentFiles))
+  // того, что копию НЕ ОТКРЫВАЛИ, — запись каждого выбора файла за всю операцию. До NP7.15 им были
+  // «недавние», но NP-D45 («Добавлять») кладёт туда копию нарочно — и без открытия.
+  const selected6 = await readSelectionRecord(page)
+  check("ИЗ «НОВОГО»: КОПИЮ РЕДАКТОР НЕ ОТКРЫВАЛ — ни один выбор файла за операцию не был копией",
+    !selected6.some((aPath) => samePath(aPath, copyPath)), JSON.stringify(selected6))
+  // NP7.15 (NP-D45): «сохранил работу и захочет к ней вернуться» — копия в «Недавних», ПЕРВОЙ, а
+  // открытый noname — следом.
+  check("ИЗ «НОВОГО»: КОПИЯ В «НЕДАВНИХ» — первой, открытый noname следом (NP-D45)",
+    samePath(afterSaveAs.recentFiles[0] ?? null, copyPath) && samePath(afterSaveAs.recentFiles[1] ?? null, nonamePath),
+    JSON.stringify(afterSaveAs.recentFiles))
   check("ИЗ «НОВОГО»: КОПИЯ НА ДИСКЕ — с правкой владельца",
     (await firstBaseFreq(copyPath)) === "555", `${copyPath}: ${String(await firstBaseFreq(copyPath))}`)
 

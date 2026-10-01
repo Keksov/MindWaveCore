@@ -26,6 +26,12 @@
 //       папка без права записи. Юнит запирает разбор по фразам сервера; здесь — что живой сервер
 //       (Bun, настоящая ФС Windows) говорит именно те фразы и коды, по которым разбор различает.
 //
+// NP7.15 (NP-D44) — ФАЗА 2б. Выбор владельца «Сбрасывать и раскладку»: пункт меню из noname
+// возвращает noname к заготовке ЦЕЛИКОМ — и файл, и раскладку графиков, как «Очистить» (NP-D30).
+// Раскладка noname перед копией испорчена «Громкостью»; после операции копия свою раскладку сохранила,
+// хранилища noname (секции на диске, per-path запись localStorage) — заготовка, и noname, открытый
+// снова — в сеансе и после перезапуска окна, — показывает base+beat.
+//
 // ЧЕГО ЭТОТ СЦЕНАРИЙ НЕ ПРОВЕРЯЕТ (названо нарочно):
 //   * ФОРМУ ИМЕНИ как правило: запрещённые символы, зарезервированные имена (CON/NUL), длину и
 //     хвостовую точку. Это чистая функция, и она заперта юнитом целиком; окно добавило бы к этому
@@ -380,6 +386,98 @@ function denyWrite(aDir: string, aDeny: boolean): boolean {
   return spawnSync("icacls", args, { stdio: "ignore" }).status === 0
 }
 
+// --- NP7.15 (NP-D44): раскладка дорожек на экране и в хранилищах ----------------------------------
+
+/** Id дорожек В ПОРЯДКЕ ОТРИСОВКИ (приём scenario-np56): бар есть у каждой видимой дорожки. */
+const laneIds = (aPage: Page): Promise<number[]> =>
+  aPage.evaluate(() => [...document.querySelectorAll("[data-gtrack-lane-bar]")]
+    .map((aEl) => Number(aEl.getAttribute("data-gtrack-lane-bar"))))
+
+/** Все графики ВСЕХ дорожек (`mode:base`, `mode:beat`, …) — число дорожек и что в каждой. */
+async function laneGraphs(aPage: Page): Promise<string[][]> {
+  const out: string[][] = []
+  for (const id of await laneIds(aPage)) {
+    out.push(await aPage.evaluate((aId) => [...document.querySelectorAll(`[data-graph-lane="${aId}"]`)]
+      .map((aEl) => aEl.getAttribute("data-graph-id") ?? ""), id))
+  }
+
+  return out
+}
+
+async function waitLaneGraphsWhere(
+  aPage: Page,
+  aOk: (aGraphs: string[][]) => boolean,
+  aTimeoutMs: number,
+): Promise<string[][]> {
+  const deadline = Date.now() + aTimeoutMs
+  let seen = await laneGraphs(aPage)
+  while (Date.now() < deadline && !aOk(seen)) {
+    await aPage.waitForTimeout(200)
+    seen = await laneGraphs(aPage)
+  }
+
+  return seen
+}
+
+/** Раскладка заготовки NP-D9 глазами экрана: одна дорожка, две кривые (scenario-np56). */
+const hasTemplateGraphs = (aGraphs: string[][]): boolean =>
+  JSON.stringify(aGraphs) === JSON.stringify([["mode:base", "mode:beat"]])
+const hasVolume = (aGraphs: string[][]): boolean => aGraphs[0]?.includes("mode:volume") === true
+
+/** Добавить первой дорожке режим «Громкость» в её выпадашке (третья строка GTRACK_MODES). */
+async function addVolumeMode(aPage: Page): Promise<void> {
+  const laneId = (await laneIds(aPage))[0]
+  if (laneId === undefined) throw new Error("на экране нет ни одной дорожки — добавлять режим некуда")
+  await aPage.locator(`[data-gtrack-lane-bar="${laneId}"] .lane-view__caret`).first().click({ timeout: 20_000 })
+  const menu = aPage.locator(".lane-view__menu").first()
+  await menu.waitFor({ timeout: 20_000 })
+  await menu.locator(".lane-view__mode-row .lane-view__mode-box").nth(2).click({ timeout: 20_000 })
+  await aPage.keyboard.press("Escape")
+  await aPage.waitForTimeout(600)
+}
+
+/** Секции проекта документа С ДИСКА (`project.scp.json` → `sections`). Ждать, пока сойдётся условие:
+ *  запись секции идёт дебаунсом. Папка опознаётся по `source.path`, как и в `readProjectsOnDisk`. */
+async function waitProjectSections(
+  aProjectsRoot: string,
+  aSourcePath: string,
+  aOk: (aSections: Record<string, unknown>) => boolean,
+  aTimeoutMs: number,
+): Promise<Record<string, unknown> | null> {
+  const read = async (): Promise<Record<string, unknown> | null> => {
+    const project = projectFor(await readProjectsOnDisk(aProjectsRoot), aSourcePath)
+    if (project === undefined) return null
+    const raw = await readFile(join(project.dir, "project.scp.json"), "utf8").catch(() => null)
+    return raw === null ? null : ((JSON.parse(raw) as { sections?: Record<string, unknown> }).sections ?? {})
+  }
+  const deadline = Date.now() + aTimeoutMs
+  let sections = await read()
+  while (Date.now() < deadline && (sections === null || !aOk(sections))) {
+    await new Promise((aResolve) => setTimeout(aResolve, 250))
+    sections = await read()
+  }
+
+  return sections
+}
+
+const laneModesOf = (aLanes: unknown): unknown =>
+  Array.isArray(aLanes) ? aLanes.map((aLane) => (aLane as { modes?: unknown }).modes ?? null) : null
+
+/** Per-path записи дорожек в localStorage, чей ключ — ЭТОТ путь (сверка как у путей: разделитель и
+ *  регистр буквы диска). Несколько ключей на один документ — уже находка: первая краска взяла бы один. */
+async function storedLaneModesFor(aPage: Page, aPath: string): Promise<{ key: string; modes: unknown }[]> {
+  const all = await aPage.evaluate(() => {
+    try {
+      return JSON.parse(localStorage.getItem("mindwave-gtrack-lanes") ?? "{}") as Record<string, unknown>
+    } catch {
+      return {}
+    }
+  })
+  return Object.entries(all)
+    .filter(([aKey]) => samePath(aKey, aPath))
+    .map(([aKey, aLanes]) => ({ key: aKey, modes: laneModesOf(aLanes) }))
+}
+
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `np34-name-${Date.now()}-${process.pid}`)
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
 const browser = await chromium.launch({ headless: !headed })
@@ -575,6 +673,18 @@ try {
   check("предусловие: у noname появился журнал", (nonameProjectBefore?.journalFiles.length ?? 0) > 0,
     JSON.stringify(nonameProjectBefore?.journalFiles ?? []))
 
+  // NP7.15 (NP-D44): РАСКЛАДКА noname тоже обязана быть ИСПОРЧЕНА до операции — иначе «после сброса
+  // noname снова base+beat» сошлось бы само собой. Порча — «Громкость», режим, которого у заготовки не
+  // бывает (довод scenario-np56: снять «биения» было бы тогглом и негодной порчей).
+  const graphsBeforeCopy = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)
+  check("предусловие: у noname раскладка заготовки (база + биения) — есть что портить",
+    hasTemplateGraphs(graphsBeforeCopy), JSON.stringify(graphsBeforeCopy))
+  await addVolumeMode(page)
+  const spoiledNoname = await waitLaneGraphsWhere(page, hasVolume, 10_000)
+  check("предусловие: раскладка noname перекроена — добавлена «Громкость»", hasVolume(spoiledNoname),
+    JSON.stringify(spoiledNoname))
+  await page.waitForTimeout(SETTLE_MS)
+
   await invokeProjectCommand(page, "save_as")
   const openedSaveAs = await readStores(page)
   check("форма имени открылась в режиме «Сохранить как» и ОПОЗНАЛА noname",
@@ -635,6 +745,58 @@ try {
 
   await checkInvariantIn(copyPath, check, undefined, "в копии: точки упорядочены и не размножились (QA-I14)")
   info(`имя копии на диске: ${basename(copyPath)}`)
+
+  // ── ФАЗА 2б. NP7.15 (NP-D44): noname сброшен ЦЕЛИКОМ — и файл, и раскладка ──────────────────
+  //
+  // Выбор владельца «Сбрасывать и раскладку»: пункт меню из noname возвращает к заготовке не только
+  // файл, но и раскладку графиков, как «Очистить» (NP-D30). Сброс идёт, когда на экране уже КОПИЯ,
+  // поэтому проверяется с трёх сторон: копия свою раскладку сохранила (заготовка на неё не легла);
+  // хранилища noname — заготовка (секции на диске и per-path запись localStorage); и noname,
+  // открытый снова — в этом сеансе и после перезапуска окна (`created: false`), — показывает её.
+  console.log("\n[2б] NP-D44: noname после «Сохранить как» — раскладка тоже заготовка")
+  const copyGraphs = await waitLaneGraphsWhere(page, hasVolume, OPEN_WAIT_MS)
+  check("КОПИЯ: раскладка владельца на месте — заготовка noname на неё не легла",
+    hasVolume(copyGraphs), JSON.stringify(copyGraphs))
+
+  const nonameSections = await waitProjectSections(projectsRoot, nonamePath,
+    (aSections) => aSections.gtrackLanes !== undefined && aSections.overallGraphs !== undefined, 15_000)
+  check("ХРАНИЛИЩА noname: секция дорожек на диске — заготовка (база + биения)",
+    JSON.stringify(laneModesOf(nonameSections?.gtrackLanes)) === JSON.stringify([["base", "beat"]]),
+    JSON.stringify(nonameSections?.gtrackLanes ?? null))
+  check("ХРАНИЛИЩА noname: секция общих блоков на диске — заготовка (волна свёрнута, спектр открыт)",
+    JSON.stringify(nonameSections?.overallGraphs ?? null) ===
+      JSON.stringify({ wave: true, spectrum: false, waveHidden: false, spectrumHidden: false }),
+    JSON.stringify(nonameSections?.overallGraphs ?? null))
+  const storedNoname = await storedLaneModesFor(page, nonamePath)
+  check("ХРАНИЛИЩА noname: per-path запись дорожек в localStorage — заготовка, и ключ ровно один",
+    storedNoname.length === 1 && JSON.stringify(storedNoname[0]?.modes) === JSON.stringify([["base", "beat"]]),
+    JSON.stringify(storedNoname))
+
+  await preloadFixture(page, nonamePath)
+  const reopenedNoname = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
+  check("предусловие: noname открыт снова в том же сеансе", samePath(reopenedNoname.selectedPath, nonamePath),
+    String(reopenedNoname.selectedPath))
+  const reopenedGraphs = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)
+  check("ПЕРЕОТКРЫТИЕ noname: раскладка заготовки, «Громкость» не вернулась",
+    hasTemplateGraphs(reopenedGraphs), JSON.stringify(reopenedGraphs))
+
+  await page.waitForTimeout(SETTLE_MS)
+  await page.reload({ waitUntil: "load" })
+  const restarted = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
+  check("предусловие: после перезапуска окна редактор в noname", samePath(restarted.selectedPath, nonamePath),
+    String(restarted.selectedPath))
+  const restartedGraphs = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)
+  check("ПЕРЕЗАПУСК: раскладка noname — заготовка (`created: false`, меток нет)",
+    hasTemplateGraphs(restartedGraphs), JSON.stringify(restartedGraphs))
+
+  // Фазы 3–5 копируют ТЕКУЩИЙ документ и ждут в копиях правку 777 — возвращаемся в копию.
+  await preloadFixture(page, copyPath)
+  const backToCopy = await waitForSelected(page, copyPath, OPEN_WAIT_MS)
+  check("предусловие фаз 3–5: редактор снова в копии", samePath(backToCopy.selectedPath, copyPath),
+    String(backToCopy.selectedPath))
+  const copyGraphsAgain = await waitLaneGraphsWhere(page, hasVolume, OPEN_WAIT_MS)
+  check("КОПИЯ после перезапуска: её раскладка по-прежнему владельца («Громкость»)",
+    hasVolume(copyGraphsAgain), JSON.stringify(copyGraphsAgain))
 
   // ── ФАЗА 3. NP7.3: ПАПКА ВЫБРАНА КНОПКОЙ В ШТАТНОМ ОБОЗРЕВАТЕЛЕ (NP-D26) ─────────────────────
   console.log("\n[3] «Сохранить как»: папка — кнопкой формы, в штатном обозревателе")
