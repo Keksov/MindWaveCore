@@ -1587,7 +1587,7 @@
       "id": "NP7.15",
       "phase": "7. Приёмка",
       "title": "«Сохранить как» из noname сбрасывает и раскладку (NP-D44); копия «Новый → Сохранить как» — в «Недавние» (NP-D45)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/stores/project-name.ts",
@@ -1595,9 +1595,12 @@
       ],
       "verify": "юниты на оба пути; живые np33 и np34",
       "startedAt": "2026-10-01",
-      "finishedAt": null,
+      "finishedAt": "2026-10-01",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит NP7.15) + MindWaveCore uitest: resetNonameWithView(defaults, 'on-screen'|'stored') — одна дорога сброса noname с видом; storeTemplateLanesFor, storeOverallGraphsTemplate; копия «Нового» в «Недавние» через rememberRecentFile.",
+        "verify (правило 6a): bun test ui 1608 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; scenario-np33-project-new OK, scenario-np34-save-as-rename OK. Red-before: юниты 73/7, np34 на HEAD-сборке 5 FAILURES, np33 1 FAILURES. Циклов импорта от noname-view-template, project-name, project-new нет (проверено супервизором)."
+      ]
     },
     {
       "id": "NP7.2",
