@@ -1084,6 +1084,128 @@ try {
   await page.locator('[data-testid="project-name-cancel"]').first().click({ timeout: 20_000 })
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
+
+  // ── ФАЗА 6. NP7.16-fix: ВЫБОР ПАПКИ ЖЕСТОМ И В РАСКЛАДКЕ ВЛАДЕЛЬЦА ───────────────────────────
+  //
+  // Приёмка 2026-10-02, дословно: «Выбор папки не работает, при выборе/создании папки путь к текущему
+  // gnaural файлу никак не меняется. Если оставить имя файла noname и нажать Сохранить, то появляется
+  // сообщение об ошибке "Не удалось сохранить копию проекта: это тот же самый файл…"». Фаза 3 зелёной
+  // была и тогда: она шла ДРУГИМ путём — плавающий обозреватель, открытый кнопкой формы, и выбор
+  // нажатием «Выбрать эту папку». У владельца (раскладка снята из его localStorage WebView2):
+  // обозреватель ДОКНУТ слева узкой колонкой (row-split) и открыт с запуска, форма ДОКНУТА рядом, вид
+  // «список»; папку он выбирает тем, что в ней оказывается, и жмёт «Сохранить» ФОРМЫ. Здесь — ровно
+  // это: свежее окно в его раскладке, переход крошкой, «Создать папку», «Сохранить» формы — и сверка
+  // по «Будет:» формы И по месту копии на диске. Плюс обратная сторона: отмена выбора возвращает папку.
+  console.log("\n[6] NP7.16-fix: выбор папки в раскладке владельца (докнутые обозреватель и форма)")
+  await context.close()
+  const OWNER_LAYOUT = JSON.stringify({ v: 1, root: { kind: "split", axis: "row", sizePx: null, children: [
+    { kind: "cell", panelId: "file-open", sizePx: 382 },
+    { kind: "split", axis: "column", sizePx: null, children: [
+      { kind: "split", axis: "row", sizePx: null, children: [
+        { kind: "cell", panelId: "project-name", sizePx: 320 },
+        { kind: "cell", panelId: "tracks", sizePx: null },
+      ] },
+      { kind: "cell", panelId: "point-inspector", sizePx: 243 },
+    ] },
+    { kind: "cell", panelId: "undo-journal", sizePx: 440 },
+    { kind: "cell", panelId: "track-editor", sizePx: 380 },
+    { kind: "cell", panelId: "track-history", sizePx: 386 },
+  ] } })
+  const ownerContext = await browser.newContext({ viewport: { width: 1536, height: 864 } })
+  await ownerContext.addInitScript(([aLayout, aLastDir]) => {
+    if (localStorage.getItem("np34-owner-seeded") !== null) return
+    localStorage.setItem("np34-owner-seeded", "1")
+    localStorage.setItem("mindwave-panel-layout", aLayout)
+    localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
+    localStorage.setItem("mindwave-fs-browser-open", "1")
+    localStorage.setItem("mindwave-fs-browser-view", "list")
+    localStorage.setItem("mindwave-fs-browser-last-dir", aLastDir)
+    localStorage.setItem("mindwave-panel-project-name-mode", "docked")
+    localStorage.setItem("mindwave-panel-project-name-open", "1")
+  }, [OWNER_LAYOUT, join(userDataRoot, "documents")])
+  const owner = await ownerContext.newPage()
+  const ownerErrors: string[] = []
+  owner.on("pageerror", (aError) => ownerErrors.push(`pageerror: ${String(aError)}`))
+  await owner.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  const ownerStart = await waitForSelected(owner, nonamePath, OPEN_WAIT_MS)
+  check("предусловие: окно в раскладке владельца стартовало в noname", samePath(ownerStart.selectedPath, nonamePath),
+    String(ownerStart.selectedPath))
+  const dockedBrowser = owner.locator('[data-panel-cell="file-open"] .file-open-panel')
+  check("предусловие: обозреватель ДОКНУТ и открыт с запуска, в режиме открытия файла",
+    (await dockedBrowser.count()) === 1 && (await owner.locator('[data-testid="file-open-pick-folder"]').count()) === 0)
+
+  await invokeProjectCommand(owner, "save_as")
+  check("предусловие: форма «Сохранить как» ДОКНУТА рядом",
+    (await owner.locator('[data-panel-cell="project-name"] input[data-testid="project-name-input"]').count()) === 1)
+  const ownerDocs = join(userDataRoot, "documents")
+  const ownerOpenTarget = await formTargetPath(owner)
+  check("предусловие: форма предлагает documents/", samePath(dirname(ownerOpenTarget), ownerDocs), ownerOpenTarget)
+
+  await owner.locator('[data-testid="project-name-folder"]').first().click({ timeout: 20_000 })
+  await owner.locator('[data-panel-cell="file-open"] [data-testid="file-open-pick-folder"]').first().waitFor({ timeout: 25_000 })
+  await waitFolderTarget(owner, ownerDocs)
+
+  // Жест владельца № 1: перейти в другую папку (крошка). «Выбрать эту папку» НЕ нажимается.
+  await owner.locator('[data-panel-cell="file-open"] .fs-entry-list__crumb').filter({ hasText: /^files$/ }).first().click({ timeout: 20_000 })
+  await waitFolderTarget(owner, sandbox.filesDir)
+  const waitFormDir = async (aDir: string): Promise<string> => {
+    const deadline = Date.now() + 10_000
+    let target = await formTargetPath(owner)
+    while (!samePath(dirname(target), aDir) && Date.now() < deadline) {
+      await owner.waitForTimeout(200)
+      target = await formTargetPath(owner)
+    }
+    return target
+  }
+  const afterNavigate = await waitFormDir(sandbox.filesDir)
+  check("ВЛАДЕЛЕЦ: переход в обозревателе СРАЗУ меняет «Будет:» формы", samePath(dirname(afterNavigate), sandbox.filesDir), afterNavigate)
+
+  // Подвал узкой колонки называет папку ЦЕЛИКОМ, а не «C:…».
+  const footerCut = await owner.evaluate(() => {
+    const el = document.querySelector('[data-panel-cell="file-open"] [data-testid="file-open-folder-target"]') as HTMLElement | null
+    return el === null ? null : { scroll: el.scrollWidth, client: el.clientWidth, height: el.clientHeight }
+  })
+  check("ВЛАДЕЛЕЦ: подвал узкой колонки показывает папку целиком (не «C:…»)",
+    footerCut !== null && footerCut.scroll <= footerCut.client + 1, JSON.stringify(footerCut))
+
+  // Жест владельца № 2: «Создать папку» — новая папка открыта, и форма уже смотрит в неё.
+  const ownerCreatedDir = join(sandbox.filesDir, "np716 Владелец")
+  const ownerCopyPath = join(ownerCreatedDir, "Владелец NP716.gnaural")
+  check("предусловие: папки владельца ещё нет", !(await exists(ownerCreatedDir)), ownerCreatedDir)
+  await owner.locator('[data-panel-cell="file-open"] [data-testid="file-open-new-folder"]').first().click({ timeout: 20_000 })
+  await waitSingleNewFolderForm(owner)
+  await newFolderField(owner).fill("np716 Владелец")
+  await newFolderOk(owner).click({ timeout: 20_000 })
+  await waitFolderTarget(owner, ownerCreatedDir)
+  const afterCreate = await waitFormDir(ownerCreatedDir)
+  check("ВЛАДЕЛЕЦ: «Создать папку» — папка на диске и «Будет:» формы уже в ней",
+    (await exists(ownerCreatedDir)) && samePath(dirname(afterCreate), ownerCreatedDir), afterCreate)
+
+  // Жест владельца № 3: «Сохранить» ФОРМЫ — копия ложится в выбранную так папку.
+  await submitProjectName(owner, "Владелец NP716")
+  const afterOwnerCopy = await waitForSelected(owner, ownerCopyPath, OPERATION_WAIT_MS)
+  check("ВЛАДЕЛЕЦ: КОПИЯ ЛЕГЛА В ПАПКУ, ВЫБРАННУЮ В ОБОЗРЕВАТЕЛЕ (без «Выбрать эту папку»)",
+    await exists(ownerCopyPath), ownerCopyPath)
+  check("ВЛАДЕЛЕЦ: в documents/ под этим именем ничего нет, «тот же самый файл» не случился",
+    !(await exists(join(ownerDocs, "Владелец NP716.gnaural"))) && samePath(afterOwnerCopy.selectedPath, ownerCopyPath),
+    String(afterOwnerCopy.selectedPath))
+
+  // Обратная сторона: прогулка по папкам и «Отмена» обозревателя — форма возвращается к своей папке.
+  await invokeProjectCommand(owner, "save_as")
+  const cancelOpenTarget = await formTargetPath(owner)
+  await owner.locator('[data-testid="project-name-folder"]').first().click({ timeout: 20_000 })
+  await owner.locator('[data-panel-cell="file-open"] [data-testid="file-open-pick-folder"]').first().waitFor({ timeout: 25_000 })
+  await waitFolderTarget(owner, dirname(cancelOpenTarget))
+  await owner.locator('[data-panel-cell="file-open"] .fs-entry-list__crumb').filter({ hasText: /^files$/ }).first().click({ timeout: 20_000 })
+  await waitFolderTarget(owner, sandbox.filesDir)
+  const walked = await waitFormDir(sandbox.filesDir)
+  check("предусловие отмены: прогулка увела «Будет:» в files/", samePath(dirname(walked), sandbox.filesDir), walked)
+  await owner.locator('[data-panel-cell="file-open"] .file-open-panel__footer button:not([data-testid])').first().click({ timeout: 20_000 })
+  const reverted = await waitFormDir(dirname(cancelOpenTarget))
+  check("ОТМЕНА выбора возвращает «Будет:» к папке, с которой выбор начался",
+    samePath(dirname(reverted), dirname(cancelOpenTarget)), `${reverted} (было ${cancelOpenTarget})`)
+  await owner.locator('[data-testid="project-name-cancel"]').first().click({ timeout: 20_000 })
+  check("ошибок страницы в раскладке владельца нет", ownerErrors.length === 0, ownerErrors.slice(0, 3).join(" | "))
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
