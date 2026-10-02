@@ -5,7 +5,7 @@
   "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
   "status": "active",
   "createdAt": "2026-09-15",
-  "updatedAt": "2026-10-01",
+  "updatedAt": "2026-10-02",
   "decisions": [
     {
       "id": "NP-D1",
@@ -335,6 +335,13 @@
       "decidedAt": "2026-10-02",
       "by": "owner",
       "rationale": "То же замечание владельца. Выбор из вариантов: «Сразу на диске (Recommended)» — новая серверная операция обозревателя в MindWaveCore/server (только loopback); правка SharedPasCore/ts/protocol.ts, если понадобится, — с отдельного разрешения владельца; «Только в выборе папки (Recommended)»."
+    },
+    {
+      "id": "NP-D48",
+      "title": "Набор причин отказа «Создать папку» живёт один раз — в SharedPasCore/ts/protocol.ts; правка protocol.ts для этого разрешена",
+      "decidedAt": "2026-10-02",
+      "by": "owner",
+      "rationale": "Выбор владельца на NP7.16 из вариантов: «Перенести в protocol.ts (Recommended)». Исполнитель продублировал набор FsCreateDirFailure в клиенте и сверял копию тестом, импортирующим серверные модули из другого репозитория; общий тип клиента и сервера — место protocol.ts (стоп-условие плана, снято владельцем для этой правки)."
     }
   ],
   "steps": [
@@ -1620,7 +1627,7 @@
       "id": "NP7.16",
       "phase": "7. Приёмка",
       "title": "Обозреватель: «Back» во всех режимах (NP-D46), «Создать папку» в выборе папки (NP-D47)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/FileOpenPanel.vue",
@@ -1628,9 +1635,12 @@
       ],
       "verify": "юниты клиента и сервера; bun run test (server); живая np34 с созданием папки",
       "startedAt": "2026-10-01",
-      "finishedAt": null,
+      "finishedAt": "2026-10-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "SharedPasCore (NP-D48: FsCreateDirFailure, FS_CREATE_DIR_FAILURES), MindWaveCore server (POST /fs/mkdir, createDir провайдера, loopback + Origin-ворота записи, createFsBrowserHandler) + uitest np34, GnauralCore (история Back, «Создать папку» в pickFolder, folderSegmentProblem, 19 ключей локалей).",
+        "verify: MindWaveCore/server bun run test 314 pass / 0 fail; GnauralCore bun test ui 1630 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; scenario-np34-save-as-rename OK; validate-qa OK. Quasar dev владельца отдаёт /@fs/…/SharedPasCore/ts/protocol.ts (200) — относительный импорт рантайм-значения работает в деве."
+      ]
     },
     {
       "id": "NP7.2",
@@ -2779,6 +2789,11 @@
       "at": "2026-10-02",
       "step": "NP7.1",
       "note": "Приёмка, пункт 1 («Сохранить как…» из noname): владелец не принял — «В диалоге выбора папки нужно добавить кнопку \"Создать папку\" и кнопку \"Back\" (стрелочку слева от стрелочки Up) для возврата к предыдущей папке». Решения NP-D46, NP-D47, шаг NP7.16; пункт 1 будет предъявлен заново."
+    },
+    {
+      "at": "2026-10-02",
+      "step": "NP7.16",
+      "note": "NP7.16 закрыт. Алиас @protocol bun test в рантайме не разрешает (все прежние импорты типовые) — fs-browser-api.ts берёт рантайм-значение относительным путём к SharedPasCore/ts/protocol.ts. Возможная доработка (находка для NP7.2): mkdir, как и копия проекта, не учитывает MW_WRITE_FENCE песочницы uitest."
     }
   ]
 }
