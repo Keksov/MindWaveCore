@@ -342,6 +342,13 @@
       "decidedAt": "2026-10-02",
       "by": "owner",
       "rationale": "Выбор владельца на NP7.16 из вариантов: «Перенести в protocol.ts (Recommended)». Исполнитель продублировал набор FsCreateDirFailure в клиенте и сверял копию тестом, импортирующим серверные модули из другого репозитория; общий тип клиента и сервера — место protocol.ts (стоп-условие плана, снято владельцем для этой правки)."
+    },
+    {
+      "id": "NP-D49",
+      "title": "Пока обозреватель выбирает папку для «Сохранить как», форма следует за ним сразу (переход, клик, «Создать папку»); «Отмена» возвращает прежнюю папку",
+      "decidedAt": "2026-10-02",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов: «Форма следует сразу (Recommended)». Основание — дефект с приёмки пункта 1: папка менялась только по кнопке «Выбрать эту папку», подпись которой в узкой докнутой колонке обрезалась до «C:…». Меняет поведение NP7.3; ходьба по папкам перебивает путь, набранный в поле имени."
     }
   ],
   "steps": [
@@ -1639,7 +1646,8 @@
       "blockedReason": null,
       "evidence": [
         "SharedPasCore (NP-D48: FsCreateDirFailure, FS_CREATE_DIR_FAILURES), MindWaveCore server (POST /fs/mkdir, createDir провайдера, loopback + Origin-ворота записи, createFsBrowserHandler) + uitest np34, GnauralCore (история Back, «Создать папку» в pickFolder, folderSegmentProblem, 19 ключей локалей).",
-        "verify: MindWaveCore/server bun run test 314 pass / 0 fail; GnauralCore bun test ui 1630 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; scenario-np34-save-as-rename OK; validate-qa OK. Quasar dev владельца отдаёт /@fs/…/SharedPasCore/ts/protocol.ts (200) — относительный импорт рантайм-значения работает в деве."
+        "verify: MindWaveCore/server bun run test 314 pass / 0 fail; GnauralCore bun test ui 1630 pass / 0 fail; MindWaveCore/ui typecheck exit 0, build exit 0; scenario-np34-save-as-rename OK; validate-qa OK. Quasar dev владельца отдаёт /@fs/…/SharedPasCore/ts/protocol.ts (200) — относительный импорт рантайм-значения работает в деве.",
+        "Дефект с приёмки исправлен (NP-D49): GnauralCore коммит «форма следует за обозревателем», MindWaveCore np34 фаза 6 в раскладке и жестом владельца; bun test ui 1640/0, typecheck/build 0, np34 OK; red-before np34 на HEAD 6 FAILURES."
       ]
     },
     {
@@ -2794,6 +2802,16 @@
       "at": "2026-10-02",
       "step": "NP7.16",
       "note": "NP7.16 закрыт. Алиас @protocol bun test в рантайме не разрешает (все прежние импорты типовые) — fs-browser-api.ts берёт рантайм-значение относительным путём к SharedPasCore/ts/protocol.ts. Возможная доработка (находка для NP7.2): mkdir, как и копия проекта, не учитывает MW_WRITE_FENCE песочницы uitest."
+    },
+    {
+      "at": "2026-10-02",
+      "step": "NP7.1",
+      "note": "Приёмка, пункт 1 повторно: владелец не принял — «Выбор папки не работает, при выборе/создании папки путь к текущему gnaural файлу никак не меняется. Если оставить имя файла noname и нажать Сохранить, то появляется сообщение об ошибке \"Не удалось сохранить копию проекта: это тот же самый файл — укажите другое имя или другую папку\"». Создание папки на диске сработало (fs-browser.log, MKDIR KKSoundCoreI1), выбор до формы не дошёл; np34 при этом зелёная — проба идёт не путём владельца. Передано исполнителю NP7.16 на разбор."
+    },
+    {
+      "at": "2026-10-02",
+      "step": "NP7.16",
+      "note": "Причина дефекта пункта 1: не транспорт выбора, а UX — папка только по кнопке «Выбрать эту папку», обрезанной в узкой колонке; проба шла плавающим обозревателем и этой кнопкой. Раскладка владельца снята из localStorage WebView2. Решение NP-D49."
     }
   ]
 }
