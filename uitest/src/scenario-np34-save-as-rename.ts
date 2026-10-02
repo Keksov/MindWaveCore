@@ -26,6 +26,15 @@
 //       папка без права записи. Юнит запирает разбор по фразам сервера; здесь — что живой сервер
 //       (Bun, настоящая ФС Windows) говорит именно те фразы и коды, по которым разбор различает.
 //
+// NP7.16 (NP-D46, NP-D47) — ФАЗЫ 3 и 3б. Замечание владельца дословно: «В диалоге выбора папки нужно
+// добавить кнопку "Создать папку" и кнопку "Back" (стрелочку слева от стрелочки Up) для возврата к
+// предыдущей папке».
+//   [3]  «Back» в выборе папки: свежий показ — серый; после перехода по крошке возвращает в ПРЕДЫДУЩУЮ
+//        папку (documents/), а не в родителя той, где стоим, — это история, а не «Вверх»;
+//   [3б] «Создать папку»: негодное имя (CON) держит «Создать» серой и называет причину; занятое имя —
+//        отказ по-русски, по живому серверу; годное — папка СРАЗУ на диске и открыта, «Back» ведёт в
+//        папку, где её создали, и там она уже в списке; копия ложится в новую папку.
+//
 // NP7.15 (NP-D44) — ФАЗА 2б. Выбор владельца «Сбрасывать и раскладку»: пункт меню из noname
 // возвращает noname к заготовке ЦЕЛИКОМ — и файл, и раскладку графиков, как «Очистить» (NP-D30).
 // Раскладка noname перед копией испорчена «Громкостью»; после операции копия свою раскладку сохранила,
@@ -40,6 +49,11 @@
 //     и свежий, а том один; эти ветки заперты юнитом стора и `project-name-failure-text.test.ts`.
 //   * ОТСОЕДИНЁННЫЙ обозреватель в режиме папки (снимок bridge-state): отрыв панели как механизм
 //     проверяет probe-panel-dock, а режим едет тем же снимком, что и у остальных remote-панелей.
+//     «Back» и «Создать папку» (NP7.16) живут целиком внутри панели и её стора — у отдельного окна
+//     они свои, тем же кодом; наружу по мосту уходит только прежнее `folder`.
+//   * «Back» и «Создать папку» в виде «Дерево» и отказы «нет прав / нет диска» у «Создать папку» —
+//     их запирают юниты (fs-browser-history / fs-browser-create-folder в GnauralCore, fs-browser-local
+//     в server); здесь — живой путь жеста и одна живая причина отказа (имя занято).
 //   * ДИАЛОГ «Проект→Новый» и его кнопку «Сохранить как» — это NP3.3, следующий шаг. Здесь
 //     проверяется только то, что механику можно позвать (её зовёт пункт меню).
 //   * ДОК И ОТРЫВ формы: у панели выключен отрыв, а место в дереве раскладки проверяет
@@ -79,6 +93,11 @@ const COPY_TO = "Копия NP34"
 /** NP7.3: копия в папку, выбранную кнопкой, и копия по полному пути, набранному в поле. */
 const PICKED_TO = "Папка NP73"
 const TYPED_TO = "Путь NP73"
+/** NP7.16: папка, созданная кнопкой «Создать папку», и копия, которая ложится в неё. */
+const CREATED_DIR = "np716 Новая"
+const CREATED_TO = "Новая NP716"
+/** Подпись отказа «имя занято» — ru.json `fsBrowser.newFolderReasonExists` дословно. */
+const NEW_FOLDER_EXISTS_REASON = "здесь уже есть папка или файл с таким именем"
 /** Подпись отказа копии, когда писать в папку нельзя (нет прав или нет диска) — ru.json дословно. */
 const ACCESS_TEXT =
   "Не удалось сохранить копию проекта: нет доступа на запись — такого диска нет, папка защищена от записи или занята другой программой"
@@ -322,6 +341,35 @@ async function submitProjectName(aPage: Page, aName: string): Promise<void> {
 async function formTargetPath(aPage: Page): Promise<string> {
   const text = (await aPage.locator('[data-testid="project-name-target"]').first().innerText({ timeout: 10_000 })).trim()
   return text.replace(/^[^:]*:\s*/, "")
+}
+
+/**
+ * NP7.16: подвал обозревателя в режиме папки называет папку, которую возьмёт «Выбрать эту папку»;
+ * ждём, пока он назовёт ожидаемую (листинг асинхронен), и возвращаем то, что он назвал в итоге.
+ */
+async function waitFolderTarget(aPage: Page, aExpected: string, aTimeoutMs = 25_000): Promise<string> {
+  await aPage.waitForFunction(
+    (aWanted) => {
+      const text = document.querySelector('[data-testid="file-open-folder-target"]')?.textContent ?? ""
+      return text.trim().replace(/\\/g, "/").toLowerCase() === aWanted
+    },
+    aExpected.replace(/\\/g, "/").toLowerCase(),
+    { timeout: aTimeoutMs },
+  ).catch(() => undefined)
+  return (await aPage.locator('[data-testid="file-open-folder-target"]').first().innerText()).trim()
+}
+
+/** NP7.16: поле имени в форме «Создать папку» (штатный prompt): testid проваливается на нативный input. */
+const newFolderField = (aPage: Page): Locator => aPage.locator('input[data-testid="file-open-new-folder-name"]')
+const newFolderOk = (aPage: Page): Locator => aPage.locator('button[data-testid="file-open-new-folder-ok"]')
+
+/** NP7.16: дождаться ОДНОЙ формы «Создать папку» — между закрытием прежней и показом новой их бывает две. */
+async function waitSingleNewFolderForm(aPage: Page): Promise<void> {
+  await aPage.waitForFunction(
+    () => document.querySelectorAll('input[data-testid="file-open-new-folder-name"]').length === 1,
+    undefined,
+    { timeout: 20_000 },
+  )
 }
 
 /** Плашка успеха «Сохранить как» — ru.json `audio.projectNameSavedAs` дословно, до конца имени. */
@@ -833,9 +881,26 @@ try {
     (await page.locator('.file-open-panel .file-open-panel__footer button:not([data-testid])').count()) === 1,
     `кнопок без testid в подвале: ${await page.locator('.file-open-panel .file-open-panel__footer button:not([data-testid])').count()}`)
 
+  // NP7.16 (NP-D46): «Back» — по истории переходов. Свежий показ диалога начинает её заново.
+  const backButton = page.locator('.file-open-panel [data-testid="file-open-back"]').first()
+  check("BACK: свежий показ обозревателя — «Назад» серый, истории ещё нет", await backButton.isDisabled())
+
   // Жест владельца: крошка «files» (вверх по пути), клик по папке, «Выбрать эту папку».
-  await page.locator(".file-open-panel .fs-entry-list__crumb").filter({ hasText: /^files$/ }).first().click({ timeout: 20_000 })
+  const filesCrumb = page.locator(".file-open-panel .fs-entry-list__crumb").filter({ hasText: /^files$/ }).first()
+  await filesCrumb.click({ timeout: 20_000 })
   const pickedRow = page.locator('.file-open-panel .fs-entry-list__row-name:text-is("np73-picked")').first()
+  await pickedRow.waitFor({ timeout: 25_000 })
+
+  // NP7.16 (NP-D46): шаг назад из files/ — в ПРЕДЫДУЩУЮ папку (documents/), а не в родителя files/:
+  // «Вверх» отсюда увёл бы в корень песочницы, «Назад» обязан вернуть туда, откуда пришли.
+  check("BACK: после перехода по крошке «Назад» доступен", await backButton.isEnabled())
+  await backButton.click({ timeout: 20_000 })
+  const afterBack = await waitFolderTarget(page, join(userDataRoot, "documents"))
+  check("BACK: вернул в ПРЕДЫДУЩУЮ папку — documents/, а не в родителя files/",
+    samePath(afterBack, join(userDataRoot, "documents")), afterBack)
+  check("BACK: шагов назад больше нет — «Назад» снова серый", await backButton.isDisabled())
+
+  await filesCrumb.click({ timeout: 20_000 })
   await pickedRow.waitFor({ timeout: 25_000 })
   await pickedRow.click({ timeout: 20_000 })
   check("подвал обозревателя называет ВЫБРАННУЮ папку", samePath((await folderTarget.innerText()).trim(), pickedDir),
@@ -857,6 +922,95 @@ try {
     `${String(afterPicked.selectedPath)} / ${String(afterPicked.scheduleError)}`)
   check("ПАПКА КНОПКОЙ: в documents/ под этим именем ничего не появилось",
     !(await exists(join(userDataRoot, "documents", `${PICKED_TO}.gnaural`))))
+
+  // ── ФАЗА 3б. NP7.16 (NP-D47): «СОЗДАТЬ ПАПКУ» В ВЫБОРЕ ПАПКИ → КОПИЯ ЛЕГЛА В НОВУЮ ПАПКУ ──────
+  console.log("\n[3б] «Сохранить как»: «Создать папку» в штатном обозревателе, «Назад» из новой папки")
+  // Внутри заборчика MW_WRITE_FENCE (files/ песочницы) — по той же причине, что np73-picked.
+  const createdDir = join(sandbox.filesDir, CREATED_DIR)
+  const createdPath = join(createdDir, `${CREATED_TO}.gnaural`)
+  // Предпосылка «папка появилась ОТ ЖЕСТА» (память «Assertions that pass by themselves»): до него её нет.
+  check("предусловие: папки, которую создадим, на диске ещё нет", !(await exists(createdDir)), createdDir)
+
+  await invokeProjectCommand(page, "save_as")
+  await page.locator('[data-testid="project-name-folder"]').first().click({ timeout: 20_000 })
+  await page.locator('[data-testid="file-open-pick-folder"]').first().waitFor({ timeout: 25_000 })
+  const newFolderButton = page.locator('.file-open-panel [data-testid="file-open-new-folder"]').first()
+  check("«Создать папку» есть в режиме выбора папки", await newFolderButton.isVisible())
+
+  // Туда, где создаём: files/ песочницы — крошкой, как владелец.
+  await page.locator(".file-open-panel .fs-entry-list__crumb").filter({ hasText: /^files$/ }).first().click({ timeout: 20_000 })
+  const inFiles = await waitFolderTarget(page, sandbox.filesDir)
+  check("предусловие: обозреватель стоит в files/ песочницы — там и появится папка",
+    samePath(inFiles, sandbox.filesDir), inFiles)
+
+  // (а) Негодное имя: «Создать» серая, поле называет причину — до всякого запроса.
+  await newFolderButton.click({ timeout: 20_000 })
+  await waitSingleNewFolderForm(page)
+  await newFolderField(page).fill("CON")
+  // Сама подпись, а не её контейнер: ЗАМЕРЕНО (разовая проба np716-diag) — на время анимации у поля
+  // ДВА `.q-field__messages`, первый (уходящий) пуст, и `.first()` читал пустоту при живой подписи.
+  const conAlert = page.locator('.q-dialog .q-field__messages [role="alert"]').first()
+  await conAlert.waitFor({ timeout: 10_000 }).catch(() => undefined)
+  check("ИМЯ «CON»: «Создать» серая — имя устройства Windows не уходит на сервер",
+    await newFolderOk(page).isDisabled())
+  const conMessage = (await conAlert.innerText().catch(() => "")).trim()
+  check("ИМЯ «CON»: поле называет причину по-русски",
+    conMessage === "Имя папки «CON» недопустимо в Windows (точка или пробел в конце, имя устройства).", conMessage)
+
+  // (б) Занятое имя — отказ ЖИВОГО сервера (EEXIST → reason «exists»), подпись по-русски, форма снова
+  // открыта с набранным именем: владелец правит имя, а не начинает заново.
+  await newFolderField(page).fill("np73-picked")
+  await newFolderOk(page).click({ timeout: 20_000 })
+  const failureMessage = page.locator(".q-dialog .q-dialog__message").filter({ hasText: /^Не удалось создать папку/ }).first()
+  await failureMessage.waitFor({ timeout: 20_000 })
+  await waitSingleNewFolderForm(page)
+  const failureText = (await failureMessage.innerText()).trim()
+  const failureParts = /^Не удалось создать папку «(.+)» в (.+): (.+)$/.exec(failureText)
+  check("ИМЯ ЗАНЯТО: отказ называет имя, папку и причину — по-русски, без текста сервера",
+    failureParts !== null && failureParts[1] === "np73-picked" && samePath(failureParts[2] ?? null, sandbox.filesDir) &&
+      failureParts[3] === NEW_FOLDER_EXISTS_REASON,
+    failureText)
+  check("ИМЯ ЗАНЯТО: форма снова открыта с набранным именем",
+    (await newFolderField(page).inputValue()) === "np73-picked", await newFolderField(page).inputValue())
+
+  // (в) Годное имя — папка СРАЗУ на диске и ОТКРЫТА: подвал называет её, «Назад» доступен.
+  await newFolderField(page).fill(CREATED_DIR)
+  await newFolderOk(page).click({ timeout: 20_000 })
+  const inCreated = await waitFolderTarget(page, createdDir)
+  check("СОЗДАТЬ ПАПКУ: папка ПОЯВИЛАСЬ НА ДИСКЕ", await stat(createdDir).then((aStat) => aStat.isDirectory(), () => false), createdDir)
+  check("СОЗДАТЬ ПАПКУ: новая папка ОТКРЫТА — подвал называет её", samePath(inCreated, createdDir), inCreated)
+  // Форма уходит с анимацией: подвал успевает назвать новую папку, пока поле ещё в DOM (замерено
+  // первым прогоном) — ждём ухода, а не считаем мгновенно.
+  await newFolderField(page).first().waitFor({ state: "detached", timeout: 10_000 }).catch(() => undefined)
+  check("СОЗДАТЬ ПАПКУ: форма имени закрылась", (await newFolderField(page).count()) === 0)
+
+  // «Назад» из новой папки — в ту, где её создали; там она уже в списке (листинг свежий).
+  const backFromCreated = page.locator('.file-open-panel [data-testid="file-open-back"]').first()
+  check("BACK из новой папки доступен", await backFromCreated.isEnabled())
+  await backFromCreated.click({ timeout: 20_000 })
+  const backInFiles = await waitFolderTarget(page, sandbox.filesDir)
+  check("BACK: вернул в папку, где новая создана (files/)", samePath(backInFiles, sandbox.filesDir), backInFiles)
+  const createdRow = page.locator(`.file-open-panel .fs-entry-list__row-name:text-is("${CREATED_DIR}")`).first()
+  check("BACK: новая папка уже в списке files/",
+    await createdRow.waitFor({ timeout: 20_000 }).then(() => true, () => false))
+
+  // Войти в неё снова и выбрать — жест владельца: двойной клик, «Выбрать эту папку».
+  await createdRow.dblclick({ timeout: 20_000 })
+  const reentered = await waitFolderTarget(page, createdDir)
+  check("двойной клик вернул в новую папку", samePath(reentered, createdDir), reentered)
+  await page.locator('[data-testid="file-open-pick-folder"]').first().click({ timeout: 20_000 })
+  await page.locator(".file-open-panel").first().waitFor({ state: "detached", timeout: 20_000 }).catch(() => undefined)
+  const createdTarget = await formTargetPath(page)
+  check("ВЫБОР НОВОЙ ПАПКИ: «Будет:» — в созданной папке", samePath(dirname(createdTarget), createdDir), createdTarget)
+
+  await submitProjectName(page, CREATED_TO)
+  const afterCreated = await waitForSelected(page, createdPath, OPERATION_WAIT_MS)
+  check("СОЗДАТЬ ПАПКУ: КОПИЯ ЛЕГЛА В НОВУЮ ПАПКУ", await exists(createdPath), createdPath)
+  check("СОЗДАТЬ ПАПКУ: редактор в копии, расписание загружено без ошибки",
+    samePath(afterCreated.selectedPath, createdPath) && afterCreated.scheduleError === null,
+    `${String(afterCreated.selectedPath)} / ${String(afterCreated.scheduleError)}`)
+  check("СОЗДАТЬ ПАПКУ: правка владельца доехала и в эту копию",
+    (await firstBaseFreq(createdPath)) === "777", String(await firstBaseFreq(createdPath)))
 
   // ── ФАЗА 4. NP7.3: ПОЛНЫЙ ПУТЬ В ПОЛЕ ИМЕНИ ───────────────────────────────────────────────────
   console.log("\n[4] «Сохранить как»: полный путь — прямо в поле имени")

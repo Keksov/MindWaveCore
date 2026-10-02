@@ -2,12 +2,15 @@
 // hidden-file filter, stat on files/dirs/absent paths, and OS-aware roots (a Windows drive letter
 // when on win32).
 
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
+import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import { mkdtemp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { platform, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { createLocalFsProvider } from "./fs-browser-local"
+import { createLocalFsProvider, localFolderNameProblem } from "./fs-browser-local"
+import { FsCreateDirError, type FsCreateDirFailure } from "./fs-browser-provider"
 
 const roots: string[] = []
 
@@ -101,5 +104,131 @@ describe("LocalFsProvider (FB1.2)", () => {
     } else {
       expect(rootList.some((r) => r.kind === "root" && r.path === "/")).toBe(true)
     }
+  })
+})
+
+// NP7.16 (NP-D47): «Создать папку» — the browser's only write. One folder, in an existing parent,
+// with the provider's own reason on every refusal and NOTHING left on disk by a refusal.
+
+/** The refusal's reason, or "created" when the call did not refuse. */
+const createOutcome = async (aParent: string, aName: string): Promise<FsCreateDirFailure | "created"> => {
+  try {
+    await createLocalFsProvider().createDir(aParent, aName)
+    return "created"
+  } catch (error) {
+    if (error instanceof FsCreateDirError) return error.reason
+    throw error
+  }
+}
+
+/** A drive letter this machine does not have (Windows), or null. */
+const missingDriveLetter = (): string | null => {
+  for (const letter of "QRSTUVWXYZ") {
+    if (!existsSync(`${letter}:\\`)) return letter
+  }
+  return null
+}
+
+describe("LocalFsProvider.createDir (NP7.16, NP-D47)", () => {
+  test("creates ONE folder in the existing parent and describes it like a listing would", async () => {
+    const root = await makeTree()
+    const entry = await createLocalFsProvider().createDir(root, "Новая папка")
+
+    expect(entry.name).toBe("Новая папка")
+    expect(entry.path).toBe(join(root, "Новая папка"))
+    expect(entry.isDir).toBe(true)
+    expect(entry.kind).toBe("dir")
+    expect(entry.ext).toBe("")
+    expect((await stat(join(root, "Новая папка"))).isDirectory()).toBe(true)
+    // The listing now shows it — the very thing the dialog re-lists after creating.
+    const listed = await createLocalFsProvider().listDir(root)
+    expect(listed.entries.some((e) => e.name === "Новая папка" && e.isDir)).toBe(true)
+  })
+
+  test("a name that is taken — by a folder OR a file — is refused as «exists»", async () => {
+    const root = await makeTree()
+    expect(await createOutcome(root, "sub")).toBe("exists")
+    expect(await createOutcome(root, "song.wav")).toBe("exists")
+    // Windows names are case-insensitive: «SUB» is the same folder.
+    if (platform() === "win32") expect(await createOutcome(root, "SUB")).toBe("exists")
+  })
+
+  test("a parent that is gone (or is a file) is refused — and NOT re-created along the way", async () => {
+    const root = await makeTree()
+    expect(await createOutcome(join(root, "gone"), "x")).toBe("parent-missing")
+    expect(existsSync(join(root, "gone"))).toBe(false)
+    expect(await createOutcome(join(root, "song.wav"), "x")).toBe("parent-missing")
+  })
+
+  test("a relative parent is refused — it would resolve against the server's own cwd", async () => {
+    expect(await createOutcome("relative\\dir", "x")).toBe("invalid-path")
+    expect(existsSync(join(process.cwd(), "relative"))).toBe(false)
+  })
+
+  test("a drive that is not there is «unavailable», not «parent missing»", async () => {
+    if (platform() !== "win32") return
+    const letter = missingDriveLetter()
+    if (letter === null) {
+      console.warn("· createDir: no free drive letter Q..Z — the «unavailable» branch is not measured here")
+      return
+    }
+    // Measured (Bun 1.3.13): mkdir on a missing drive answers ENOENT, exactly like a missing parent.
+    expect(await createOutcome(`${letter}:\\`, "x")).toBe("unavailable")
+    expect(await createOutcome(`${letter}:\\deep\\er`, "x")).toBe("unavailable")
+  })
+
+  test("a parent that may not be written to is «access»", async () => {
+    if (platform() !== "win32") return
+    const root = await makeTree()
+    const locked = join(root, "locked")
+    await mkdir(locked)
+    // Deny «create folder / append» (AD) and «create file» (WD) only — the full W would also deny
+    // listing the folder (measured on NP7.3's probe). The same icacls move as scenario-np34.
+    const denied = spawnSync("icacls", [locked, "/deny", "*S-1-1-0:(WD,AD)"], { stdio: "ignore" }).status === 0
+    try {
+      if (!denied) {
+        console.warn("· createDir: icacls did not set the deny — the «access» branch is not measured here")
+        return
+      }
+      expect(await createOutcome(locked, "x")).toBe("access")
+      expect(await readdir(locked)).toEqual([])
+    } finally {
+      if (denied) spawnSync("icacls", [locked, "/remove:d", "*S-1-1-0"], { stdio: "ignore" })
+    }
+  })
+})
+
+describe("LocalFsProvider.createDir — the folder NAME is judged by the provider (NP7.16)", () => {
+  // THE TEETH OF THIS BLOCK, measured before it was written: Bun's mkdir CREATES «CON» and «td.»
+  // literally (long-path prefix, no Win32 normalization), so without the provider's own rule these
+  // names would end up on disk as folders no ordinary program can open or delete.
+  const WINDOWS_BAD: readonly string[] = [
+    "", ".", "..",
+    "CON", "con", "Nul.txt", "COM1", "lpt9.tar.gz",
+    "td.", "trailing ", "a?b", "a*b", "a<b", "a>b", "a|b", 'a"b', "a:b",
+    "a/b", "a\\b", `ctl${String.fromCharCode(1)}`,
+    "x".repeat(256),
+  ]
+  const GOOD: readonly string[] = ["Новая папка", ".hidden-dir", " leading space", "a.b.c", "x".repeat(255), "CONSOLE", "COM10"]
+
+  test("every bad name is refused as «invalid-name» and leaves NOTHING on disk", async () => {
+    if (platform() !== "win32") return
+    const root = await makeTree()
+    const before = (await readdir(root)).sort()
+    const refused: string[] = []
+    for (const name of WINDOWS_BAD) {
+      if ((await createOutcome(root, name)) !== "invalid-name") refused.push(JSON.stringify(name))
+    }
+    expect(refused).toEqual([])
+    expect((await readdir(root)).sort()).toEqual(before)
+  })
+
+  test("legal names pass the rule (a leading dot or space is legal for a FOLDER on Windows)", () => {
+    expect(GOOD.filter((name) => localFolderNameProblem(name) !== null)).toEqual([])
+  })
+
+  test("the rule names a reason for every bad name (the log carries it, the UI never shows it)", () => {
+    if (platform() !== "win32") return
+    expect(WINDOWS_BAD.filter((name) => localFolderNameProblem(name) === null)).toEqual([])
   })
 })

@@ -1,20 +1,23 @@
 // FB1.2 (file-browser plan, FB-D1/FB-D3): the local-filesystem provider. All Windows-vs-POSIX
 // difference (drive letters vs '/', known folders, mounted volumes) is confined here — the dialog
-// UI only ever consumes listRoots()/listDir()/stat(). Full-machine read is intentional; the safety
-// boundary is the separate 127.0.0.1 bind (FB-D2), not a path sandbox. Paths are canonicalized on
-// stat to avoid symlink surprises.
+// UI only ever consumes listRoots()/listDir()/stat() — and, since NP7.16 (NP-D47), createDir() for
+// «Создать папку» in the folder picker. Full-machine read is intentional; the safety boundary is the
+// separate 127.0.0.1 bind (FB-D2), not a path sandbox. Paths are canonicalized on stat to avoid
+// symlink surprises.
 
-import { lstat, readdir, realpath, stat } from "node:fs/promises"
+import { lstat, mkdir, readdir, realpath, stat } from "node:fs/promises"
 import { homedir, platform } from "node:os"
-import { basename, dirname, extname, join, resolve } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, parse, resolve } from "node:path"
 
-import type {
-  FileSourceProvider,
-  FsEntry,
-  FsRoot,
-  ListDirOptions,
-  ListDirResult,
-  StatResult,
+import {
+  FsCreateDirError,
+  type FileSourceProvider,
+  type FsCreateDirFailure,
+  type FsEntry,
+  type FsRoot,
+  type ListDirOptions,
+  type ListDirResult,
+  type StatResult,
 } from "./fs-browser-provider"
 import { fsLog, FS_SLOW_MS } from "./fs-browser-log"
 
@@ -59,6 +62,82 @@ const statToEntry = async (aPath: string, aName: string, aIsSymlink: boolean): P
     // Broken symlink or an entry we cannot stat (permissions) — drop it from the listing.
     return null
   }
+}
+
+// --- NP7.16 (NP-D47): «Создать папку» ----------------------------------------------------------
+//
+// THE NAME IS CHECKED HERE, NOT LEFT TO THE OS. Measured on this machine (Bun 1.3.13, Windows 11,
+// a plain non-recursive mkdir): `mkdir(<dir>\CON)` and `mkdir(<dir>\td.)` both SUCCEED and create
+// those names literally — Bun addresses the path with the long-path prefix, which switches off the
+// Win32 name normalization. The result is a folder Explorer can neither open nor delete. Only a few
+// rules surface as an OS error at all (`a?b` → EINVAL), so the full Windows rule lives here. The UI
+// checks the same rule first (GnauralCore/ui/composables/project-name-rules.ts, checkFolderName) so
+// the owner reads the cause before pressing anything; this one is the safety net behind it.
+
+/** Characters Windows refuses in a file or folder name (control bytes are checked by code). */
+const WINDOWS_FORBIDDEN_NAME_CHARS = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"])
+
+/** MS-DOS device names, reserved in every folder and with any extension («CON.txt» is the console). */
+const WINDOWS_RESERVED_NAMES = new Set([
+  "CON", "PRN", "AUX", "NUL",
+  "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+  "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+])
+
+/** NTFS/Win32 limit of ONE name: 255 UTF-16 units (also the common POSIX NAME_MAX, in bytes there). */
+const FOLDER_NAME_MAX_LENGTH = 255
+
+/**
+ * Why `aName` is not ONE legal folder name on this OS — or null when it is. English, for the log and
+ * the error body only; the UI never shows it (it names the cause from `reason` in its own locale).
+ */
+export const localFolderNameProblem = (aName: string): string | null => {
+  if (aName === "") return "the name is empty"
+  if (aName === "." || aName === "..") return "the name is a relative path segment"
+  if (aName.length > FOLDER_NAME_MAX_LENGTH) return `the name is longer than ${FOLDER_NAME_MAX_LENGTH} characters`
+
+  if (!isWindows) {
+    return aName.includes("/") || aName.includes("\0") ? "the name contains a path separator or NUL" : null
+  }
+
+  for (const char of aName) {
+    if (char.charCodeAt(0) < 0x20) return `the name contains the control character 0x${char.charCodeAt(0).toString(16)}`
+    if (WINDOWS_FORBIDDEN_NAME_CHARS.has(char)) return `the name contains the forbidden character ${char}`
+  }
+  // Win32 silently strips a trailing dot/space; through the long-path prefix it does not, and the
+  // folder would then be unreachable for every ordinary program.
+  if (aName.endsWith(".") || aName.endsWith(" ")) return "the name ends with a dot or a space"
+  const firstDot = aName.indexOf(".")
+  const base = firstDot < 0 ? aName : aName.slice(0, firstDot)
+  if (WINDOWS_RESERVED_NAMES.has(base.toUpperCase())) return `${base} is a reserved device name`
+
+  return null
+}
+
+/**
+ * An OS failure of mkdir → the provider's closed vocabulary. ENOENT alone cannot tell «the parent
+ * folder is gone» from «the whole drive is gone» (measured: mkdir on a missing drive letter answers
+ * ENOENT, exactly like a missing parent; a dead UNC share answers EUNKNOWN), so every failure that
+ * is not an outright verdict is settled by asking whether the VOLUME ROOT itself is still there.
+ */
+const classifyMkdirFailure = async (aError: unknown, aTarget: string): Promise<FsCreateDirFailure> => {
+  const code = (aError as { code?: unknown } | null)?.code
+  switch (code) {
+    case "EEXIST":
+      return "exists"
+    case "EACCES":
+    case "EPERM":
+    case "EROFS":
+      return "access"
+    case "EINVAL":
+      return "invalid-name"
+  }
+  const volumeRoot = parse(aTarget).root
+  const volumeThere = volumeRoot !== "" && (await stat(volumeRoot).then(() => true, () => false))
+  if (!volumeThere) return "unavailable"
+  if (code === "ENOENT" || code === "ENOTDIR") return "parent-missing"
+
+  return "other"
 }
 
 // Windows drive letters: probe A: .. Z: in parallel and keep the ones that stat.
@@ -268,6 +347,44 @@ export const createLocalFsProvider = (): FileSourceProvider => {
         }
         return { path: requested, exists: false, isDir: false, isFile: false, size: 0, mtimeMs: 0 }
       }
+    },
+
+    // NP7.16 (NP-D47): ONE folder in an EXISTING parent — mkdir without `recursive`, so a parent that
+    // vanished under the dialog is reported as such instead of being silently re-created.
+    async createDir(aParent, aName) {
+      const problem = localFolderNameProblem(aName)
+      if (problem !== null) {
+        throw new FsCreateDirError("invalid-name", `Cannot create folder ${JSON.stringify(aName)}: ${problem}`)
+      }
+      // A relative parent would resolve against the SERVER's working directory — not a place the
+      // owner can have meant (the same reasoning as the copy target in project-store).
+      if (!isAbsolute(aParent)) {
+        throw new FsCreateDirError("invalid-path", `Cannot create folder: the parent ${JSON.stringify(aParent)} is not an absolute path`)
+      }
+
+      const target = join(resolve(aParent), aName)
+      try {
+        await mkdir(target)
+      } catch (error) {
+        const reason = await classifyMkdirFailure(error, target)
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new FsCreateDirError(reason, `Cannot create folder ${JSON.stringify(target)}: ${detail}`)
+      }
+
+      // The folder exists now; describe it exactly like a listing would. A stat that fails right
+      // after a successful mkdir (it was removed in between) still reports what was created.
+      return (
+        (await statToEntry(target, aName, false)) ?? {
+          name: aName,
+          path: target,
+          isDir: true,
+          isSymlink: false,
+          size: 0,
+          mtimeMs: 0,
+          ext: "",
+          kind: "dir",
+        }
+      )
     },
   }
 }
