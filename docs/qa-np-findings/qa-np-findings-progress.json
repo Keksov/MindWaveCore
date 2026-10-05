@@ -55,22 +55,25 @@
       "id": "QF1",
       "phase": "1. Исправление",
       "title": "F-0070: автозапись повторяет EPERM/EBUSY с растущей паузой; плашка при занятости",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юнит с детерминированным отказом записи; живая проба с удерживаемым файлом; bun test ui, typecheck, build",
       "startedAt": "2026-10-05",
-      "finishedAt": null,
+      "finishedAt": "2026-10-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит QF1) + MindWaveCore (scenario-f0070-busy-write, T-43 probe-write-failure-notice, review-f0070.md): повторы записи с растущей паузой, плашка при занятости, read-only/нет прав 403, строгий flush перед «Сохранить как»/«Переименовать», ограниченный повтор при выходе. Критик — второй проход APPROVE.",
+        "verify: GnauralCore bun test ui 1658/0, bun test server 251/0 (9 skip); MindWaveCore/server 334/0; typecheck/build 0; scenario-f0070-busy-write OK (red-before: 5 FAILURES), probe-write-failure-notice OK, np34 OK."
+      ]
     },
     {
       "id": "QF2",
       "phase": "1. Исправление",
       "title": "F-0068: воспроизвести; догон хвоста журнала через applyLifecycleStep",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "QF1"
       ],
@@ -78,7 +81,7 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "воспроизведение до правки; замок; bun test ui",
-      "startedAt": null,
+      "startedAt": "2026-10-05",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -106,14 +109,14 @@
       "id": "QF4",
       "phase": "1. Исправление",
       "title": "F-0069 и попутные пробы: np34 след старта и артефакты, чтение noname с проверкой; np52 опрос через stat; серия прогонов",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [],
       "artifacts": [
         "MindWaveCore/uitest/src/scenario-np34-save-as-rename.ts",
         "MindWaveCore/uitest/src/scenario-np52-voice-add-remove.ts"
       ],
       "verify": "≥10 прогонов np34 в чистых условиях и ≥5 под нагрузкой; np52 зелёная",
-      "startedAt": null,
+      "startedAt": "2026-10-05",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -185,6 +188,11 @@
       "at": "2026-10-05",
       "step": "QF3",
       "note": "QF3 закрыт. Оставлено владельцу (замечание 8 критика): open документа вне забора удаляет наши временные файлы рендера рядом с ним. Новая находка для QF6: вкладка Настроек показывает отказы PATCH /api/project-settings сырым английским текстом (было и до QF3)."
+    },
+    {
+      "at": "2026-10-05",
+      "step": "QF1",
+      "note": "QF1 закрыт. Для QF6: T-43 теперь запирает плашку повторов, а тост IW2.4 остаётся единственным сообщением для сбоев записи журнала/секций/открытия — живого замка на него больше нет; запись T-43 в tests.json устарела. Нит C критика (строгий flush при записи дольше 2 с) — почти недостижим, оставлен."
     }
   ]
 }
