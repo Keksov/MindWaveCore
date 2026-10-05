@@ -87,7 +87,7 @@
       "id": "QF3",
       "phase": "1. Исправление",
       "title": "F-0067, F-0071: сервер — одно правило имени Windows и MW_WRITE_FENCE для copy/rename/mkdir",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "MindWaveCore/server/project-store.ts",
@@ -95,9 +95,12 @@
       ],
       "verify": "серверные юниты; bun run test",
       "startedAt": "2026-10-05",
-      "finishedAt": null,
+      "finishedAt": "2026-10-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore (коммит QF3) + GnauralCore (isPathInsideBase, комментарии): local-name-rule.ts, write-fence.ts, забор на copy/rename/mkdir и PATCH project-settings, T-07 блок 4. Критик — review-f0067-f0071.md, второй проход APPROVE.",
+        "verify: MindWaveCore/server bun run test 334/0; GnauralCore bun test server 248/0 (9 skip); project-name-rules.test 36/0; sandbox-check (T-07) OK; np34 OK."
+      ]
     },
     {
       "id": "QF4",
@@ -177,6 +180,11 @@
       "at": "2026-10-05",
       "step": "QF1",
       "note": "План заведён по требованию владельца «Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.» и четырём его выборам (QF-D1…QF-D4)."
+    },
+    {
+      "at": "2026-10-05",
+      "step": "QF3",
+      "note": "QF3 закрыт. Оставлено владельцу (замечание 8 критика): open документа вне забора удаляет наши временные файлы рендера рядом с ним. Новая находка для QF6: вкладка Настроек показывает отказы PATCH /api/project-settings сырым английским текстом (было и до QF3)."
     }
   ]
 }
