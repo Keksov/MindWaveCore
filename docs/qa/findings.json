@@ -2680,7 +2680,7 @@
       "title": "Тестовые файлы GnauralCore/ui не проверяются на типы ничем: tsconfig хоста исключает **/*.test.ts, а bun test типов не смотрит — 36 ошибок в 18 файлах",
       "area": "процедура verify: MindWaveCore/ui/tsconfig.json (exclude) и bun run typecheck хоста; тесты GnauralCore/ui",
       "severity": "low",
-      "status": "triage",
+      "status": "planned",
       "discoveredAt": "2026-09-16",
       "updatedAt": "2026-10-05",
       "source": {
@@ -2698,9 +2698,14 @@
       "expected": "Тестовый код проверяется на типы какой-то командой процедуры verify — как продакшен-код, — либо отказ от этого записан решением.",
       "actual": "Ни одна команда процедуры типы тестов не смотрит: exclude хоста («**/*.test.ts», «../../GnauralCore/ui/**/*.test.ts», «../../BodyMonitorCore/ui/**/*.test.ts») выводит их из vue-tsc, а bun test стирает типы без проверки. Ошибки копятся молча: 14 × TS2741, 8 × TS2769, 3 × TS2352, по 2 × TS2540/TS2459/TS2339/TS2322, по одной TS7053/TS2724/TS2353. Пример — gtrack-model.test.ts:259, 920, 921, 922: «Property 'id' is missing in type '{ timeSec…; volR: number; }' but required in type 'GTrackPoint'» (леджер NP1.7 называл 259 и 911–913 — файл с тех пор вырос).",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-05",
+        "quote": "«Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»",
+        "comment": "Выбор из вариантов: «В bun run typecheck (Recommended)»"
+      },
       "notes": [
         "Семья F-0012 / F-0059 / F-0065 — «проверка, которую никто не вызывает» (CLAUDE.md: check that is not part of the command someone actually types does not run at all). Ближайший инвариант — QA-I21; привязка — по вердикту владельца.",
         "Метод замера выбран после ложного старта: vue-tsc с тем же конфигом из scratchpad дал 45 ЛОЖНЫХ ошибок в .vue (implicit any в шаблонах) — vue-tsc ищет vue и свои глобальные типы от каталога конфига. Поэтому tsc над .ts тестов, а «0 ошибок вне тестов» — доказательство, что конфиг совпадает с настоящим.",
@@ -2712,7 +2717,7 @@
       "title": "Сервер проектов принимает «Переименовать» и «Сохранить как» в имя устройства Windows (CON.gnaural, NUL.gnaural, COM1…), которое отвергают и форма имени клиента, и серверный «Создать папку»: правило имени на двух сторонах разное",
       "area": "MindWaveCore/server/project-store.ts — requireRenameFileName / requireCopyTargetPath; ср. GnauralCore/ui/composables/project-name-rules.ts (problem 'reserved') и MindWaveCore/server/fs-browser-local.ts (localFolderNameProblem)",
       "severity": "low",
-      "status": "triage",
+      "status": "planned",
       "discoveredAt": "2026-09-17",
       "updatedAt": "2026-10-05",
       "source": {
@@ -2729,9 +2734,14 @@
       "expected": "Одно правило имени документа проекта на клиенте и на сервере: что отвергают форма имени (project-name-rules.ts, 'reserved') и серверный mkdir (localFolderNameProblem), то отвергает и сервер проектов — или наоборот, если такие имена признаны законными.",
       "actual": "Сервер проектов имена устройств не проверяет вовсе. ПРЕДПОСЫЛКА ИСХОДНОЙ ЗАПИСИ НЕ ПОДТВЕРДИЛАСЬ: на этой машине (Windows 10.0.26200) «CON.gnaural» — ОБЫЧНЫЙ файл: isFile=true, содержимое читается назад байт в байт, openProject переоткрывает тот же проект; пятисотки из середины fs.rename нет. На этой сборке Windows неверны и комментарии обоих мест, которые такие имена отвергают: «CON.txt is the console» (fs-browser-local.ts:80) и «Windows смотрит именно на него, расширение ей безразлично» (project-name-rules.ts). Живое — только расхождение правил.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-05",
+        "quote": "«Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»",
+        "comment": "Общее указание владельца исправить все находки."
+      },
       "notes": [
         "Клиент с NP7.3 отвергает такие имена сам, поэтому владелец до ручки с таким именем не доберётся; расхождение видно любому другому клиенту ручки и самому коду: в одном сервере mkdir говорит «reserved device name», а rename/copy — «принято».",
         "Что верно на других Windows (имя с расширением как устройство — классическое поведение Win32), здесь НЕ мерилось. Какое правило оставить — решение владельца. Кандидат-инвариант — QA-I70.",
@@ -2760,12 +2770,13 @@
       "expected": "Догон хвоста — тот же путь переигрывания, что undo / redo / откат журнала: каждый пройденный шаг с lifecycle-дельтой переигрывается и в секциях проекта (applyLifecycleStep), как в undoEdit (:4095), redoEdit (:4111) и откате (:4197).",
       "actual": "use-gtrack-lanes.ts:1403 — `while (m.historyCursor < target && m.redo()) {}` внутри withReplayProbe, затем только syncSchedule() и refreshEditState(false); applyLifecycleLanes / applyLifecycleProjectState не зовутся. Раскладка к этому моменту уже восстановлена (restoreOrDefault → mapStoredLanes отбрасывает id голосов, которых в модели ещё нет), поэтому голос, вернувшийся догоном, может остаться без дорожки, а ушедший — без forgetDisappearedVoice. Последствие НЕ измерено.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
       "ownerVerdict": null,
       "notes": [
         "Статус new: гипотеза из кода, инструментально не воспроизведена (правило контура). Кандидат-инвариант — QA-I69 (заведён в этом же проходе; в нём эта находка названа «открыто»).",
-        "Окно узкое: нужен жест жизненного цикла И закрытие окна до записи файла. Насколько часто секции проекта (запись localStorage синхронна, секции — отдельный POST) успевают сами и маскируют дыру, — тоже не измерено."
+        "Окно узкое: нужен жест жизненного цикла И закрытие окна до записи файла. Насколько часто секции проекта (запись localStorage синхронна, секции — отдельный POST) успевают сами и маскируют дыру, — тоже не измерено.",
+        "2026-10-05: владелец — «Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.». Гипотеза: шаг плана docs/qa-np-findings начинается с воспроизведения (QF-D6)."
       ]
     },
     {
@@ -2790,13 +2801,14 @@
       "expected": "Старт окна в песочнице заводит noname (create-default) и открывает его в пределах OPEN_WAIT_MS = 60 с (QA-I71).",
       "actual": "«FAIL: предусловие: старт открыл noname и путь заготовки известен клиенту — null», затем необработанное «Error: ENOENT: no such file or directory, open '…\\np34-name-1790502378160-5772\\files\\userdata\\documents\\noname.gnaural'» на scenario-np34-save-as-rename.ts:403 той редакции. Каталог files\\userdata\\documents не создавался вовсе. В общем MindWaveCore/server/var/ui-diag.log за окно прогона НЕТ НИ ОДНОЙ строки — ни «UI session start», ни серверных; предыдущая запись 07:44:58Z, следующая 09:47:20.694Z (уже следующий, зелёный прогон того же агента). Клиент, по всей видимости, не дошёл даже до старта сессии.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
       "ownerVerdict": null,
       "notes": [
         "УСЛОВИЯ ЗАРАЖЕНЫ — поэтому new, а не triage: (1) серверный project-store.ts был подменён диагностической копией с Bun.sleep(2500) на входе resetDefaultProject — на пути СТАРТА задержки нет: якорь подмены совпадает только в resetDefaultProject (a9f131e:892–893), не в createDefaultProject; (2) в те же минуты координатор гонял полный bun test ui в GnauralCore (сообщение агенту 09:45:44Z: «bun test ui is running in GnauralCore now») — наложение прогонов, которое AGENTS.md п.7 запрещает именно потому, что оно даёт срывы по сроку, похожие на дефект; (3) сессия координатора в эти минуты перезапускалась.",
         "Вторая, отдельная болезнь пробы, видимая в той же строке и живая на HEAD: после провала предусловия старта проба читает эталон noname readFile-ом без проверки (scenario-np34-save-as-rename.ts:588), и красное превращается в обрыв прогона — остальные фазы не исполняются и не отчитываются. Правка пробы — на решение координатора.",
-        "Кандидат-инвариант — QA-I71. Замок, на котором видно: T-118 (flaky 2); та же фаза старта — T-116."
+        "Кандидат-инвариант — QA-I71. Замок, на котором видно: T-118 (flaky 2); та же фаза старта — T-116.",
+        "2026-10-05: владелец — «Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»; по этой находке выбор «Попытаться воспроизвести (Recommended)». Гипотеза: шаг плана docs/qa-np-findings начинается с воспроизведения (QF-D6)."
       ]
     },
     {
@@ -2804,7 +2816,7 @@
       "title": "Правка noname не дошла до файла за 15 с: атомарная запись упала EPERM на rename временного файла и не повторялась до выхода (18 с) — красное np33, фаза 3 (1 раз)",
       "area": "write-through редактора: GnauralCore/ui/composables/use-gtrack-lanes.ts (auto-write → saveEdits); запись документа сервером через временный файл и rename; сценарий uitest/src/scenario-np33-project-new.ts, фаза 3",
       "severity": "medium",
-      "status": "new",
+      "status": "planned",
       "discoveredAt": "2026-09-27",
       "updatedAt": "2026-10-05",
       "source": {
@@ -2821,9 +2833,14 @@
       "expected": "Правка доходит до файла сама (QA-I03); если запись не удалась — она повторяется, не дожидаясь следующей правки, либо об отказе говорят сразу (QA-I37).",
       "actual": "«FAIL: предусловие: правка дошла до noname — есть что терять — в файле 100, эталон 100». Остальные 72 проверки зелёные: журнал noname на диске есть, диалог «Новый» адресован noname с journalStepCount 1 и contentDiffers true. След сессии yk8e: «#00031 27218ms auto-write fires» → «#00032 27301ms file write: ответа нет — сверка с диском error=EPERM: operation not permitted, rename '…\\files\\userdata\\documents\\.noname.gnaural.tmp-124bd55f-…'» → «#00033 27302ms auto-write FAILED error=EPERM…» → повторной попытки нет → «#00034 45132ms exit: незаписанная правка — дописываю файл перед выходом» → «#00035 45198ms file written changed=true». Код: use-gtrack-lanes.ts:1723 — «a failed write retries on the next change»: у записи файла нет таймера повтора. Кто держал документ в мгновение rename — не установлено.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-05",
+        "quote": "«Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»",
+        "comment": "Выбор из вариантов: «Повторы + плашка (Recommended)»"
+      },
       "notes": [
         "В леджере (NP7.4, log 2026-09-27) это записано как флак сценария «один раз из пяти». Разбор следа на NP7.2 показал, что красное — не гонка пробы: правка действительно не была записана 18 с, пока проба не ушла дальше и выход не дописал файл.",
         "Тот же отказ EPERM на автозаписи noname в следе есть ещё ОДИН раз — сессия os1f, 275188 мс, прогон того же агента на HEAD-сборке (песочница np33-new-1790513733708-3424, red-before с 13 FAILURES по другим причинам). Строка «auto-write FAILED» пишется в след только с NP7.13 (2026-09-26), поэтому за более ранние прогоны счёта нет.",
@@ -2836,7 +2853,7 @@
       "title": "Забор песочницы MW_WRITE_FENCE не держит «Сохранить как», «Переименовать» и «Создать папку»: копия, переименованный документ и папка ложатся вне забора",
       "area": "MindWaveCore/server/server.ts — маршруты /api/projects/copy (:2152), /api/projects/rename (:2173), /api/projects/open (:1755); MindWaveCore/server/fs-browser-server.ts — POST /fs/mkdir (:184); забор — getAudioAccessRoots (server.ts:186–190)",
       "severity": "medium",
-      "status": "triage",
+      "status": "planned",
       "discoveredAt": "2026-10-02",
       "updatedAt": "2026-10-05",
       "source": {
@@ -2854,9 +2871,14 @@
       "expected": "При заданном MW_WRITE_FENCE любая запись сервера на диск — правка, копия, переименование, создание папки — ограничена забором: песочница uitest не может тронуть файлы вне неё, как требует правило контура (AGENTS.md, QA contour, п.4).",
       "actual": "Забор спрашивают только чтение и запись редактора, voice-state и аудио — через getAudioAccessRoots (server.ts:186–190). /api/projects/copy отдаёт targetPath прямо в projectStore.copyProject (:2163), /api/projects/rename — в renameProject (:2185), /api/projects/open забора не знает вовсе, а /fs/mkdir зовёт provider.createDir (fs-browser-server.ts:191) без забора. Измерено: copy 200, mkdir 201, rename 200 вне забора — при 403 у /api/audio/editor на тот же каталог.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-05",
+        "quote": "«Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»",
+        "comment": "Общее указание владельца исправить все находки."
+      },
       "notes": [
         "Чем грозит: фазз (gremlins) и AI-слой ходят по живому UI; «Сохранить как» с набранным полным путём (NP7.3) или «Создать папку» в обозревателе положат файл или папку вне песочницы — в том числе в каталоги владельца. Сценарии new-project сами пишут только внутрь забора (по коду: <filesDir>/userdata, np73-*), их это не задевает.",
         "Ставить ли забор на эти ручки (и на create-default / reset-default, которые пишут в корень пользовательских данных — по умолчанию <песочница>\\localappdata, вне files/) — решение владельца. Инварианта под это нет; ближе всего правило контура п.4 и смоук T-07 (sandbox-check.ts проверяет забор только у save редактора)."
@@ -2867,7 +2889,7 @@
       "title": "Шапка editor-commands.ts обещает поле hotkey, которое «заведёт NP6.2», — NP6.2 закрыт без него, обещание висит в коде",
       "area": "GnauralCore/ui/composables/editor-commands.ts — комментарий-шапка, строки 10–13",
       "severity": "low",
-      "status": "triage",
+      "status": "planned",
       "discoveredAt": "2026-09-18",
       "updatedAt": "2026-10-05",
       "source": {
@@ -2883,9 +2905,14 @@
       "expected": "Комментарий описывает код и решения такими, какие они есть: либо поле заведено, либо обещание снято с записанной причиной (NP6.2: Free Hand — тоггл, а не команда реестра; подпись кнопки читает клавишу существующим механизмом).",
       "actual": "Обещание стоит на HEAD; шаг, на который оно ссылается, закрыт без поля и с обоснованием. Следующий читатель шапки станет искать «потребителя NP6.2», которого нет.",
       "invariant": null,
-      "plan": null,
+      "plan": "docs/qa-np-findings",
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-05",
+        "quote": "«Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»",
+        "comment": "Выбор из вариантов: «Править комментарий (Recommended)»"
+      },
       "notes": [
         "Бриф NP7.2 формулировал кандидата как «шапка расходится с действительными хоткеями». По коду расходится именно это обещание; число «~55 хоткеев» — оценка NP-D10 с тильдой и с правдой согласна: в литерале TRACKS_HOTKEYS (TracksPanel.vue:3811) 52 уникальных id.",
         "Код программы не затронут. Решать владельцу — исполнить (завести поле и потребителя) или снять обещание."

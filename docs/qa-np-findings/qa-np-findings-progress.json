@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "plan": "qa-np-findings",
+  "planDoc": "docs/qa-np-findings/qa-np-findings-plan.md",
+  "title": "Исправление находок F-0066…F-0072 после плана new-project: автозапись при занятом файле, догон журнала, имена устройств и забор песочницы на сервере, типы тестов, пробы",
+  "status": "active",
+  "createdAt": "2026-10-05",
+  "updatedAt": "2026-10-05",
+  "decisions": [
+    {
+      "id": "QF-D1",
+      "title": "F-0070: повторы записи с растущей паузой + плашка при затянувшейся занятости файла",
+      "decidedAt": "2026-10-05",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов: «Повторы + плашка (Recommended)»."
+    },
+    {
+      "id": "QF-D2",
+      "title": "F-0066: проверка типов тестов входит в bun run typecheck хоста",
+      "decidedAt": "2026-10-05",
+      "by": "owner",
+      "rationale": "Выбор владельца: «В bun run typecheck (Recommended)»."
+    },
+    {
+      "id": "QF-D3",
+      "title": "F-0072: правится комментарий-шапка editor-commands.ts",
+      "decidedAt": "2026-10-05",
+      "by": "owner",
+      "rationale": "Выбор владельца: «Править комментарий (Recommended)»."
+    },
+    {
+      "id": "QF-D4",
+      "title": "F-0069: попытка воспроизведения со следом старта; не воспроизвелось — rejected со следом",
+      "decidedAt": "2026-10-05",
+      "by": "owner",
+      "rationale": "Выбор владельца: «Попытаться воспроизвести (Recommended)»."
+    },
+    {
+      "id": "QF-D5",
+      "title": "Каждый шаг: исполнитель → критик (review-fNNNN.md) → правки → verify и коммит координатором",
+      "decidedAt": "2026-10-05",
+      "by": "owner",
+      "rationale": "Владелец: «Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.»"
+    },
+    {
+      "id": "QF-D6",
+      "title": "F-0068 и F-0069 — гипотезы: шаг начинается с инструментального воспроизведения",
+      "decidedAt": "2026-10-05",
+      "by": "coordinator",
+      "rationale": "Правило /qa triage: находка — гипотеза, пока не воспроизведена инструментально."
+    }
+  ],
+  "steps": [
+    {
+      "id": "QF1",
+      "phase": "1. Исправление",
+      "title": "F-0070: автозапись повторяет EPERM/EBUSY с растущей паузой; плашка при занятости",
+      "status": "active",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "юнит с детерминированным отказом записи; живая проба с удерживаемым файлом; bun test ui, typecheck, build",
+      "startedAt": "2026-10-05",
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF2",
+      "phase": "1. Исправление",
+      "title": "F-0068: воспроизвести; догон хвоста журнала через applyLifecycleStep",
+      "status": "pending",
+      "dependsOn": [
+        "QF1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "воспроизведение до правки; замок; bun test ui",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF3",
+      "phase": "1. Исправление",
+      "title": "F-0067, F-0071: сервер — одно правило имени Windows и MW_WRITE_FENCE для copy/rename/mkdir",
+      "status": "active",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "MindWaveCore/server/fs-browser-local.ts"
+      ],
+      "verify": "серверные юниты; bun run test",
+      "startedAt": "2026-10-05",
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF4",
+      "phase": "1. Исправление",
+      "title": "F-0069 и попутные пробы: np34 след старта и артефакты, чтение noname с проверкой; np52 опрос через stat; серия прогонов",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-np34-save-as-rename.ts",
+        "MindWaveCore/uitest/src/scenario-np52-voice-add-remove.ts"
+      ],
+      "verify": "≥10 прогонов np34 в чистых условиях и ≥5 под нагрузкой; np52 зелёная",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF5",
+      "phase": "1. Исправление",
+      "title": "F-0066, F-0072: типы тестов в bun run typecheck, 36 ошибок; шапка editor-commands.ts",
+      "status": "pending",
+      "dependsOn": [
+        "QF1",
+        "QF2"
+      ],
+      "artifacts": [
+        "MindWaveCore/ui/tsconfig.json",
+        "MindWaveCore/ui/package.json",
+        "GnauralCore/ui/composables/editor-commands.ts"
+      ],
+      "verify": "bun run typecheck (с тестами) exit 0; red-before: внесённая ошибка типа в тесте краснит typecheck; build не изменился",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF6",
+      "phase": "1. Исправление",
+      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты",
+      "status": "pending",
+      "dependsOn": [
+        "QF1",
+        "QF2",
+        "QF3",
+        "QF4",
+        "QF5"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa"
+      ],
+      "verify": "validate-qa OK",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF7",
+      "phase": "1. Исправление",
+      "title": "PAUSE — приёмка владельцем (плашка F-0070 вживую; сводка)",
+      "status": "pending",
+      "dependsOn": [
+        "QF6"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify; слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-10-05",
+      "step": "QF1",
+      "note": "План заведён по требованию владельца «Исправь все находни с использованием исполнителя и критка. Задай мне уточняющие вопросы, если надо.» и четырём его выборам (QF-D1…QF-D4)."
+    }
+  ]
+}
