@@ -3,7 +3,7 @@
   "plan": "new-project",
   "planDoc": "docs/new-project/new-project-plan.md",
   "title": "Создание нового проекта: noname при старте, меню Проект/Голос/Точка, добавление и удаление голосов, Free Hand, переименование папки проекта",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-09-15",
   "updatedAt": "2026-10-05",
   "decisions": [
@@ -1656,7 +1656,7 @@
       "id": "NP7.2",
       "phase": "7. Приёмка",
       "title": "Регистрация замков в QA-контуре (docs/qa): T-случаи на NP1.1, NP1.2, NP2.3, NP6.3",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "NP7.1",
         "NP7.3",
@@ -1679,9 +1679,12 @@
       ],
       "verify": "/qa: новые T-записи с lastResult=pass",
       "startedAt": "2026-10-05",
-      "finishedAt": null,
+      "finishedAt": "2026-10-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore docs/qa (коммит NP7.2): T-109…T-120 (6 юнитов NP1.1/NP1.2/NP1.7/NP2.3, 6 живых проб плана), QA-I68…QA-I72, F-0066…F-0072 открыты; nextId 121.",
+        "verify: validate-qa OK — 72 invariants, 120 tests, 72 findings (fixed 57, rejected 8, triage 4, new 3), 45 runs, 160 test files all reachable; GnauralCore bun test ui 1640/0, MindWaveCore/server bun run test 314/0; пробы T-115…T-120 зелёные (np33 и np34 по 3/3)."
+      ]
     }
   ],
   "log": [
@@ -2819,6 +2822,11 @@
       "at": "2026-10-05",
       "step": "NP7.1",
       "note": "PAUSE NP7.1 закрыта словом владельца: все пункты приёмки «Принято»."
+    },
+    {
+      "at": "2026-10-05",
+      "step": "NP7.2",
+      "note": "NP7.2 закрыт; план new-project завершён. Отброшены кандидаты: totalTimeSec после undo (закрыт на NP1.7, syncDerivedDuration в commitEdit и applyDelta), «вечнозелёная» проверка probe-free-hand (закрыта на NP7.11). Вопросы владельцу по пробам (не правились): np34:588 readFile(noname) без проверки после провала предусловия; np52 waitFileVoiceCount опрашивает readFile-ом во время записей (лечение np33 NP6.4 — stat)."
     }
   ]
 }
