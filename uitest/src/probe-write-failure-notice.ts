@@ -47,8 +47,15 @@ try {
   await cell.waitFor({ timeout: 20_000 })
 
   const before = await fileFirstFreq()
+  // QF1 (F-0070, решение координатора по замечанию критика 1): у ЗАПИСИ ДОКУМЕНТА признак отказа —
+  // плашка серии повторов (.write-retry-notice, «Правки не записаны в файл: сервер не отвечает.
+  // Повторяю…»), а тост IW2.4 (.request-failure-notice, «повторите правку / перезапустите») этому
+  // пути больше не положен: повторяет программа сама, и два противоречащих сообщения о том же отказе
+  // — дефект. Признак по-прежнему обязан быть ВИДЕН (IW-D5) — и он ОДИН.
+  const writeNotice = page.locator(".write-retry-notice")
+  const toast = page.locator(".request-failure-notice")
   check("признака отказа НЕТ до того, как что-то сломалось",
-    (await page.locator(".request-failure-notice").count()) === 0)
+    (await writeNotice.count()) === 0 && (await toast.count()) === 0)
 
   // Глушим ровно путь записи: остальное приложение продолжает работать, как при живом сервере.
   await page.evaluate(() => {
@@ -69,15 +76,19 @@ try {
   await cell.press("Enter")
 
   // Обёртка отрабатывает восемь попыток: щедрая первая (10 с) плюс семь коротких — около 31 с.
-  const notice = page.locator(".request-failure-notice")
-  await notice.first().waitFor({ timeout: 60_000 }).catch(() => undefined)
-  const shown = await notice.count()
+  await writeNotice.first().waitFor({ timeout: 60_000 }).catch(() => undefined)
+  const shown = await writeNotice.count()
   check("после отказа записи признак ВИДЕН на экране (IW-D5)", shown > 0, `элементов: ${shown}`)
   if (shown > 0) {
-    const text = (await notice.first().innerText()).replace(/\s+/gu, " ").trim()
+    const text = (await writeNotice.first().innerText()).replace(/\s+/gu, " ").trim()
     console.log(`  · текст признака: ${text}`)
-    check("в тексте сказано, что правка НЕ записана", /не записана/iu.test(text), text)
+    check("в тексте сказано, что правки НЕ записаны, и почему (сервер не отвечает)", /не записан/iu.test(text) && /сервер не отвечает/iu.test(text), text)
   }
+  // Повтор серии (через 1 с) снова идёт в глушёную сеть: пока он висит и отказывает, тоста быть не
+  // должно, а плашка остаётся одна.
+  await page.waitForTimeout(15_000)
+  check("сообщение ОДНО: тоста IW2.4 «повторите правку» у записи документа нет", (await toast.count()) === 0, `тостов: ${await toast.count()}`)
+  check("плашка одна, не по штуке на повтор", (await writeNotice.count()) === 1, `плашек: ${await writeNotice.count()}`)
   check("файл при этом действительно не изменился (признак не врёт)",
     (await fileFirstFreq()) === before, `в файле ${await fileFirstFreq()}, было ${before}`)
 
@@ -98,6 +109,12 @@ try {
     await page.waitForTimeout(250)
   }
   check("после снятия помехи запись снова работает", after === target, `в файле ${after}, ожидали ${target}`)
+  let gone = false
+  for (const until = Date.now() + 5_000; Date.now() < until;) {
+    if ((await writeNotice.count()) === 0) { gone = true; break }
+    await page.waitForTimeout(100)
+  }
+  check("после записи плашка ушла", shown > 0 && gone)
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
