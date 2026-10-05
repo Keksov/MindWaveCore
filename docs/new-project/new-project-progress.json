@@ -1656,7 +1656,7 @@
       "id": "NP7.2",
       "phase": "7. Приёмка",
       "title": "Регистрация замков в QA-контуре (docs/qa): T-случаи на NP1.1, NP1.2, NP2.3, NP6.3",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "NP7.1",
         "NP7.3",
@@ -1678,7 +1678,7 @@
         "MindWaveCore/docs/qa"
       ],
       "verify": "/qa: новые T-записи с lastResult=pass",
-      "startedAt": null,
+      "startedAt": "2026-10-05",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
