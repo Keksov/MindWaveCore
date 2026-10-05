@@ -4,12 +4,13 @@
 
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdtemp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, readdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { platform, tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { createLocalFsProvider, localFolderNameProblem } from "./fs-browser-local"
+import { createLocalFsProvider } from "./fs-browser-local"
+import { localFolderNameProblem } from "./local-name-rule"
 import { FsCreateDirError, type FsCreateDirFailure } from "./fs-browser-provider"
 
 const roots: string[] = []
@@ -230,5 +231,53 @@ describe("LocalFsProvider.createDir — the folder NAME is judged by the provide
   test("the rule names a reason for every bad name (the log carries it, the UI never shows it)", () => {
     if (platform() !== "win32") return
     expect(WINDOWS_BAD.filter((name) => localFolderNameProblem(name) === null)).toEqual([])
+  })
+})
+
+// QF3 (F-0071): the uitest sandbox's write fence (MW_WRITE_FENCE) holds «Создать папку» too. Before
+// QF3 NP7.2 measured 201 for a folder outside the fence while reading that very folder answered 403.
+
+/** Like createOutcome, through a provider built with the given fence. */
+const fencedOutcome = async (aFence: string | undefined, aParent: string, aName: string): Promise<FsCreateDirFailure | "created"> => {
+  try {
+    await createLocalFsProvider({ writeFenceRoot: aFence }).createDir(aParent, aName)
+    return "created"
+  } catch (error) {
+    if (error instanceof FsCreateDirError) return error.reason
+    throw error
+  }
+}
+
+describe("LocalFsProvider.createDir — the sandbox write fence (QF3 / F-0071)", () => {
+  test("outside the fence: «access», and nothing on disk; inside it (also one level down): created", async () => {
+    const fence = await makeTree()
+    const outside = await makeTree()
+    const outsideBefore = (await readdir(outside)).sort()
+
+    expect(await fencedOutcome(fence, outside, "mkdir-outside-fence")).toBe("access")
+    expect((await readdir(outside)).sort()).toEqual(outsideBefore)
+
+    // Teeth: the same fenced provider creates where it may.
+    expect(await fencedOutcome(fence, fence, "inside")).toBe("created")
+    expect(await fencedOutcome(fence, join(fence, "sub"), "deeper")).toBe("created")
+    expect(existsSync(join(fence, "sub", "deeper"))).toBe(true)
+  })
+
+  test("a junction inside the fence that leads out of it is outside", async () => {
+    if (platform() !== "win32") return
+    const fence = await makeTree()
+    const outside = await makeTree()
+    const outsideBefore = (await readdir(outside)).sort()
+    await symlink(outside, join(fence, "link"), "junction")
+
+    expect(await fencedOutcome(fence, join(fence, "link"), "through-the-link")).toBe("access")
+    expect((await readdir(outside)).sort()).toEqual(outsideBefore)
+  })
+
+  test("no fence (unset or empty) — created anywhere, exactly as before QF3", async () => {
+    const somewhere = await makeTree()
+    expect(await fencedOutcome(undefined, somewhere, "no-fence")).toBe("created")
+    expect(await fencedOutcome("", somewhere, "empty-fence")).toBe("created")
+    expect(await createOutcome(somewhere, "default-provider")).toBe("created")
   })
 })

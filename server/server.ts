@@ -34,6 +34,7 @@ import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
 import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
 import { uiDiagAppend, uiDiagReset } from "./ui-diag-log"
 import { createPublishCallbacks } from "./publish"
+import { userDataRootFenceProblem } from "./write-fence"
 import type { AudioFileKind, AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectShadowPutResponse, ProjectShadowResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "./protocol"
 import { isRecord, toJson } from "./protocol"
 import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData } from "./ui-ws-handler"
@@ -122,7 +123,15 @@ const rememberNewProjectDefaults = (aValue: unknown): ReturnType<typeof checkNew
 // use it directly; duplicating it would split the per-dir caches and write queues.
 const versionLogStore = createVersionLogStore()
 
-const projectStore = createProjectStore({ resolveUserDataRoot: resolveEffectiveUserDataRoot, versionLog: versionLogStore })
+// ui-fuzz UF1.2 (UF-D4d): with MW_WRITE_FENCE set, source-file access (editor load/save,
+// voice-state patches — the write-through path) is confined to that root, so a fuzz run cannot
+// rewrite real .gnaural files; unset in normal operation. QF3 (F-0071): the same root fences the
+// other writes into the owner's file space — the project copy and rename (projectStore below) and
+// the file browser's «Создать папку» (localFsProvider) and the user-data root that PATCH
+// /api/project-settings may switch to — see write-fence.ts.
+const writeFenceRoot = Bun.env.MW_WRITE_FENCE?.trim() ?? ""
+
+const projectStore = createProjectStore({ resolveUserDataRoot: resolveEffectiveUserDataRoot, versionLog: versionLogStore, writeFenceRoot })
 
 // JF4.2 (JF-D23): one project, one undo log. These routes used to take a `log` name and answer from
 // a second directory (`track-drafts/<name>/`) — the per-track editor's drafts, gone with phase D.
@@ -179,11 +188,8 @@ const pruneSpectrogramTileCache = async (): Promise<void> => {
 // audio-panel-cleanup AC3.1/AC-D2: audio file access is gated on the fs-browser roots (the local
 // provider's roots = the whole machine) instead of the removed presetsRoot. The byte/analysis-serving
 // endpoints are additionally restricted to loopback (AC3.2/Q2=b), so this does NOT widen LAN exposure.
-const localFsProvider = createLocalFsProvider()
-// ui-fuzz UF1.2 (UF-D4d): with MW_WRITE_FENCE set, source-file access (editor load/save,
-// voice-state patches — the write-through path) is confined to that root, so a fuzz run cannot
-// rewrite real .gnaural files; unset in normal operation.
-const writeFenceRoot = Bun.env.MW_WRITE_FENCE?.trim() ?? ""
+const localFsProvider = createLocalFsProvider({ writeFenceRoot })
+// The fence (writeFenceRoot, declared next to projectStore above) as the audio access roots.
 const getAudioAccessRoots = async (): Promise<readonly string[]> =>
   writeFenceRoot !== ""
     ? [writeFenceRoot]
@@ -1668,6 +1674,13 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       const userDataRoot = body.userDataRoot.trim()
       if (userDataRoot !== "" && !(await ensureDirectory(userDataRoot))) {
         return errorResponse(400, "userDataRoot must point to an existing directory")
+      }
+
+      // QF3 (F-0071, замечание 2 критика): в песочнице корень данных не уводится за забор — иначе
+      // перенос дерева проектов ниже, noname, папки проектов и журнал пишут в любую папку машины.
+      const fenceProblem = userDataRootFenceProblem(writeFenceRoot, userDataRoot)
+      if (fenceProblem !== null) {
+        return errorResponse(403, fenceProblem)
       }
 
       // PR3.2: optionally copy the projects tree from the previous root before switching. The old

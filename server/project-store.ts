@@ -18,6 +18,10 @@ import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
 import { buildNonameTemplateXml, checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
 // Type-only (no runtime cycle: version-log-store imports SerialQueues from this module).
 import type { VersionLogCommit, VersionLogRefs, VersionLogStore } from "./version-log-store"
+// QF3 (F-0067): the ONE name rule of this server — rename, copy and «Создать папку» all ask it.
+import { localFolderNameProblem, WINDOWS_FORBIDDEN_NAME_CHARS } from "./local-name-rule"
+// QF3 (F-0071): the sandbox write fence (MW_WRITE_FENCE) for the copy and the rename of a document.
+import { isInsideWriteFence } from "./write-fence"
 
 export type { ProjectInfo, ProjectSourceInfo } from "./protocol"
 export type { NewProjectDefaults } from "./noname-template"
@@ -64,13 +68,12 @@ export function resolveProjectLogDir(aProjectDir: string): string {
 export const PROJECT_KIND = "SoundCoreProject"
 
 const SLUG_MAX_LENGTH = 40
-const SLUG_FORBIDDEN_CHARS = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"])
 
-// Windows-forbidden name chars, control chars, and whitespace are replaced; checked by char code
-// on purpose — an escape-range regex here would embed literal control bytes into this file and
-// make ripgrep treat it as binary (the server.ts NUL-byte trap).
+// Windows-forbidden name chars (the server's one set, local-name-rule.ts — QF3), control chars, and
+// whitespace are replaced; checked by char code on purpose — an escape-range regex here would embed
+// literal control bytes into this file and make ripgrep treat it as binary (the server.ts NUL-byte trap).
 const isReplacedSlugChar = (aChar: string): boolean => {
-  return aChar.charCodeAt(0) < 0x20 || SLUG_FORBIDDEN_CHARS.has(aChar) || aChar.trim() === ""
+  return aChar.charCodeAt(0) < 0x20 || WINDOWS_FORBIDDEN_NAME_CHARS.has(aChar) || aChar.trim() === ""
 }
 
 export class ProjectStoreError extends Error {
@@ -424,9 +427,6 @@ const sweepResetTombstones = async (aProjectsRoot: string, aProjectId: string): 
   await removeResetTrashIfEmpty(aProjectsRoot)
 }
 
-/** Предел длины ОДНОГО имени файла у NTFS/Win32 — 255 символов UTF-16 (не выдуманный порог). */
-const NTFS_FILE_NAME_MAX_LENGTH = 255
-
 /** NP2.3 (NP-D5): форма НОВОГО ИМЕНИ документа. Именно имени, а не пути, — ручка переименовывает
  *  файл НА МЕСТЕ; переезд в другой каталог — это «Сохранить как» (NP-D4), у него свои правила и
  *  своя ручка. Расширение здесь ТРЕБУЕТСЯ, а не дописывается: у копии оно требуется
@@ -448,37 +448,24 @@ const requireRenameFileName = (aNewName: string): string => {
     throw new ProjectStoreError(400, `newName must not contain "..": ${aNewName}`)
   }
 
-  // Тот же набор, что чистит слаг папки, — правило «что Windows не пускает в имя файла» в сторе
-  // одно. Проверка по коду символа намеренно: escape-диапазон управляющих байтов в исходнике
-  // сделал бы файл двоичным для ripgrep (ловушка NUL-байта в server.ts).
-  for (const char of aNewName) {
-    if (char.charCodeAt(0) < 0x20 || SLUG_FORBIDDEN_CHARS.has(char)) {
-      throw new ProjectStoreError(400, `newName contains a character forbidden in file names: ${aNewName}`)
-    }
-  }
-
   // F-0011: имя с точки — служебный файл, а не документ; openProject такой откажется открыть, то
   // есть переименование туда было бы переименованием в никуда.
   if (aNewName.startsWith(".")) {
     throw new ProjectStoreError(400, `Temporary or hidden files cannot be a project document: ${aNewName}`)
   }
 
-  // Windows МОЛЧА срезает хвостовые точку и пробел при создании файла: на диске оказалось бы имя,
-  // отличное от того, что мы записали бы в `source.path`, и проект перестал бы находить свой
-  // документ. Требование расширения ниже закрывает этот же случай, но отказ должен называть
-  // причину, а не расширение.
-  if (aNewName.endsWith(".") || aNewName.endsWith(" ")) {
-    throw new ProjectStoreError(400, `newName must not end with a dot or a space: ${aNewName}`)
+  // QF3 (F-0067): годность ИМЕНИ — одним правилом сервера (local-name-rule.ts), тем же, которым
+  // судят «Сохранить как» и «Создать папку». Своих копий набора символов, хвостовых точки и пробела
+  // (Windows их молча срезает — на диске было бы не то имя, что в `source.path`) и предела 255 здесь
+  // больше нет: до QF3 их копии отвергали «a?b», но пропускали «CON.gnaural». Проверка идёт ДО
+  // расширения, чтобы «имя.gnaural.» назвало хвостовую точку, а не расширение.
+  const problem = localFolderNameProblem(aNewName)
+  if (problem !== null) {
+    throw new ProjectStoreError(400, `newName is not a legal file name: ${problem}`)
   }
 
   if (extname(aNewName).toLowerCase() !== PROJECT_SOURCE_EXTENSION) {
     throw new ProjectStoreError(400, `A project document must be a ${PROJECT_SOURCE_EXTENSION} file: ${aNewName}`)
-  }
-
-  // Без этой проверки набранное владельцем длинное имя доехало бы до `rename` и вернулось
-  // пятисоткой ENAMETOOLONG вместо внятного «слишком длинно».
-  if (aNewName.length > NTFS_FILE_NAME_MAX_LENGTH) {
-    throw new ProjectStoreError(400, `newName is longer than ${NTFS_FILE_NAME_MAX_LENGTH} characters`)
   }
 
   return aNewName
@@ -486,7 +473,7 @@ const requireRenameFileName = (aNewName: string): string => {
 
 /** new-project NP2.2 (NP-D4 + NP-D1): форма пути назначения копии. Каталог по умолчанию
  *  (`documents/`) предлагает КЛИЕНТ — сервер принимает любой абсолютный путь и своего не
- *  подставляет, поэтому проверок ровно три и все они про сам путь. */
+ *  подставляет, поэтому все проверки здесь — про сам путь. */
 const requireCopyTargetPath = (aTargetPath: string): string => {
   const trimmed = aTargetPath.trim()
   // Относительный путь резолвился бы по cwd СЕРВЕРА — это не то место, куда владелец сохраняет.
@@ -504,6 +491,19 @@ const requireCopyTargetPath = (aTargetPath: string): string => {
 
   if (extname(name).toLowerCase() !== PROJECT_SOURCE_EXTENSION) {
     throw new ProjectStoreError(400, `A project copy must be a ${PROJECT_SOURCE_EXTENSION} file: ${name}`)
+  }
+
+  // QF3 (F-0067): имя копии И КАЖДАЯ папка пути — по общему правилу имени Windows, тому самому,
+  // которым судят «Переименовать» (requireRenameFileName) и «Создать папку» (`localFolderNameProblem`).
+  // Папки — потому что копия их СОЗДАЁТ: copyFileAtomic зовёт mkdir recursive, и он, замерено пробой
+  // QF3, создаёт «CON» и «папка.» буквально. А запрещённый символ в имени («a:b.gnaural» — поток
+  // NTFS) без этой проверки доезжал до rename голым EINVAL и оставлял на диске файл «.a».
+  const root = parse(normalized).root
+  for (const segment of normalized.slice(root.length).split(sep)) {
+    const problem = segment === "" ? null : localFolderNameProblem(segment)
+    if (problem !== null) {
+      throw new ProjectStoreError(400, `targetPath is not a legal path: ${problem} (${segment})`)
+    }
   }
 
   return normalized
@@ -580,6 +580,14 @@ export interface ProjectStoreOptions {
    *  per-dir caches and write queues must not be duplicated). Powers the export/import bundle;
    *  when absent, bundles carry undoLog: null. */
   readonly versionLog?: VersionLogStore
+  /** QF3 (F-0071): забор песочницы uitest (MW_WRITE_FENCE). Задан — документ проекта пишется только
+   *  внутри него: копия ложится внутрь, переименовывается только лежащий внутри; вне — 403 ДО первой
+   *  записи. Не задан или пуст — забора нет (обычная работа), поведение прежнее. Папки проектов в
+   *  корне пользовательских данных стор забором НЕ судит — держится это на том, что сам корень за
+   *  забор не уводится: в песочнице он по умолчанию в `<песочница>\localappdata`, а сменить его
+   *  можно только внутрь забора (PATCH /api/project-settings, userDataRootFenceProblem в
+   *  write-fence.ts). */
+  readonly writeFenceRoot?: string
 }
 
 export interface ProjectStore {
@@ -1008,6 +1016,7 @@ class ProjectStoreImpl implements ProjectStore {
     assertSafeProjectId(aProjectId)
     const { dir: sourceDir, data } = await this.requireProjectData(aProjectId)
     const normalizedTarget = requireCopyTargetPath(aTargetPath)
+    this.assertInsideWriteFence(normalizedTarget, "Cannot save a copy")
 
     // Все отказы — ДО первой записи на диск. Это и есть обещание ручки: отказавшая копия оставляет
     // диск ровно таким, каким он был, и владельцу не приходится разбирать обломки.
@@ -1131,6 +1140,10 @@ class ProjectStoreImpl implements ProjectStore {
     const newName = requireRenameFileName(aNewName)
     const { dir: oldDir, data } = await this.requireProjectData(aProjectId)
     const oldPath = normalizeSourcePath(data.source.path)
+    // Новое имя — без разделителей (requireRenameFileName), то есть документ остаётся в том же
+    // каталоге: забор достаточно спросить про него самого. Открыть документ вне забора можно
+    // (openProject — это чтение), переименовать — нет.
+    this.assertInsideWriteFence(oldPath, "Cannot rename a document")
 
     // Все отказы — ДО первого изменения на диске И до хука: остановленная сессия владельца не
     // должна быть платой за имя, которое ручка всё равно не примет.
@@ -1501,6 +1514,17 @@ class ProjectStoreImpl implements ProjectStore {
     }
 
     return { dir, data }
+  }
+
+  /** QF3 (F-0071): документ вне забора песочницы — 403, до первой записи и до хуков. Код EACCES в
+   *  тексте поставлен намеренно, как EXDEV у assertSameVolume: ОС здесь ещё не спрашивали, но отказ
+   *  того же рода («сюда писать нельзя»), а клиент различает причину отказа ручки ИМЕННО по коду в
+   *  тексте (GnauralCore/ui/composables/project-name-rules.ts, fileSystemReason) — без кода форма
+   *  назвала бы его «непредвиденным сбоем на сервере». Код стоит раньше пути: разбор берёт первый. */
+  private assertInsideWriteFence(aPath: string, aWhat: string): void {
+    if (!isInsideWriteFence(this.options.writeFenceRoot ?? "", aPath)) {
+      throw new ProjectStoreError(403, `${aWhat} outside the sandbox write fence (EACCES): ${aPath}`)
+    }
   }
 
   private async buildInfo(aProjectId: string, aDir: string, aData: ProjectFileData): Promise<ProjectInfo> {

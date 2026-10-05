@@ -217,6 +217,27 @@ describe("POST /fs/mkdir (NP7.16, NP-D47)", () => {
     expect(existsSync(join(treeRoot, "from-loopback"))).toBe(true)
   })
 
+  test("QF3 (F-0071): outside the sandbox write fence — 403 with the provider reason «access», nothing created", async () => {
+    // The provider the server registers when MW_WRITE_FENCE is set (server.ts), behind the very
+    // handler the browse server dispatches to. The UI names «access» «нет прав на запись в эту папку».
+    const fence = join(treeRoot, "fence")
+    await mkdir(fence, { recursive: true })
+    const fenced = createFsProviderRegistry()
+    fenced.register(createLocalFsProvider({ writeFenceRoot: fence }))
+    const handler = createFsBrowserHandler(fenced)
+    const request = (aParent: string, aName: string): Request =>
+      new Request(`http://127.0.0.1/fs/mkdir?provider=${LOCAL_FS_PROVIDER_ID}&path=${q(aParent)}&name=${q(aName)}`, { method: "POST" })
+
+    const outside = await handler(request(treeRoot, "outside-the-fence"), "127.0.0.1")
+    expect(outside.status).toBe(403)
+    expect(await reasonOf(outside)).toBe("access")
+    expect(existsSync(join(treeRoot, "outside-the-fence"))).toBe(false)
+
+    const inside = await handler(request(fence, "inside-the-fence"), "127.0.0.1")
+    expect(inside.status).toBe(201)
+    expect(existsSync(join(fence, "inside-the-fence"))).toBe(true)
+  })
+
   test("the browse server is not reachable on this machine's LAN address at all (FB-D2 bind)", async () => {
     const lan = Object.values(networkInterfaces())
       .flat()

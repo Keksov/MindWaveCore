@@ -20,6 +20,8 @@ import {
   type StatResult,
 } from "./fs-browser-provider"
 import { fsLog, FS_SLOW_MS } from "./fs-browser-log"
+import { localFolderNameProblem } from "./local-name-rule"
+import { isInsideWriteFence } from "./write-fence"
 
 export const LOCAL_FS_PROVIDER_ID = "local"
 
@@ -66,53 +68,9 @@ const statToEntry = async (aPath: string, aName: string, aIsSymlink: boolean): P
 
 // --- NP7.16 (NP-D47): «Создать папку» ----------------------------------------------------------
 //
-// THE NAME IS CHECKED HERE, NOT LEFT TO THE OS. Measured on this machine (Bun 1.3.13, Windows 11,
-// a plain non-recursive mkdir): `mkdir(<dir>\CON)` and `mkdir(<dir>\td.)` both SUCCEED and create
-// those names literally — Bun addresses the path with the long-path prefix, which switches off the
-// Win32 name normalization. The result is a folder Explorer can neither open nor delete. Only a few
-// rules surface as an OS error at all (`a?b` → EINVAL), so the full Windows rule lives here. The UI
-// checks the same rule first (GnauralCore/ui/composables/project-name-rules.ts, checkFolderName) so
-// the owner reads the cause before pressing anything; this one is the safety net behind it.
-
-/** Characters Windows refuses in a file or folder name (control bytes are checked by code). */
-const WINDOWS_FORBIDDEN_NAME_CHARS = new Set(["<", ">", ":", '"', "/", "\\", "|", "?", "*"])
-
-/** MS-DOS device names, reserved in every folder and with any extension («CON.txt» is the console). */
-const WINDOWS_RESERVED_NAMES = new Set([
-  "CON", "PRN", "AUX", "NUL",
-  "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-  "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-])
-
-/** NTFS/Win32 limit of ONE name: 255 UTF-16 units (also the common POSIX NAME_MAX, in bytes there). */
-const FOLDER_NAME_MAX_LENGTH = 255
-
-/**
- * Why `aName` is not ONE legal folder name on this OS — or null when it is. English, for the log and
- * the error body only; the UI never shows it (it names the cause from `reason` in its own locale).
- */
-export const localFolderNameProblem = (aName: string): string | null => {
-  if (aName === "") return "the name is empty"
-  if (aName === "." || aName === "..") return "the name is a relative path segment"
-  if (aName.length > FOLDER_NAME_MAX_LENGTH) return `the name is longer than ${FOLDER_NAME_MAX_LENGTH} characters`
-
-  if (!isWindows) {
-    return aName.includes("/") || aName.includes("\0") ? "the name contains a path separator or NUL" : null
-  }
-
-  for (const char of aName) {
-    if (char.charCodeAt(0) < 0x20) return `the name contains the control character 0x${char.charCodeAt(0).toString(16)}`
-    if (WINDOWS_FORBIDDEN_NAME_CHARS.has(char)) return `the name contains the forbidden character ${char}`
-  }
-  // Win32 silently strips a trailing dot/space; through the long-path prefix it does not, and the
-  // folder would then be unreachable for every ordinary program.
-  if (aName.endsWith(".") || aName.endsWith(" ")) return "the name ends with a dot or a space"
-  const firstDot = aName.indexOf(".")
-  const base = firstDot < 0 ? aName : aName.slice(0, firstDot)
-  if (WINDOWS_RESERVED_NAMES.has(base.toUpperCase())) return `${base} is a reserved device name`
-
-  return null
-}
+// The NAME rule (which names Windows refuses, and why the server checks them instead of the OS)
+// lives in local-name-rule.ts since QF3 (F-0067): the project store's rename and copy ask the very
+// same function. createDir below is its first user; the browser's locks stay in fs-browser-local.test.ts.
 
 /**
  * An OS failure of mkdir → the provider's closed vocabulary. ENOENT alone cannot tell «the parent
@@ -226,7 +184,16 @@ const listKnownFolders = async (): Promise<FsRoot[]> => {
   return resolved.filter((root): root is FsRoot => root !== null)
 }
 
-export const createLocalFsProvider = (): FileSourceProvider => {
+export interface LocalFsProviderOptions {
+  /** QF3 (F-0071): the sandbox write fence (MW_WRITE_FENCE). Set — createDir refuses any folder
+   *  outside it as «access»; unset or empty — no fence (normal operation). Reads are not fenced here:
+   *  the browser lists the whole machine by design (FB-D2), only its one write is. */
+  readonly writeFenceRoot?: string
+}
+
+export const createLocalFsProvider = (aOptions: LocalFsProviderOptions = {}): FileSourceProvider => {
+  const writeFenceRoot = aOptions.writeFenceRoot ?? ""
+
   return {
     id: LOCAL_FS_PROVIDER_ID,
 
@@ -363,6 +330,11 @@ export const createLocalFsProvider = (): FileSourceProvider => {
       }
 
       const target = join(resolve(aParent), aName)
+      // QF3 (F-0071): in the uitest sandbox the folder must stay inside its fence — the same refusal
+      // the OS gives a folder we may not write to, so the UI names it «нет прав на запись».
+      if (!isInsideWriteFence(writeFenceRoot, target)) {
+        throw new FsCreateDirError("access", `Cannot create folder ${JSON.stringify(target)}: outside the sandbox write fence (MW_WRITE_FENCE)`)
+      }
       try {
         await mkdir(target)
       } catch (error) {

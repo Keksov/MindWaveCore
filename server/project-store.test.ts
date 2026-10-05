@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { closeSync, existsSync, openSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
@@ -36,6 +36,12 @@ import { SHADOW_FILE_NAME, readScheduleShadow, writeScheduleShadow } from "./sch
 import { createVersionLogStore, type VersionLogStore } from "./version-log-store"
 import type { GnauralScheduleData } from "./protocol"
 import { extractVoiceBlock, serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
+// QF3: правило «Создать папку» — то, с которым обязаны совпадать «Переименовать» и «Сохранить как».
+import { localFolderNameProblem } from "./local-name-rule"
+// QF3 (F-0071): НАСТОЯЩИЙ разбор отказа ручки клиентом — им проверяется, какими словами форма назовёт
+// отказ забора (тот же приём, что gtrack-xml выше: клиентский модуль в серверном замке).
+import { ProjectApiError, describeProjectApiFailure } from "../../GnauralCore/ui/project-api"
+import { describeProjectNameFailure } from "../../GnauralCore/ui/composables/project-name-rules"
 
 const expectStoreError = async (aPromise: Promise<unknown>, aStatus: number): Promise<void> => {
   let caught: unknown = null
@@ -2028,5 +2034,288 @@ describe("переименование: порядок работы со сто�
       `forget ${UNDO_LOG_DIR_NAME} after-rename`,
       `forget ${UNDO_LOG_DIR_NAME} after-rename`,
     ])
+  })
+})
+
+// --- QF3 (F-0067): одно правило имени Windows у «Переименовать», «Сохранить как» и «Создать папку» ---
+
+/** Имена устройств, которые отвергает общее правило имени (local-name-rule.ts). Списком ЗДЕСЬ,
+ *  а не импортом серверной константы: замок обязан покраснеть, если имя из того списка пропадёт. */
+const WINDOWS_DEVICE_NAMES: readonly string[] = [
+  "CON", "PRN", "AUX", "NUL",
+  ...Array.from({ length: 10 }, (_unused, aIndex) => `COM${aIndex}`),
+  ...Array.from({ length: 10 }, (_unused, aIndex) => `LPT${aIndex}`),
+]
+
+/** Каждое имя устройства — в трёх видах: как набрали, строчными и со вторым расширением (Windows
+ *  смотрит на имя ДО ПЕРВОЙ точки, так судит и правило). */
+const DEVICE_FILE_NAMES: readonly string[] = WINDOWS_DEVICE_NAMES.flatMap((aDevice) => [
+  `${aDevice}.gnaural`,
+  `${aDevice.toLowerCase()}.gnaural`,
+  `${aDevice}.backup.gnaural`,
+])
+
+/** Отказ ручки или его отсутствие — одной строкой, чтобы красное называло имя, а не номер итерации. */
+const storeOutcome = async (aRun: () => Promise<{ readonly path: string }>): Promise<string> => {
+  try {
+    return `ПРИНЯТО ${(await aRun()).path}`
+  } catch (error) {
+    return isProjectStoreError(error) ? String(error.status) : `${String(error)}`
+  }
+}
+
+describe.if(process.platform === "win32")("имя устройства Windows: отказ у «Переименовать» и «Сохранить как» (QF3 / F-0067)", () => {
+  test("rename: КАЖДОЕ имя устройства — 400, документ и папка проекта на месте", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Устройство.gnaural")
+    const filesBefore = await snapshotTree(fixture.filesDir)
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    const notRefused: string[] = []
+    for (const name of DEVICE_FILE_NAMES) {
+      const outcome = await storeOutcome(() => fixture.store.renameProject(source.info.id, name))
+      if (outcome !== "400") {
+        notRefused.push(`${name} → ${outcome}`)
+        // Принятое переименование возвращается назад — иначе следующее имя мерилось бы на проекте,
+        // которого под этим id уже нет, и красное было бы не о том.
+        if (outcome.startsWith("ПРИНЯТО")) {
+          await fixture.store.renameProject((await fixture.store.openProject(outcome.slice("ПРИНЯТО ".length))).id, "Устройство.gnaural")
+        }
+      }
+    }
+
+    expect(notRefused).toEqual([])
+    expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+    expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+  })
+
+  test("copy: КАЖДОЕ имя устройства — 400 и как имя копии, и как папка на её пути; на диске ничего", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Источник.gnaural")
+    const filesBefore = await snapshotTree(fixture.filesDir)
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    const notRefused: string[] = []
+    for (const name of DEVICE_FILE_NAMES) {
+      const outcome = await storeOutcome(() => fixture.store.copyProject(source.info.id, join(fixture.filesDir, name)))
+      if (outcome !== "400") notRefused.push(`${name} → ${outcome}`)
+    }
+    // Папку на пути копия СОЗДАЁТ сама (copyFileAtomic → mkdir recursive): «CON» стал бы папкой,
+    // которую обычная программа не откроет, — ровно то, от чего правило бережёт «Создать папку».
+    for (const device of WINDOWS_DEVICE_NAMES) {
+      const target = join(fixture.filesDir, device, "Копия.gnaural")
+      const outcome = await storeOutcome(() => fixture.store.copyProject(source.info.id, target))
+      if (outcome !== "400") notRefused.push(`${device}\\Копия.gnaural → ${outcome}`)
+    }
+
+    expect(notRefused).toEqual([])
+    expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+    expect(await readdir(fixture.filesDir)).toEqual(["Источник.gnaural"])
+    expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+  })
+
+  test("правило ОДНО: что отвергает «Создать папку», то отвергают rename и copy — и ничего не остаётся на диске", async () => {
+    const fixture = await makeCopyFixture()
+    const source = await seedSourceProject(fixture, "Правило.gnaural")
+    const filesBefore = await snapshotTree(fixture.filesDir)
+
+    // Не только имена устройств: «a:b» на HEAD доезжал до rename копии голым EINVAL (500) и оставлял
+    // на диске файл «.a» (поток NTFS), управляющий символ — голым ENOENT (замерено пробой QF3).
+    const names = ["CON.gnaural", "nul.x.gnaural", "a:b.gnaural", "a<b.gnaural", "a*b.gnaural", `ctl${String.fromCharCode(1)}.gnaural`]
+    // Предпосылка: правило «Создать папку» каждое из них действительно отвергает.
+    expect(names.filter((aName) => localFolderNameProblem(aName) === null)).toEqual([])
+
+    // По одному, не параллельно: на коде без правила принятое переименование увело бы документ из-под
+    // соседней копии, и красное говорило бы о гонке, а не о правиле.
+    const notRefused: string[] = []
+    for (const name of names) {
+      const copy = await storeOutcome(() => fixture.store.copyProject(source.info.id, join(fixture.filesDir, name)))
+      if (copy !== "400") notRefused.push(`copy ${JSON.stringify(name)} → ${copy}`)
+      const rename = await storeOutcome(() => fixture.store.renameProject(source.info.id, name))
+      if (rename !== "400") notRefused.push(`rename ${JSON.stringify(name)} → ${rename}`)
+    }
+
+    // Папки на пути копии — тем же правилом: хвостовые точку и пробел Win32 молча срезал бы.
+    const folders = ["Хвост.", "Пробел ", "NUL"]
+    expect(folders.filter((aFolder) => localFolderNameProblem(aFolder) === null)).toEqual([])
+    for (const folder of folders) {
+      const copy = await storeOutcome(() => fixture.store.copyProject(source.info.id, join(fixture.filesDir, folder, "Копия.gnaural")))
+      if (copy !== "400") notRefused.push(`copy ${JSON.stringify(folder)}\\Копия.gnaural → ${copy}`)
+    }
+    expect(notRefused).toEqual([])
+
+    expect(await snapshotTree(fixture.filesDir)).toEqual(filesBefore)
+    expect(await readdir(fixture.filesDir)).toEqual(["Правило.gnaural"])
+  })
+
+  test("обычные имена, ПОХОЖИЕ на устройства, проходят и rename, и copy (у замка есть «да»)", async () => {
+    const fixture = await renameFixture()
+    const source = await seedSourceProject(fixture, "Похожее.gnaural")
+
+    let id = source.info.id
+    for (const name of ["CONSOLE.gnaural", "COM10.gnaural", "Nullable.gnaural", "LPT.gnaural", "aux-трек.gnaural", "Приор PRN.gnaural"]) {
+      const renamed = await fixture.store.renameProject(id, name)
+      expect(renamed.path).toBe(join(fixture.filesDir, name))
+      expect(existsSync(renamed.path)).toBe(true)
+      id = renamed.project.id
+    }
+
+    const copied = await fixture.store.copyProject(id, join(fixture.filesDir, "COM10", "LPT10.gnaural"))
+    expect(await readFile(copied.path, "utf8")).toBe(COPY_SOURCE_XML)
+    const copiedFlat = await fixture.store.copyProject(id, join(fixture.filesDir, "CONSOLE копия.gnaural"))
+    expect(existsSync(copiedFlat.path)).toBe(true)
+  })
+})
+
+// --- QF3 (F-0071): забор песочницы MW_WRITE_FENCE у «Сохранить как» и «Переименовать» ------------
+
+interface FencedFixture extends CopyFixture {
+  /** Каталог ВНЕ забора — соседний временный, как «outside-fence» песочницы NP7.2. */
+  readonly outsideDir: string
+}
+
+/** Забор — `filesDir` (как MW_WRITE_FENCE = <песочница>\files); корень данных — отдельно, как в
+ *  песочнице до переноса его внутрь. `aFence: null` — забора нет; "" — пустая переменная. */
+const makeFencedFixture = async (aFence: "files" | "" | null): Promise<FencedFixture> => {
+  const root = resolve(await makeFixtureDir("qf3-fence-root-"))
+  const filesDir = resolve(await makeFixtureDir("qf3-fence-files-"))
+  const outsideDir = resolve(await makeFixtureDir("qf3-fence-outside-"))
+  const versionLog = createVersionLogStore()
+  const writeFenceRoot = aFence === "files" ? filesDir : aFence === "" ? "" : undefined
+  return {
+    root, filesDir, outsideDir, versionLog,
+    store: createProjectStore({ resolveUserDataRoot: () => root, versionLog, writeFenceRoot }),
+  }
+}
+
+/** Документ ВНЕ забора, открытый штатно: openProject забора не спрашивает (документ он не пишет). */
+const openOutsideDocument = async (aFixture: FencedFixture, aName: string): Promise<{ readonly path: string; readonly info: ProjectInfo }> => {
+  const path = join(aFixture.outsideDir, aName)
+  await writeFile(path, COPY_SOURCE_XML, "utf8")
+  return { path, info: await aFixture.store.openProject(path) }
+}
+
+const caughtStoreError = async (aPromise: Promise<unknown>): Promise<{ readonly status: number; readonly message: string }> => {
+  try {
+    await aPromise
+  } catch (error) {
+    if (isProjectStoreError(error)) return { status: error.status, message: error.message }
+    return { status: 0, message: String(error) }
+  }
+  return { status: 200, message: "ПРИНЯТО" }
+}
+
+describe("забор песочницы MW_WRITE_FENCE у «Сохранить как» и «Переименовать» (QF3 / F-0071)", () => {
+  test("copy ВНЕ забора — 403 до первой записи: ни файла, ни папки проекта; ВНУТРИ — копия ложится", async () => {
+    const fixture = await makeFencedFixture("files")
+    const source = await seedSourceProject(fixture, "В заборе.gnaural")
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    const outside = await caughtStoreError(fixture.store.copyProject(source.info.id, join(fixture.outsideDir, "Наружу.gnaural")))
+    expect(outside.status).toBe(403)
+    // Даже папку на пути наружу копия не создаёт: отказ раньше mkdir recursive.
+    const deep = await caughtStoreError(fixture.store.copyProject(source.info.id, join(fixture.outsideDir, "новая", "Наружу.gnaural")))
+    expect(deep.status).toBe(403)
+    expect(await readdir(fixture.outsideDir)).toEqual([])
+    expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+
+    // Teeth: тот же стор, тот же проект — внутри забора (и в новой папке внутри) копия ложится.
+    const inside = await fixture.store.copyProject(source.info.id, join(fixture.filesDir, "новая", "Внутри.gnaural"))
+    expect(await readFile(inside.path, "utf8")).toBe(COPY_SOURCE_XML)
+  })
+
+  test("rename документа ВНЕ забора — 403 ДО хука: сессия владельца не остановлена, документ на месте", async () => {
+    const fixture = await makeFencedFixture("files")
+    const outside = await openOutsideDocument(fixture, "Чужой.gnaural")
+    const projectsBefore = await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))
+
+    let hookCalls = 0
+    const refused = await caughtStoreError(fixture.store.renameProject(outside.info.id, "Переименованный.gnaural", {
+      beforeRename: async () => {
+        hookCalls += 1
+      },
+    }))
+    expect(refused.status).toBe(403)
+    expect(hookCalls).toBe(0)
+    expect(await readdir(fixture.outsideDir)).toEqual(["Чужой.gnaural"])
+    expect(await snapshotTree(join(fixture.root, PROJECTS_DIR_NAME))).toEqual(projectsBefore)
+
+    // Teeth: документ ВНУТРИ забора тот же стор переименовывает штатно.
+    const source = await seedSourceProject(fixture, "Свой.gnaural")
+    const renamed = await fixture.store.renameProject(source.info.id, "Свой новый.gnaural")
+    expect(renamed.path).toBe(join(fixture.filesDir, "Свой новый.gnaural"))
+    expect(existsSync(source.path)).toBe(false)
+  })
+
+  test.if(process.platform === "win32")("ссылка внутри забора, ведущая наружу (junction), — тоже вне забора", async () => {
+    const fixture = await makeFencedFixture("files")
+    const link = join(fixture.filesDir, "ссылка")
+    await symlink(fixture.outsideDir, link, "junction")
+    const source = await seedSourceProject(fixture, "Источник.gnaural")
+
+    const copied = await caughtStoreError(fixture.store.copyProject(source.info.id, join(link, "Через ссылку.gnaural")))
+    expect(copied.status).toBe(403)
+    expect(await readdir(fixture.outsideDir)).toEqual([])
+
+    // Документ, лежащий снаружи, но открытый через ссылку, — тоже снаружи.
+    await writeFile(join(fixture.outsideDir, "Снаружи.gnaural"), COPY_SOURCE_XML, "utf8")
+    const viaLink = await fixture.store.openProject(join(link, "Снаружи.gnaural"))
+    const renamed = await caughtStoreError(fixture.store.renameProject(viaLink.id, "Снаружи новый.gnaural"))
+    expect(renamed.status).toBe(403)
+    expect(await readdir(fixture.outsideDir)).toEqual(["Снаружи.gnaural"])
+  })
+
+  test("без забора (переменной нет или она пуста) copy и rename пишут куда угодно, как до QF3", async () => {
+    for (const fence of [null, ""] as const) {
+      const fixture = await makeFencedFixture(fence)
+      const source = await seedSourceProject(fixture, "Источник.gnaural")
+
+      const copied = await fixture.store.copyProject(source.info.id, join(fixture.outsideDir, "Копия.gnaural"))
+      expect(await readFile(copied.path, "utf8")).toBe(COPY_SOURCE_XML)
+
+      const outside = await openOutsideDocument(fixture, "Чужой.gnaural")
+      const renamed = await fixture.store.renameProject(outside.info.id, "Чужой новый.gnaural")
+      expect(renamed.path).toBe(join(fixture.outsideDir, "Чужой новый.gnaural"))
+    }
+  })
+
+  test.if(process.platform === "win32")("«нет диска» БЕЗ забора: копия на отсутствующую букву — 409 с кодом ОС, форма назовёт «нет доступа»", async () => {
+    // Эту ветку до QF3 запирала фаза 5(б) np34. В песочнице её теперь закрывает забор (буква вне
+    // `files/`) — подпись та же, но серверная ветка «mkdir на нет-диск → EPERM → 409» больше не
+    // проходится, поэтому она заперта здесь, без забора. ЗАМЕРЕНО (NP7.3, повторено критиком QF3):
+    // Bun на `mkdir('Q:\np73', { recursive: true })` отвечает «EPERM … mkdir '\'», а не ENOENT.
+    const letter = [..."QRSTUVWXYZ"].find((aLetter) => !existsSync(`${aLetter}:\\`))
+    if (letter === undefined) {
+      console.warn("· свободной буквы диска Q..Z нет — ветка «нет диска» здесь не измерена")
+      return
+    }
+    const fixture = await makeFencedFixture(null)
+    const source = await seedSourceProject(fixture, "Источник.gnaural")
+
+    const refusal = await caughtStoreError(fixture.store.copyProject(source.info.id, `${letter}:\\np73\\Диск NP73.gnaural`))
+    expect(refusal.status).toBe(409)
+    // Код ОС в тексте — единственное, по чему клиент отличит «туда писать нельзя» от «файл занят».
+    expect(refusal.message).toMatch(/\((EPERM|EACCES)\)/)
+    expect(describeProjectNameFailure(describeProjectApiFailure(new ProjectApiError(refusal.message, refusal.status)), "copy").reasonKey)
+      .toBe("audio.projectNameReasonAccess")
+    expect(existsSync(`${letter}:\\`)).toBe(false)
+  })
+
+  test("отказ забора форма назовёт «нет доступа на запись», а не «непредвиденным сбоем» (разбор клиента NP7.3)", async () => {
+    // Клиент различает причину отказа ручки по коду в ТЕКСТЕ (project-name-rules.ts, fileSystemReason):
+    // 403 у него — «прочее». Код EACCES в отказе забора стоит ради этого, и замок держит связь
+    // настоящим отказом стора и настоящим разбором клиента, а не переписанной копией правила.
+    const fixture = await makeFencedFixture("files")
+    const source = await seedSourceProject(fixture, "Источник.gnaural")
+    const outside = await openOutsideDocument(fixture, "Чужой.gnaural")
+
+    const copyRefusal = await caughtStoreError(fixture.store.copyProject(source.info.id, join(fixture.outsideDir, "Наружу.gnaural")))
+    const renameRefusal = await caughtStoreError(fixture.store.renameProject(outside.info.id, "Чужой новый.gnaural"))
+    const reasonOf = (aRefusal: { readonly status: number; readonly message: string }, aOperation: "copy" | "rename"): string =>
+      describeProjectNameFailure(describeProjectApiFailure(new ProjectApiError(aRefusal.message, aRefusal.status)), aOperation).reasonKey
+
+    expect({ copy: copyRefusal.status, rename: renameRefusal.status }).toEqual({ copy: 403, rename: 403 })
+    expect({ copy: reasonOf(copyRefusal, "copy"), rename: reasonOf(renameRefusal, "rename") })
+      .toEqual({ copy: "audio.projectNameReasonAccess", rename: "audio.projectNameReasonAccess" })
   })
 })
