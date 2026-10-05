@@ -5,7 +5,7 @@
   "title": "Исправление находок F-0066…F-0072 после плана new-project: автозапись при занятом файле, догон журнала, имена устройств и забор песочницы на сервере, типы тестов, пробы",
   "status": "active",
   "createdAt": "2026-10-05",
-  "updatedAt": "2026-10-05",
+  "updatedAt": "2026-10-06",
   "decisions": [
     {
       "id": "QF-D1",
@@ -48,6 +48,20 @@
       "decidedAt": "2026-10-05",
       "by": "coordinator",
       "rationale": "Правило /qa triage: находка — гипотеза, пока не воспроизведена инструментально."
+    },
+    {
+      "id": "QF-D7",
+      "title": "F-0068: секции gtrackLanes и mixExcluded несут пометку шага журнала; при открытии переигрываются только шаги после пометки",
+      "decidedAt": "2026-10-06",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов: «Пометка шага в секции (Recommended)». Основание — замер QF2: правка «в лоб» (переиграть догон через applyLifecycleStep) чинит крах между отправкой журнала и секций, но стирает правки вида после жеста."
+    },
+    {
+      "id": "QF-D8",
+      "title": "Новые находки F-0073…F-0076 исправляются в этом же плане",
+      "decidedAt": "2026-10-06",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов: «Исправить все в этом плане (Recommended)»."
     }
   ],
   "steps": [
@@ -142,16 +156,70 @@
       "evidence": []
     },
     {
+      "id": "QF8",
+      "phase": "1. Исправление",
+      "title": "F-0073: запись секций проекта — без столкновения чтения и записи на сервере; повторы и честное сообщение на клиенте",
+      "status": "pending",
+      "dependsOn": [
+        "QF2"
+      ],
+      "artifacts": [
+        "MindWaveCore/server/project-store.ts",
+        "GnauralCore/ui/composables/use-project.ts"
+      ],
+      "verify": "серверный юнит на столкновение; клиентский юнит повторов; np34 серия",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF9",
+      "phase": "1. Исправление",
+      "title": "F-0074, F-0075: отказы Настроек словами интерфейса; тост сбоя старта про старт, а не про правку",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/resilient-request.ts"
+      ],
+      "verify": "юниты текста; vocabulary/паритет локалей",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF10",
+      "phase": "1. Исправление",
+      "title": "F-0076: воспроизвести; метка заготовки достаётся только своему пути",
+      "status": "pending",
+      "dependsOn": [
+        "QF2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-lanes-template.ts"
+      ],
+      "verify": "воспроизведение до правки; замок",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
       "id": "QF6",
       "phase": "1. Исправление",
-      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты",
+      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты (F-0066…F-0076)",
       "status": "pending",
       "dependsOn": [
         "QF1",
         "QF2",
         "QF3",
         "QF4",
-        "QF5"
+        "QF5",
+        "QF8",
+        "QF9",
+        "QF10"
       ],
       "artifacts": [
         "MindWaveCore/docs/qa"
@@ -193,6 +261,16 @@
       "at": "2026-10-05",
       "step": "QF1",
       "note": "QF1 закрыт. Для QF6: T-43 теперь запирает плашку повторов, а тост IW2.4 остаётся единственным сообщением для сбоев записи журнала/секций/открытия — живого замка на него больше нет; запись T-43 в tests.json устарела. Нит C критика (строгий flush при записи дольше 2 с) — почти недостижим, оставлен."
+    },
+    {
+      "at": "2026-10-06",
+      "step": "QF2",
+      "note": "Воспроизведено: окно краха между отправкой журнала (250 мс) и секций (500 мс); предписанная правка ломает случай (A) — замер. Владелец выбрал QF-D7."
+    },
+    {
+      "at": "2026-10-06",
+      "step": "QF4",
+      "note": "F-0069 не воспроизвелась: 0 из 22 прогонов np34 (10 чистых, 9 под нагрузкой). Новые находки F-0073…F-0076 (QF-D8)."
     }
   ]
 }
