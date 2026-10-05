@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-21",
+  "updatedAt": "2026-10-05",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -3868,6 +3868,98 @@
       "findings": [
         "F-0065"
       ]
+    },
+    {
+      "id": "R-2026-10-05-01",
+      "startedAt": "2026-10-05",
+      "finishedAt": "2026-10-05",
+      "profile": "verify",
+      "build": "NP7.2 плана docs/new-project — регистрация замков плана в каталоге. HEAD MindWaveCore 1ac0d66, GnauralCore 746b092 (деревья чистые, кроме владельческих server/app.cfg и vendor manifest). Юнит-половина по брифу координатора, строго по одному: GnauralCore `bun test ui` без GNAURAL_AUDIO_TESTS — 1640 pass / 0 fail / 0 skip, 112 файлов, 47 с (серверная половина GnauralCore шагом не тронута и не гонялась — звуковой замок вне шага, AGENTS.md п.6b); точечно шесть файлов NP1.x с junit — 285/0: gtrack-model 129, gtrack-xml 64 (exe-тесты НЕ пропущены, 0 skip), undo-log-adoption 30, point-table-ops 29, gtrack-lint 31, use-track-history-source 2; MindWaveCore/server `bun run test` (скриптом, NO_PROXY) — 314/0, 17 файлов, 35 с, project-store.test.ts 84/84. Логи и junit — scratchpad сессии координатора, папка np72\\ (gnaural-bun-test-ui.log, np1x-units.*, server-bun-run-test.log, server-tests.junit.xml).",
+      "results": [
+        {
+          "test": "T-109",
+          "result": "pass",
+          "detail": "gtrack-model.test.ts 129/129; блоки NP1.1 (appendPoint 9, insertPoint со значением 5, табличные через replaceVoicePoints 2, replaceVoicePoints 0/1 точка 3)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-110",
+          "result": "pass",
+          "detail": "gtrack-xml.test.ts 64/64, 0 skip — exe round-trip NP-D7/NP-D19/NP-D21 исполнены",
+          "artifacts": ""
+        },
+        {
+          "test": "T-111",
+          "result": "pass",
+          "detail": "gtrack-model.test.ts 129/129; блоки жизненного цикла голоса 27",
+          "artifacts": ""
+        },
+        {
+          "test": "T-112",
+          "result": "pass",
+          "detail": "undo-log-adoption.test.ts 30/30; реплей voice-add 2 + удлиняющий voice-add 3",
+          "artifacts": ""
+        },
+        {
+          "test": "T-113",
+          "result": "pass",
+          "detail": "use-track-history-source.test.ts 2/2",
+          "artifacts": ""
+        },
+        {
+          "test": "T-114",
+          "result": "pass",
+          "detail": "bun run test 314/0; project-store.test.ts 84/84, из них переименование NP2.3 15",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-10-05-02",
+      "startedAt": "2026-10-05",
+      "finishedAt": "2026-10-05",
+      "profile": "targeted",
+      "build": "NP7.2: шесть живых проб плана new-project — первый прогон в каталоге. Сборка MindWaveCore/ui `bun run build` 2026-10-05 17:21 (server/public). Раннер node, по одной, MW_UITEST_PORT=3395, без MW_SANDBOX_DIR — каждая поднимает свою песочницу (все шесть corpusSafe:false), без звукового флага. np32, np33 и np34 прогнаны по три раза ради флейков F-0069 и F-0070 — 9/9 зелёных, в следе ui-diag этих прогонов ни одного «auto-write FAILED». Порт 3395 после каждого прогона свободен, процессов от прогонов не осталось (проверено по командным строкам). Логи — scratchpad сессии координатора, папка np72\\live-<проба>-run{1,2,3}.log; песочницы — %TEMP%\\mindwave-uitest\\np32-startup-…, np33-new-…, np34-name-…, np52-voice-…, np56-lanes-…, np63-free-hand-… (метка времени 17910…).",
+      "results": [
+        {
+          "test": "T-115",
+          "result": "pass",
+          "detail": "83 ПРОШЛО / 0, exit 0, 49 с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "3/3 прогона: 20/0, 6–7 с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-117",
+          "result": "pass",
+          "detail": "3/3 прогона: 75/0, 162 / 207 / 208 с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "3/3 прогона: 103/0, 23 с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "52/0, exit 0, 27 с",
+          "artifacts": ""
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "16/0, exit 0, 7 с",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
     }
   ]
 }
