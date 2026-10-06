@@ -94,7 +94,7 @@
       "id": "QF2",
       "phase": "1. Исправление",
       "title": "F-0068: воспроизвести; догон хвоста журнала через applyLifecycleStep",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "QF1"
       ],
@@ -103,9 +103,12 @@
       ],
       "verify": "воспроизведение до правки; замок; bun test ui",
       "startedAt": "2026-10-05",
-      "finishedAt": null,
+      "finishedAt": "2026-10-06",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит QF2) + MindWaveCore (corpus-seed, np34 laneModesOf, реестр секций project-store-api.md, review-f0068.md): пометка journalAt в gtrackLanes/mixExcluded, переигрывание следа от пометки до курсора в обе стороны. Критик — второй проход APPROVE.",
+        "verify: замок f0068-open-tail-lifecycle + lifecycle-section-stamp 18/0 (red-before на HEAD: B-add, B-remove; мутанты без обратного пути/без mappedLanes краснеют); bun test ui 1710/0; np33, np34, np56 OK."
+      ]
     },
     {
       "id": "QF3",
@@ -169,7 +172,7 @@
       "id": "QF8",
       "phase": "1. Исправление",
       "title": "F-0073: запись секций проекта — без столкновения чтения и записи на сервере; повторы и честное сообщение на клиенте",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "QF2"
       ],
@@ -178,7 +181,7 @@
         "GnauralCore/ui/composables/use-project.ts"
       ],
       "verify": "серверный юнит на столкновение; клиентский юнит повторов; np34 серия",
-      "startedAt": null,
+      "startedAt": "2026-10-06",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -203,7 +206,7 @@
       "id": "QF10",
       "phase": "1. Исправление",
       "title": "F-0076: воспроизвести; метка заготовки достаётся только своему пути",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "QF2"
       ],
@@ -211,7 +214,7 @@
         "GnauralCore/ui/composables/gtrack-lanes-template.ts"
       ],
       "verify": "воспроизведение до правки; замок",
-      "startedAt": null,
+      "startedAt": "2026-10-06",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
