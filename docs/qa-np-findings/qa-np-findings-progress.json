@@ -210,7 +210,7 @@
       "id": "QF10",
       "phase": "1. Исправление",
       "title": "F-0076: воспроизвести; метка заготовки достаётся только своему пути",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "QF2"
       ],
@@ -219,9 +219,12 @@
       ],
       "verify": "воспроизведение до правки; замок",
       "startedAt": "2026-10-06",
-      "finishedAt": null,
+      "finishedAt": "2026-10-06",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит QF10): запись вида заготовки в хранилища noname при рождении, ветка skip старта, стерегущий замок «устаревшая секция». Критик — review-f0076.md, второй проход APPROVE.",
+        "verify: np56 19/0 (red-before: HEAD noname-view-template 14/4 и 15/4, HEAD startup-project 16/3); bun test ui 1751/0; typecheck/build 0; проба гонки race/control → [[\"mode:base\",\"mode:beat\"]]; np34 OK."
+      ]
     },
     {
       "id": "QF11",
