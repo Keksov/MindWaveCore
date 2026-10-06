@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-06",
-  "nextId": 83,
+  "nextId": 84,
   "findings": [
     {
       "id": "F-0017",
@@ -3230,6 +3230,38 @@
       "notes": [
         "2026-10-06: QF-D9 — находки этого плана чинятся без отдельного вопроса; гипотеза — шаг начинается с воспроизведения (QF-D6)."
       ],
+      "updatedAt": "2026-10-06"
+    },
+    {
+      "id": "F-0083",
+      "title": "deleteProject отвечает 404 «Project not found», когда папка проекта на месте, а project.scp.json не читается (повреждён/занят/стёрт частичным rm) — клиент считает проект удалённым и забывает журнал",
+      "area": "MindWaveCore/server/project-store.ts (deleteProject ~:1412-1428, readProjectFile(dir,false) === null)",
+      "severity": "medium",
+      "status": "planned",
+      "discoveredAt": "2026-10-06",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено и замерено критиком QF11 (второй проход, docs/qa/review-f0077-f0079.md, замечание N1) на настоящем сторе: scratchpad координатора qf11-criticdelete-404-probe.ts, partial-rm.ts."
+      },
+      "repro": [
+        "Повреждённый project.scp.json (или занятый с FileShare.None) в существующей папке проекта.",
+        "DELETE проекта → 404 «Project not found»; папка и undo-log/ целы.",
+        "Частичный рекурсивный rm при занятом файле в tmp/ стирает project.scp.json и оставляет undo-log/ — дальше любой DELETE даёт 404."
+      ],
+      "expected": "404 — только когда папки проекта нет; папка с нечитаемым проектным файлом удаляется (или честный отказ), журнал на диске не остаётся невидимым.",
+      "actual": "404; клиент (QF11 isProjectAlreadyGone) принимает за удаление — журнал открытого файла забыт, строка пропала, папка с журналом осталась на диске.",
+      "invariant": null,
+      "plan": "docs/qa-np-findings",
+      "regressionTest": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-06",
+        "quote": "«Исправь все находни с использованием исполнителя и критка.»",
+        "comment": "QF-D9: находки этого плана чинятся без отдельного вопроса."
+      },
+      "notes": [],
       "updatedAt": "2026-10-06"
     }
   ]
