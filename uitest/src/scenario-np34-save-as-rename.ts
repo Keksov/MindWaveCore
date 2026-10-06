@@ -67,15 +67,16 @@
 // Запуск: node src/scenario-np34-save-as-rename.ts [--headed]
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, readFile, readdir, stat } from "node:fs/promises"
+import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 
-import { chromium, type Locator, type Page } from "playwright"
+import { chromium, type Locator, type Page, type Request } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
-import { startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
@@ -182,15 +183,36 @@ interface ProjectOnDisk {
   readonly journalFiles: readonly string[]
 }
 
+/** `project.scp.json` → объект; битый или пустой текст — null (атомарная запись его не оставляет, но
+ *  проба не имеет права упасть на чужом файле голым исключением). */
+function parseProjectFile(aRaw: string | null): { source?: { path?: string }; sections?: Record<string, unknown> } | null {
+  if (aRaw === null) return null
+  try {
+    return JSON.parse(aRaw) as { source?: { path?: string }; sections?: Record<string, unknown> }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * QF4: за один вызов каждый `project.scp.json` открывается один раз и только в тихий момент
+ * (file-wait.ts). Версий между вызовами функция не помнит: повторный вызов читает все файлы заново.
+ * Сервер пишет его тем же атомарным `rename`, что и документ, а `rename` поверх открытого кем угодно
+ * файла отказывает EPERM. Первый прогон QF4 так и покраснел: «[use-project] putSection failed: EPERM
+ * … rename '…\.project.scp.json.tmp-…'» — секция дорожек заготовки noname не легла на диск, фаза 2б
+ * «секция дорожек на диске — null». КТО держал файл, НЕ установлено: тот же отказ повторился и после
+ * перевода пробы на `stat` (1 из 10 прогонов, без красного), так что проба — лишь один из возможных
+ * держателей. Своё окно она сужает; отказ записи секции продукт не повторяет — это отдельный вопрос
+ * (QF4, отчёт координатору).
+ */
 async function readProjectsOnDisk(aProjectsRoot: string): Promise<ProjectOnDisk[]> {
   const out: ProjectOnDisk[] = []
   const entries = await readdir(aProjectsRoot, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const dir = join(aProjectsRoot, entry.name)
-    const raw = await readFile(join(dir, "project.scp.json"), "utf8").catch(() => null)
-    if (raw === null) continue
-    const data = JSON.parse(raw) as { source?: { path?: string } }
+    const data = parseProjectFile(await readFileWhenStable(join(dir, "project.scp.json")))
+    if (data === null) continue
     const journalFiles = (await readdir(join(dir, "undo-log")).catch(() => [])).slice().sort()
     out.push({ id: entry.name, dir, sourcePath: data.source?.path ?? "", journalFiles })
   }
@@ -203,23 +225,26 @@ const projectFor = (aProjects: readonly ProjectOnDisk[], aPath: string): Project
 
 // --- жесты --------------------------------------------------------------------------------------
 
-/** Первая базовая частота ПЕРВОГО голоса прямо из файла — оракул «правка дошла до диска». */
-async function firstBaseFreq(aPath: string): Promise<string | null> {
-  const xml = await readFile(aPath, "utf8").catch(() => null)
-  if (xml === null) return null
-  const voice = xml.slice(xml.indexOf("<voice>"), xml.indexOf("</voice>"))
+/** Первая базовая частота ПЕРВОГО голоса в тексте документа. */
+function baseFreqOf(aXml: string | null): string | null {
+  if (aXml === null) return null
+  const voice = aXml.slice(aXml.indexOf("<voice>"), aXml.indexOf("</voice>"))
   return /<entry\b[^>]*\bbasefreq="([\d.]+)"/.exec(voice)?.[1] ?? null
 }
 
-async function waitFileBaseFreq(aPath: string, aValue: string, aTimeoutMs = 15_000): Promise<string | null> {
-  const deadline = Date.now() + aTimeoutMs
-  let current = await firstBaseFreq(aPath)
-  while (Date.now() < deadline && current !== aValue) {
-    await new Promise((aResolve) => setTimeout(aResolve, 200))
-    current = await firstBaseFreq(aPath)
-  }
+/**
+ * Первая базовая частота прямо из файла — оракул «правка дошла до диска».
+ *
+ * QF4: файл читается только в тихий момент (file-wait.ts) — прежний опрос `readFile`-ом каждые 200 мс
+ * держал документ открытым во время записей редактора, а атомарный `rename` сервера поверх открытого
+ * файла отказывает EPERM (NP6.4, класс F-0070). Та же правка, что у np52, по тому же поводу.
+ */
+async function firstBaseFreq(aPath: string): Promise<string | null> {
+  return baseFreqOf(await readFileWhenStable(aPath))
+}
 
-  return current
+async function waitFileBaseFreq(aPath: string, aValue: string, aTimeoutMs = 15_000): Promise<string | null> {
+  return baseFreqOf(await waitFileContent(aPath, (aXml) => baseFreqOf(aXml) === aValue, aTimeoutMs))
 }
 
 const cell = (aPage: Page, aRow: string): Locator =>
@@ -485,27 +510,38 @@ async function addVolumeMode(aPage: Page): Promise<void> {
 }
 
 /** Секции проекта документа С ДИСКА (`project.scp.json` → `sections`). Ждать, пока сойдётся условие:
- *  запись секции идёт дебаунсом. Папка опознаётся по `source.path`, как и в `readProjectsOnDisk`. */
+ *  запись секции идёт дебаунсом. Папка опознаётся по `source.path`, как и в `readProjectsOnDisk`.
+ *
+ *  QF4: прежний цикл перечитывал КАЖДЫЙ `project.scp.json` раз в 250 мс — ровно в то окно, когда
+ *  клиент дописывает секции заготовки после «Сохранить как», то есть мог сам ронять эту запись EPERM
+ *  (разбор — у readProjectsOnDisk). Теперь папка ищется, пока не найдётся (каждая попытка — вызов
+ *  readProjectsOnDisk, то есть по одному чтению всех `project.scp.json`; к фазе 2б папка noname уже
+ *  заведена заново, и цикл обычно выходит с первой попытки), а её файл дальше ждётся опросом
+ *  метаданных: в этом ожидании читается только новая версия и только в тихий момент. */
 async function waitProjectSections(
   aProjectsRoot: string,
   aSourcePath: string,
   aOk: (aSections: Record<string, unknown>) => boolean,
   aTimeoutMs: number,
 ): Promise<Record<string, unknown> | null> {
-  const read = async (): Promise<Record<string, unknown> | null> => {
-    const project = projectFor(await readProjectsOnDisk(aProjectsRoot), aSourcePath)
-    if (project === undefined) return null
-    const raw = await readFile(join(project.dir, "project.scp.json"), "utf8").catch(() => null)
-    return raw === null ? null : ((JSON.parse(raw) as { sections?: Record<string, unknown> }).sections ?? {})
-  }
   const deadline = Date.now() + aTimeoutMs
-  let sections = await read()
-  while (Date.now() < deadline && (sections === null || !aOk(sections))) {
+  let project = projectFor(await readProjectsOnDisk(aProjectsRoot), aSourcePath)
+  while (project === undefined && Date.now() < deadline) {
     await new Promise((aResolve) => setTimeout(aResolve, 250))
-    sections = await read()
+    project = projectFor(await readProjectsOnDisk(aProjectsRoot), aSourcePath)
   }
+  if (project === undefined) return null
 
-  return sections
+  const sectionsOf = (aRaw: string | null): Record<string, unknown> | null => {
+    const data = parseProjectFile(aRaw)
+    return data === null ? null : (data.sections ?? {})
+  }
+  const raw = await waitFileContent(join(project.dir, "project.scp.json"), (aRaw) => {
+    const sections = sectionsOf(aRaw)
+    return sections !== null && aOk(sections)
+  }, Math.max(0, deadline - Date.now()))
+
+  return sectionsOf(raw)
 }
 
 const laneModesOf = (aLanes: unknown): unknown =>
@@ -526,11 +562,478 @@ async function storedLaneModesFor(aPage: Page, aPath: string): Promise<{ key: st
     .map(([aKey, aLanes]) => ({ key: aKey, modes: laneModesOf(aLanes) }))
 }
 
+// --- QF4 (F-0069): СЛЕД СТАРТА И АРТЕФАКТЫ ПРИ ПАДЕНИИ -------------------------------------------
+//
+// F-0069: однажды фаза 0 упала «старт открыл noname … — null», следующей строкой проба рухнула на
+// ENOENT (эталон noname читался без проверки), и все остальные фазы пропали без отчёта. Назвать
+// причину было нечем: проба читала только два поля стора, а внешний след — server/var/ui-diag.log —
+// пуст ПО ПОСТРОЕНИЮ, пока ни один файл не открыт: баннер «UI session start» пишет первый
+// `journalDiag`, а на пути старта он звучит только из buildModel (journal-diag.ts, use-gtrack-lanes).
+// «В следе ни строки» поэтому не отличало «клиент не стартовал» от «create-default не ответил».
+//
+// Теперь КАЖДЫЙ запуск окна (фаза 0, перезапуски фаз 2 и 2б, окно владельца фазы 6) трассируется ПО
+// ШАГАМ С ВРЕМЕНАМИ (мс от начала отрезка), и следующий раз сам скажет, что именно не наступило:
+//   сервер песочницы → браузер → корень данных → страница (load) → приложение смонтировано →
+//   AudioPage завела стор старта → create-default ушёл → ответил (код, время) → клиент знает путь →
+//   noname на диске → редактор выбрал noname → дорожки noname на экране.
+// Ждать `failed` дальше незачем: create-default идёт через resilientFetch (на молчание ≈31 с, на обрыв
+// три попытки), и стор старта сам приходит в терминальное состояние с причиной.
+//
+// АРТЕФАКТЫ (по образцу fuzz.ts и scenario-jf4-acceptance) кладутся в uitest/artifacts/np34-…, а не
+// в песочницу: песочница живёт в %TEMP%, и именно чистка %TEMP% унесла server.log прогона F-0069.
+// Там: скриншот, DOM, консоль страницы (включая строки журнального следа клиента), разговор с /api,
+// сбойные запросы ресурсов, ошибки страницы, трассы старта и полный server.log песочницы; хвост
+// server.log печатается и в вывод пробы. Снимаются при любом красном, при обрыве — и при зелёном,
+// если в консоли отказ записи EPERM/EBUSY, который продукт проглотил предупреждением.
+
+const probeStartedAt = Date.now()
+const runStamp = new Date(probeStartedAt).toISOString().replace(/[:T]/g, "-").slice(0, 19)
+const plus = (aAt: number, aFrom: number): string => `+${aAt - aFrom}`
+const stamp = (): string => plus(Date.now(), probeStartedAt)
+
+const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
+
+/** `page.evaluate` над зависшей страницей не вернётся никогда — трасса не имеет права зависнуть с ней. */
+async function withTimeout<T>(aPromise: Promise<T>, aMs: number, aWhat: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      aPromise,
+      new Promise<never>((_aResolve, aReject) => {
+        timer = setTimeout(() => aReject(new Error(`${aWhat}: нет ответа ${aMs} мс`)), aMs)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Провал предусловия, после которого остальные фазы мерить не на чем: отчёт есть, падения нет. */
+class ProbeAbort extends Error {}
+
+const CREATE_DEFAULT = "/api/projects/create-default"
+/** Пакеты журнального следа (раз в 250 мс) — шум для разговора с /api; их строки и так в консоли. */
+const API_NOISE = new Set(["/api/ui-diag"])
+const CONSOLE_KEEP = 4_000
+const API_KEEP = 2_000
+
+interface ApiCall {
+  readonly method: string
+  readonly path: string
+  readonly sentAt: number
+  status: number | null
+  doneAt: number | null
+  failure: string | null
+  body: string | null
+}
+
+/** Что страница пишет в консоль, её ошибки, разговор с /api и сбойные загрузки — по каждой странице. */
+interface PageWatch {
+  readonly label: string
+  readonly console: string[]
+  readonly errors: string[]
+  readonly api: ApiCall[]
+  /** Любой запрос (не только /api) со сбоем сети или кодом ≥ 400: чанк, который не загрузился, — тоже ответ. */
+  readonly problems: string[]
+}
+
+const watches: PageWatch[] = []
+
+function watchPage(aPage: Page, aLabel: string): PageWatch {
+  const watch: PageWatch = { label: aLabel, console: [], errors: [], api: [], problems: [] }
+  const calls = new WeakMap<Request, ApiCall>()
+  const apiPath = (aRequest: Request): string | null => {
+    try {
+      const url = new URL(aRequest.url())
+      return url.pathname.startsWith("/api/") ? url.pathname + url.search : null
+    } catch {
+      return null
+    }
+  }
+  aPage.on("console", (aMessage) => {
+    watch.console.push(`${stamp()} [${aMessage.type()}] ${aMessage.text()}`)
+    if (watch.console.length > CONSOLE_KEEP) watch.console.shift()
+  })
+  aPage.on("pageerror", (aError) => watch.errors.push(`${stamp()} ${String(aError)}`))
+  aPage.on("request", (aRequest) => {
+    const path = apiPath(aRequest)
+    if (path === null || API_NOISE.has(path.split("?")[0] ?? path)) return
+    // Запись секции адресует проект и секцию ТЕЛОМ, а не адресом: без них в следе не различить,
+    // чья запись отказала (отказ EPERM записи секции — QF4).
+    let shown = path
+    if (aRequest.method() === "POST" && path === "/api/projects/section") {
+      try {
+        const body = JSON.parse(aRequest.postData() ?? "{}") as { id?: unknown; name?: unknown }
+        shown = `${path} [${String(body.id)} · ${String(body.name)}]`
+      } catch {
+        // тело не JSON — оставляем адрес как есть
+      }
+    }
+    const call: ApiCall = { method: aRequest.method(), path: shown, sentAt: Date.now(), status: null, doneAt: null, failure: null, body: null }
+    calls.set(aRequest, call)
+    watch.api.push(call)
+    if (watch.api.length > API_KEEP) watch.api.shift()
+  })
+  aPage.on("response", (aResponse) => {
+    const call = calls.get(aResponse.request())
+    if (call !== undefined) {
+      call.status = aResponse.status()
+      call.doneAt = Date.now()
+      // Ответ ручки старта мал и решает всё — его тело (путь, created) идёт в след целиком.
+      if (call.path === CREATE_DEFAULT) aResponse.text().then((aText) => { call.body = aText.slice(0, 600) }, () => undefined)
+    }
+    if (aResponse.status() >= 400) watch.problems.push(`${stamp()} HTTP ${aResponse.status()} ${aResponse.request().method()} ${aResponse.url()}`)
+  })
+  aPage.on("requestfailed", (aRequest) => {
+    const failure = aRequest.failure()?.errorText ?? "?"
+    const call = calls.get(aRequest)
+    if (call !== undefined) {
+      call.failure = failure
+      call.doneAt = Date.now()
+    }
+    watch.problems.push(`${stamp()} СБОЙ ${failure} ${aRequest.method()} ${aRequest.url()}`)
+  })
+  watches.push(watch)
+
+  return watch
+}
+
+const describeCall = (aCall: ApiCall, aFrom: number): string =>
+  `${plus(aCall.sentAt, aFrom)} ${aCall.method} ${aCall.path} → ${
+    aCall.status !== null
+      ? `${aCall.status} за ${(aCall.doneAt ?? aCall.sentAt) - aCall.sentAt} мс`
+      : aCall.failure !== null ? `СБОЙ ${aCall.failure} через ${(aCall.doneAt ?? aCall.sentAt) - aCall.sentAt} мс` : "ОТВЕТА НЕТ"
+  }`
+
+/** Что видно на странице в момент опроса — ровно то, по чему различимы шаги старта. */
+interface StartupView {
+  readonly appMounted: boolean
+  readonly startupStore: boolean
+  readonly startupState: string | null
+  readonly startupFailure: string | null
+  readonly defaultProjectPath: string | null
+  readonly selectedPath: string | null
+  readonly scheduleError: string | null
+  /** Баров дорожек на экране: есть — значит расписание доехало и раскладка собрана. */
+  readonly lanes: number
+  readonly notices: readonly string[]
+}
+
+const readStartupView = (aPage: Page): Promise<StartupView> =>
+  aPage.evaluate((): StartupView => {
+    type Audio = { selectedPath: string | null; gnauralScheduleError: string | null }
+    type Startup = {
+      state: string
+      failure: { kind: string; message: string } | null
+      defaultProjectPath: string | null
+    }
+    const root = document.querySelector("#q-app") as
+      | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, unknown> } } } } }
+      | null
+    const stores = root?.__vue_app__?.config.globalProperties.$pinia?._s
+    const audio = stores?.get("audio") as Audio | undefined
+    const startup = stores?.get("startup-project") as Startup | undefined
+
+    return {
+      appMounted: root?.__vue_app__ !== undefined,
+      startupStore: startup !== undefined,
+      startupState: startup?.state ?? null,
+      startupFailure: startup?.failure === undefined || startup.failure === null
+        ? null
+        : `${startup.failure.kind}: ${startup.failure.message}`,
+      defaultProjectPath: startup?.defaultProjectPath ?? null,
+      selectedPath: audio?.selectedPath ?? null,
+      scheduleError: audio?.gnauralScheduleError ?? null,
+      lanes: document.querySelectorAll("[data-gtrack-lane-bar]").length,
+      notices: [...document.querySelectorAll(".q-notification__message")].map((aEl) => (aEl.textContent ?? "").trim()),
+    }
+  })
+
+/** Шаги старта в порядке их наступления: ключ, короткая метка строки следа, полное имя для «не наступило». */
+const STARTUP_STEPS: readonly (readonly [string, string, string])[] = [
+  ["server", "сервер", "сервер песочницы поднялся"],
+  ["browser", "браузер", "браузер запущен"],
+  ["root", "корень", "корень пользовательских данных переставлен"],
+  ["load", "load", "страница загрузилась (load)"],
+  ["app", "приложение", "приложение смонтировано (#q-app.__vue_app__)"],
+  ["store", "стор старта", "AudioPage завела стор старта (pinia «startup-project»)"],
+  ["request", "create-default ушёл", "клиент отправил create-default"],
+  ["response", "ответил", "сервер ответил на create-default"],
+  ["path", "путь", "клиент знает путь noname (defaultProjectPath)"],
+  ["disk", "на диске", "noname лежит на диске"],
+  ["selected", "выбран", "редактор выбрал noname (selectedPath)"],
+  ["lanes", "дорожки", "дорожки noname на экране (расписание доехало, раскладка собрана)"],
+]
+/**
+ * Перезагрузка окна: сервер, браузер и корень — те же, след начинается со страницы. «На диске» тоже
+ * выброшен: noname лежит там с фазы 0, метка была бы истинна до всякого старта и о нём не говорила бы.
+ */
+const RELOAD_STEPS = STARTUP_STEPS.filter(([aKey]) => !["server", "browser", "root", "disk"].includes(aKey))
+
+interface StartupTrace {
+  readonly label: string
+  readonly from: number
+  readonly steps: readonly (readonly [string, string, string])[]
+  readonly marks: Map<string, number>
+  view: StartupView | null
+  evalFailures: number
+  lastEvalError: string | null
+  createDefaultCalls: ApiCall[]
+}
+
+const newTrace = (aLabel: string, aFrom: number, aSteps: StartupTrace["steps"]): StartupTrace => ({
+  label: aLabel, from: aFrom, steps: aSteps, marks: new Map(), view: null, evalFailures: 0, lastEvalError: null, createDefaultCalls: [],
+})
+const mark = (aTrace: StartupTrace, aKey: string, aAt = Date.now()): void => {
+  if (!aTrace.marks.has(aKey)) aTrace.marks.set(aKey, aAt)
+}
+/**
+ * Старт СОСТОЯЛСЯ, когда клиент знает путь noname, редактор его выбрал И дорожки noname на экране.
+ *
+ * Последнее — не перестраховка. Метка раскладки заготовки живёт ровно ОДНО восстановление модели
+ * (GnauralCore/ui/composables/gtrack-lanes-template.ts, `takeGtrackLanesTemplate`; снимается в
+ * buildModel use-gtrack-lanes безусловно, чьим бы файлом перестройка ни была). Прежняя проба
+ * уходила в фикстуру сразу после «выбран noname», и если дамп noname ещё не доехал, метку съедала
+ * перестройка ФИКСТУРЫ: раскладка заготовки noname не писалась вовсе, и фаза 2 краснела «у noname
+ * раскладка заготовки (база + биения) — [["mode:base"]]» (QF4: 1 из 5 прогонов HEAD-пробы).
+ *
+ * ЭТО ДЕФЕКТ ПРОДУКТА, И ОН ЗАВЕДЁН: F-0076 (критик QF4 воспроизвёл его детерминированно — дамп noname
+ * задержан, файл открыт до его прихода → после перезапуска noname с умолчанием [["mode:base"]]), чинится
+ * шагом QF10 плана qa-np-findings. Ожидание дорожек здесь его НЕ стережёт, а обходит: предмет этого
+ * сценария — «Сохранить как»/«Переименовать», и его фазам нужен открывшийся noname, а не наполовину
+ * открытый. Стеречь гонку старта — дело замка F-0076, не этой пробы.
+ */
+const startupDone = (aTrace: StartupTrace): boolean =>
+  aTrace.marks.has("path") && aTrace.marks.has("selected") && aTrace.marks.has("lanes")
+
+/**
+ * Опрашивать страницу и диск, пока старт не состоится (`startupDone`), пока стор старта не скажет
+ * `failed` или не выйдет срок. Ничего не бросает: что не наступило — видно по меткам.
+ */
+async function traceStartup(
+  aPage: Page,
+  aWatch: PageWatch,
+  aTrace: StartupTrace,
+  aNonamePath: string,
+  aTimeoutMs: number,
+): Promise<StartupTrace> {
+  const deadline = Date.now() + aTimeoutMs
+  for (;;) {
+    try {
+      aTrace.view = await withTimeout(readStartupView(aPage), 5_000, "page.evaluate")
+    } catch (aError) {
+      aTrace.evalFailures += 1
+      aTrace.lastEvalError = String(aError)
+    }
+    const view = aTrace.view
+    if (view !== null) {
+      if (view.appMounted) mark(aTrace, "app")
+      if (view.startupStore) mark(aTrace, "store")
+      if (samePath(view.defaultProjectPath, aNonamePath)) mark(aTrace, "path")
+      if (samePath(view.selectedPath, aNonamePath)) mark(aTrace, "selected")
+      // Дорожки считаются только при выбранном noname: свежая страница другого файла не открывала.
+      if (samePath(view.selectedPath, aNonamePath) && view.lanes > 0) mark(aTrace, "lanes")
+    }
+    aTrace.createDefaultCalls = aWatch.api.filter((aCall) => aCall.path === CREATE_DEFAULT && aCall.sentAt >= aTrace.from)
+    const first = aTrace.createDefaultCalls[0]
+    if (first !== undefined) mark(aTrace, "request", first.sentAt)
+    const answered = aTrace.createDefaultCalls.find((aCall) => aCall.status !== null)
+    if (answered !== undefined) mark(aTrace, "response", answered.doneAt ?? Date.now())
+    // Метаданными, без чтения: проба не держит документ открытым (file-wait.ts).
+    if (await exists(aNonamePath)) mark(aTrace, "disk")
+
+    // Ошибка расписания ВЫБРАННОГО noname — тоже исход: дорожек без расписания не будет, и ждать срок
+    // незачем (разбор назовёт «дорожки» первым ненаступившим и покажет scheduleError).
+    const scheduleFailed = view !== null && samePath(view.selectedPath, aNonamePath) && view.scheduleError !== null
+    if (startupDone(aTrace) || view?.startupState === "failed" || scheduleFailed || Date.now() >= deadline) return aTrace
+    await sleep(150)
+  }
+}
+
+/** Метки, замеченные ОПРОСОМ (раз в 150 мс): их время — верхняя граница, а не мгновение события. */
+const POLLED_STEPS = new Set(["app", "store", "path", "disk", "selected", "lanes"])
+
+/** Одна строка следа: метки по порядку, у ненаступивших — «НЕТ», у замеченных опросом — «≤». */
+function describeTrace(aTrace: StartupTrace): string {
+  const parts = aTrace.steps.map(([aKey, aShort]) => {
+    const at = aTrace.marks.get(aKey)
+    if (aKey === "response") {
+      const answered = aTrace.createDefaultCalls.find((aCall) => aCall.status !== null)
+      return at === undefined || answered === undefined
+        ? `ответил НЕТ`
+        : `ответил ${answered.status} ${plus(at, aTrace.from)}`
+    }
+    return `${aShort} ${at === undefined ? "НЕТ" : `${POLLED_STEPS.has(aKey) ? "≤" : ""}${plus(at, aTrace.from)}`}`
+  })
+  // «Итого» — мгновение, когда старт СОСТОЯЛСЯ (`startupDone`): позднейшая из трёх его меток.
+  const doneAt = startupDone(aTrace)
+    ? Math.max(...["path", "selected", "lanes"].map((aKey) => aTrace.marks.get(aKey) ?? 0))
+    : null
+  return `след старта [${aTrace.label}], мс от начала отрезка: ${parts.join(" · ")} — ` +
+    (doneAt === null ? "старт НЕ СОСТОЯЛСЯ" : `итого ${doneAt - aTrace.from} мс`)
+}
+
+/** Полный разбор несостоявшегося старта — в вывод пробы, а не только в файлы (их может унести чистка). */
+async function reportStartupFailure(aTrace: StartupTrace, aWatch: PageWatch, aBaseUrl: string, aDocumentsDir: string): Promise<string[]> {
+  const lines: string[] = []
+  const say = (aLine: string): void => {
+    lines.push(aLine)
+    info(aLine)
+  }
+  const missing = aTrace.steps.find(([aKey]) => !aTrace.marks.has(aKey))
+  say(missing === undefined
+    // Все шаги наступили, а зовут сюда — значит, файла заготовки не оказалось на диске при чтении.
+    ? `СТАРТ [${aTrace.label}]: все шаги наступили, но заготовки noname на диске при чтении НЕ оказалось`
+    : `СТАРТ НЕ СОСТОЯЛСЯ [${aTrace.label}]: первое, что НЕ наступило, — ${missing[2]}`)
+  const view = aTrace.view
+  say(`стор старта: ${view === null ? "страница не ответила ни разу" : `state=${String(view.startupState)} failure=${String(view.startupFailure)}`}` +
+    ` · defaultProjectPath=${String(view?.defaultProjectPath ?? null)} · selectedPath=${String(view?.selectedPath ?? null)}` +
+    ` · scheduleError=${String(view?.scheduleError ?? null)}`)
+  say(`плашки: ${JSON.stringify(view?.notices ?? [])}`)
+  if (aTrace.evalFailures > 0) say(`опрос страницы не удался ${aTrace.evalFailures} раз; последний: ${String(aTrace.lastEvalError)}`)
+  say(`create-default: ${aTrace.createDefaultCalls.length === 0 ? "НЕ ОТПРАВЛЯЛСЯ" : `попыток ${aTrace.createDefaultCalls.length}`}`)
+  for (const call of aTrace.createDefaultCalls) say(`  ${describeCall(call, aTrace.from)}${call.body === null ? "" : ` тело: ${call.body}`}`)
+  // Жив ли сервер песочницы ПРЯМО СЕЙЧАС — вопрос, на который ui-diag ответить не мог.
+  const pingAt = Date.now()
+  const ping = await fetch(`${aBaseUrl}/api/project-settings`, { signal: AbortSignal.timeout(5_000) })
+    .then(async (aResponse) => `${aResponse.status} за ${Date.now() - pingAt} мс, ${(await aResponse.text()).slice(0, 300)}`)
+    .catch((aError: unknown) => `НЕ ОТВЕЧАЕТ (${String(aError)}) через ${Date.now() - pingAt} мс`)
+  say(`сервер песочницы сейчас: GET /api/project-settings → ${ping}`)
+  const documents = await readdir(aDocumentsDir).then((aNames) => JSON.stringify(aNames), () => "КАТАЛОГА НЕТ")
+  say(`каталог documents/: ${documents}`)
+  const sinceTrace = aWatch.api.filter((aCall) => aCall.sentAt >= aTrace.from)
+  say(`разговор с /api с начала отрезка: ${sinceTrace.length} запросов${sinceTrace.length > 25 ? " (последние 25)" : ""}`)
+  for (const call of sinceTrace.slice(-25)) say(`  ${describeCall(call, aTrace.from)}`)
+  // Ниже времена — от начала ПРОБЫ (так их пишет watchPage), а не от начала отрезка, как выше.
+  say(`сбойные загрузки страницы (мс от начала пробы): ${aWatch.problems.length === 0 ? "нет" : aWatch.problems.length}`)
+  for (const problem of aWatch.problems.slice(-15)) say(`  ${problem}`)
+  const loud = aWatch.console.filter((aLine) => /^\S+ \[(error|warning)\] /.test(aLine))
+  say(`консоль страницы: строк ${aWatch.console.length}, из них error/warning ${loud.length}${loud.length > 20 ? " (последние 20)" : ""}`)
+  for (const line of loud.slice(-20)) say(`  ${line.slice(0, 400)}`)
+  say(`ошибки страницы: ${aWatch.errors.length === 0 ? "нет" : aWatch.errors.length}`)
+  for (const error of aWatch.errors.slice(-10)) say(`  ${error.slice(0, 400)}`)
+
+  return lines
+}
+
+// Артефакты одного прогона — один каталог; сохраняются при любом красном и при обрыве.
+let artifactsDir: string | null = null
+let artifactsSaved = 0
+/** Сколько красных уже снято артефактами: новый снимок — только если с тех пор покраснело ещё. */
+let failuresSaved = 0
+const traces: StartupTrace[] = []
+const reportLines: string[] = []
+
+async function saveArtifacts(aReason: string, aPage: Page | null): Promise<void> {
+  failuresSaved = failures
+  try {
+    artifactsSaved += 1
+    const dir = artifactsDir ?? join(import.meta.dirname, "..", "artifacts", `np34-${runStamp}-${process.pid}`)
+    artifactsDir = dir
+    await mkdir(dir, { recursive: true })
+    const n = String(artifactsSaved)
+    if (aPage !== null && !aPage.isClosed()) {
+      await aPage.screenshot({ path: join(dir, `${n}-screenshot.png`), timeout: 10_000 }).catch(() => undefined)
+      const dom = await withTimeout(aPage.content(), 10_000, "page.content").catch((aError: unknown) => `<!-- нет DOM: ${String(aError)} -->`)
+      await writeFile(join(dir, `${n}-dom.html`), dom)
+    }
+    for (const watch of watches) {
+      await writeFile(join(dir, `${n}-console-${watch.label}.txt`), `${watch.console.join("\n")}\n`)
+      await writeFile(join(dir, `${n}-api-${watch.label}.txt`), `${watch.api.map((aCall) => describeCall(aCall, probeStartedAt)).join("\n")}\n`)
+      await writeFile(join(dir, `${n}-problems-${watch.label}.txt`), `${[...watch.problems, ...watch.errors.map((aError) => `pageerror ${aError}`)].join("\n")}\n`)
+    }
+    await writeFile(join(dir, `${n}-reason.txt`),
+      `${aReason}\n\n${traces.map(describeTrace).join("\n")}\n\n${reportLines.join("\n")}\n`)
+    info(`АРТЕФАКТЫ (${aReason}): ${dir}`)
+  } catch (aError) {
+    info(`артефакты не сохранились: ${String(aError)}`)
+  }
+}
+
+/** Хвост server.log песочницы — в вывод пробы; сам файл — в артефакты (его %TEMP% не переживёт). */
+async function keepServerLog(aServerLogPath: string): Promise<void> {
+  if (artifactsDir === null) return
+  await copyFile(aServerLogPath, join(artifactsDir, "server.log")).catch(() => undefined)
+  const text = await readFile(aServerLogPath, "utf8").catch((aError: unknown) => `<нет server.log: ${String(aError)}>`)
+  const tail = text.split(/\r?\n/).filter((aLine) => aLine !== "").slice(-40)
+  info(`хвост server.log песочницы (${tail.length} строк):`)
+  for (const line of tail) console.log(`    | ${line.slice(0, 400)}`)
+}
+
+interface StartOutcome {
+  readonly stores: StoreSnapshot
+  /** Старт СОСТОЯЛСЯ по `startupDone` (путь, выбор И дорожки), а не только «selectedPath совпал». */
+  readonly done: boolean
+  /** Деталь для проверки вызывающего: что видно на странице и сколько дорожек. */
+  readonly detail: string
+}
+
+/**
+ * Новый запуск окна (перезагрузка или свежее окно), который обязан снова открыть noname, — с тем же
+ * следом, что у фазы 0. Не бросает; провал старта сам печатает разбор и кладёт артефакты, а вердикт
+ * вызывающий выносит по `done` — иначе «выбран noname, дорожек нет» проходил бы по одному selectedPath
+ * (замечание 3 критика QF4: в фазе 6 после старта других проверок дорожек нет).
+ */
+async function startToNoname(
+  aPage: Page,
+  aWatch: PageWatch,
+  aLabel: string,
+  aNonamePath: string,
+  aGo: () => Promise<unknown>,
+): Promise<StartOutcome> {
+  const trace = newTrace(aLabel, Date.now(), RELOAD_STEPS)
+  traces.push(trace)
+  await aGo()
+  mark(trace, "load")
+  await traceStartup(aPage, aWatch, trace, aNonamePath, OPEN_WAIT_MS)
+  info(describeTrace(trace))
+  const done = startupDone(trace)
+  if (!done) {
+    reportLines.push(...await reportStartupFailure(trace, aWatch, sandbox.baseUrl, dirname(aNonamePath)))
+    await saveArtifacts(`${aLabel}: старт не открыл noname`, aPage)
+  }
+  const stores = await readStores(aPage)
+
+  return {
+    stores,
+    done,
+    detail: `${String(stores.selectedPath)}; дорожек ${String(trace.view?.lanes ?? null)}; ` +
+      `scheduleError ${String(stores.scheduleError)}${done ? "" : " — СТАРТ НЕ СОСТОЯЛСЯ (разбор выше)"}`,
+  }
+}
+
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `np34-name-${Date.now()}-${process.pid}`)
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
-const browser = await chromium.launch({ headless: !headed })
+const phase0 = newTrace("фаза 0 — запуск", probeStartedAt, STARTUP_STEPS)
+traces.push(phase0)
+let sandbox: SandboxServer
+try {
+  sandbox = await startSandboxServer({ port: PORT, sandboxDir })
+} catch (aError) {
+  // Сервер не поднялся — это тоже провал фазы 0, и он обязан назвать себя, а не уйти голым стеком.
+  check("предусловие: сервер песочницы поднялся", false, String(aError))
+  artifactsDir = join(import.meta.dirname, "..", "artifacts", `np34-${runStamp}-${process.pid}`)
+  await mkdir(artifactsDir, { recursive: true })
+  // sandbox.ts берёт MW_SANDBOX_DIR раньше явного sandboxDir (FR-D8) — server.log лежит там же.
+  await keepServerLog(join(process.env.MW_SANDBOX_DIR ?? sandboxDir, "server.log"))
+  console.log(`scenario-np34-save-as-rename: 1 FAILURES (ПРЕРВАН: сервер песочницы не поднялся)`)
+  process.exit(1)
+}
+mark(phase0, "server")
+const browser = await chromium.launch({ headless: !headed }).catch(async (aError: unknown) => {
+  // Шаг «браузер» следа — тоже провал фазы 0 со своим именем, а не голый стек.
+  check("предусловие: браузер запущен", false, String(aError).split("\n").slice(0, 4).join(" | "))
+  await sandbox.stop() // иначе bun песочницы остаётся сиротой на порту
+  info(describeTrace(phase0))
+  console.log(`ПРЕРВАН: браузер не запустился — фазы 0–6 НЕ ИСПОЛНЯЛИСЬ`)
+  console.log(`scenario-np34-save-as-rename: ${failures} FAILURES`)
+  process.exit(1)
+})
+mark(phase0, "browser")
 const fixture = sandbox.fixturePaths[0]!
 const errors: string[] = []
+/** Страница, которую снимать при падении: первая, а после фазы 6 — окно в раскладке владельца. */
+let activePage: Page | null = null
+let aborted: string | null = null
 
 try {
   // ── ФАЗА 0. ПРЕДУСЛОВИЕ ───────────────────────────────────────────────────────────────────────
@@ -547,6 +1050,7 @@ try {
     settingsResponse.status === 200 && samePath(settingsBody.effectiveUserDataRoot ?? null, userDataRoot),
     `status=${settingsResponse.status} effective=${String(settingsBody.effectiveUserDataRoot)}`,
   )
+  mark(phase0, "root")
   const projectsRoot = join(userDataRoot, "projects")
   const nonamePath = join(userDataRoot, "documents", "noname.gnaural")
   const renamedPath = join(dirname(fixture), `${RENAMED_TO}.gnaural`)
@@ -576,17 +1080,33 @@ try {
   })
 
   const page = await context.newPage()
+  activePage = page
+  const pageWatch = watchPage(page, "окно")
   page.on("pageerror", (aError) => errors.push(`pageerror: ${String(aError)}`))
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  mark(phase0, "load")
   // Старт открывает noname (NP3.2) — дожидаемся его, чтобы клиент УЗНАЛ путь заготовки: без него
   // «текущий проект — noname» недоказуемо, и ветка NP-D5 не включилась бы (это заперто юнитом).
-  const started = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
-  check("предусловие: старт открыл noname и путь заготовки известен клиенту",
-    samePath(started.defaultProjectPath, nonamePath), String(started.defaultProjectPath))
+  await traceStartup(page, pageWatch, phase0, nonamePath, OPEN_WAIT_MS)
+  info(describeTrace(phase0))
+  const startedView = phase0.view
+  // Начало имени прежнее нарочно: по нему F-0069 и её подпись ищутся в старых логах.
+  check("предусловие: старт открыл noname и путь заготовки известен клиенту, дорожки на экране", startupDone(phase0),
+    `путь=${String(startedView?.defaultProjectPath ?? null)} выбран=${String(startedView?.selectedPath ?? null)} ` +
+      `дорожек=${String(startedView?.lanes ?? null)} ` +
+      `стор старта=${String(startedView?.startupState ?? null)}${startedView?.startupFailure == null ? "" : ` (${startedView.startupFailure})`}`)
 
-  // Эталон заготовки снимается СЕЙЧАС, до единой правки: именно с ним сверяется «noname пуст».
-  const nonameTemplate = await readFile(nonamePath, "utf8")
-  const nonameTemplateFreq = await firstBaseFreq(nonamePath)
+  // Эталон заготовки снимается СЕЙЧАС, до единой правки: именно с ним сверяется «noname пуст». И
+  // только если его есть что снимать: F-0069 читал его без проверки, и провал старта превращался в
+  // ENOENT, который обрывал прогон без единой строки отчёта об остальных фазах.
+  const nonameTemplate = startupDone(phase0) ? await readFileWhenStable(nonamePath) : null
+  if (startupDone(phase0)) check("предусловие: заготовка noname лежит на диске", nonameTemplate !== null, nonamePath)
+  if (nonameTemplate === null) {
+    reportLines.push(...await reportStartupFailure(phase0, pageWatch, sandbox.baseUrl, join(userDataRoot, "documents")))
+    await saveArtifacts("фаза 0: старт не открыл noname", page)
+    throw new ProbeAbort("фаза 0 — старт не открыл noname; фазы 1–6 НЕ ИСПОЛНЯЛИСЬ, их проверки не сосчитаны ни зелёными, ни красными")
+  }
+  const nonameTemplateFreq = baseFreqOf(nonameTemplate)
   info(`эталон noname: basefreq первой точки = ${String(nonameTemplateFreq)}`)
 
   // ── ФАЗА 1. ПЕРЕИМЕНОВАНИЕ ОБЫЧНОГО ПРОЕКТА (NP-D5) ───────────────────────────────────────────
@@ -701,10 +1221,10 @@ try {
   console.log("\n[2] «Сохранить как» из noname")
   // Перезагрузка окна — новый запуск программы: SF20 не восстанавливает выбор, и старт открывает
   // noname. Это и есть штатный способ оказаться в noname, а не присваивание пути мимо интерфейса.
-  await page.reload({ waitUntil: "load" })
-  const onNoname = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
-  check("предусловие: после перезапуска редактор снова в noname",
-    samePath(onNoname.selectedPath, nonamePath), String(onNoname.selectedPath))
+  const onNoname = await startToNoname(page, pageWatch, "фаза 2 — перезапуск окна", nonamePath,
+    () => page.reload({ waitUntil: "load" }))
+  check("предусловие: после перезапуска редактор снова в noname — и его дорожки на экране",
+    onNoname.done && samePath(onNoname.stores.selectedPath, nonamePath), onNoname.detail)
 
   await page.waitForTimeout(SETTLE_MS)
   await openTrackEditor(page)
@@ -763,10 +1283,11 @@ try {
   check("СОХРАНИТЬ КАК: сброс noname НЕ отказал", copyOutcome.resetFailure === null, String(copyOutcome.resetFailure))
 
   // «noname пуст» — ДВА независимых оракула: содержимое файла и отсутствие журнала.
-  const nonameAfter = await readFile(nonamePath, "utf8")
+  // Без проверки здесь был бы тот же обрыв, что в F-0069: нет файла → ENOENT вместо красного.
+  const nonameAfter = await readFileWhenStable(nonamePath)
   check("СОХРАНИТЬ КАК: noname ПУСТ — файл побайтово вернулся к заготовке",
     nonameAfter === nonameTemplate,
-    `basefreq ${String(await firstBaseFreq(nonamePath))}, эталон ${String(nonameTemplateFreq)}`)
+    nonameAfter === null ? `файла ${nonamePath} НЕТ` : `basefreq ${String(baseFreqOf(nonameAfter))}, эталон ${String(nonameTemplateFreq)}`)
 
   const projectsAfterCopy = await readProjectsOnDisk(projectsRoot)
   const nonameAfterProject = projectFor(projectsAfterCopy, nonamePath)
@@ -829,10 +1350,10 @@ try {
     hasTemplateGraphs(reopenedGraphs), JSON.stringify(reopenedGraphs))
 
   await page.waitForTimeout(SETTLE_MS)
-  await page.reload({ waitUntil: "load" })
-  const restarted = await waitForSelected(page, nonamePath, OPEN_WAIT_MS)
-  check("предусловие: после перезапуска окна редактор в noname", samePath(restarted.selectedPath, nonamePath),
-    String(restarted.selectedPath))
+  const restarted = await startToNoname(page, pageWatch, "фаза 2б — перезапуск окна", nonamePath,
+    () => page.reload({ waitUntil: "load" }))
+  check("предусловие: после перезапуска окна редактор в noname — и его дорожки на экране",
+    restarted.done && samePath(restarted.stores.selectedPath, nonamePath), restarted.detail)
   const restartedGraphs = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)
   check("ПЕРЕЗАПУСК: раскладка noname — заготовка (`created: false`, меток нет)",
     hasTemplateGraphs(restartedGraphs), JSON.stringify(restartedGraphs))
@@ -1100,6 +1621,9 @@ try {
   // это: свежее окно в его раскладке, переход крошкой, «Создать папку», «Сохранить» формы — и сверка
   // по «Будет:» формы И по месту копии на диске. Плюс обратная сторона: отмена выбора возвращает папку.
   console.log("\n[6] NP7.16-fix: выбор папки в раскладке владельца (докнутые обозреватель и форма)")
+  // Красное фаз 1–5 снимается ДО закрытия их окна: после этой строки снимать будет нечего.
+  if (failures > failuresSaved) await saveArtifacts("FAIL в фазах 0–5", page)
+  activePage = null
   await context.close()
   const OWNER_LAYOUT = JSON.stringify({ v: 1, root: { kind: "split", axis: "row", sizePx: null, children: [
     { kind: "cell", panelId: "file-open", sizePx: 382 },
@@ -1127,12 +1651,15 @@ try {
     localStorage.setItem("mindwave-panel-project-name-open", "1")
   }, [OWNER_LAYOUT, join(userDataRoot, "documents")])
   const owner = await ownerContext.newPage()
+  activePage = owner
+  const ownerWatch = watchPage(owner, "окно-владельца")
   const ownerErrors: string[] = []
   owner.on("pageerror", (aError) => ownerErrors.push(`pageerror: ${String(aError)}`))
-  await owner.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
-  const ownerStart = await waitForSelected(owner, nonamePath, OPEN_WAIT_MS)
-  check("предусловие: окно в раскладке владельца стартовало в noname", samePath(ownerStart.selectedPath, nonamePath),
-    String(ownerStart.selectedPath))
+  const ownerStart = await startToNoname(owner, ownerWatch, "фаза 6 — окно в раскладке владельца", nonamePath,
+    () => owner.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" }))
+  // В фазе 6 других проверок дорожек после старта нет — вердикт старта здесь единственный.
+  check("предусловие: окно в раскладке владельца стартовало в noname — и его дорожки на экране",
+    ownerStart.done && samePath(ownerStart.stores.selectedPath, nonamePath), ownerStart.detail)
   const dockedBrowser = owner.locator('[data-panel-cell="file-open"] .file-open-panel')
   check("предусловие: обозреватель ДОКНУТ и открыт с запуска, в режиме открытия файла",
     (await dockedBrowser.count()) === 1 && (await owner.locator('[data-testid="file-open-pick-folder"]').count()) === 0)
@@ -1209,10 +1736,40 @@ try {
     samePath(dirname(reverted), dirname(cancelOpenTarget)), `${reverted} (было ${cancelOpenTarget})`)
   await owner.locator('[data-testid="project-name-cancel"]').first().click({ timeout: 20_000 })
   check("ошибок страницы в раскладке владельца нет", ownerErrors.length === 0, ownerErrors.slice(0, 3).join(" | "))
+  if (failures > failuresSaved) {
+    await saveArtifacts("FAIL в фазе 6", activePage)
+  } else if (artifactsDir === null && watches.some((aWatch) => aWatch.console.some((aLine) =>
+    // Только error/warning: фаза 5 НАРОЧНО получает EPERM от папки без прав, и тот пишется как info.
+    /^\S+ \[(error|warning)\] .*\b(EPERM|EBUSY)\b/.test(aLine)))) {
+    // Отказ записи, который продукт проглотил предупреждением, не красит проверок — но разбирать его
+    // без разговора с /api и консоли нечем (QF4: так выглядел EPERM записи секции noname).
+    await saveArtifacts("зелёный, но в консоли отказ записи EPERM/EBUSY", activePage)
+  }
+} catch (aError) {
+  // Ни провал предусловия, ни таймаут обвязки не имеют права уносить прогон голым стеком: красное
+  // называет себя, остальные фазы сказаны НЕ исполненными, артефакты лежат.
+  if (aError instanceof ProbeAbort) {
+    aborted = aError.message
+  } else {
+    const where = aError instanceof Error ? (aError.stack ?? aError.message) : String(aError)
+    check("прогон дошёл до конца без исключения", false, where.split("\n").slice(0, 6).join(" | "))
+    aborted = "исключение посреди прогона — фазы после него НЕ ИСПОЛНЯЛИСЬ"
+    await saveArtifacts("исключение посреди прогона", activePage)
+  }
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop()
+  await keepServerLog(sandbox.serverLogPath)
 }
 
+// Сводка консоли страниц — каждый прогон, зелёный тоже: отказ, который продукт глотает предупреждением
+// (так выглядел EPERM записи секции), не красит ни одной проверки, но обязан быть виден в серии.
+for (const watch of watches) {
+  const loud = watch.console.filter((aLine) => /^\S+ \[(error|warning)\] /.test(aLine))
+  const distinct = [...new Set(loud.map((aLine) => aLine.replace(/^\S+ /, "").slice(0, 220)))]
+  info(`консоль [${watch.label}]: строк ${watch.console.length}, error/warning ${loud.length}` +
+    `${distinct.length === 0 ? "" : `: ${distinct.slice(0, 3).join(" ‖ ")}${distinct.length > 3 ? ` ‖ …ещё ${distinct.length - 3}` : ""}`}`)
+}
+if (aborted !== null) console.log(`ПРЕРВАН: ${aborted}`)
 console.log(failures === 0 ? "scenario-np34-save-as-rename: OK" : `scenario-np34-save-as-rename: ${failures} FAILURES`)
 process.exit(failures === 0 ? 0 : 1)

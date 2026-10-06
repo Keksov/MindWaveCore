@@ -41,7 +41,6 @@
 // забора MW_WRITE_FENCE песочницы.
 //
 // Запуск: node src/scenario-np52-voice-add-remove.ts [--headed]
-import { readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -49,6 +48,7 @@ import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
+import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -98,20 +98,23 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
     }
   })
 
-/** Число блоков `<voice>` в ФАЙЛЕ — независимый от клиента оракул «состав доехал до диска». */
+/** Число блоков `<voice>` в тексте документа; нет файла — -1. */
+const voiceCountOf = (aXml: string | null): number => aXml === null ? -1 : (aXml.match(/<voice>/g) ?? []).length
+
+/**
+ * Число блоков `<voice>` в ФАЙЛЕ — независимый от клиента оракул «состав доехал до диска».
+ *
+ * QF4: файл читается только в тихий момент (file-wait.ts). Прежний опрос `readFile`-ом каждые 200 мс
+ * держал документ открытым как раз во время записей редактора — та же болезнь, что np33 вылечила на
+ * NP6.4: атомарный `rename` сервера поверх открытого файла отказывает EPERM (класс F-0070).
+ */
 async function fileVoiceCount(aPath: string): Promise<number> {
-  const xml = await readFile(aPath, "utf8").catch(() => null)
-  return xml === null ? -1 : (xml.match(/<voice>/g) ?? []).length
+  return voiceCountOf(await readFileWhenStable(aPath))
 }
 
+/** Ждать `aExpected` голосов в файле: опрос метаданными, чтение — только стабильной новой версии. */
 async function waitFileVoiceCount(aPath: string, aExpected: number, aTimeoutMs: number): Promise<number> {
-  const deadline = Date.now() + aTimeoutMs
-  let current = await fileVoiceCount(aPath)
-  while (Date.now() < deadline && current !== aExpected) {
-    await new Promise((aResolve) => setTimeout(aResolve, 200))
-    current = await fileVoiceCount(aPath)
-  }
-  return current
+  return voiceCountOf(await waitFileContent(aPath, (aXml) => voiceCountOf(aXml) === aExpected, aTimeoutMs))
 }
 
 /** Id дорожек В ПОРЯДКЕ ОТРИСОВКИ. Бар дорожки существует у каждой видимой дорожки (SI-D4). */
@@ -448,8 +451,8 @@ try {
 
   const addRows = await journalRows(page, "person_add", 1, OPERATION_WAIT_MS)
   check("ДОБАВИТЬ: в журнале появился шаг voice-add", addRows === 1, `строк с иконкой person_add: ${addRows}`)
-  check("ДОБАВИТЬ: голос доехал до ФАЙЛА", (await waitFileVoiceCount(fixture, 3, OPERATION_WAIT_MS)) === 3,
-    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const voicesAfterAdd = await waitFileVoiceCount(fixture, 3, OPERATION_WAIT_MS)
+  check("ДОБАВИТЬ: голос доехал до ФАЙЛА", voicesAfterAdd === 3, `<voice> в файле: ${voicesAfterAdd}`)
   const afterAdd = await readStores(page)
   check("ДОБАВИТЬ: расписание перечитано без ошибки", afterAdd.scheduleError === null, String(afterAdd.scheduleError))
 
@@ -464,9 +467,11 @@ try {
   await confirmCancel(page).click({ timeout: 20_000 })
   await confirmDialog(page).waitFor({ state: "hidden", timeout: 20_000 })
   await page.waitForTimeout(NO_DIALOG_QUIET_MS)
+  const lanesAfterCancel = await laneIds(page)
+  const voicesAfterCancel = await fileVoiceCount(fixture)
   check("«ОТМЕНА» в подтверждении ничего не удаляет",
-    (await laneIds(page)).length === 3 && (await fileVoiceCount(fixture)) === 3,
-    `дорожек ${(await laneIds(page)).length}, <voice> ${await fileVoiceCount(fixture)}`)
+    lanesAfterCancel.length === 3 && voicesAfterCancel === 3,
+    `дорожек ${lanesAfterCancel.length}, <voice> ${voicesAfterCancel}`)
 
   await removeVoiceFromLaneDropdown(page, addedLaneId)
   await confirmOk(page).click({ timeout: 20_000 })
@@ -475,8 +480,8 @@ try {
     JSON.stringify(lanesAfterRemove))
   const removeRows1 = await journalRows(page, "person_remove", 1, OPERATION_WAIT_MS)
   check("УДАЛИТЬ: в журнале появился шаг voice-remove", removeRows1 === 1, `строк с иконкой person_remove: ${removeRows1}`)
-  check("УДАЛИТЬ: состав доехал до ФАЙЛА", (await waitFileVoiceCount(fixture, 2, OPERATION_WAIT_MS)) === 2,
-    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const voicesAfterRemove = await waitFileVoiceCount(fixture, 2, OPERATION_WAIT_MS)
+  check("УДАЛИТЬ: состав доехал до ФАЙЛА", voicesAfterRemove === 2, `<voice> в файле: ${voicesAfterRemove}`)
 
   // ── ФАЗА 4. ГОЛОС С НУЛЁМ ТОЧЕК: ВОПРОСА НЕТ (граница NP-D13) ─────────────────────────────────
   //
@@ -527,8 +532,9 @@ try {
   const atZero = await readStores(page)
   // ГЛАВНАЯ ПРОВЕРКА ФАЗЫ, дословно из verify: «удалить последний → проект без голосов».
   check("ПОСЛЕДНИЙ ГОЛОС УДАЛЁН: дорожек не осталось", lanesAtZero.length === 0, JSON.stringify(lanesAtZero))
-  check("ПОСЛЕДНИЙ ГОЛОС УДАЛЁН: в файле не осталось ни одного <voice>",
-    (await waitFileVoiceCount(fixture, 0, OPERATION_WAIT_MS)) === 0, `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const voicesAtZero = await waitFileVoiceCount(fixture, 0, OPERATION_WAIT_MS)
+  check("ПОСЛЕДНИЙ ГОЛОС УДАЛЁН: в файле не осталось ни одного <voice>", voicesAtZero === 0,
+    `<voice> в файле: ${voicesAtZero}`)
   check("ПОСЛЕДНИЙ ГОЛОС УДАЛЁН: расписание без голосов прочитано без ошибки",
     atZero.scheduleError === null, String(atZero.scheduleError))
   const removeRows4 = await journalRows(page, "person_remove", 4, OPERATION_WAIT_MS)
@@ -540,8 +546,8 @@ try {
   const lanesAfterUndo = await waitLaneCount(page, 1, OPERATION_WAIT_MS)
   check("UNDO: голос вернулся, и вернулся ПОКАЗАННЫМ — со своей дорожкой",
     lanesAfterUndo.length === 1, JSON.stringify(lanesAfterUndo))
-  check("UNDO: голос вернулся и в ФАЙЛ", (await waitFileVoiceCount(fixture, 1, OPERATION_WAIT_MS)) === 1,
-    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const voicesAfterUndo = await waitFileVoiceCount(fixture, 1, OPERATION_WAIT_MS)
+  check("UNDO: голос вернулся и в ФАЙЛ", voicesAfterUndo === 1, `<voice> в файле: ${voicesAfterUndo}`)
   const afterUndo = await readStores(page)
   check("UNDO: расписание перечитано без ошибки", afterUndo.scheduleError === null, String(afterUndo.scheduleError))
 
@@ -560,9 +566,11 @@ try {
 
   await openDuplicateDialog(page, originLane!)
   const form = await readCreateForm(page)
+  const lanesWithForm = await laneIds(page)
+  const voicesWithForm = await fileVoiceCount(fixture)
   check("ДИАЛОГ: «Дублировать» открывает форму, а не делает копию сразу",
-    (await laneIds(page)).length === 1 && (await fileVoiceCount(fixture)) === 1,
-    `дорожек ${(await laneIds(page)).length}, <voice> ${await fileVoiceCount(fixture)}`)
+    lanesWithForm.length === 1 && voicesWithForm === 1,
+    `дорожек ${lanesWithForm.length}, <voice> ${voicesWithForm}`)
   check("ДИАЛОГ: имя — оригинала с пометкой копии", form.name === `${origin?.description ?? "?"} (копия)`, JSON.stringify(form.name))
   check("ДИАЛОГ: тип показан, но погашен («Тип как у оригинала»)", form.typeDisabled, JSON.stringify(form))
   check("ДИАЛОГ: блока стартовых точек нет — точки копируются целиком", form.pointsToggles === 0 && form.pointEditors === 0,
@@ -574,9 +582,12 @@ try {
   await page.locator('[data-testid="voice-create-cancel"]').first().click({ timeout: 20_000 })
   await createConfirm(page).waitFor({ state: "detached", timeout: 20_000 })
   await page.waitForTimeout(NO_DIALOG_QUIET_MS)
+  const lanesAfterDupCancel = await laneIds(page)
+  const voicesAfterDupCancel = await fileVoiceCount(fixture)
+  const dumpAfterDupCancel = (await readStores(page)).voiceIds
   check("«ОТМЕНА» в диалоге дубля ничего не создаёт",
-    (await laneIds(page)).length === 1 && (await fileVoiceCount(fixture)) === 1 && (await readStores(page)).voiceIds.length === 1,
-    `дорожек ${(await laneIds(page)).length}, <voice> ${await fileVoiceCount(fixture)}`)
+    lanesAfterDupCancel.length === 1 && voicesAfterDupCancel === 1 && dumpAfterDupCancel.length === 1,
+    `дорожек ${lanesAfterDupCancel.length}, <voice> ${voicesAfterDupCancel}, голосов в дампе ${dumpAfterDupCancel.length}`)
 
   // Снова — и на этот раз выбрать цвет и подтвердить.
   await openDuplicateDialog(page, originLane!)
@@ -588,14 +599,14 @@ try {
   const lanesAfterDup = await waitLaneCount(page, 2, OPERATION_WAIT_MS)
   check("ДУБЛЬ: дорожка копии встала сразу за дорожкой оригинала (NP1.4)",
     lanesAfterDup.length === 2 && lanesAfterDup[0] === originLane, JSON.stringify(lanesAfterDup))
-  check("ДУБЛЬ: копия доехала до ФАЙЛА", (await waitFileVoiceCount(fixture, 2, OPERATION_WAIT_MS)) === 2,
-    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const voicesAfterDup = await waitFileVoiceCount(fixture, 2, OPERATION_WAIT_MS)
+  check("ДУБЛЬ: копия доехала до ФАЙЛА", voicesAfterDup === 2, `<voice> в файле: ${voicesAfterDup}`)
   const copyId = await waitCopyId(page, origin?.id ?? -1, OPERATION_WAIT_MS)
   const copy = await waitVoiceColor(page, copyId, chosen, OPERATION_WAIT_MS)
   check("ДУБЛЬ: выбранный в диалоге цвет — у копии в дампе сервера (правило NP5.5 его не стёрло)",
     copy !== null && (copy.color ?? "").toLowerCase() === chosen, `дамп ${JSON.stringify(copy)}, выбрано ${chosen}`)
   check("ДУБЛЬ: имя копии — из диалога", copy?.description === `${origin?.description ?? "?"} (копия)`, JSON.stringify(copy?.description))
-  const xml = (await readFile(fixture, "utf8").catch(() => "")).toLowerCase()
+  const xml = ((await readFileWhenStable(fixture)) ?? "").toLowerCase()
   check("ДУБЛЬ: выбранный цвет записан в ФАЙЛ", xml.includes(`<mindwave_color>${chosen}</mindwave_color>`),
     `тегов mindwave_color: ${(xml.match(/<mindwave_color>[^<]*<\/mindwave_color>/g) ?? []).join(" ")}`)
   const addRowsAfterDup = await journalRows(page, "person_add", addRowsBeforeDup + 1, OPERATION_WAIT_MS)
@@ -606,8 +617,8 @@ try {
   const lanesAfterDupUndo = await waitLaneCount(page, 1, OPERATION_WAIT_MS)
   check("ДУБЛЬ → UNDO: один Ctrl+Z убирает копию вместе с её дорожкой",
     lanesAfterDupUndo.length === 1 && lanesAfterDupUndo[0] === originLane, JSON.stringify(lanesAfterDupUndo))
-  check("ДУБЛЬ → UNDO: копия ушла и из ФАЙЛА", (await waitFileVoiceCount(fixture, 1, OPERATION_WAIT_MS)) === 1,
-    `<voice> в файле: ${await fileVoiceCount(fixture)}`)
+  const voicesAfterDupUndo = await waitFileVoiceCount(fixture, 1, OPERATION_WAIT_MS)
+  check("ДУБЛЬ → UNDO: копия ушла и из ФАЙЛА", voicesAfterDupUndo === 1, `<voice> в файле: ${voicesAfterDupUndo}`)
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
