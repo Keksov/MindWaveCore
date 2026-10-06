@@ -62,6 +62,13 @@
       "decidedAt": "2026-10-06",
       "by": "owner",
       "rationale": "Выбор владельца из вариантов: «Исправить все в этом плане (Recommended)»."
+    },
+    {
+      "id": "QF-D9",
+      "title": "Находки F-0077…F-0080 и дальнейшие находки этого плана чинятся в нём без отдельного вопроса, кроме требующих выбора поведения",
+      "decidedAt": "2026-10-06",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов: «Исправить все в этом плане (Recommended)» — «Завести F-0077…F-0080 и чинить тем же порядком (исполнитель → критик). Дальнейшие находки этого плана — тоже чинить без отдельного вопроса, если они не требуют вашего выбора поведения.»."
     }
   ],
   "steps": [
@@ -210,9 +217,45 @@
       "evidence": []
     },
     {
+      "id": "QF11",
+      "phase": "1. Исправление",
+      "title": "F-0077, F-0078, F-0079: вкладки Настроек — отказы словами интерфейса, удаление кэша/сирот не глотает отказ и не забывает журнал при неудаче",
+      "status": "pending",
+      "dependsOn": [
+        "QF9"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/settings/NewProjectSettingsTab.vue"
+      ],
+      "verify": "юниты; живая проба отказа",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "QF12",
+      "phase": "1. Исправление",
+      "title": "F-0080: неидемпотентные запросы не повторяются вслепую; исход правдив",
+      "status": "pending",
+      "dependsOn": [
+        "QF9"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/resilient-request.ts",
+        "GnauralCore/ui/project-api.ts"
+      ],
+      "verify": "юнит с задержанным ответом; np34",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
       "id": "QF6",
       "phase": "1. Исправление",
-      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты (F-0066…F-0076)",
+      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты (F-0066…F-0080)",
       "status": "pending",
       "dependsOn": [
         "QF1",
@@ -222,7 +265,9 @@
         "QF5",
         "QF8",
         "QF9",
-        "QF10"
+        "QF10",
+        "QF11",
+        "QF12"
       ],
       "artifacts": [
         "MindWaveCore/docs/qa"
