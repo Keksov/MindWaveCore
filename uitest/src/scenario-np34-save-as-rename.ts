@@ -544,8 +544,12 @@ async function waitProjectSections(
   return sectionsOf(raw)
 }
 
-const laneModesOf = (aLanes: unknown): unknown =>
-  Array.isArray(aLanes) ? aLanes.map((aLane) => (aLane as { modes?: unknown }).modes ?? null) : null
+// QF2 (QF-D7): секция `gtrackLanes` — `{ lanes, journalAt }`; per-path запись localStorage и секции до
+// QF-D7 — голый массив. Читаем обе формы.
+const laneModesOf = (aLanes: unknown): unknown => {
+  const list = Array.isArray(aLanes) ? aLanes : (aLanes as { lanes?: unknown } | null | undefined)?.lanes
+  return Array.isArray(list) ? list.map((aLane) => (aLane as { modes?: unknown }).modes ?? null) : null
+}
 
 /** Per-path записи дорожек в localStorage, чей ключ — ЭТОТ путь (сверка как у путей: разделитель и
  *  регистр буквы диска). Несколько ключей на один документ — уже находка: первая краска взяла бы один. */

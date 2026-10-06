@@ -211,7 +211,9 @@ export function persistSectionDiff(aLeft: Record<string, unknown>, aRight: Recor
 /** Короткое описание секций для evidence: дорожки, скрытое, mute — то, из-за чего родилась F-0058. */
 export function describePersistSections(aSections: Record<string, unknown>): string {
   const parts: string[] = []
-  const lanes = aSections["gtrackLanes"]
+  // QF2 (QF-D7): секция дорожек — `{ lanes, journalAt }`, до QF-D7 — голый массив; посев корпуса хранит старую.
+  const lanesRaw = aSections["gtrackLanes"]
+  const lanes = Array.isArray(lanesRaw) ? lanesRaw : (lanesRaw as { lanes?: unknown } | null | undefined)?.lanes
   if (Array.isArray(lanes)) {
     const ids = (aKey: string): number[] =>
       lanes.filter((l) => (l as Record<string, unknown>)[aKey] === true).map((l) => (l as { id: number }).id)

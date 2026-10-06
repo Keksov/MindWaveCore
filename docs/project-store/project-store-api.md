@@ -54,9 +54,9 @@ One subsystem = one section. **Add a row here in the same commit that first writ
 
 | Section        | Owner (writer)                                   | Shape                                                          | Since |
 |----------------|--------------------------------------------------|----------------------------------------------------------------|-------|
-| `gtrackLanes`  | gtrack lanes (`use-gtrack-lanes.ts`)             | `StoredLane[]`                                                 | PR2.1 |
+| `gtrackLanes`  | gtrack lanes (`use-gtrack-lanes.ts`)             | `{lanes: StoredLane[], journalAt: string \| null}` — legacy `StoredLane[]` still read (= no stamp) | PR2.1, QF2 |
 | `laneSpectrum` | per-lane spectrum overrides (`use-gtrack-lanes`) | `Record<laneId, SpectrogramSettings>`                          | PR2.1 |
-| `mixExcluded`  | overall-mix exclusions (`use-gtrack-lanes`)      | `number[]` (voice ids)                                         | PR2.1 |
+| `mixExcluded`  | overall-mix exclusions (`use-gtrack-lanes`)      | `{excluded: number[], journalAt: string \| null}` (voice ids) — legacy `number[]` still read | PR2.1, QF2 |
 | `waveform`     | Tracks tab display prefs (`TracksPanel.vue`)     | `{mode, scales, colors, opacities, minimap, link, both}`       | PR2.3 |
 | `viewAudio`    | AudioPage spectrogram viewport                   | `{time: {startSec,endSec}\|null, freq: {lo,hi}\|null}`         | PR2.3 |
 | `viewTracks`   | Tracks tab spectrogram viewport                  | same as `viewAudio`                                            | PR2.3 |
@@ -64,6 +64,13 @@ One subsystem = one section. **Add a row here in the same commit that first writ
 | `panelLayout`  | panel dock layout tree (`use-project-panel-layout.ts` → `@panel/use-panel-layout`) | `{v: 1, root: LayoutNode}` (см. `@panel/layout-model.ts`) | PL6.1 |
 
 (`undo.json` is not a section — use the undo transport.)
+
+`journalAt` (QF-D7, F-0068): the cid of the journal position of the DISPLAYED state at the time of the
+write (`undoLogPositions[cursor]`; `null` — position not synced). On open, the steps between the stamp and
+the cursor are replayed into this section by `applyLifecycleStep` — in both directions. If the stamp is not
+in the journal window, the section is taken as is. The per-path localStorage copies
+(`mindwave-gtrack-lanes`, `mindwave-gtrack-mix-excluded`) stay bare arrays. `voiceState` carries no stamp:
+the server reads its shape.
 
 Naming: lowerCamelCase, `/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/`, named after the owning subsystem.
 
