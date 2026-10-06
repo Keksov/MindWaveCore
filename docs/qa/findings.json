@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-06",
-  "nextId": 82,
+  "nextId": 83,
   "findings": [
     {
       "id": "F-0017",
@@ -3201,6 +3201,35 @@
         "comment": "QF-D9: находки этого плана чинятся без отдельного вопроса."
       },
       "notes": [],
+      "updatedAt": "2026-10-06"
+    },
+    {
+      "id": "F-0082",
+      "title": "ГИПОТЕЗА ПО КОДУ: openProject при неудачном чтении project.scp.json (держатель с исключительным доступом) считает проект пустым и перезаписывает файл с пустыми секциями",
+      "area": "MindWaveCore/server/project-store.ts (openProject: existing === null)",
+      "severity": "high",
+      "status": "new",
+      "discoveredAt": "2026-10-06",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено исполнителем QF8 (план qa-np-findings) по коду, отчёт QF8-report.md в scratchpad координатора: «чтение project.scp.json, упавшее (исключительный держатель), даёт existing === null, что перезаписывает файл пустыми секциями»."
+      },
+      "repro": [
+        "Проект с непустыми секциями (раскладка, voiceState и т.д.).",
+        "Другой процесс держит project.scp.json с исключительным доступом (без FILE_SHARE_READ) в момент openProject.",
+        "Ожидаемо по коду: чтение падает → existing === null → файл переписывается пустыми секциями."
+      ],
+      "expected": "Неудачное чтение существующего project.scp.json — отказ/повтор, а не «проекта нет»; секции не теряются.",
+      "actual": "Не воспроизведено (гипотеза по коду).",
+      "invariant": null,
+      "plan": "docs/qa-np-findings",
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-10-06: QF-D9 — находки этого плана чинятся без отдельного вопроса; гипотеза — шаг начинается с воспроизведения (QF-D6)."
+      ],
       "updatedAt": "2026-10-06"
     }
   ]
