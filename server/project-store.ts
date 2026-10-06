@@ -205,6 +205,40 @@ export const createProjectFileData = (aSource: ProjectSourceFingerprint): Projec
   }
 }
 
+const errorCodeOf = (aError: unknown): string =>
+  isRecordValue(aError) && typeof aError.code === "string" ? aError.code : ""
+
+/** QF8 (F-0082): отказы чтения, которые значат «файла нет». Всё остальное — файл ЕСТЬ, и решать по
+ *  нему «проекта нет» нельзя. */
+const FILE_ABSENT_CODES = new Set(["ENOENT", "ENOTDIR"])
+
+/**
+ * QF8 (F-0082): чтение с тем же ограниченным повтором занятости, что и rename (PROJECT_FILE_RENAME_RETRY_DELAYS_MS).
+ * Держатель без общего чтения — антивирус, индексатор, чужая программа — обычно отпускает файл за доли
+ * секунды, и чтение просто дожидается его. Дольше 635 мс — отказ с кодом наверх (readJsonFileTolerant).
+ */
+const readFileRetryingBusy = async (aFilePath: string): Promise<string> => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const text = await readFile(aFilePath, "utf8")
+      if (attempt > 0) {
+        console.warn(`[project-store] read of a busy file succeeded on attempt ${attempt + 1}: ${aFilePath}`)
+      }
+      return text
+    } catch (error) {
+      const delayMs = PROJECT_FILE_RENAME_RETRY_DELAYS_MS[attempt]
+      if (!RENAME_BUSY_CODES.has(errorCodeOf(error)) || delayMs === undefined) {
+        throw error
+      }
+      await Bun.sleep(delayMs)
+    }
+  }
+}
+
+/** QF8 (F-0082): существующий, но нечитаемый файл проекта (503 из readJsonFileTolerant). */
+const isProjectFileUnreadable = (aError: unknown): boolean =>
+  isProjectStoreError(aError) && aError.status === 503
+
 const readJsonFileTolerant = async (
   aDir: string,
   aFileName: string,
@@ -215,9 +249,20 @@ const readJsonFileTolerant = async (
   let text: string
 
   try {
-    text = await readFile(filePath, "utf8")
-  } catch {
-    return null
+    text = await readFileRetryingBusy(filePath)
+  } catch (error) {
+    // QF8 (F-0082): «файла нет» — ТОЛЬКО когда его нет. До QF8 любой отказ чтения был null, то есть
+    // «проекта нет»: держатель без общего чтения (FileShare.None) превращал существующий проект в
+    // 404 у getProject/putSection, а у openProject — в «создать заново» с пустыми секциями поверх
+    // настоящих. Пока rename поверх занятого файла падал сразу, это почти не стреляло; повтор rename
+    // (QF8) дал openProject дождаться ухода держателя и стереть секции — замер критика QF8: 2 из 2.
+    // Теперь файл, который есть, но не читается, — отказ «занят» (503 с кодом ОС): ни вызывающий, ни
+    // клиент не принимают его за пропавший проект, а клиент повторяет его как «занят» (QF-D1).
+    const code = errorCodeOf(error)
+    if (FILE_ABSENT_CODES.has(code)) {
+      return null
+    }
+    throw new ProjectStoreError(503, `${aFileName} cannot be read — held by another process (${code || "unknown"}); retry: ${filePath}`)
   }
 
   try {
@@ -239,14 +284,99 @@ const readJsonFileTolerant = async (
   return null
 }
 
+/** QF8 (F-0073): паузы повтора `rename` поверх `project.scp.json`, отказавшего занятостью. Сумма —
+ *  635 мс, восемь попыток. Почему повтор, а не чтение в очереди проекта, и откуда числа — у
+ *  renameOverBusyTarget ниже. */
+export const PROJECT_FILE_RENAME_RETRY_DELAYS_MS: readonly number[] = [5, 10, 20, 40, 80, 160, 320]
+
+/** Коды, которыми Windows отвечает на `rename` поверх ЗАНЯТОГО файла (замер QF1, bun 1.3.13): любой
+ *  открытый хэндл на цель — EPERM, временный файл держат без FILE_SHARE_DELETE — EBUSY; EACCES — тот
+ *  же отказ доступа в другой обёртке. ENOTEMPTY из BUSY_ERROR_CODES здесь не нужен: он про папки. */
+const RENAME_BUSY_CODES = new Set(["EPERM", "EBUSY", "EACCES"])
+
+/**
+ * QF8 (F-0073): `rename` временного файла поверх цели с ОГРАНИЧЕННЫМ повтором занятости.
+ *
+ * Что было. Запись секции отвечала 500 «EPERM rename …project.scp.json.tmp-…» (3 из 22 прогонов
+ * np34, QF4), и клиент терял секцию молча. Причина — тот же класс, что F-0070: на Windows `rename`
+ * поверх файла отказывает, пока цель открыта КЕМ УГОДНО, хоть на чтение. А читают `project.scp.json`
+ * постоянно и вне очереди проекта: getProject — им резолвит проект КАЖДАЯ дописка журнала и тень,
+ * getSection и openProject — каждый рендер (voiceState, resolveTempDir), listProjects и запасной
+ * обход locateProject — файлы ВСЕХ проектов. Снаружи его читают пробы, антивирус, индексатор.
+ *
+ * Почему повтор, а не чтения в очереди проекта (замер qf8/repro-server.ts на этом файле, 2026-10-06,
+ * настоящий стор, секция ~50 КБ, по три putSection разом, как на переключении файла):
+ *   * чтения этого же процесса в цикле (getProject) — EPERM у 45 из 300 и 40 из 300 записей;
+ *   * ВНЕШНИЙ процесс читает файл в цикле — EPERM у 199 из 300: очередь проекта его не видит и
+ *     не может видеть, а значит чтение в очереди убрало бы только часть столкновений;
+ *   * перевести в очередь пришлось бы и чтения ЧУЖИХ проектов (listProjects, обход locateProject), и
+ *     чтения, которые уже стоят внутри очередей (rename/copy берут по две) — вложенный запуск того же
+ *     ключа у SerialQueues это вечный дедлок.
+ * Повтор лечит всех держателей разом: держатель на чтение отпускает файл за доли миллисекунды (одно
+ * readFile), и уже следующая попытка проходит. Тот же замер после правки: чтения этого процесса —
+ * 0 отказов из 1200 записей (159 прошли со 2-6 попытки); внешний читатель в непрерывном цикле — 1
+ * отказ из 1200 (остальные со 2-8 попытки) — и этот единственный уже забота клиента.
+ *
+ * Повтор — ВНУТРИ очереди проекта (стор зовёт writeProjectFile только из неё): следующая запись того же
+ * проекта не обгонит эту, а записывается ровно снятое в очереди содержимое. Бюджет ограничен:
+ * держатель, переживший 635 мс, — это уже программа, держащая файл открытым, и о нём говорит клиент
+ * (повторы с растущей паузой и плашка, QF-D1); прежний отказ доезжает до него как был — 500 с кодом.
+ *
+ * QF8 (замечание 9 критика) — цель «только для чтения» отвечает тем же EPERM, но не пройдёт НИКОГДА:
+ * повторять её незачем, а «занят другой программой» — неправда. Различает её stat (нет бита записи —
+ * тот же приём, что у документа в QF1, gnaural-editor-store.ts readOnlyRefusal): сразу 403 с фразой
+ * «read-only», и клиент называет причину «только для чтения» и повторяет редко.
+ */
+export const renameOverBusyTarget = async (
+  aFromPath: string,
+  aToPath: string,
+  aDelaysMs: readonly number[] = PROJECT_FILE_RENAME_RETRY_DELAYS_MS,
+): Promise<void> => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(aFromPath, aToPath)
+      if (attempt > 0) {
+        console.warn(`[project-store] rename over a busy file succeeded on attempt ${attempt + 1}: ${aToPath}`)
+      }
+      return
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (attempt === 0 && (code === "EPERM" || code === "EACCES")) {
+        const mode = await stat(aToPath).then((aStat) => aStat.mode, () => null)
+        if (mode !== null && (mode & 0o200) === 0) {
+          throw new ProjectStoreError(403, `${basename(aToPath)} is read-only — clear the read-only attribute to save (${code})`)
+        }
+      }
+      const delayMs = aDelaysMs[attempt]
+      if (!RENAME_BUSY_CODES.has(code) || delayMs === undefined) {
+        if (RENAME_BUSY_CODES.has(code)) {
+          console.warn(`[project-store] rename over a busy file gave up after ${attempt + 1} attempts (${code}): ${aToPath}`)
+        }
+        throw error
+      }
+      await Bun.sleep(delayMs)
+    }
+  }
+}
+
 const writeJsonFileAtomic = async (aDir: string, aFileName: string, aValue: unknown): Promise<void> => {
   await mkdir(aDir, { recursive: true })
   const filePath = join(aDir, aFileName)
   const tempFilePath = join(aDir, `.${aFileName}.tmp-${randomUUID()}`)
 
   try {
-    await Bun.write(tempFilePath, `${JSON.stringify(aValue, null, 2)}\n`)
-    await rename(tempFilePath, filePath)
+    try {
+      await Bun.write(tempFilePath, `${JSON.stringify(aValue, null, 2)}\n`)
+    } catch (error) {
+      // QF8 (замечание 9 критика), как у документа в QF1: временный файл — НОВОЕ имя с uuid, держать
+      // его некому; EPERM/EACCES здесь — нет прав писать в папку проекта. Повтором не лечится.
+      const code = errorCodeOf(error)
+      if (code === "EPERM" || code === "EACCES") {
+        throw new ProjectStoreError(403, `No write permission in the project folder of ${aFileName} (${code})`)
+      }
+      throw error
+    }
+    await renameOverBusyTarget(tempFilePath, filePath)
   } finally {
     await rm(tempFilePath, { force: true }).catch(() => {
       // Ignore temp cleanup failures.
@@ -254,10 +384,13 @@ const writeJsonFileAtomic = async (aDir: string, aFileName: string, aValue: unkn
   }
 }
 
-/** Tolerant read (PR-D4): missing file -> null; unreadable/foreign content is moved aside to
+/** Tolerant read (PR-D4): missing file -> null; unparsable/foreign content is moved aside to
  *  project.scp.json.broken-<ts> (never silently destroyed) and null is returned so the caller
  *  restarts with a fresh file. Pass aRecoverBroken=false for read-only flows (listing) that must
- *  not touch other projects' files. */
+ *  not touch other projects' files.
+ *  QF8 (F-0082): a file that EXISTS but cannot be read (held without share-read past the retry
+ *  window, no access) is NOT null — it throws ProjectStoreError(503) so no caller mistakes it for a
+ *  missing project. Callers that scan many projects skip such a folder (readProjectFileOrSkip). */
 export const readProjectFile = async (aProjectDir: string, aRecoverBroken = true): Promise<ProjectFileData | null> => {
   const parsed = await readJsonFileTolerant(aProjectDir, PROJECT_FILE_NAME, isProjectFileData, aRecoverBroken)
   if (parsed === null) {
@@ -266,6 +399,30 @@ export const readProjectFile = async (aProjectDir: string, aRecoverBroken = true
 
   const data = parsed as ProjectFileData
   return { ...data, sections: { ...data.sections } }
+}
+
+/** QF8 (F-0082): для обходов МНОГИХ проектов (listProjects, запасной поиск locateProject). Нечитаемый
+ *  чужой файл не имеет права ни сорвать обход (одна занятая папка не должна ронять открытие любого
+ *  нового файла), ни стать «проектом нет» для решения о создании — обход его просто пропускает. */
+const readProjectFileOrSkip = async (aProjectDir: string): Promise<ProjectFileData | null> => {
+  try {
+    return await readProjectFile(aProjectDir, false)
+  } catch (error) {
+    if (!isProjectFileUnreadable(error)) throw error
+    console.warn(`[project-store] skipping an unreadable project file: ${String((error as Error).message)}`)
+    return null
+  }
+}
+
+/** QF8 (F-0082): «здесь проект?» — для решения, где лежат рабочие копии рендера. Нечитаемый файл —
+ *  тоже проект: файл есть, просто сейчас занят. */
+const projectFilePresent = async (aProjectDir: string): Promise<boolean> => {
+  try {
+    return (await readProjectFile(aProjectDir, false)) !== null
+  } catch (error) {
+    if (isProjectFileUnreadable(error)) return true
+    throw error
+  }
 }
 
 /** Atomic write (PR-D4): pretty JSON into a dot-temp file in the same dir, then rename over. */
@@ -821,7 +978,7 @@ class ProjectStoreImpl implements ProjectStore {
     // отказ ниже защищает от F-0011, — но папка у неё уже есть, ровно та же. Узнаём её по форме:
     // родитель называется tmp и лежит внутри папки с project-файлом.
     const parentDir = dirname(resolve(aSourcePath))
-    if (basename(parentDir) === TEMP_DIR_NAME && (await readProjectFile(dirname(parentDir), false)) !== null) {
+    if (basename(parentDir) === TEMP_DIR_NAME && (await projectFilePresent(dirname(parentDir)))) {
       return parentDir
     }
     if (basename(aSourcePath).startsWith(".")) return null // рабочая копия не просит папку для себя
@@ -829,7 +986,7 @@ class ProjectStoreImpl implements ProjectStore {
       const normalizedPath = normalizeSourcePath(aSourcePath)
       const projectsRoot = await this.projectsRoot()
       const located = await this.locateProject(projectsRoot, normalizedPath)
-      if ((await readProjectFile(located.dir, false)) === null) return null
+      if (!(await projectFilePresent(located.dir))) return null
       const tempDir = join(located.dir, TEMP_DIR_NAME)
       await mkdir(tempDir, { recursive: true })
       return tempDir
@@ -1307,7 +1464,7 @@ class ProjectStoreImpl implements ProjectStore {
       }
 
       const dir = join(projectsRoot, entry.name)
-      const data = await readProjectFile(dir, false)
+      const data = await readProjectFileOrSkip(dir)
       if (data === null) {
         continue
       }
@@ -1354,11 +1511,38 @@ class ProjectStoreImpl implements ProjectStore {
     }
 
     await this.queues.run(aProjectId, async () => {
-      if (await readProjectFile(dir, false) === null) {
+      // QF8 (F-0083): 404 — ТОЛЬКО когда папки нет. Прежде судил project.scp.json: повреждённый,
+      // занятый без общего чтения или стёртый прошлым частичным rm файл давал 404 при папке на месте —
+      // клиент (QF11, isProjectAlreadyGone) принимал это за удаление и забывал журнал открытого файла,
+      // а папка с журналом оставалась на диске невидимой: в списке её нет, удалить её нечем.
+      if (!(await directoryExists(dir))) {
         throw new ProjectStoreError(404, "Project not found")
       }
 
-      await rm(dir, { recursive: true, force: true })
+      // Всё или ничего, тем же приёмом, что «Очистить» (NP7.5, NP-D28): папка сначала ОТОДВИГАЕТСЯ
+      // одним rename. Прежний `rm -r` при держателе внутри папки (рабочая копия рендера в tmp/) успевал
+      // снести часть — например, project.scp.json — и оставлял журнал без проекта (замер критика QF11).
+      // Держатель — честный отказ «занят», и на диске не изменилось ничего. Журнал — парой
+      // quiesce → rename → forget (контракт VersionLogStore.quiesce, F-0013).
+      const versionLog = this.options.versionLog
+      const logDir = resolveProjectLogDir(dir)
+      await versionLog?.quiesce(logDir)
+      const tombstone = join(resetTrashDir(projectsRoot), resetTombstoneName(aProjectId))
+      try {
+        await mkdir(resetTrashDir(projectsRoot), { recursive: true })
+        await rename(dir, tombstone)
+      } catch (error) {
+        await removeResetTrashIfEmpty(projectsRoot)
+        return mapRenameError(error, "the project folder")
+      }
+      versionLog?.forget(logDir)
+
+      // Папки проекта больше нет — дальше только уборка, и её сбой не отказ: остаток в `.reset-trash`
+      // не проект, а подберёт его следующее удаление или сброс этого id (sweepResetTombstones).
+      await rm(tombstone, { recursive: true, force: true }).catch((aError: unknown) => {
+        console.warn(`[project-store] delete: moved-aside folder not removed yet (${String(aError)}): ${tombstone}`)
+      })
+      await sweepResetTombstones(projectsRoot, aProjectId)
     })
   }
 
@@ -1494,7 +1678,7 @@ class ProjectStoreImpl implements ProjectStore {
       }
 
       const candidateDir = join(aProjectsRoot, entry.name)
-      const data = await readProjectFile(candidateDir, false)
+      const data = await readProjectFileOrSkip(candidateDir)
       if (data !== null && projectIdentityKey(data.source.path) === identityKey) {
         return { id: entry.name, dir: candidateDir }
       }

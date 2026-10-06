@@ -2319,3 +2319,292 @@ describe("забор песочницы MW_WRITE_FENCE у «Сохранить �
       .toEqual({ copy: "audio.projectNameReasonAccess", rename: "audio.projectNameReasonAccess" })
   })
 })
+
+// QF8 (F-0073): запись секции при ЗАНЯТОМ project.scp.json. На Windows `rename` временного файла
+// поверх цели отказывает EPERM, пока цель открыта кем угодно, хоть на чтение, — а читают её все: сам
+// сервер вне очереди проекта (getProject каждой дописки журнала, getSection и openProject рендера),
+// пробы, антивирус. До QF8 такая запись отвечала 500 с первой же попытки (3 из 22 прогонов np34).
+// Держатель здесь — настоящий хэндл на чтение (тот же жест, что у читателя в продакшене), а не
+// подменённый `rename`. Только Windows: на POSIX `rename` поверх открытого файла проходит всегда, и
+// замок там прошёл бы сам собой.
+describe("QF8 (F-0073): запись project.scp.json, пока его держат на чтение", () => {
+  const openStore = async (): Promise<{ store: ReturnType<typeof createProjectStore>; id: string; scp: string; dir: string }> => {
+    const root = await makeFixtureDir()
+    const sourceDir = await makeFixtureDir()
+    const source = join(sourceDir, "Занят.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await store.putSection(info.id, "before", { kept: true })
+    return { store, id: info.id, dir: info.dir, scp: join(info.dir, PROJECT_FILE_NAME) }
+  }
+
+  /** Предпосылка замка, проверяемая на месте, а не по памяти: открытый на чтение хэндл действительно
+   *  роняет голый `rename` поверх цели. Без неё зелёное ниже ничего бы не значило. */
+  const expectHolderBlocksRename = async (aDir: string, aTarget: string): Promise<void> => {
+    const probe = join(aDir, `.qf8-probe-${randomUUID()}`)
+    await writeFile(probe, "{}")
+    const { rename } = await import("node:fs/promises")
+    let code = "renamed"
+    try {
+      await rename(probe, aTarget)
+    } catch (error) {
+      code = (error as { code?: string }).code ?? "?"
+    }
+    await rm(probe, { force: true })
+    expect(code).toBe("EPERM")
+  }
+
+  const sectionsOnDisk = async (aScp: string): Promise<Record<string, unknown>> =>
+    (JSON.parse(await readFile(aScp, "utf8")) as { sections: Record<string, unknown> }).sections
+
+  const tempLeftovers = async (aDir: string): Promise<string[]> =>
+    (await readdir(aDir)).filter((aName) => aName.startsWith(`.${PROJECT_FILE_NAME}.tmp-`))
+
+  test.if(process.platform === "win32")("держатель отпустил файл через 60 мс — запись секции ПОВТОРЯЕТСЯ и проходит", async () => {
+    const { store, id, scp, dir } = await openStore()
+    const holder = openSync(scp, "r")
+    let released = false
+    try {
+      await expectHolderBlocksRename(dir, scp)
+      const releaseTimer = setTimeout(() => {
+        closeSync(holder)
+        released = true
+      }, 60)
+      const startedAt = Date.now()
+      const written = await store.putSection(id, "gtrackLanes", { journalAt: "c42", lanes: ["mode:base"] })
+      clearTimeout(releaseTimer)
+      // Прошла ПОСЛЕ освобождения, а не в обход держателя: иначе замок проверял бы не повтор.
+      expect({ releasedBeforeAnswer: released, waitedMs: Date.now() - startedAt >= 50 }).toEqual({ releasedBeforeAnswer: true, waitedMs: true })
+      expect(written.sections).toEqual(["before", "gtrackLanes"])
+      expect(await sectionsOnDisk(scp)).toEqual({ before: { kept: true }, gtrackLanes: { journalAt: "c42", lanes: ["mode:base"] } })
+      expect(await tempLeftovers(dir)).toEqual([])
+    } finally {
+      if (!released) closeSync(holder)
+    }
+  })
+
+  test.if(process.platform === "win32")("держатель не отпускает — отказ с кодом через ограниченный срок, файл прежний, временного нет", async () => {
+    const { store, id, scp, dir } = await openStore()
+    const holder = openSync(scp, "r")
+    try {
+      await expectHolderBlocksRename(dir, scp)
+      const startedAt = Date.now()
+      let caught: unknown = null
+      try {
+        await store.putSection(id, "gtrackLanes", { lanes: ["lost?"] })
+      } catch (error) {
+        caught = error
+      }
+      const elapsedMs = Date.now() - startedAt
+      // Код ОС — в тексте: по нему клиент узнаёт «занят» и повторяет сам (write-retry.ts, QF-D1).
+      expect(caught instanceof Error ? caught.message : String(caught)).toMatch(/\bEPERM\b/)
+      // Повтор был (сумма пауз 635 мс), но бюджет ограничен: держатель дольше — забота клиента.
+      expect({ retried: elapsedMs >= 600, bounded: elapsedMs < 5_000 }).toEqual({ retried: true, bounded: true })
+      expect(await tempLeftovers(dir)).toEqual([])
+    } finally {
+      closeSync(holder)
+    }
+    expect(await sectionsOnDisk(scp)).toEqual({ before: { kept: true } })
+    // Очередь проекта не заклинило отказом: следующая запись проходит.
+    await store.putSection(id, "gtrackLanes", { lanes: ["after"] })
+    expect(await sectionsOnDisk(scp)).toEqual({ before: { kept: true }, gtrackLanes: { lanes: ["after"] } })
+  })
+
+  test("отказ, который не про занятость, не повторяется: пропавшая папка — сразу ENOENT", async () => {
+    const { renameOverBusyTarget } = await import("./project-store")
+    const dir = await makeFixtureDir()
+    const startedAt = Date.now()
+    let code = ""
+    try {
+      await renameOverBusyTarget(join(dir, "нет-такого.tmp"), join(dir, "нет-папки", PROJECT_FILE_NAME), [1_000, 1_000])
+    } catch (error) {
+      code = (error as { code?: string }).code ?? "?"
+    }
+    expect({ code, immediate: Date.now() - startedAt < 500 }).toEqual({ code: "ENOENT", immediate: true })
+  })
+})
+
+// QF8 (F-0082): существующий project.scp.json, который НЕ ЧИТАЕТСЯ, — не «проекта нет». Держатель
+// здесь настоящий и исключительный: PowerShell открывает файл с FileShare.None (так держат файл
+// программы, которым чужое чтение мешает), и Node тогда не может даже прочесть его — EBUSY. До правки
+// такое чтение было null: getProject → null (404 у ручек), putSection → 404, а openProject заводил
+// проект ЗАНОВО с пустыми секциями поверх настоящих — и с повтором rename (QF8) дожидался ухода
+// держателя и действительно стирал их (замер критика QF8: 2 из 2). Только Windows: FileShare — её.
+describe("QF8 (F-0082): project.scp.json есть, но не читается — не «проекта нет»", () => {
+  /** Держатель встал — вернуть ОБЪЕКТ с промисом ухода: сам промис из async-функции был бы усыновлён,
+   *  и `await` ждал бы уже ухода держателя, а не его прихода. */
+  const holdExclusively = async (aPath: string, aMs: number): Promise<{ readonly released: Promise<void> }> => {
+    const { spawn } = await import("node:child_process")
+    const script = `$f=[System.IO.File]::Open('${aPath}','Open','Read','None'); [Console]::Out.WriteLine('HELD'); [Console]::Out.Flush(); Start-Sleep -Milliseconds ${aMs}; $f.Close()`
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: ["ignore", "pipe", "pipe"] })
+    const exited = new Promise<void>((aResolve) => child.on("exit", () => aResolve()))
+    await new Promise<void>((aResolve, aReject) => {
+      child.stdout.on("data", (aChunk: Buffer) => { if (aChunk.toString().includes("HELD")) aResolve() })
+      child.on("exit", () => aReject(new Error("holder exited before HELD")))
+    })
+    return { released: exited }
+  }
+
+  const seeded = async (): Promise<{ store: ReturnType<typeof createProjectStore>; source: string; id: string; scp: string; root: string }> => {
+    const root = await makeFixtureDir()
+    const sourceDir = await makeFixtureDir()
+    const source = join(sourceDir, "Held.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await store.putSection(info.id, "voiceState", { "0": { muted: true } })
+    await store.putSection(info.id, "gtrackLanes", { lanes: ["keep-me"] })
+    return { store, source, id: info.id, scp: join(info.dir, PROJECT_FILE_NAME), root }
+  }
+
+  const KEPT = { voiceState: { "0": { muted: true } }, gtrackLanes: { lanes: ["keep-me"] } }
+  const sectionsOnDisk = async (aScp: string): Promise<Record<string, unknown>> =>
+    (JSON.parse(await readFile(aScp, "utf8")) as { sections: Record<string, unknown> }).sections
+
+  /** Предпосылка на месте: держатель действительно не даёт Node даже прочесть файл. */
+  const expectReadBlocked = async (aScp: string): Promise<void> => {
+    let code = "read"
+    try {
+      await readFile(aScp, "utf8")
+    } catch (error) {
+      code = (error as { code?: string }).code ?? "?"
+    }
+    expect(code).toBe("EBUSY")
+  }
+
+  test.if(process.platform === "win32")("держатель отпустил файл внутри окна повтора — openProject и putSection секций не стирают", async () => {
+    const { store, source, id, scp } = await seeded()
+    const { released } = await holdExclusively(scp, 250)
+    await expectReadBlocked(scp)
+    const reopened = await store.openProject(source)
+    await released
+    expect([...reopened.sections].sort()).toEqual(["gtrackLanes", "voiceState"])
+    expect(await sectionsOnDisk(scp)).toEqual(KEPT)
+
+    const { released: releasedAgain } = await holdExclusively(scp, 250)
+    await expectReadBlocked(scp)
+    await store.putSection(id, "waveform", { zoom: 2 })
+    await releasedAgain
+    expect(await sectionsOnDisk(scp)).toEqual({ ...KEPT, waveform: { zoom: 2 } })
+  })
+
+  test.if(process.platform === "win32")("держатель дольше окна — 503 «занят» с кодом, не 404 и не пустой проект; список его пропускает", async () => {
+    const { store, source, id, scp, root } = await seeded()
+    // Второй, читаемый проект: список обязан остаться списком, а не отказом.
+    const otherSource = join(dirname(source), "Free.gnaural")
+    await writeFile(otherSource, "<gnaural/>")
+    const other = await store.openProject(otherSource)
+    const { released } = await holdExclusively(scp, 6_000) // пять обращений по ~0,65 с повтора каждое
+    await expectReadBlocked(scp)
+    const statusOf = async (aRun: () => Promise<unknown>): Promise<string> => {
+      try {
+        const value = await aRun()
+        return value === null ? "null" : "ok"
+      } catch (error) {
+        return isProjectStoreError(error) ? `${error.status}${/\bEBUSY\b/.test(error.message) ? " EBUSY" : ""}` : `throw ${String(error)}`
+      }
+    }
+    const outcome = {
+      getProject: await statusOf(() => store.getProject(id)),
+      getSection: await statusOf(() => store.getSection(id, "voiceState")),
+      putSection: await statusOf(() => store.putSection(id, "waveform", { zoom: 3 })),
+      openProject: await statusOf(() => store.openProject(source)),
+      list: (await store.listProjects()).map((aInfo) => aInfo.id),
+    }
+    await released
+    expect(outcome).toEqual({ getProject: "503 EBUSY", getSection: "503 EBUSY", putSection: "503 EBUSY", openProject: "503 EBUSY", list: [other.id] })
+    expect(await sectionsOnDisk(scp)).toEqual(KEPT)
+    expect((await readdir(join(root, PROJECTS_DIR_NAME))).sort()).toEqual([id, other.id].sort())
+  }, 20_000)
+})
+
+// QF8 (F-0083): deleteProject отвечал 404 «Project not found», когда папка проекта на месте, а её
+// project.scp.json не читается (повреждён, занят, стёрт прошлым частичным rm). Клиент (QF11,
+// isProjectAlreadyGone) принимал это за удаление: журнал открытого файла забыт, строка пропала, а папка
+// с журналом осталась на диске — невидимая. Теперь 404 — только когда папки нет.
+describe("QF8 (F-0083): удаление проекта судит папка, а не project.scp.json", () => {
+  const seededProject = async (): Promise<{ store: ReturnType<typeof createProjectStore>; id: string; dir: string; root: string }> => {
+    const root = await makeFixtureDir()
+    const sourceDir = await makeFixtureDir()
+    const source = join(sourceDir, "Doomed.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await mkdir(join(info.dir, UNDO_LOG_DIR_NAME), { recursive: true })
+    await writeFile(join(info.dir, UNDO_LOG_DIR_NAME, "seg-000001.jsonl"), "{}\n")
+    return { store, id: info.id, dir: info.dir, root }
+  }
+
+  test("повреждённый project.scp.json — папка удаляется целиком (не 404)", async () => {
+    const { store, id, dir, root } = await seededProject()
+    await writeFile(join(dir, PROJECT_FILE_NAME), "{ это не json")
+    await store.deleteProject(id)
+    expect(existsSync(dir)).toBe(false)
+    expect(await readdir(join(root, PROJECTS_DIR_NAME))).toEqual([])
+  })
+
+  test("project.scp.json стёрт, журнал остался — папка удаляется целиком (не 404)", async () => {
+    const { store, id, dir, root } = await seededProject()
+    await rm(join(dir, PROJECT_FILE_NAME))
+    await store.deleteProject(id)
+    expect(existsSync(dir)).toBe(false)
+    expect(await readdir(join(root, PROJECTS_DIR_NAME))).toEqual([])
+  })
+
+  test("папки нет — 404 (по нему клиент и понимает «уже удалён»)", async () => {
+    const { store, id, dir } = await seededProject()
+    await rm(dir, { recursive: true, force: true })
+    await expectStoreError(store.deleteProject(id), 404)
+  })
+
+  test.if(process.platform === "win32")("держатель внутри папки — честный отказ «занят», и на диске НЕ изменилось ничего", async () => {
+    const { store, id, dir, root } = await seededProject()
+    const held = join(dir, TEMP_DIR_NAME, "render-copy.gnaural")
+    await mkdir(dirname(held), { recursive: true })
+    await writeFile(held, "<gnaural/>")
+    const before = (await readdir(dir)).sort()
+    const holder = openSync(held, "r")
+    let status = 0
+    try {
+      await store.deleteProject(id)
+    } catch (error) {
+      status = isProjectStoreError(error) ? error.status : -1
+    } finally {
+      closeSync(holder)
+    }
+    expect(status).toBe(409)
+    expect((await readdir(dir)).sort()).toEqual(before)
+    expect(existsSync(join(dir, PROJECT_FILE_NAME))).toBe(true)
+    // Отложенной папки после отказа не остаётся — «Очистить» и копия считают записи projects/ поштучно.
+    expect((await readdir(join(root, PROJECTS_DIR_NAME))).sort()).toEqual([id])
+  })
+})
+
+// QF8 (замечание 9 критика): project.scp.json «только для чтения» не пройдёт никогда — не «занят».
+describe("QF8: project.scp.json только для чтения — 403 сразу, без повторов «занят»", () => {
+  test.if(process.platform === "win32")("putSection → 403 с фразой read-only быстрее окна повтора; файл прежний", async () => {
+    const root = await makeFixtureDir()
+    const sourceDir = await makeFixtureDir()
+    const source = join(sourceDir, "Locked.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await store.putSection(info.id, "voiceState", { kept: true })
+    const scp = join(info.dir, PROJECT_FILE_NAME)
+    const { chmod } = await import("node:fs/promises")
+    await chmod(scp, 0o444)
+    let refusal: { status: number; message: string } | null = null
+    const startedAt = Date.now()
+    try {
+      await store.putSection(info.id, "waveform", { zoom: 2 })
+    } catch (error) {
+      refusal = isProjectStoreError(error) ? { status: error.status, message: error.message } : { status: -1, message: String(error) }
+    } finally {
+      await chmod(scp, 0o666)
+    }
+    expect({ status: refusal?.status, readOnly: /read-only/.test(refusal?.message ?? ""), fast: Date.now() - startedAt < 400 })
+      .toEqual({ status: 403, readOnly: true, fast: true })
+    expect((JSON.parse(await readFile(scp, "utf8")) as { sections: unknown }).sections).toEqual({ voiceState: { kept: true } })
+  })
+})
