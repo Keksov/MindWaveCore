@@ -227,7 +227,7 @@
       "id": "QF11",
       "phase": "1. Исправление",
       "title": "F-0077, F-0078, F-0079: вкладки Настроек — отказы словами интерфейса, удаление кэша/сирот не глотает отказ и не забывает журнал при неудаче",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "QF9"
       ],
@@ -236,7 +236,7 @@
         "GnauralCore/ui/settings/NewProjectSettingsTab.vue"
       ],
       "verify": "юниты; живая проба отказа",
-      "startedAt": null,
+      "startedAt": "2026-10-06",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
