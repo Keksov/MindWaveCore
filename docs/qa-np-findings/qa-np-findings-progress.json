@@ -191,7 +191,7 @@
       "id": "QF9",
       "phase": "1. Исправление",
       "title": "F-0074, F-0075: отказы Настроек словами интерфейса; тост сбоя старта про старт, а не про правку",
-      "status": "active",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/settings/GnauralSettingsTab.vue",
@@ -199,9 +199,12 @@
       ],
       "verify": "юниты текста; vocabulary/паритет локалей",
       "startedAt": "2026-10-05",
-      "finishedAt": null,
+      "finishedAt": "2026-10-06",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore (коммит QF9): carries/reportFailure у каждого метода API, схлопывание по carries|label, startup-failure-notice, project-settings-failure, project-open-failure + номер открытия, локали. Критик — review-f0074-f0075.md, второй проход APPROVE.",
+        "verify: bun test ui 1720/0; typecheck/build 0; T-43 probe-write-failure-notice OK; probe-qf9 (Настройки, старт, открытие проекта, пропавший файл; ru/en) OK."
+      ]
     },
     {
       "id": "QF10",
@@ -328,6 +331,11 @@
       "at": "2026-10-06",
       "step": "QF4",
       "note": "QF4 закрыт. F-0069 не воспроизведена: 0 срывов из ~22 — верхняя оценка частоты ≈15 % (правило трёх); не повторены условия инцидента (подмена server/project-store.ts и перезапуск bun --watch владельца, перезапуск сессии координатора). Исполнитель при уборке удалил весь uitest/artifacts (rm -rf с пустой переменной); владелец восстановил 369 из 408 каталогов, перенесены обратно. Новые находки F-0073, F-0075, F-0076 — из этого шага."
+    },
+    {
+      "at": "2026-10-06",
+      "step": "QF9",
+      "note": "QF9 закрыт. Найдено по ходу: F-0077…F-0080 (QF11, QF12), F-0081 (QF8); гонка устаревшего открытия проекта исправлена в шаге (QF-D9)."
     }
   ]
 }
