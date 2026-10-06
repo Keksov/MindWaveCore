@@ -168,37 +168,36 @@ export class AudioCacheManifest {
     return this.cacheDirs.some((dir) => isInside(dir, key)) ? key : null
   }
 
-  /** Delete one cache file (must be inside a cache dir). Returns true when the path was valid. */
-  public async deleteEntry(cacheFile: string): Promise<boolean> {
+  /** Delete one cache file (must be inside a cache dir). null — the path is outside the cache dirs. */
+  public async deleteEntry(cacheFile: string): Promise<CacheDeleteResult | null> {
     await this.ready
     const key = this.guard(cacheFile)
-    if (key === null) return false
-    await rm(key, { force: true }).catch(() => undefined)
-    this.entries.delete(key)
+    if (key === null) return null
+    const result = new CacheDeleteTally()
+    await this.removeFile(key, result)
     await this.persist()
-    return true
+    return result.done()
   }
 
-  /** Delete every cache file whose manifest source == sourcePath. Returns the count removed. */
-  public async deleteBySource(sourcePath: string): Promise<number> {
+  /** Delete every cache file whose manifest source == sourcePath. */
+  public async deleteBySource(sourcePath: string): Promise<CacheDeleteResult> {
     await this.ready
     const targets = [...this.entries.values()].filter((e) => e.sourcePath === sourcePath)
-    let count = 0
+    const result = new CacheDeleteTally()
     for (const e of targets) {
       const key = this.guard(e.cacheFile)
       if (key === null) continue
-      await rm(key, { force: true }).catch(() => undefined)
-      this.entries.delete(key)
-      count += 1
+      await this.removeFile(key, result)
     }
     await this.persist()
-    return count
+    return result.done()
   }
 
-  /** Delete all cache files in the managed dirs (except temp files) + clear the manifest. */
-  public async clearAll(): Promise<number> {
+  /** Delete all cache files in the managed dirs (except temp files and subfolders — the summary does
+   *  not show those either). The manifest keeps only the entries of files that could not be deleted. */
+  public async clearAll(): Promise<CacheDeleteResult> {
     await this.ready
-    let count = 0
+    const result = new CacheDeleteTally()
     for (const dir of this.cacheDirs) {
       let names: string[]
       try {
@@ -208,13 +207,62 @@ export class AudioCacheManifest {
       }
       for (const name of names) {
         if (name.startsWith(".")) continue
-        await rm(join(dir, name), { force: true }).catch(() => undefined)
-        count += 1
+        const full = resolve(join(dir, name))
+        const isFile = await stat(full).then((s) => s.isFile(), () => false)
+        if (!isFile) continue
+        await this.removeFile(full, result)
       }
     }
-    this.entries.clear()
+    // Entries whose files are gone from disk (deleted above or earlier) are dropped; the entries of
+    // files that are still there keep their source, so the summary keeps showing them where they were.
+    const kept = new Set(result.failed.map((f) => f.cacheFile))
+    for (const key of [...this.entries.keys()]) if (!kept.has(key)) this.entries.delete(key)
     await this.persist()
-    return count
+    return result.done()
+  }
+
+  /**
+   * QF11 (F-0078): the delete is reported, not swallowed. `rm(…, { force: true })` hides only ENOENT
+   * (already gone — that IS deleted); a file held by another program (EBUSY/EPERM on Windows — a player
+   * or an editor opened it without delete sharing) stays on disk. Before QF11 the rejection was dropped
+   * and the manifest entry deleted anyway: the route answered «deleted», and the still-present file moved
+   * from its source to the orphans. Now the entry goes only with its file, and the failure carries the fs
+   * code — the client names the reason from it (project-name-rules.ts, `fileSystemReason`).
+   */
+  private async removeFile(aKey: string, aTally: CacheDeleteTally): Promise<void> {
+    try {
+      await rm(aKey, { force: true })
+    } catch (error) {
+      const code = error !== null && typeof error === "object" && typeof (error as { code?: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : ""
+      console.warn(`[audio-cache] not deleted (${code || "no code"}): ${aKey}`, error instanceof Error ? error.message : error)
+      aTally.failed.push({ cacheFile: aKey, code })
+      return
+    }
+    this.entries.delete(aKey)
+    aTally.deleted += 1
+  }
+}
+
+/** One cache file the delete could not remove, and why (the fs error code, "" when there was none). */
+export interface CacheDeleteFailure {
+  readonly cacheFile: string
+  readonly code: string
+}
+
+/** QF11 (F-0078): what a cache delete actually did — the route returns it as is. */
+export interface CacheDeleteResult {
+  readonly deleted: number
+  readonly failed: readonly CacheDeleteFailure[]
+}
+
+class CacheDeleteTally {
+  public deleted = 0
+  public readonly failed: CacheDeleteFailure[] = []
+
+  public done(): CacheDeleteResult {
+    return { deleted: this.deleted, failed: [...this.failed] }
   }
 }
 

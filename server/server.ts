@@ -2390,15 +2390,17 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       const all = url.searchParams.get("all")
       const source = url.searchParams.get("source")
       const cacheFile = url.searchParams.get("cacheFile")
+      // QF11 (F-0078): the answer is what the delete actually did — `{deleted, failed: [{cacheFile, code}]}`.
+      // A file another program holds is NOT reported as deleted any more; the client names the reason.
       if (all === "1" || all === "true") {
-        return jsonResponse({ deleted: await audioCacheManifest.clearAll() })
+        return jsonResponse(await audioCacheManifest.clearAll())
       }
       if (source !== null && source.trim() !== "") {
-        return jsonResponse({ deleted: await audioCacheManifest.deleteBySource(source) })
+        return jsonResponse(await audioCacheManifest.deleteBySource(source))
       }
       if (cacheFile !== null && cacheFile.trim() !== "") {
-        const ok = await audioCacheManifest.deleteEntry(cacheFile)
-        return ok ? jsonResponse({ deleted: 1 }) : errorResponse(400, "cacheFile is not inside the cache directory")
+        const result = await audioCacheManifest.deleteEntry(cacheFile)
+        return result !== null ? jsonResponse(result) : errorResponse(400, "cacheFile is not inside the cache directory")
       }
       return errorResponse(400, "DELETE requires one of: all=1, source, or cacheFile")
     }

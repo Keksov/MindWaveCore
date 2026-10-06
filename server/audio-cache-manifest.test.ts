@@ -84,21 +84,107 @@ describe("AudioCacheManifest (GT6.1 / GT-D11)", () => {
     await m.record(a2, "/src/s.gnaural", "wav", "single-loop")
     await m.record(b1, "/src/t.mp3", "flac", "convert")
 
-    expect(await m.deleteEntry(a1)).toBe(true)
+    expect(await m.deleteEntry(a1)).toEqual({ deleted: 1, failed: [] })
     expect(existsSync(a1)).toBe(false)
 
     // path guard: a file outside the cache dirs is refused (and not touched)
     const outside = join(root, "outside.txt")
     await writeBytes(outside, 5)
-    expect(await m.deleteEntry(outside)).toBe(false)
+    expect(await m.deleteEntry(outside)).toBeNull()
     expect(existsSync(outside)).toBe(true)
 
-    expect(await m.deleteBySource("/src/s.gnaural")).toBe(1) // a2 remains
+    expect(await m.deleteBySource("/src/s.gnaural")).toEqual({ deleted: 1, failed: [] }) // a2 remains
     expect(existsSync(a2)).toBe(false)
 
     const removed = await m.clearAll()
-    expect(removed).toBe(1) // only b1 left
+    expect(removed).toEqual({ deleted: 1, failed: [] }) // only b1 left
     expect(existsSync(b1)).toBe(false)
+    expect((await m.summary()).totalBytes).toBe(0)
+  })
+})
+
+// QF11 (F-0078): a cache file another program holds. Measured (critic QF11 + executor, Bun on Windows):
+// a file opened WITHOUT delete sharing (.NET FileShare.None — how players and editors commonly open a
+// WAV) makes `rm(…, { force: true })` fail with EBUSY, and before QF11 that failure was swallowed: the
+// manifest entry was dropped, the route said «deleted», the file stayed and moved to the orphans.
+// Bun's own `openSync` shares delete access and does NOT reproduce it — hence the PowerShell holder.
+/** Hold `aPath` open with FileShare.None until the returned release is called (Windows only). */
+async function holdWithoutSharing(aPath: string): Promise<() => Promise<void>> {
+  const holder = Bun.spawn(
+    ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+      `$s = [IO.File]::Open('${aPath.replace(/'/g, "''")}', 'Open', 'Read', 'None'); Write-Output 'HELD'; Start-Sleep -Seconds 60; $s.Close()`],
+    { stdout: "pipe", stderr: "ignore", stdin: "ignore" },
+  )
+  const reader = holder.stdout.getReader()
+  const first = await reader.read()
+  reader.releaseLock()
+  if (!new TextDecoder().decode(first.value ?? new Uint8Array()).includes("HELD")) {
+    holder.kill()
+    await holder.exited
+    throw new Error(`holder did not open ${aPath}`)
+  }
+  return async () => {
+    holder.kill()
+    await holder.exited
+  }
+}
+
+describe("AudioCacheManifest — a file another program holds (QF11, F-0078)", () => {
+  const onWindows = process.platform === "win32"
+
+  test.skipIf(!onWindows)("deleteEntry: the held file is reported as NOT deleted and keeps its source", async () => {
+    const { renderDir, convertDir, manifestPath } = await makeFixture()
+    const held = join(renderDir, "held-aaa.wav")
+    await writeBytes(held, 10)
+    const m = new AudioCacheManifest(manifestPath, [renderDir, convertDir])
+    await m.record(held, "/src/held.gnaural", "wav", "render")
+
+    const release = await holdWithoutSharing(held)
+    try {
+      const result = await m.deleteEntry(held)
+      expect(result?.deleted).toBe(0)
+      expect(result?.failed.map((f) => f.cacheFile)).toEqual([held])
+      expect(result?.failed[0]?.code).toMatch(/^(EBUSY|EPERM|EACCES)$/)
+      expect(existsSync(held)).toBe(true)
+      const summary = await m.summary()
+      // Still listed under its source — not silently moved to «unknown source».
+      expect({ sources: summary.sources.map((s) => s.sourcePath), orphans: summary.orphans.length })
+        .toEqual({ sources: ["/src/held.gnaural"], orphans: 0 })
+    } finally {
+      await release()
+    }
+    // Released — now it goes, and the answer says so.
+    expect(await m.deleteEntry(held)).toEqual({ deleted: 1, failed: [] })
+    expect(existsSync(held)).toBe(false)
+  })
+
+  test.skipIf(!onWindows)("deleteBySource and clearAll: the free files go, the held one is named", async () => {
+    const { renderDir, convertDir, manifestPath } = await makeFixture()
+    const held = join(renderDir, "s-held.wav")
+    const free = join(renderDir, "s-free.wav")
+    const other = join(convertDir, "t-free.flac")
+    for (const f of [held, free, other]) await writeBytes(f, 10)
+    const m = new AudioCacheManifest(manifestPath, [renderDir, convertDir])
+    await m.record(held, "/src/s.gnaural", "wav", "render")
+    await m.record(free, "/src/s.gnaural", "wav", "single-loop")
+    await m.record(other, "/src/t.mp3", "flac", "convert")
+
+    const release = await holdWithoutSharing(held)
+    try {
+      const bySource = await m.deleteBySource("/src/s.gnaural")
+      expect({ deleted: bySource.deleted, failed: bySource.failed.map((f) => f.cacheFile) }).toEqual({ deleted: 1, failed: [held] })
+      expect([existsSync(held), existsSync(free)]).toEqual([true, false])
+
+      const all = await m.clearAll()
+      expect({ deleted: all.deleted, failed: all.failed.map((f) => f.cacheFile) }).toEqual({ deleted: 1, failed: [held] })
+      expect([existsSync(held), existsSync(other)]).toEqual([true, false])
+      const summary = await m.summary()
+      expect({ sources: summary.sources.map((s) => s.sourcePath), orphans: summary.orphans.length })
+        .toEqual({ sources: ["/src/s.gnaural"], orphans: 0 })
+    } finally {
+      await release()
+    }
+    expect(await m.clearAll()).toEqual({ deleted: 1, failed: [] })
     expect((await m.summary()).totalBytes).toBe(0)
   })
 })
