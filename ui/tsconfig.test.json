@@ -1,0 +1,38 @@
+// QF5 (F-0066, решение владельца QF-D2): проверка типов ТЕСТОВ. `bun test` типы стирает без
+// проверки, а tsconfig.json исключает *.test.ts — до QF5 тестовый код не проверял никто, и в нём
+// молча накопилось 36 ошибок (устаревшие фикстуры и двойники). По этому конфигу идёт скрипт
+// `typecheck:tests` (package.json) — второй проход `bun run typecheck` и, ночью, отдельный нефатальный
+// шаг `ui-typecheck-tests` (QF-D10). Что сюда попадает каждый тест трёх UI-деревьев, сверяет
+// validate-qa.js. Сборка (`quasar build`) этот конфиг не читает и не меняется.
+//
+// Отдельной программой, а не расширением include основного конфига: типы bun (глобалы Bun, `bun:test`)
+// нужны только тестам — в общей программе продакшен-код молча принял бы `Bun.*` и прочее, чего в
+// браузере нет. Модули, которые тянут тесты, здесь проверяются второй раз, уже в окружении bun.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Типы bun берутся из MindWaveCore/server/node_modules (@types/bun — devDependency сервера,
+    // ставится init-dev.bat вместе с зависимостями ui). В ui/node_modules их нет, и новый пакет сюда
+    // не заводился. НЕ полагаться на случайный путь: у GnauralCore/node_modules на машине владельца
+    // стоит ручная junction на серверные node_modules — не часть бутстрапа, на чистой машине её нет.
+    "types": ["@quasar/app-vite", "bun"],
+    "typeRoots": ["./node_modules/@types", "../server/node_modules/@types"]
+  },
+  // Маски, а не папки: тест, добавленный куда угодно в этих модулях, попадает в проверку сам
+  // (та же причина, по которой `bun test` хоста гоняется без пути — F-0065).
+  "include": [
+    "**/*.test.ts",
+    "../../GnauralCore/ui/**/*.test.ts",
+    "../../BodyMonitorCore/ui/**/*.test.ts",
+    "env.d.ts"
+  ],
+  // Свой exclude целиком заменяет унаследованный — иначе маски тестов из tsconfig.json выкинули бы
+  // ровно то, ради чего этот конфиг существует.
+  "exclude": [
+    "node_modules",
+    ".quasar",
+    "dist",
+    "../../GnauralCore/ui/node_modules",
+    "../../BodyMonitorCore/ui/node_modules"
+  ]
+}

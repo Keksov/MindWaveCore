@@ -37,7 +37,13 @@ export const verifySteps: readonly Step[] = [
   // Валидатор QA-контура — замок T-103 (F-0059): он сверяет, что каждый юнит каталога кем-то
   // исполняется, и обязан сам исполняться прогоном, а не только ритуалом docs(qa)-коммита.
   { id: "qa-validate", title: "validate-qa.js — каталог QA", cwd: workspaceDir, cmd: "bun", args: ["run", "validate-qa.js", "MindWaveCore/docs/qa"], fatal: false, locks: ["T-103"] },
-  { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck"], fatal: true },
+  // QF5 (F-0066, QF-D2/QF-D10): ручной verify шага — `bun run typecheck`, это ОБА прохода (продакшен и
+  // тесты). Ночью они разведены, и не ради скорости: продакшен без типов — дальше проверять нечего
+  // (fatal), а устаревший двойник в тесте (новое обязательное поле общего типа — 14 из 36 ошибок
+  // NP7.2 такие) не должен останавливать сборку, наборы и сценарии. Решение владельца QF-D10.
+  // Что тестовый проход существует и видит каждый тест трёх UI-деревьев — сверяет validate-qa.js.
+  { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc (продакшен)", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck:app"], fatal: true },
+  { id: "ui-typecheck-tests", title: "MindWaveCore/ui — vue-tsc (тесты, tsconfig.test.json)", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck:tests"], fatal: false },
   { id: "ui-build", title: "MindWaveCore/ui — quasar build", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
   // QS3.2 (2026-08-17, решение QS-D2): набор MindWaveCore/ui вошёл в verify 2026-08-14 (PL-D9,
   // AGENTS.md п.6), а сюда не попал — и три дня гонялся только вручную. Тогда взяли всю

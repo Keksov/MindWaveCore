@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "quasar dev",
     "build": "quasar build",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "bun run typecheck:app && bun run typecheck:tests",
+    "typecheck:app": "vue-tsc --noEmit",
+    "typecheck:tests": "vue-tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
     "@codemirror/lang-xml": "^6.1.0",
