@@ -342,7 +342,7 @@
       "id": "QF6",
       "phase": "1. Исправление",
       "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты (F-0066…F-0089)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "QF1",
         "QF2",
@@ -362,21 +362,24 @@
       ],
       "verify": "validate-qa OK",
       "startedAt": "2026-10-07",
-      "finishedAt": null,
+      "finishedAt": "2026-10-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore docs/qa + GnauralCore T-135: T-121…T-135, QA-I73…QA-I79, находки F-0066…F-0089 закрыты (23 fixed, F-0069 rejected).",
+        "verify: validate-qa OK — 79 invariants, 135 tests, 89 findings (fixed 80, rejected 9), 0 awaiting; прогоны каталога 2026-10-07 (R-2026-10-07-01, -02)."
+      ]
     },
     {
       "id": "QF7",
       "phase": "1. Исправление",
       "title": "PAUSE — приёмка владельцем (плашка F-0070 вживую; сводка)",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "QF6"
       ],
       "artifacts": [],
       "verify": "полная цепочка verify; слово владельца",
-      "startedAt": null,
+      "startedAt": "2026-10-07",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
