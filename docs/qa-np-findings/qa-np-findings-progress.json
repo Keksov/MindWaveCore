@@ -69,6 +69,20 @@
       "decidedAt": "2026-10-06",
       "by": "owner",
       "rationale": "Выбор владельца из вариантов: «Исправить все в этом плане (Recommended)» — «Завести F-0077…F-0080 и чинить тем же порядком (исполнитель → критик). Дальнейшие находки этого плана — тоже чинить без отдельного вопроса, если они не требуют вашего выбора поведения.»."
+    },
+    {
+      "id": "QF-D10",
+      "title": "Ночной прогон: проверка типов тестов — отдельным нефатальным шагом; продакшен-typecheck остаётся фатальным",
+      "decidedAt": "2026-10-07",
+      "by": "owner",
+      "rationale": "Выбор владельца на QF5 из вариантов: «Тесты — отдельным нефатальным шагом (Recommended)». Основание — замечание критика QF5: ошибка типа в любом тесте останавливала весь ночной прогон. Разрешает правку verify-steps.ts владельца."
+    },
+    {
+      "id": "QF-D11",
+      "title": "Серверный typecheck (MindWaveCore/server, GnauralCore/server) входит в verify в этом плане",
+      "decidedAt": "2026-10-07",
+      "by": "owner",
+      "rationale": "Выбор владельца на QF5: «Исправить в этом плане» (находка F-0089)."
     }
   ],
   "steps": [
@@ -294,9 +308,27 @@
       ]
     },
     {
+      "id": "QF14",
+      "phase": "1. Исправление",
+      "title": "F-0089: серверный код и тесты проверяются на типы командой verify; ошибки исправлены",
+      "status": "pending",
+      "dependsOn": [
+        "QF5"
+      ],
+      "artifacts": [
+        "MindWaveCore/server",
+        "GnauralCore/server"
+      ],
+      "verify": "внесённая ошибка типа в серверном файле краснит команду verify; bun run test, bun test server",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
       "id": "QF6",
       "phase": "1. Исправление",
-      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты (F-0066…F-0088)",
+      "title": "Регрессионные замки в tests.json, находки → fixed/rejected, инварианты (F-0066…F-0089)",
       "status": "pending",
       "dependsOn": [
         "QF1",
@@ -309,7 +341,8 @@
         "QF10",
         "QF11",
         "QF12",
-        "QF13"
+        "QF13",
+        "QF14"
       ],
       "artifacts": [
         "MindWaveCore/docs/qa"

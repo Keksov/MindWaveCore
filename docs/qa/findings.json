@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-07",
-  "nextId": 89,
+  "nextId": 90,
   "findings": [
     {
       "id": "F-0017",
@@ -3422,6 +3422,37 @@
         "at": "2026-10-07",
         "quote": "«Исправь все находни с использованием исполнителя и критка.»",
         "comment": "QF-D9: находки этого плана чинятся без отдельного вопроса; закрывается шагом QF12."
+      },
+      "notes": [],
+      "updatedAt": "2026-10-07"
+    },
+    {
+      "id": "F-0089",
+      "title": "Серверный код и серверные тесты (MindWaveCore/server, GnauralCore/server) на типы не проверяет ни одна команда verify",
+      "area": "MindWaveCore/server (bun run typecheck тянет TS7-превью), GnauralCore/server; процедура verify",
+      "severity": "low",
+      "status": "planned",
+      "discoveredAt": "2026-10-07",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено критиком QF5 (docs/qa/review-f0066-f0072.md): вне обеих программ проверки типов — 46 серверных тестов и серверный продакшен-код. Известно: серверный typecheck через bunx тянет TS7-превью, ломающий baseUrl/ignoreDeprecations (память координатора server-typecheck-bunx-tsc-drift)."
+      },
+      "repro": [
+        "Внести ошибку типа в MindWaveCore/server/*.ts или GnauralCore/server/*.ts.",
+        "Пройти verify: bun run typecheck (ui), bun run test (server), bun test ui server — все зелёные."
+      ],
+      "expected": "Ошибка типа в серверном коде или серверном тесте краснит команду, входящую в verify.",
+      "actual": "Ни одна команда verify ошибку не видит.",
+      "invariant": null,
+      "plan": "docs/qa-np-findings",
+      "regressionTest": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-07",
+        "quote": "«Исправить в этом плане»",
+        "comment": "Выбор владельца из вариантов на QF5: «Исправить в этом плане»."
       },
       "notes": [],
       "updatedAt": "2026-10-07"
