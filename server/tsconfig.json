@@ -8,16 +8,32 @@
     "skipLibCheck": true,
     "allowJs": false,
     "isolatedModules": true,
-    "baseUrl": ".",
-    "ignoreDeprecations": "6.0",
+    // QF14 (F-0089): `bun run typecheck` checks this program with the TypeScript PINNED in
+    // MindWaveCore/ui (5.7.3), not with whatever `bun x tsc` downloads — on 2026-10-07 that was
+    // TypeScript 7.0.2, which refuses `baseUrl` (TS5102), while 5.7.3 refuses `ignoreDeprecations: "6.0"` (TS5103): the
+    // old pair broke the check under BOTH versions, so nothing ever ran. `paths` resolve against this
+    // file without `baseUrl` (TS ≥ 4.1, and bun the same) — the server bundle is byte-identical.
+    // Bun runs `.ts`-suffixed imports (uitest/src is written for node's strip-types and needs them).
+    // `lib` is left at its default, so DOM types ARE in this program: GnauralCore/ui/composables/
+    // perf-log.ts, which the server pulls in through gtrack-model, needs them (`lib: ["ESNext"]` gave
+    // 11 errors there, measured 2026-10-07). Server code must not touch document/localStorage & co. —
+    // this check will not stop it, bun will, at runtime.
+    "allowImportingTsExtensions": true,
     "typeRoots": [
       "./node_modules/@types"
     ],
     "paths": {
-      "fast-xml-parser": ["./node_modules/fast-xml-parser"]
+      "fast-xml-parser": ["./node_modules/fast-xml-parser"],
+      // GnauralCore/ui modules the server imports name the protocol by this Vite/vue-tsc alias; under
+      // bun it has no values, so here it is types only — see protocol-alias.d.ts.
+      "@protocol": ["./protocol-alias.d.ts"]
     },
     "types": ["bun"]
   },
+  // Server production code AND its tests, one program: both run under bun, so bun's types are the
+  // runtime's own here, not a test-only addition (unlike MindWaveCore/ui/tsconfig.test.json). That
+  // every .ts under a workspace repo's server/ is in this program, and that verify reaches it by hand
+  // and at night, is checked by validate-qa.js (F-0089).
   "include": [
     "./**/*.ts",
     "../../BodyMonitorCore/server/**/*.ts",

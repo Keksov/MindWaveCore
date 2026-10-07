@@ -54,6 +54,12 @@ export const verifySteps: readonly Step[] = [
   // (замеряли дважды, на разных машинах; разница в пределах разброса), а тестов широкая гоняет на
   // 24 больше — 72 в 4 файлах против 48 в 3.
   { id: "ui-tests", title: "MindWaveCore/ui — bun test", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["test"], fatal: false },
+  // QF14 (F-0089, QF-D11): серверный код и серверные тесты MindWaveCore, GnauralCore и BodyMonitorCore —
+  // одна программа tsc (типы bun — рантайм сервера), tsc 5.7.3 по пути из ui/node_modules, без bunx.
+  // До QF14 их не проверял на типы никто. Нефатальный по образцу QF-D10: в одной программе с
+  // продакшеном сидят тесты, и устаревший двойник не должен останавливать наборы и сценарии.
+  // Что шаг есть и что его программа держит каждый .ts под server/ каждого репо — сверяет validate-qa.js.
+  { id: "server-typecheck", title: "MindWaveCore/server — tsc (сервер и серверные тесты трёх репо)", cwd: join(mindWaveDir, "server"), cmd: "bun", args: ["run", "typecheck"], fatal: false },
   { id: "server-tests", title: "MindWaveCore/server — bun run test", cwd: join(mindWaveDir, "server"), cmd: "bun", args: ["run", "test"], fatal: false },
   // NP7.8 (NP-D34): звуковой замок gnaural-start-cancel без флага пропускается; ночной прогон — одно
   // из мест, где звук и есть предмет проверки. validate-qa.js требует этот флаг у шага, который

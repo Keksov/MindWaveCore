@@ -803,6 +803,11 @@ export interface ProjectStoreOptions {
 
 export interface ProjectStore {
   openProject(aSourcePath: string): Promise<ProjectInfo>
+  /** PTF1.2: папка рабочих копий расписания для исходника — `<папка проекта>/tmp`; null, если проекта
+   *  ещё нет (PTF-D1). Реализация с PTF1.2 (2026-08-11) жила только в классе: server.ts и юниты звали метод
+   *  мимо интерфейса, и заметить это было некому — серверный код до QF14 (F-0089) на типы не
+   *  проверялся. */
+  resolveTempDir(aSourcePath: string): Promise<string | null>
   getProject(aProjectId: string): Promise<ProjectInfo | null>
   listProjects(): Promise<readonly ProjectInfo[]>
   getSection(aProjectId: string, aSectionName: string): Promise<unknown>

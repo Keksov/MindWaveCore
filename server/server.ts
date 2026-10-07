@@ -1786,9 +1786,12 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       // atomic-save temp.
       // PTF2.2: с переездом копий подметается и <папка проекта>/tmp — а папка исходника продолжает
       // подметаться всегда: там лежит наследие прошлых версий и запасной путь PTF-D1.
-      void projectStore.resolveTempDir(body.path)
+      // Путь берётся в константу: проверка `typeof body.path` выше не доходит до замыкания ниже
+      // (свойство Record<string, unknown> TS в колбэке заново считает unknown).
+      const sourcePath = body.path
+      void projectStore.resolveTempDir(sourcePath)
         .catch(() => null)
-        .then((aProjectTempDir) => sweepStaleRenderTemps(body.path, Date.now(), undefined, aProjectTempDir))
+        .then((aProjectTempDir) => sweepStaleRenderTemps(sourcePath, Date.now(), undefined, aProjectTempDir))
         .then((aSwept) => {
           if (aSwept.removed > 0) {
             console.log(`[render-temps] collected ${aSwept.removed} stale working cop(ies), freed ${Math.round(aSwept.freedBytes / 1024)} KiB`)
