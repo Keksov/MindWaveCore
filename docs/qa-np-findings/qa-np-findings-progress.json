@@ -166,7 +166,7 @@
       "id": "QF5",
       "phase": "1. Исправление",
       "title": "F-0066, F-0072: типы тестов в bun run typecheck, 36 ошибок; шапка editor-commands.ts",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "QF1",
         "QF2"
@@ -178,9 +178,12 @@
       ],
       "verify": "bun run typecheck (с тестами) exit 0; red-before: внесённая ошибка типа в тесте краснит typecheck; build не изменился",
       "startedAt": "2026-10-07",
-      "finishedAt": null,
+      "finishedAt": "2026-10-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore + MindWaveCore + корень (коммиты QF5): 36 ошибок типов в тестах исправлены; tsconfig.test.json, typecheck = typecheck:app && typecheck:tests; ночной шаг ui-typecheck-tests нефатальный (QF-D10); замок F-0066 в validate-qa.js; шапка editor-commands.ts (F-0072). Критик — второй проход APPROVE.",
+        "verify: bun run typecheck exit 0 (≈26–29 с на медленной машине; app ≈19 с, tests ≈7 с); bun test ui 1809/0; build — 133 файла md5 как HEAD; validate-qa OK (130 UI-тестов типизированы). Red-before: ошибка в тесте — HEAD exit 0, новое exit 2; 6+3 сценариев отката → FAIL валидатора."
+      ]
     },
     {
       "id": "QF8",
@@ -311,7 +314,7 @@
       "id": "QF14",
       "phase": "1. Исправление",
       "title": "F-0089: серверный код и тесты проверяются на типы командой verify; ошибки исправлены",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "QF5"
       ],
@@ -320,7 +323,7 @@
         "GnauralCore/server"
       ],
       "verify": "внесённая ошибка типа в серверном файле краснит команду verify; bun run test, bun test server",
-      "startedAt": null,
+      "startedAt": "2026-10-07",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -424,6 +427,11 @@
       "at": "2026-10-07",
       "step": "QF13",
       "note": "QF13 закрыт. Остатки, признанные критиком допустимыми: pagehide теряет ждущие изменения mute (Выход/закрытие AppCore — через дожидаемый флаш); запрет DELETE на project.scp.json неотличим от держателя (вечное «занят»); флаш выхода может ждать 5 с из 7 с предохранителя AppCore; тост fetchSection рядом с плашкой серии — передан в QF12; повтор create-default на старте только в тихой части (решение исполнителя, критик согласен)."
+    },
+    {
+      "at": "2026-10-07",
+      "step": "QF5",
+      "note": "QF5 закрыт. Ниты критика по validate-qa.js (vue-tsc не первым в команде засчитывается; UI-деревья вписаны руками; дублирующийся отказ «;||»; требование ui/node_modules/typescript) переданы в QF14, который расширяет тот же механизм на сервер."
     }
   ]
 }
