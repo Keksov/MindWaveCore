@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-05",
+  "updatedAt": "2026-10-07",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -3956,6 +3956,153 @@
           "test": "T-120",
           "result": "pass",
           "detail": "16/0, exit 0, 7 с",
+          "artifacts": ""
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-10-07-01",
+      "startedAt": "2026-10-07",
+      "finishedAt": "2026-10-07",
+      "profile": "verify",
+      "build": "QF6 плана docs/qa-np-findings — регистрация замков плана в каталоге. HEAD MindWaveCore 7d1924b, GnauralCore 3b90977, корень 96103fd (продуктовые деревья чистые; в MindWaveCore — только владельческие server/app.cfg, vendor manifest, docs/audio-editor и docs/gnauralcity). Строго по одному, без GNAURAL_AUDIO_TESTS: GnauralCore `bun test ui` — 1809 pass / 0 fail, 126 файлов, 96 с; точечно 19 файлов замков с junit — 271/0; MindWaveCore/server `bun run test` (скриптом, NO_PROXY) — 352/0, 18 файлов, 0 skip, 53 с; validate-qa.js — OK. Логи и junit — scratchpad сессии координатора: qf6-gnaural-bun-test-ui.log, qf6-locks.junit.xml, qf6-server-bun-run-test.log, qf6-server.junit.xml, qf6-validate.log.",
+      "results": [
+        {
+          "test": "T-103",
+          "result": "pass",
+          "detail": "validate-qa.js OK — в том числе новые проверки типового покрытия UI-тестов и серверного кода (F-0066, F-0089)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-114",
+          "result": "pass",
+          "detail": "bun run test 352/0; project-store.test.ts 110/110",
+          "artifacts": ""
+        },
+        {
+          "test": "T-122",
+          "result": "pass",
+          "detail": "f0070-write-retry.test.ts 16/16",
+          "artifacts": ""
+        },
+        {
+          "test": "T-123",
+          "result": "pass",
+          "detail": "f0068-open-tail-lifecycle.test.ts 8/8; сосед lifecycle-section-stamp 10/10",
+          "artifacts": ""
+        },
+        {
+          "test": "T-124",
+          "result": "pass",
+          "detail": "f0073-section-write-retry.test.ts 15/15",
+          "artifacts": ""
+        },
+        {
+          "test": "T-125",
+          "result": "pass",
+          "detail": "bun run test 352/0, 0 skip; project-store.test.ts 110/110, из них блоки плана qa-np-findings 26",
+          "artifacts": ""
+        },
+        {
+          "test": "T-126",
+          "result": "pass",
+          "detail": "write-fence.test.ts 6/6; fs-browser-local 17/17, fs-browser-server 16/16",
+          "artifacts": ""
+        },
+        {
+          "test": "T-127",
+          "result": "pass",
+          "detail": "qf13-open-retry-voice-state.test.ts 14/14; сосед qf13-startup-busy 3/3",
+          "artifacts": ""
+        },
+        {
+          "test": "T-128",
+          "result": "pass",
+          "detail": "np56-noname-lanes.test.ts 19/19 (QF10 — 6); сосед gtrack-lanes-template 8/8",
+          "artifacts": ""
+        },
+        {
+          "test": "T-129",
+          "result": "pass",
+          "detail": "project-settings-failure.test.ts 19/19",
+          "artifacts": ""
+        },
+        {
+          "test": "T-130",
+          "result": "pass",
+          "detail": "request-failure-voice.test.ts 9/9; соседи request-failure-notice 15/15, startup-failure-notice 6/6",
+          "artifacts": ""
+        },
+        {
+          "test": "T-131",
+          "result": "pass",
+          "detail": "settings-tab-actions.test.ts 11/11; server audio-cache-manifest 8/8",
+          "artifacts": ""
+        },
+        {
+          "test": "T-132",
+          "result": "pass",
+          "detail": "new-project-sync-banner.test.ts 5/5",
+          "artifacts": ""
+        },
+        {
+          "test": "T-133",
+          "result": "pass",
+          "detail": "request-idempotency.test.ts 10/10; соседи resilient-request 11/11, qf12-unknown-outcome-callers 5/5",
+          "artifacts": ""
+        },
+        {
+          "test": "T-134",
+          "result": "pass",
+          "detail": "stores/project-name.test.ts 51/51",
+          "artifacts": ""
+        },
+        {
+          "test": "T-135",
+          "result": "pass",
+          "detail": "f0072-editor-commands-header.test.ts 5/5; повторный bun test ui 1814/0, 127 файлов (с новым файлом); bun run typecheck хоста и server typecheck — exit 0",
+          "artifacts": ""
+        }
+      ],
+      "findings": [],
+      "notes": "Находки плана закрыты этим шагом: F-0066…F-0089 — fixed, кроме F-0069 — rejected по QF-D4. F-0072 (правка комментария) закрыта замком на шапку T-135, заведённым по решению координатора; ради него bun test ui прогнан второй раз — 1814/0, 127 файлов."
+    },
+    {
+      "id": "R-2026-10-07-02",
+      "startedAt": "2026-10-07",
+      "finishedAt": "2026-10-07",
+      "profile": "targeted",
+      "build": "QF6: живые замки плана qa-np-findings. Сборка MindWaveCore/ui `bun run build` 2026-10-07 22:02:35 (server/public) с HEAD MindWaveCore 7d1924b / GnauralCore 3b90977. Раннер node, по одной, MW_UITEST_PORT=3395, без MW_SANDBOX_DIR (каждая проба — своя песочница), без звукового флага. После каждой порт свободен; держатель T-121 (PowerShell, PID 14852) завершился; безголовых процессов не осталось. Логи — scratchpad сессии координатора: qf6-live-{f0070,t43,np34,t07,np52}.log; песочницы — %TEMP%\\mindwave-uitest\\f0070-busy-1791399777672-28832, write-notice-1791399820779-34296, np34-name-1791399886034-22496, sbx-1791399921445-30428, np52-voice-1791400275473-27360.",
+      "results": [
+        {
+          "test": "T-121",
+          "result": "pass",
+          "detail": "21 PASS / 0, exit 0, 27 с; отказы 500×6, паузы 283/657/1042/2045/4045 мс, плашка через 4103 мс, одна; запись через 1635 мс после освобождения",
+          "artifacts": ""
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "8/0, exit 0, 56 с; плашка одна, тостов 0",
+          "artifacts": ""
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "104/0, exit 0, 29 с; след старта во всех четырёх запусках окна",
+          "artifacts": ""
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "20/0, exit 0, 2 с; блок 4 (copy, rename, mkdir, корень данных вне забора — 403)",
+          "artifacts": ""
+        },
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "52/0, exit 0, 32 с",
           "artifacts": ""
         }
       ],
