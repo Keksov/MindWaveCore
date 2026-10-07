@@ -42,6 +42,8 @@ import { localFolderNameProblem } from "./local-name-rule"
 // отказ забора (тот же приём, что gtrack-xml выше: клиентский модуль в серверном замке).
 import { ProjectApiError, describeProjectApiFailure } from "../../GnauralCore/ui/project-api"
 import { describeProjectNameFailure } from "../../GnauralCore/ui/composables/project-name-rules"
+// QF13 (F-0085): тот же разбор отказа, которым клиент решает «повторять ли открытие как занятость».
+import { describeWriteFailure } from "../../GnauralCore/ui/composables/write-retry"
 
 const expectStoreError = async (aPromise: Promise<unknown>, aStatus: number): Promise<void> => {
   let caught: unknown = null
@@ -2431,21 +2433,21 @@ describe("QF8 (F-0073): запись project.scp.json, пока его держ�
 // такое чтение было null: getProject → null (404 у ручек), putSection → 404, а openProject заводил
 // проект ЗАНОВО с пустыми секциями поверх настоящих — и с повтором rename (QF8) дожидался ухода
 // держателя и действительно стирал их (замер критика QF8: 2 из 2). Только Windows: FileShare — её.
-describe("QF8 (F-0082): project.scp.json есть, но не читается — не «проекта нет»", () => {
-  /** Держатель встал — вернуть ОБЪЕКТ с промисом ухода: сам промис из async-функции был бы усыновлён,
-   *  и `await` ждал бы уже ухода держателя, а не его прихода. */
-  const holdExclusively = async (aPath: string, aMs: number): Promise<{ readonly released: Promise<void> }> => {
-    const { spawn } = await import("node:child_process")
-    const script = `$f=[System.IO.File]::Open('${aPath}','Open','Read','None'); [Console]::Out.WriteLine('HELD'); [Console]::Out.Flush(); Start-Sleep -Milliseconds ${aMs}; $f.Close()`
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: ["ignore", "pipe", "pipe"] })
-    const exited = new Promise<void>((aResolve) => child.on("exit", () => aResolve()))
-    await new Promise<void>((aResolve, aReject) => {
-      child.stdout.on("data", (aChunk: Buffer) => { if (aChunk.toString().includes("HELD")) aResolve() })
-      child.on("exit", () => aReject(new Error("holder exited before HELD")))
-    })
-    return { released: exited }
-  }
+/** Держатель встал — вернуть ОБЪЕКТ с промисом ухода: сам промис из async-функции был бы усыновлён,
+ *  и `await` ждал бы уже ухода держателя, а не его прихода. Общий для QF8 (F-0082) и QF13 (F-0087). */
+const holdExclusively = async (aPath: string, aMs: number): Promise<{ readonly released: Promise<void> }> => {
+  const { spawn } = await import("node:child_process")
+  const script = `$f=[System.IO.File]::Open('${aPath}','Open','Read','None'); [Console]::Out.WriteLine('HELD'); [Console]::Out.Flush(); Start-Sleep -Milliseconds ${aMs}; $f.Close()`
+  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: ["ignore", "pipe", "pipe"] })
+  const exited = new Promise<void>((aResolve) => child.on("exit", () => aResolve()))
+  await new Promise<void>((aResolve, aReject) => {
+    child.stdout.on("data", (aChunk: Buffer) => { if (aChunk.toString().includes("HELD")) aResolve() })
+    child.on("exit", () => aReject(new Error("holder exited before HELD")))
+  })
+  return { released: exited }
+}
 
+describe("QF8 (F-0082): project.scp.json есть, но не читается — не «проекта нет»", () => {
   const seeded = async (): Promise<{ store: ReturnType<typeof createProjectStore>; source: string; id: string; scp: string; root: string }> => {
     const root = await makeFixtureDir()
     const sourceDir = await makeFixtureDir()
@@ -2607,4 +2609,224 @@ describe("QF8: project.scp.json только для чтения — 403 сра�
       .toEqual({ status: 403, readOnly: true, fast: true })
     expect((JSON.parse(await readFile(scp, "utf8")) as { sections: unknown }).sections).toEqual({ voiceState: { kept: true } })
   })
+})
+
+// QF13 (F-0087): запасной обход locateProject ПРОПУСКАЛ нечитаемый кандидат и, никого не найдя, отвечал
+// «проекта нет» — openProject заводил новый проект под хэшем нового пути. Если пропущенный был
+// ПЕРЕПРИВЯЗАННЫМ проектом этого документа (держатель без общего чтения дольше 635 мс повтора чтения), —
+// дубликат навсегда: следующие открытия находят его первичным поиском. Держатель настоящий (PowerShell,
+// FileShare.None), стор настоящий. Только Windows: FileShare — её.
+describe("QF13 (F-0087): занятый перепривязанный проект — 503 «занят», а не дубликат", () => {
+  const relinked = async (): Promise<{ store: ReturnType<typeof createProjectStore>; root: string; docs: string; newPath: string; id: string; scp: string }> => {
+    const root = await makeFixtureDir()
+    const docs = await makeFixtureDir()
+    const oldPath = join(docs, "Old.gnaural")
+    const newPath = join(docs, "New.gnaural")
+    await writeFile(oldPath, "<gnaural/>")
+    await writeFile(newPath, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(oldPath)
+    await store.putSection(info.id, "voiceState", { "0": { muted: true } })
+    // Папка названа по СТАРОМУ пути, а source.path — новый: первичный поиск нового пути её не найдёт.
+    await store.relinkProject(info.id, newPath)
+    return { store, root, docs, newPath, id: info.id, scp: join(info.dir, PROJECT_FILE_NAME) }
+  }
+
+  const outcomeOf = async (aRun: () => Promise<ProjectInfo>, aRelinkedId: string): Promise<{ readonly text: string; readonly message: string }> => {
+    try {
+      const opened = await aRun()
+      return { text: opened.id === aRelinkedId ? "opened relinked" : `opened NEW ${opened.id}`, message: "" }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { text: isProjectStoreError(error) ? `${error.status}${/\bEBUSY\b/.test(message) ? " EBUSY" : ""}` : `throw ${message}`, message }
+    }
+  }
+
+  test.if(process.platform === "win32")("держатель в момент открытия нового пути — 503 EBUSY, папка одна; после ухода открывается ТОТ ЖЕ проект", async () => {
+    const { store, root, newPath, id, scp } = await relinked()
+    const { released } = await holdExclusively(scp, 2_500)
+    let blocked = "read"
+    try {
+      await readFile(scp, "utf8")
+    } catch (error) {
+      blocked = (error as { code?: string }).code ?? "?"
+    }
+    const during = await outcomeOf(() => store.openProject(newPath), id)
+    await released
+    const folders = (await readdir(join(root, PROJECTS_DIR_NAME))).sort()
+    const after = await outcomeOf(() => store.openProject(newPath), id)
+    // Предпосылка: держатель ДЕЙСТВИТЕЛЬНО не давал прочесть файл — иначе зелёное значило бы ничего.
+    expect(blocked).toBe("EBUSY")
+    expect({ during: during.text, folders, after: after.text }).toEqual({ during: "503 EBUSY", folders: [id], after: "opened relinked" })
+    // Клиент повторяет открытие по «занят» (QF13, F-0085): этот ответ он обязан узнать именно как занятость.
+    expect(describeWriteFailure(new ProjectApiError(during.message, 503)).kind).toBe("busy")
+  }, 20_000)
+
+  // Отказ ДОСТУПА — не держатель: он не пройдёт сам. Отвечать на него 503 значило бы, что одна испорченная
+  // чужая папка навсегда запрещает открывать новые файлы. Такой кандидат пропускается, как прежде.
+  test.if(process.platform === "win32")("кандидат с запретом чтения (ACL, EPERM) — пропускается: новый файл открывается", async () => {
+    const { store, root, docs, id, scp } = await relinked()
+    const freshPath = join(docs, "Fresh.gnaural")
+    await writeFile(freshPath, "<gnaural/>")
+    const EVERYONE = "*S-1-1-0"
+    const deny = Bun.spawnSync(["icacls", scp, "/deny", `${EVERYONE}:(R)`])
+    let code = "read"
+    let fresh = { text: "", message: "" }
+    try {
+      expect(deny.exitCode).toBe(0)
+      try {
+        await readFile(scp, "utf8")
+      } catch (error) {
+        code = (error as { code?: string }).code ?? "?"
+      }
+      fresh = await outcomeOf(() => store.openProject(freshPath), id)
+    } finally {
+      Bun.spawnSync(["icacls", scp, "/remove:d", EVERYONE])
+    }
+    expect(code).toBe("EPERM")
+    expect(fresh.text.startsWith("opened NEW ")).toBe(true)
+    expect((await readdir(join(root, PROJECTS_DIR_NAME))).length).toBe(2)
+  }, 20_000)
+})
+
+// QF13 (F-0084): «Переименовать» больше не блокируется серией записи секций, которая сама не кончится
+// (403 «только для чтения»), — значит, сервер обязан честно отказать ДО изменений: переименование
+// переписывает project.scp.json (новый source.path), а он только для чтения. До правки ответ был тем же
+// 403, но в САМОМ КОНЦЕ: документ и папка уже переехали, project.scp.json со старым путём, и открыть
+// переименованное было нельзя (замер qf13/probe-readonly-rename.ts на настоящем сторе).
+describe("QF13 (F-0084): переименование при project.scp.json «только для чтения» — отказ до изменений", () => {
+  test.if(process.platform === "win32")("403 read-only; документ и папка на месте; проект по-прежнему открывается", async () => {
+    const { chmod } = await import("node:fs/promises")
+    const root = await makeFixtureDir()
+    const docs = await makeFixtureDir()
+    const source = join(docs, "Locked.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await store.putSection(info.id, "voiceState", { kept: true })
+    const projectsRoot = join(root, PROJECTS_DIR_NAME)
+    await chmod(join(info.dir, PROJECT_FILE_NAME), 0o444)
+    let refusal: { status: number; message: string } | null = null
+    try {
+      await store.renameProject(info.id, "Renamed.gnaural")
+    } catch (error) {
+      refusal = isProjectStoreError(error) ? { status: error.status, message: error.message } : { status: -1, message: String(error) }
+    } finally {
+      // До правки папка успевала переехать — снять атрибут там, где файл проекта оказался.
+      for (const dir of await readdir(projectsRoot)) {
+        await chmod(join(projectsRoot, dir, PROJECT_FILE_NAME), 0o666).catch(() => undefined)
+      }
+    }
+    expect({ status: refusal?.status, readOnly: /read-only/.test(refusal?.message ?? "") }).toEqual({ status: 403, readOnly: true })
+    expect({ docs: (await readdir(docs)).sort(), projects: await readdir(projectsRoot) }).toEqual({ docs: ["Locked.gnaural"], projects: [info.id] })
+    const reopened = await store.openProject(source)
+    expect({ id: reopened.id, sections: [...reopened.sections] }).toEqual({ id: info.id, sections: ["voiceState"] })
+  })
+
+  // Замечание 1 критика QF13: тот же 403 у записи секций рождает запрет записи в ПАПКУ проекта (ACL), а
+  // бит записи файла его не видит. Проба критика qf13c/probe-acl-rename.ts: документ и папка переехали,
+  // ответ 403, новый путь не открывается. Запрет — `(WD)` на папке проекта: создать в ней файл нельзя.
+  test.if(process.platform === "win32")("запрет записи в папку проекта (ACL) — 403 до изменений; документ и папка на месте", async () => {
+    const root = await makeFixtureDir()
+    const docs = await makeFixtureDir()
+    const source = join(docs, "Fenced.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await store.putSection(info.id, "voiceState", { kept: true })
+    const projectsRoot = join(root, PROJECTS_DIR_NAME)
+    const EVERYONE = "*S-1-1-0"
+    const deny = Bun.spawnSync(["icacls", info.dir, "/deny", `${EVERYONE}:(WD)`])
+    let sectionRefusal = 0
+    let refusal: { status: number; message: string } | null = null
+    try {
+      expect(deny.exitCode).toBe(0)
+      // Предпосылка: запись секций правда отказывает 403 — это та серия, что F-0084 больше не блокирует.
+      await store.putSection(info.id, "waveform", { zoom: 2 }).catch((aError: unknown) => {
+        sectionRefusal = isProjectStoreError(aError) ? aError.status : -1
+      })
+      try {
+        await store.renameProject(info.id, "Renamed.gnaural")
+      } catch (error) {
+        refusal = isProjectStoreError(error) ? { status: error.status, message: error.message } : { status: -1, message: String(error) }
+      }
+    } finally {
+      for (const dir of await readdir(projectsRoot)) Bun.spawnSync(["icacls", join(projectsRoot, dir), "/remove:d", EVERYONE])
+    }
+    expect(sectionRefusal).toBe(403)
+    expect({ status: refusal?.status, noWrite: /No write permission/.test(refusal?.message ?? "") }).toEqual({ status: 403, noWrite: true })
+    expect({ docs: (await readdir(docs)).sort(), projects: await readdir(projectsRoot) }).toEqual({ docs: ["Fenced.gnaural"], projects: [info.id] })
+    expect((await store.openProject(source)).id).toBe(info.id)
+  })
+
+  // Откат: запись project.scp.json сорвалась уже ПОСЛЕ переезда (проверки до изменений её не предсказали).
+  // Срыв ставит настоящий хук переименования — он зовётся внутри очереди, после проверок и до rename:
+  // атрибут «только чтение» появляется ровно в этом окне.
+  test.if(process.platform === "win32")("запись сорвалась после переезда — оба rename откатаны, проект открывается по старому пути", async () => {
+    const { chmod } = await import("node:fs/promises")
+    const root = await makeFixtureDir()
+    const docs = await makeFixtureDir()
+    const source = join(docs, "Rolled.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    await store.putSection(info.id, "voiceState", { kept: true })
+    const projectsRoot = join(root, PROJECTS_DIR_NAME)
+    let refusal: { status: number; message: string } | null = null
+    try {
+      await store.renameProject(info.id, "Rolled-new.gnaural", {
+        beforeRename: async () => {
+          await chmod(join(info.dir, PROJECT_FILE_NAME), 0o444)
+        },
+      })
+    } catch (error) {
+      refusal = isProjectStoreError(error) ? { status: error.status, message: error.message } : { status: -1, message: String(error) }
+    } finally {
+      for (const dir of await readdir(projectsRoot)) {
+        await chmod(join(projectsRoot, dir, PROJECT_FILE_NAME), 0o666).catch(() => undefined)
+      }
+    }
+    expect(refusal?.status).toBe(403)
+    expect({ docs: (await readdir(docs)).sort(), projects: await readdir(projectsRoot) }).toEqual({ docs: ["Rolled.gnaural"], projects: [info.id] })
+    const reopened = await store.openProject(source)
+    expect({ id: reopened.id, sections: [...reopened.sections] }).toEqual({ id: info.id, sections: ["voiceState"] })
+  })
+})
+
+// QF13 (замечание 2 критика QF13): запрет ЧТЕНИЯ project.scp.json (ACL) — не «занят». Прежде он уходил
+// 503 «held by another process (EPERM)», клиент повторял открытие вечно с ложной плашкой «занят» (проба
+// критика C1: 31 открытие за 133 с). Теперь 403 «нет доступа»: клиент говорит один раз и не повторяет.
+describe("QF13: запрет чтения project.scp.json (ACL) — 403 «нет доступа», а не 503 «занят»", () => {
+  test.if(process.platform === "win32")("openProject и getProject — 403 с кодом; клиент не узнаёт в нём занятость", async () => {
+    const root = await makeFixtureDir()
+    const docs = await makeFixtureDir()
+    const source = join(docs, "Denied.gnaural")
+    await writeFile(source, "<gnaural/>")
+    const store = createProjectStore({ resolveUserDataRoot: () => root })
+    const info = await store.openProject(source)
+    const scp = join(info.dir, PROJECT_FILE_NAME)
+    const EVERYONE = "*S-1-1-0"
+    const deny = Bun.spawnSync(["icacls", scp, "/deny", `${EVERYONE}:(R)`])
+    const statusOf = async (aRun: () => Promise<unknown>): Promise<{ status: number; message: string }> => {
+      try {
+        await aRun()
+        return { status: 200, message: "" }
+      } catch (error) {
+        return isProjectStoreError(error) ? { status: error.status, message: error.message } : { status: -1, message: String(error) }
+      }
+    }
+    let open = { status: 0, message: "" }
+    let get = { status: 0, message: "" }
+    try {
+      expect(deny.exitCode).toBe(0)
+      open = await statusOf(() => store.openProject(source))
+      get = await statusOf(() => store.getProject(info.id))
+    } finally {
+      Bun.spawnSync(["icacls", scp, "/remove:d", EVERYONE])
+    }
+    expect({ open: open.status, get: get.status, code: /\(EPERM\)/.test(open.message), held: /held by another process/.test(open.message) })
+      .toEqual({ open: 403, get: 403, code: true, held: false })
+    expect(describeWriteFailure(new ProjectApiError(open.message, 403)).kind).toBe("failed")
+    expect((await store.openProject(source)).id).toBe(info.id)
+  }, 20_000)
 })

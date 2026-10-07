@@ -235,9 +235,25 @@ const readFileRetryingBusy = async (aFilePath: string): Promise<string> => {
   }
 }
 
-/** QF8 (F-0082): существующий, но нечитаемый файл проекта (503 из readJsonFileTolerant). */
-const isProjectFileUnreadable = (aError: unknown): boolean =>
-  isProjectStoreError(aError) && aError.status === 503
+/** QF8 (F-0082): существующий, но нечитаемый файл проекта — с кодом ОС, которым отказало чтение.
+ *  QF13 (F-0087): код нужен запасному обходу locateProject — держатель (EBUSY) и запрет доступа
+ *  (EPERM/EACCES) значат для него разное, см. там. QF13 (замечание 2 критика): и статус разный —
+ *  503 «занят» у держателя, 403 «нет доступа» у запрета (readJsonFileTolerant). */
+class ProjectFileUnreadableError extends ProjectStoreError {
+  public readonly osCode: string
+
+  public constructor(aStatus: 403 | 503, aOsCode: string, aMessage: string) {
+    super(aStatus, aMessage)
+    this.osCode = aOsCode
+  }
+}
+
+/** Отказы чтения, которые значат «нет доступа», а не «держат» (замер QF13: запрет чтения в ACL — EPERM,
+ *  держатель без общего чтения — EBUSY). */
+const READ_ACCESS_DENIED_CODES = new Set(["EPERM", "EACCES"])
+
+/** QF8 (F-0082): существующий, но нечитаемый файл проекта (503 или, с QF13, 403 из readJsonFileTolerant). */
+const isProjectFileUnreadable = (aError: unknown): boolean => aError instanceof ProjectFileUnreadableError
 
 const readJsonFileTolerant = async (
   aDir: string,
@@ -262,7 +278,16 @@ const readJsonFileTolerant = async (
     if (FILE_ABSENT_CODES.has(code)) {
       return null
     }
-    throw new ProjectStoreError(503, `${aFileName} cannot be read — held by another process (${code || "unknown"}); retry: ${filePath}`)
+    // QF13 (замечание 2 критика QF13): запрет чтения (ACL) — НЕ «занят». Прежде он тоже уходил 503 «held by
+    // another process», клиент узнавал в нём занятость и повторял открытие проекта вечно (раз в 5 с плюс
+    // 635 мс повтора здесь) с ложной плашкой «занят другой программой, повторяю», а mute/цвет этого файла
+    // стояли — замер критика C1: 31 открытие за 133 с. Держателя здесь нет, и сам отказ не пройдёт:
+    // 403 «нет доступа» с кодом — клиент говорит об этом один раз и не повторяет (кода «занят» у 403 нет,
+    // write-retry.ts describeWriteFailure). Код — тот же, что у запасного обхода (readLocateCandidate).
+    if (READ_ACCESS_DENIED_CODES.has(code)) {
+      throw new ProjectFileUnreadableError(403, code, `${aFileName} cannot be read — no access (${code}): ${filePath}`)
+    }
+    throw new ProjectFileUnreadableError(503, code, `${aFileName} cannot be read — held by another process (${code || "unknown"}); retry: ${filePath}`)
   }
 
   try {
@@ -390,7 +415,8 @@ const writeJsonFileAtomic = async (aDir: string, aFileName: string, aValue: unkn
  *  not touch other projects' files.
  *  QF8 (F-0082): a file that EXISTS but cannot be read (held without share-read past the retry
  *  window, no access) is NOT null — it throws ProjectStoreError(503) so no caller mistakes it for a
- *  missing project. Callers that scan many projects skip such a folder (readProjectFileOrSkip). */
+ *  missing project. Callers that scan many projects skip such a folder (readProjectFileOrSkip).
+ *  QF13: no access (EPERM/EACCES, an ACL deny) is 403, not 503 — it is not a holder and never clears. */
 export const readProjectFile = async (aProjectDir: string, aRecoverBroken = true): Promise<ProjectFileData | null> => {
   const parsed = await readJsonFileTolerant(aProjectDir, PROJECT_FILE_NAME, isProjectFileData, aRecoverBroken)
   if (parsed === null) {
@@ -401,14 +427,42 @@ export const readProjectFile = async (aProjectDir: string, aRecoverBroken = true
   return { ...data, sections: { ...data.sections } }
 }
 
-/** QF8 (F-0082): для обходов МНОГИХ проектов (listProjects, запасной поиск locateProject). Нечитаемый
- *  чужой файл не имеет права ни сорвать обход (одна занятая папка не должна ронять открытие любого
- *  нового файла), ни стать «проектом нет» для решения о создании — обход его просто пропускает. */
+/** QF8 (F-0082): для списка проектов (listProjects). Нечитаемый чужой файл не имеет права сорвать
+ *  список — обход его просто пропускает. Запасной поиск locateProject так НЕ делает (QF13, F-0087):
+ *  там пропуск занятого кандидата и есть решение «проекта нет» — см. readLocateCandidate. */
 const readProjectFileOrSkip = async (aProjectDir: string): Promise<ProjectFileData | null> => {
   try {
     return await readProjectFile(aProjectDir, false)
   } catch (error) {
     if (!isProjectFileUnreadable(error)) throw error
+    console.warn(`[project-store] skipping an unreadable project file: ${String((error as Error).message)}`)
+    return null
+  }
+}
+
+/**
+ * QF13 (F-0087): одна папка запасного обхода locateProject — её проект, «проекта нет» или `"held"`.
+ *
+ * Что было. Обход пропускал нечитаемый кандидат (readProjectFileOrSkip) и, никого не найдя, отвечал
+ * «проекта нет» — а openProject на это заводил НОВЫЙ проект под хэшем нового пути. Если пропущенным
+ * был ПЕРЕПРИВЯЗАННЫЙ проект этого же документа (папка названа по старому пути, а `source.path` —
+ * новый), появлялся дубликат: следующие открытия находили его первичным поиском, а журнал и секции
+ * настоящего оставались сиротой в списке (замер qf13/repro-f0087.ts, настоящий стор, держатель
+ * FileShare.None 2 с: `opened id=new-… sameAsRelinked=false`, папок две, и после ухода держателя — та
+ * же новая).
+ *
+ * `"held"` — файл есть, но его держат без общего чтения (EBUSY, уже после 635 мс повтора чтения): чей
+ * это проект, сейчас не узнать, и решать «проекта нет» нельзя — locateProject отвечает 503 «занят»,
+ * клиент повторяет открытие (QF13, F-0085). Отказ ДОСТУПА (EPERM/EACCES — запрет чтения в ACL, замер
+ * NP7.5: право `D` даёт на чтении EPERM) — не держатель, он не пройдёт сам: такой кандидат по-прежнему
+ * пропускается, иначе одна испорченная чужая папка навсегда запретила бы открывать новые файлы.
+ */
+const readLocateCandidate = async (aProjectDir: string): Promise<ProjectFileData | null | "held"> => {
+  try {
+    return await readProjectFile(aProjectDir, false)
+  } catch (error) {
+    if (!isProjectFileUnreadable(error)) throw error
+    if (error instanceof ProjectFileUnreadableError && error.osCode === "EBUSY") return "held"
     console.warn(`[project-store] skipping an unreadable project file: ${String((error as Error).message)}`)
     return null
   }
@@ -1310,6 +1364,33 @@ class ProjectStoreImpl implements ProjectStore {
     // ответ был знакомым 404, а не 500 от голого ENOENT посреди операции.
     await fingerprintSource(oldPath)
 
+    // QF13 (F-0084): project.scp.json «только для чтения». Переименование обязано его ПЕРЕПИСАТЬ (новый
+    // source.path), а сделать это нечем — и узнавалось это в самом конце, у writeProjectFile. Замер
+    // (qf13/probe-readonly-rename.ts, настоящий стор): ответ 403, а документ и папка уже переехали,
+    // project.scp.json со старым source.path, и openProject нового пути — тоже 403: владелец читает «не
+    // удалось», а на диске полупереименованный проект, который больше не открывается. Отказ — здесь, до
+    // первого изменения. Тот же признак, что у записи (renameOverBusyTarget): нет бита записи.
+    const projectFileMode = await stat(join(oldDir, PROJECT_FILE_NAME)).then((aStat) => aStat.mode, () => null)
+    if (projectFileMode !== null && (projectFileMode & 0o200) === 0) {
+      throw new ProjectStoreError(403, `${PROJECT_FILE_NAME} is read-only — clear the read-only attribute to rename the project (EPERM)`)
+    }
+    // QF13 (замечание 1 критика QF13): тот же 403 у записи секций рождает и запрет записи в ПАПКУ проекта
+    // (ACL; writeJsonFileAtomic: «No write permission in the project folder»), а бит записи файла его не
+    // видит — замер критика qf13c/probe-acl-rename.ts: документ и папка переехали, ответ 403, новый путь
+    // не открывается. Проверяется ТЕМ ЖЕ действием, что сделает запись в конце: временный файл рядом.
+    const writeProbe = join(oldDir, `.${PROJECT_FILE_NAME}.tmp-${randomUUID()}`)
+    try {
+      await Bun.write(writeProbe, "")
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === "EPERM" || code === "EACCES") {
+        throw new ProjectStoreError(403, `No write permission in the project folder — the project cannot be renamed (${code})`)
+      }
+      throw error
+    } finally {
+      await rm(writeProbe, { force: true }).catch(() => undefined)
+    }
+
     const newPath = join(dirname(oldPath), newName)
     if (newPath === oldPath) {
       throw new ProjectStoreError(409, `Cannot rename a project onto itself: ${newName}`)
@@ -1417,10 +1498,31 @@ class ProjectStoreImpl implements ProjectStore {
         source: await fingerprintSource(newPath),
         updatedAt: new Date().toISOString(),
       }
-      // Если эта запись сорвётся, папка уже стоит под новым id со СТАРЫМ source.path — и это
-      // чинится само: openProject(новый путь) найдёт её первичным поиском по хэшу и перепишет
-      // отпечаток, как делает после любого изменения файла.
-      await writeProjectFile(newDir, updated)
+      // QF13 (замечание 1 критика QF13): запись сорвалась уже ПОСЛЕ переезда (проверки выше её не
+      // предсказали: держатель дольше 635 мс, атрибут, поставленный в это окно) — откатить оба rename.
+      // Прежде здесь надеялись на самоисцеление (openProject нового пути перепишет отпечаток), но у 403
+      // его нет: новый путь не открывался, а владелец читал «не удалось» при уже переехавшем документе.
+      // Откат — в обратном порядке; не удался откат папки — документ не трогаем (пара «документ и папка
+      // под новым именем» хотя бы открывается заново, когда держатель уйдёт).
+      try {
+        await writeProjectFile(newDir, updated)
+      } catch (error) {
+        let folderBack = true
+        if (newId !== aProjectId) {
+          await rename(newDir, oldDir).catch((aRollbackError: unknown) => {
+            folderBack = false
+            console.warn(`[project-store] rename rollback: the project folder stays at ${newDir} (${String(aRollbackError)})`)
+          })
+        }
+        if (folderBack) {
+          await rename(newPath, oldPath).catch((aRollbackError: unknown) => {
+            console.warn(`[project-store] rename rollback: the document stays at ${newPath} (${String(aRollbackError)})`)
+          })
+        }
+        versionLog?.forget(oldLogDir)
+        versionLog?.forget(newLogDir)
+        throw error
+      }
 
       return { path: newPath, project: await this.buildInfo(newId, newDir, updated) }
     }
@@ -1651,7 +1753,8 @@ class ProjectStoreImpl implements ProjectStore {
   }
 
   /** Primary lookup by the deterministic hash dir; falls back to scanning stored source paths so a
-   *  relinked project (folder named after the OLD path) is still found when its file is reopened. */
+   *  relinked project (folder named after the OLD path) is still found when its file is reopened.
+   *  QF13 (F-0087): a held candidate (EBUSY) that could be that relinked project is a 503, not "none". */
   private async locateProject(
     aProjectsRoot: string,
     aNormalizedPath: string,
@@ -1672,16 +1775,31 @@ class ProjectStoreImpl implements ProjectStore {
       return { id, dir }
     }
 
+    // QF13 (F-0087): занятые кандидаты — чьи они, не узнать (readLocateCandidate).
+    const held: string[] = []
     for (const entry of entries) {
       if (!entry.isDirectory()) {
         continue
       }
 
       const candidateDir = join(aProjectsRoot, entry.name)
-      const data = await readProjectFileOrSkip(candidateDir)
+      const data = await readLocateCandidate(candidateDir)
+      if (data === "held") {
+        held.push(entry.name)
+        continue
+      }
       if (data !== null && projectIdentityKey(data.source.path) === identityKey) {
         return { id: entry.name, dir: candidateDir }
       }
+    }
+
+    // Никто из читаемых не наш, а занятый мог быть нашим: «проекта нет» здесь — догадка, и создание по
+    // ней завело бы дубликат. Отказ «занят» (503 с кодом — клиент повторяет его как занятость, QF-D1).
+    if (held.length > 0) {
+      throw new ProjectStoreError(
+        503,
+        `Cannot tell whether this file already has a project: the project file of ${held.join(", ")} is held by another process (EBUSY); retry`,
+      )
     }
 
     return { id, dir }
