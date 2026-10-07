@@ -382,7 +382,9 @@
       "startedAt": "2026-10-07",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка 2026-10-07 зелёная: MindWaveCore/ui typecheck (app+tests) 0, build 0, bun test 72/0; server typecheck 0, bun run test 352/0; GnauralCore GNAURAL_AUDIO_TESTS=1 bun test ui server 2074/0; validate-qa OK (79 инвариантов, 135 тестов, 89 находок: fixed 80, rejected 9, 0 ждут)."
+      ]
     }
   ],
   "log": [
