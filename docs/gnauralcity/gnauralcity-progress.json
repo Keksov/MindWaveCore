@@ -517,16 +517,26 @@
       "id": "GCY1.6",
       "phase": "1. HostKitCore",
       "title": "Фабрика UI хоста: конфиг quasar и базовый tsconfig с пином одной копии (GCY-D17); MindWave собирается фабрикой",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/ui/factory/",
+        "MindWaveCore/ui/quasar.config.ts",
+        "MindWaveCore/ui/tsconfig.hostkit.json"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); в бандле одна копия vue и quasar",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-09",
+      "finishedAt": "2026-10-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 62b9096, MindWaveCore d990171, корень KKMindWave 3031712. HostKitCore/ui/factory: pins.ts — одна точка правды пина (оболочка: vue, pinia, vue-i18n, vue-router, quasar; библиотеки модулей — codemirror, @codemirror/*, echarts — передаёт хост, с правилами чанков zrender/echarts: HostKitCore не знает ни модулей, ни продуктов); из неё порождаются vite-алиасы (quasar-config.ts → hostQuasarConfig) и paths tsconfig (host-tsconfig.ts). Асимметрия «глубоких» пинов сохранена как была (бандлер — quasar/*, echarts/*; tsconfig — ещё vue/*, pinia/* и т. п.).",
+        "Хост = конфигурация (GCY-D17): MindWaveCore/ui/quasar.config.ts — hostUi (каталоги, boot, css, distDir, @protocol, пины модулей, правила чанков, порт бэкенда, warn-сборка по MW_VUE_WARN — имя переменной читает хост, в общий код MW_* не вошло; framework) + hostQuasarConfig(hostUi). tsconfig.json — extends сгенерированного tsconfig.hostkit.json: paths расширяющего конфига ЗАМЕНЯЕТ базовый (измерено), а у хоста свой @protocol, поэтому весь paths генерируется в хост из того же списка; ${configDir} не понадобился (файл лежит в ui/ хоста). quasar CLI (app-vite 2.1.4) грузит quasar.config.ts с импортом соседнего репо — подтверждено quasar inspect build и dev; hostKitDir передаётся явно (CLI собирает конфиг во временный файл рядом с хостом, import.meta.url фабрики указал бы на хост).",
+        "Ревью: первая версия держала замок синхронности tsconfig.hostkit.json в bun test HostKitCore, читая hosts.json и загружая quasar.config.ts хоста — HostKitCore → хост (GCY-D1, GCY-D19, будущий GCY4.2). Перенесено в validate-qa.js: для каждого хоста реестра с hostUi — рендер фабрикой и сверка с диском, расхождение — ошибка с командой регенерации. Red-before (исполнитель, на копиях, sha до/после): удалить \"pinia/*\" из tsconfig.hostkit.json → «host \"mindwave\": MindWaveCore/ui/tsconfig.hostkit.json is stale — … at line 61 … (GCY-D17); regenerate: …»; поменять deep у pinia в pins.ts без регенерации → то же; вернуть → OK. В HostKitCore/ui/factory/*.ts нет чтения hosts.json и MindWave в коде (grep — только комментарии); CLI write-host-tsconfig.ts получает каталог хоста аргументом.",
+        "Тождественность (исполнитель): quasar inspect build и dev до/после идентичны; дампы quasarConf + vite-конфига пяти вариантов (build, dev, build-warn, dev с PORT, dev с SERVER_PORT) идентичны; программа приложения vue-tsc — тот же набор файлов, тестовая +5 файлов ui/factory, ни одного файла из */ui/node_modules модулей и HostKitCore; в бандле по одному корню vue (@vue/*), quasar, vue-i18n, vue-router, pinia — все из MindWaveCore/ui/node_modules; строки 3.5.40/3.5.43/2.23.3/2.35.0 отсутствуют.",
+        "Verify (супервизор, по одному): validate-qa.js OK — 182 тестовых файла (+factory.test.ts), 136 UI-тестов, 100 серверных .ts, 1 хост; ui typecheck:app 0, typecheck:tests 0; server typecheck 0; ui build OK — server/public ПОБАЙТНО совпал с сохранённой сборкой GCY1.5 (diff -rq пуст: 136 файлов, те же имена и содержимое) ⇒ поведение приложения не изменилось, живой прогон не требуется; HostKitCore bun test 105 pass / 0 fail / 0 skip; server bun run test 352 / 0 / 0; GnauralCore bun test ui server (без звукового флага) 2066 pass / 9 skip / 0 fail."
+      ]
     },
     {
       "id": "GCY1.7",
@@ -959,6 +969,11 @@
       "at": "2026-10-09",
       "step": "GCY1.5",
       "note": "Шаг сделан: оболочка (голый макет ShellLayout, Bun-действия с расширением хоста, индикатор и плашка связи, язык, единый префикс хоста) — в HostKitCore; MainLayout MindWave собран из неё; мёртвые реэкспорты ui/src удалены. Живая проба оболочки до/после совпала побайтно. Следующий — GCY1.6 (фабрика UI хоста)."
+    },
+    {
+      "at": "2026-10-09",
+      "step": "GCY1.6",
+      "note": "Шаг сделан: фабрика UI хоста (пины, quasar-конфиг, сгенерированный tsconfig) в HostKitCore; MindWave собирается ей — бандл побайтно прежний. Замок синхронности tsconfig по ревью переехал из тестов HostKitCore в validate-qa.js (оболочка хостов не знает). Следующий — GCY1.7 (каркас сервера)."
     }
   ]
 }
