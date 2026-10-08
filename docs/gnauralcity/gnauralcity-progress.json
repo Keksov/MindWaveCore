@@ -123,106 +123,106 @@
       "id": "GCY-D24",
       "title": "Настройки компонента (user_data_root, new_project_defaults) — в собственном файле компонента в каталоге рантайма хоста; MindWave при первом старте один раз переносит значения из app_settings базы BodyMonitor, старые строки не удаляет; аудио-колонки сеансов архива остаются в MindWave и наполняются подпиской на загрузку расписания",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: действующий корень данных читается из базы журнала BodyMonitor (server.ts:82-85, log-db.ts:757-807,926) — компонент не может импортировать log-db хоста (GCY-D14). Корень данных не может храниться в себе самом, поэтому файл — в каталоге рантайма. На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: действующий корень данных читается из базы журнала BodyMonitor (server.ts:82-85, log-db.ts:757-807,926) — компонент не может импортировать log-db хоста (GCY-D14). Корень данных не может храниться в себе самом, поэтому файл — в каталоге рантайма. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D25",
       "title": "Серверный модуль createGnauralServerModule(host): от хоста — каталоги рантайма и диагностики, имя корня данных, заборчик, DEV, публикация в ws; отдаёт HTTP-обработчик своих путей, заявку на ws-типы audio_* и spectrogram:* с обработчиком, открытие/закрытие сокета, dispose и публичный API (транспорт GnauralSession, корни доступа, подписки на загрузку расписания и команды транспорта); releaseTempFile переворачивается в подписку replay; bodymonitor_request_* и app-ws-handler.ts удаляются",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: GnauralCore/server — библиотека без монтирования; аудио-ветки ws зовут BM-код replay; ЭЭГ-режимы используют только beginStart/start/stop и корни доступа. На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: GnauralCore/server — библиотека без монтирования; аудио-ветки ws зовут BM-код replay; ЭЭГ-режимы используют только beginStart/start/stop и корни доступа. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D26",
       "title": "Каталог рантайма и каталог диагностики — отдельные параметры хоста; модуль не строит путей от import.meta.dir; MindWave передаёт свой server/var для диагностики — путь ui-diag.log для 22 читателей uitest не меняется",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: логи диагностики сейчас в <каталог модуля>/var и не следуют MW_RUNTIME_DIR; если бы последовали — песочница писала бы их к себе, читатели uitest молча теряли бы трассу (corpus-runner.ts:130 — return). На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: логи диагностики сейчас в <каталог модуля>/var и не следуют MW_RUNTIME_DIR; если бы последовали — песочница писала бы их к себе, читатели uitest молча теряли бы трассу (corpus-runner.ts:130 — return). Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D27",
       "title": "Имя корня данных — параметр хоста: MindWave — KKSoundCore (без миграции), Gnauralcity — Gnauralcity (%LOCALAPPDATA%\\Gnauralcity); кэш следует за корнем",
       "decidedAt": "2026-10-08",
       "by": "owner",
-      "rationale": "Следствие п. 7 и п. 12; константа KKSoundCore сейчас в project-store.ts:145. Имя для Gnauralcity — допущение, на утверждение в GCY0.4."
+      "rationale": "Следствие п. 7 и п. 12; константа KKSoundCore сейчас в project-store.ts:145. Имя для Gnauralcity утверждено владельцем 2026-10-08 (п. 26)."
     },
     {
       "id": "GCY-D28",
       "title": "У компонента свои зависимости: GnauralCore/server получает package.json (fast-xml-parser, типы Bun) и скрипт test с NO_PROXY до старта процесса; ручная junction GnauralCore/node_modules уходит; GnauralCore/ui объявляет codemirror/@codemirror/* в peer-зависимостях",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: junction на MindWaveCore/server/node_modules не создаётся бутстрапом; тесты fs-browser переедут под шаг без NO_PROXY (F-0012). На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: junction на MindWaveCore/server/node_modules не создаётся бутстрапом; тесты fs-browser переедут под шаг без NO_PROXY (F-0012). Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D29",
       "title": "Состав HostKitCore: каркас панелей и подсказки (префикс от хоста), страница/маршрут отсоединённой панели, ws-транспорт без знания протоколов (модули регистрируют маршруты сообщений и отвечаемые команды часов живости), реестр модулей и сборка приложения, голый макет и сервисы оболочки, ключи i18n app/common/panel/language; сервер — старт, маршрутизация HTTP и ws по модулям, админ-ручки с расширением хоста, цепочка останова; MainLayout MindWave остаётся в MindWave",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: ws.ts знает аудио-протокол, register-ws-handlers — композиция трёх модулей, MainLayout смешанный (research/ui-inventory.md B2). На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: ws.ts знает аудио-протокол, register-ws-handlers — композиция трёх модулей, MainLayout смешанный (research/ui-inventory.md B2). Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D30",
       "title": "Горячий перезапуск: сначала замер bun --watch на Bun 1.3.13 (правка в соседнем репо); если не видит — свой наблюдатель в фабрике старта HostKitCore с добиванием движка и воркера; --hot не годится",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: подтверждение — одно наблюдение 2026-07-15 без объяснённого механизма; --hot повторяет побочные эффекты верхнего уровня server.ts. На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: подтверждение — одно наблюдение 2026-07-15 без объяснённого механизма; --hot повторяет побочные эффекты верхнего уровня server.ts. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D31",
       "title": "uitest получает хост параметром: песочница берёт из реестра хостов каталог сервера, bun.exe, имя корня данных, маршрут; поле host в tests.json под замком validate-qa.js; корпус — свой на хост; аудио-сценарии → Gnauralcity, на MindWave — дым, ЭЭГ, архив и replay, оболочка",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Механизм п. 17. Исследование GCY0.3: единственная привязка раннера — serverDir (sandbox.ts:18), корень KKSoundCore в 17 файлах, корпус uitest/corpus/forest. На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Механизм п. 17. Исследование GCY0.3: единственная привязка раннера — serverDir (sandbox.ts:18), корень KKSoundCore в 17 файлах, корпус uitest/corpus/forest. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D32",
       "title": "Реестр хостов как данные: его читают verify-steps.ts, validate-qa.js, песочница uitest и bundle-worker.ps1; на каждый хост — typecheck и build; шаг тестов HostKitCore; validate-qa проверяет шаг сборки у каждого хоста и выводит типизацию UI-тестов из tsconfig каждого хоста и HostKitCore",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: шага «сборка всех хостов» нет; типизация UI-тестов выводится только из include tsconfig MindWave (validate-qa.js:422,599) — тесты новых репо молча выпали бы. На утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: шага «сборка всех хостов» нет; типизация UI-тестов выводится только из include tsconfig MindWave (validate-qa.js:422,599) — тесты новых репо молча выпали бы. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D33",
       "title": "Пути в истории не переписываем: текущие данные (tests.json file/cmd, проверяемые пути findings, AGENTS.md, CLAUDE.md, project-store-api.md) правятся в шаге переезда; для прозы — карта переезда docs/gnauralcity/relocation-map.md (заводится в GCY3.3), ссылка из AGENTS.md",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: MindWaveCore/server упомянут в 157 файлах docs (596 вхождений); validate-qa.js:80 проверяет существование tests.json file."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: MindWaveCore/server упомянут в 157 файлах docs (596 вхождений); validate-qa.js:80 проверяет существование tests.json file. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D34",
       "title": "Тесты, читающие файлы по пути, чинятся раньше переезда: тихие пропуски становятся громкими (путь к Gnaural.exe через resolveGnauralExecutablePath, отсутствие ui-diag.log у читателей uitest — красное); каждый переезд правит своих читателей в том же шаге; key-references и uitest-labels читают оболочку из HostKitCore",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: project-store.test.ts:1202 молча пропустит три блока, corpus-runner.ts:130 молча вернётся, key-references.test.ts продолжит читать старые локали хоста."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: project-store.test.ts:1202 молча пропустит три блока, corpus-runner.ts:130 молча вернётся, key-references.test.ts продолжит читать старые локали хоста. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D35",
       "title": "Мёртвое удаляется там, где мешает разрезу: мёртвые реэкспорты MindWaveCore/ui/src — в шаге оболочки; bodymonitor_request_* и app-ws-handler.ts — в шаге диспетчера; server/tmp/audio-* (472 МБ, gitignored) — сообщить владельцу, не удалять",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: реэкспорты и ветки без потребителей; server/tmp/audio-* не пишутся с 2026-07-19."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: реэкспорты и ветки без потребителей; server/tmp/audio-* не пишутся с 2026-07-19. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D36",
       "title": "Воркер спектра — в каждый хост из реестра: bundle-worker.ps1 и сборка воркера проходят по реестру; запасной путь к соседнему SpectrumCore остаётся",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: bundle-worker.ps1:11,24-25 знает один хост; поиск воркера — env → <cwd>/vendor → сосед."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: bundle-worker.ps1:11,24-25 знает один хост; поиск воркера — env → <cwd>/vendor → сосед. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D37",
       "title": "Воркспейс: новые репо и пропущенный SpectrumCore в workspace-repos.txt; корневой .gitignore, code-workspace.template, README.md; бутстрап ставит зависимости HostKitCore, Gnauralcity, GnauralCore, uitest и синхронизирует AppCore для каждого хоста",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Исследование GCY0.3: скрипты воркспейса манифест-управляемые; SpectrumCore в манифесте отсутствует; бутстрап не ставит uitest и GnauralCore/ui, не синхронизирует AppCore."
+      "by": "owner+claude",
+      "rationale": "Исследование GCY0.3: скрипты воркспейса манифест-управляемые; SpectrumCore в манифесте отсутствует; бутстрап не ставит uitest и GnauralCore/ui, не синхронизирует AppCore. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D38",
       "title": "Нейтральные имена окружения с префиксом HK_ (HK_RUNTIME_DIR, HK_WRITE_FENCE, HK_DEV, HK_IDLE_TIMEOUT_SEC, HK_UITEST_PORT, HK_SANDBOX_DIR); MW_UI_ONLY остаётся (про BodyMonitor); на время переезда старые имена — запасные, снимаются в фазе 6",
       "decidedAt": "2026-10-08",
-      "by": "claude",
-      "rationale": "Следствие GCY-D19. Префикс HK_ — допущение, на утверждение в GCY0.4."
+      "by": "owner+claude",
+      "rationale": "Следствие GCY-D19. Утверждено владельцем 2026-10-08 (п. 26): «Утверждаю.»"
     },
     {
       "id": "GCY-D8",
@@ -345,31 +345,35 @@
       "id": "GCY0.4",
       "phase": "0. Планирование",
       "title": "PAUSE — владелец утверждает подробный проект: решения Claude GCY-D24…D38 (настройки компонента и их перенос, форма серверного модуля, каталоги рантайма/диагностики, зависимости, состав HostKitCore, горячий перезапуск, uitest и реестр хостов, пути в истории, имена HK_), имя корня данных Gnauralcity, разбивка на шаги",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY0.3"
       ],
       "artifacts": [],
       "verify": "слово владельца записано в log",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-08",
+      "finishedAt": "2026-10-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "2026-10-08 (п. 26): «Утверждаю.» — подробный проект GCY0.3 утверждён без поправок, включая решения Claude GCY-D24…D38 и допущения: корень данных %LOCALAPPDATA%\\Gnauralcity (GCY-D27), префикс окружения HK_ (GCY-D38)."
+      ]
     },
     {
       "id": "GCY0.5",
       "phase": "0. Планирование",
       "title": "Ворота GCY-D11: qa-np-findings закрыт, переезд можно начинать (audio-editor ворот не держит — п. 20)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY0.4"
       ],
       "artifacts": [],
       "verify": "каждый *-progress.json в MindWaveCore/docs, кроме этого и audio-editor, имеет status \"done\" (по git show HEAD:<path>)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-08",
+      "finishedAt": "2026-10-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "2026-10-08, по git show HEAD:<path> на dccce23: status ≠ done только у audio-editor (исключён п. 20) и самого gnauralcity; qa-np-findings закрыт коммитом 8e08848 (QF7, «план завершён»). Ворота открыты."
+      ]
     },
     {
       "id": "GCY1.1",
@@ -857,6 +861,11 @@
       "at": "2026-10-08",
       "step": "GCY0.3",
       "note": "Подробный проект готов: исследование в research/, развилки п. 22-25 отвечены владельцем (по протоколу выбран разрез в этом плане вопреки рекомендации «позже»), решения GCY-D20…D38, 30 шагов в фазах 1-6. Следующий шаг — PAUSE GCY0.4."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "GCY0.4",
+      "note": "PAUSE пройден (п. 26, «Утверждаю.»): 15 решений Claude (GCY-D24…D38) получили by=owner+claude. GCY0.5 закрыт проверкой по HEAD. Следующий шаг — GCY1.1 (замер bun --watch)."
     }
   ]
 }
