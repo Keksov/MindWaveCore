@@ -491,16 +491,27 @@
       "id": "GCY1.5",
       "phase": "1. HostKitCore",
       "title": "Сервисы оболочки и голый макет → HostKitCore; MainLayout MindWave собирается из них; мёртвые реэкспорты ui/src удаляются (GCY-D35)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/ui/shell/",
+        "HostKitCore/ui/app/host-keys.ts",
+        "MindWaveCore/ui/layouts/MainLayout.vue"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + живой запуск: вкладки, плашка связи, язык, Bun-действия",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-09",
+      "finishedAt": "2026-10-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 1d27647, MindWaveCore 5b9d534, GnauralCore d291797, корень KKMindWave 139a6d5. Переехал ui/services/admin-api.ts (с MindWaveCore 8449124) → HostKitCore/ui/shell/admin-api.ts — sha256 91e73651… совпал до правок, CRLF и отсутствие финального EOL сохранены; затем restartExe ушёл к хосту. Из MainLayout блоками (diff -b против HEAD: совпадают целиком, кроме импортов, имён, отступов, обобщения restartExe в расширение и mindwave-locale → localeStorageKey()): ShellBunActionsDialog.vue (диалог + ОДИН наблюдатель connectionState — фазы перезагрузки после Bun-действий и плашка потери связи, как было), connection-lost-notify.ts, ShellConnectionIndicator.vue (Ctrl+клик), ShellLanguageSelect.vue + language.ts, ShellLayout.vue (q-layout + слот шапки + router-view + диалог; голый макет для Gnauralcity).",
+        "Префикс хоста (GCY-D22): HostKitCore/ui/app/host-keys.ts — одно хранилище для всей оболочки (configureHostKeys/hostKey, без умолчания); configurePanelKit — тонкий вход в него, второго состояния нет; ключ языка — hostKey('locale') = ровно mindwave-locale (boot-файлы проверены исполнителем запуском: en → en, нет записи → ru; i18n раньше panel-kit — отказ). Расширение Bun-действий от хоста (GCY-D29): форма {key, labelKey, completedKey, run, before}, MindWave передаёт restartExe пропом ShellLayout; порядок выполнения прежний buildUi → restartExe → restartBun, порядок флажков в DOM прежний (Build UI, Restart bun, Restart exe).",
+        "Локали: в HostKitCore/ui/shell/locales ушли 25 ключей common (bun*, bunAction* кроме bunActionRestartExe*, connectionLost, okAction, closeAction) и ветка language — значения сгенерированы из хостовых, не перепечатаны; у хоста осталось app, nav, archive и 9 ключей common (exe*, bunActionRestartExe*, мёртвые ws* — не тронуты). Склейка через настоящий src/i18n/index.ts: деревья равны (2830 листьев, 0 расхождений), порядок верхних веток прежний; отличается только порядок ключей внутри common (хостовые 9 впереди) — vue-i18n резолвит по пути, перебирающих дерево по порядку (tm/$tm/getLocaleMessage) нет ни в одном репо. key-references/uitest-labels (GnauralCore) подмешивают shell + panel, +1 тест (common.connectionLost резолвится только через HostKitCore).",
+        "Мёртвые реэкспорты (GCY-D35) удалены, каждый перепроверен на отсутствие импортёров во всех репо и uitest: src/components ×9, src/pages ×5, src/layouts/MainLayout.vue, src/composables/use-ws.ts, src/services/{admin-api,audio-api,command-line}.ts, src/stores/{audio,preferences}.ts, src/utils/log-chart.ts, плюс корневой ui/composables/use-ws.ts. Живые оставлены: src/stores/{replay,session,device,log-archive}.ts, src/services/logs-api.ts. Записи tsconfig.json, указывающие теперь в пустоту (include composables/**, paths layouts/* и pages/*), оставлены — безвредны.",
+        "Verify (супервизор, по одному): validate-qa.js OK — 181 тестовый файл, 135 UI-тестов, 100 серверных .ts, 1 хост; ui typecheck:app 0, typecheck:tests 0; server typecheck 0; ui build OK; HostKitCore bun test 94 pass / 0 fail / 0 skip (8 файлов; +host-keys 5, +bun-actions 5); server bun run test 352 / 0 / 0; GnauralCore bun test ui server (без звукового флага) 2066 pass / 9 skip / 0 fail.",
+        "Живой запуск (песочница 3377, собственная проба probe-shell.ts в scratchpad, сборка GCY1.4 против GCY1.5): подписи совпали побайтно — шапка 50 px, вкладки НАСТРОЙКИ/МОНИТОРИНГ/АУДИО/ЛОГ/АРХИВ и переход по ним (#/settings, #/audio), заголовок MindWave, порядок элементов тулбара; язык: English пишет mindwave-locale=en, вкладки SETTINGS…, после перезагрузки английский, обратно ru; простой клик по индикатору диалог не открывает, Ctrl+клик — диалог «Действия Bun» с флажками Build UI / Restart bun / Restart exe, кнопки ЗАКРЫТЬ/OK, закрытие работает; остановка сервера — плашка «Связь с сервером потеряна», индикатор text-negative. «Restart bun» через диалог (probe-bun-restart.ts) на обеих сборках одинаково: уведомление «Выбранные действия выполнены. Перезапуск Bun запланирован.», плашки потери связи нет (фаза перезагрузки её гасит); в безконсольной песочнице перезапущенный сервер не поднимается ни на одной сборке (свойство песочницы, не шага; осиротевших процессов нет). uitest по вкладкам шапки: T-02 (model-fuzz) OK, T-116 (np32 startup-noname) OK."
+      ]
     },
     {
       "id": "GCY1.6",
@@ -943,6 +954,11 @@
       "at": "2026-10-09",
       "step": "GCY1.4",
       "note": "Шаг сделан: транспорт, реестр модулей, страница панели и склейка i18n — в HostKitCore; аудио- и BM-знание регистрируют модули. По замечанию ревью добавлен peer vue-router. Найдены ПРЕДСУЩЕСТВУЮЩИЕ красные uitest T-73, T-75, T-83 (часы живости) — воспроизведены на сборке до GCY1.3, к владельцу вместе с T-33. Следующий — GCY1.5."
+    },
+    {
+      "at": "2026-10-09",
+      "step": "GCY1.5",
+      "note": "Шаг сделан: оболочка (голый макет ShellLayout, Bun-действия с расширением хоста, индикатор и плашка связи, язык, единый префикс хоста) — в HostKitCore; MainLayout MindWave собран из неё; мёртвые реэкспорты ui/src удалены. Живая проба оболочки до/после совпала побайтно. Следующий — GCY1.6 (фабрика UI хоста)."
     }
   ]
 }
