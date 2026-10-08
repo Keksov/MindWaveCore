@@ -461,16 +461,31 @@
       "id": "GCY1.4",
       "phase": "1. HostKitCore",
       "title": "ws-транспорт, реестр модулей и сборка приложения, страница отсоединённой панели, склейка i18n → HostKitCore (GCY-D29); аудио-знание ws.ts и register-ws-handlers — в регистрацию модулей",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/ui/ws/ws.ts",
+        "HostKitCore/ui/app/",
+        "GnauralCore/ui/ws-routes.ts",
+        "BodyMonitorCore/ui/ws-routes.ts",
+        "MindWaveCore/ui/services/replay-ws-handlers.ts"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + отсоединение панели + сценарии часов живости (LC)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-08",
+      "finishedAt": "2026-10-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore f371b93, MindWaveCore 74352b1, GnauralCore abdf55d, BodyMonitorCore e9efd7e, корень KKMindWave d0620cd. Переехали (с MindWaveCore 50e4af9, sha256 сверен до правок): ui/services/ws.ts → HostKitCore/ui/ws/ws.ts (CRLF), ui/pages/PanelHostPage.vue → HostKitCore/ui/app/PanelHostPage.vue (LF). register-ws-handlers.ts разделён по владельцам и удалён вместе с реэкспортами src/services/{ws,register-ws-handlers}.ts: audio_* → GnauralCore/ui/ws-routes.ts, bodymonitor_* → BodyMonitorCore/ui/ws-routes.ts, replay_* и перехватчик реплея → MindWaveCore/ui/services/replay-ws-handlers.ts — тела дословно.",
+        "Транспорт без знания протоколов (GCY-D29): ANSWERED_MESSAGE_TYPES → реестр registerAnsweredTypes (GnauralCore кладёт те же 4: audio_stop/pause/resume/seek; обоснование LC-D7 переехало к нему; ui_echo в реестре запрещён — иначе часы заводили бы сами себя); spectrogram:* → общий префиксный канал registerPrefixChannel (multicast мимо dispatch, как было), sendSpectrogram/onSpectrogram GnauralCore строит поверх send + канала (spectrogram:* не отвечаемые — часов не заводит, как прежний прямой socket.send). ui_echo описан локально в HostKitCore, без @protocol. Под Symbol('gnaural-ws') — весь транспорт (те же функции и тот же Ref connectionState) плюс sendSpectrogram/onSpectrogram и две новые регистрации: всё, что трогают пробы uitest, на месте.",
+        "Порядок разбора ws-событий сохранён: module-plugins.ts ставит GnauralCore (audio_*) → хост replay_* → перехватчик активного реплея → BodyMonitorCore (bodymonitor_*); исполнитель проверил запуском настоящего boot с записью регистраций (до: register-ws-handlers.ts :24 → :55 → :79 → :98). Установка плагинов поменялась местами (раньше BodyMonitor, затем Gnaural) — их provide и установщики уведомлений от порядка не зависят. Идемпотентность прежнего флага — множества обработчиков в транспорте (тест).",
+        "Реестр модулей и сборка (HostKitCore/ui/app): module-registry.ts — контракт CoreModuleDescriptor и assembleModules; app-messages.ts — склейка (переехала, не скопирована) + требование «хост даёт app.title» (имя продукта — у хоста); panel-host-route.ts — маршрут #/panel/:panelId, панели приходят пропом от хоста, без импорта хоста и глобального состояния. Хост: modules/index.ts и i18n/index.ts — конфигурация (список модулей в прежнем порядке); итоговое дерево i18n и реестр до/после — побайтно (sha 31669645…, настоящие index.ts). Новый алиас @hostkit → HostKitCore/ui в quasar.config.ts и tsconfig.json вместе (GCY-D17). «Установка плагинов» осталась в boot хоста: её порядок перемежается обработчиками хоста.",
+        "Ревью: HostKitCore/app/PanelHostPage зовёт useRoute — по замечанию добавлен peer vue-router ^4.5 (как у хоста) и bun install (vue-router 4.6.4 в HostKitCore/ui/node_modules); vue-tsc --listFiles — 0 файлов из HostKitCore/ui/node_modules, в бандле одна копия vue-router (router-link-active — 1 файл; хэш имени чанка тот же, что до установки).",
+        "Verify (супервизор, по одному): validate-qa.js OK — 179 тестовых файлов (+ws.test.ts), 133 UI-теста под типизацией, 100 серверных .ts, 1 хост; ui typecheck:app 0, typecheck:tests 0; server typecheck 0; ui build OK; HostKitCore bun test 84 pass / 0 fail / 0 skip (6 файлов; +6 тестов транспорта — исполнитель показал, что пять подложенных поломок роняют каждая свой тест); server bun run test 352 / 0 / 0; GnauralCore bun test ui server (без звукового флага — сервер, сессия и движок не тронуты) 2065 pass / 9 skip / 0 fail (9 skip — звуковой замок, как в GCY1.3).",
+        "Часы живости и отсоединение (uitest, night-run --no-verify --only, строго по одному): T-36, T-40, T-71…T-83 на сборке GCY1.4 — 12/15 OK. Красные T-73 (scenario-fsc-d6-honest-restore: «F5 без жеста: НЕ ПРОШЛО ПРОВЕРОК: 3»), T-75 (scenario-fsc36-foreign-start-veto: TimeoutError в pickFromDropdown :217 — нет пункта fsc-beta в .audio-page__recent-list), T-83 (probe-lc31a-ui-echo: «S2 ПРОВАЛ», «S4 ПРОВАЛ — ответ утёк в чужое окно») — ПРЕДСУЩЕСТВУЮЩИЕ: тот же набор на сборке GCY1.3 — 12/15 с теми же тремя и теми же симптомами, и эти три на сборке ДО GCY1.3 (MindWaveCore bbfc2b5, git archive в scratchpad, server/public подменён копией и возвращён) — 0/3 с теми же симптомами. Последний зелёный у всех трёх в tests.json — 2026-09-09. Прошли без изменений: T-36 (отсоединённый редактор и журнал), T-40 (отсоединение редактора дорожек), T-76/T-77/T-78/T-79/T-80/T-81/T-82 (часы живости), T-71/T-72/T-74.",
+        "probe-panel-dock.ts (T-33) на сборке GCY1.4: 40 ПРОШЛО, затем то же предсуществующее падение шага 12 (ячейка file-open на второй странице), что в GCY1.3 и на HEAD до плана."
+      ]
     },
     {
       "id": "GCY1.5",
@@ -923,6 +938,11 @@
       "at": "2026-10-08",
       "step": "GCY1.3",
       "note": "Владелец: пуш HostKitCore и SpectrumCore — «Да» (оба запушены: HostKitCore main → origin/main, SpectrumCore 1f582f0..b7899b1); набор UI-тестов — «Набор едет с тестами»; devDependency vue в HostKitCore/ui — «Да, как в GnauralCore/ui». Шаг сделан, раскладка владельца на месте. Предсуществующий красный T-33 (probe-panel-dock, шаг 12 сплиттера) воспроизведён на HEAD до шага — к владельцу. Следующий — GCY1.4."
+    },
+    {
+      "at": "2026-10-09",
+      "step": "GCY1.4",
+      "note": "Шаг сделан: транспорт, реестр модулей, страница панели и склейка i18n — в HostKitCore; аудио- и BM-знание регистрируют модули. По замечанию ревью добавлен peer vue-router. Найдены ПРЕДСУЩЕСТВУЮЩИЕ красные uitest T-73, T-75, T-83 (часы живости) — воспроизведены на сборке до GCY1.3, к владельцу вместе с T-33. Следующий — GCY1.5."
     }
   ]
 }
