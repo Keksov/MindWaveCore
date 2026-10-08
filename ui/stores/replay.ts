@@ -4,6 +4,7 @@ import type {
   ArchivedLogChartData,
   BodyMonitorOutputEvent,
   BodyMonitorServerEvent,
+  BrowserMessage,
   DeviceInfo,
   GnauralScheduleData,
   LogDeviceSummary,
@@ -16,8 +17,12 @@ import type {
   ReplayStoppedEvent,
 } from '@protocol'
 import { getRuntimeEventTimestampMs } from '@protocol'
-import { wsService } from 'src/services/ws'
+import { wsService as wsTransport, type WsTransport } from '@hostkit/ws/ws'
 import { logsApi } from 'src/services/logs-api'
+
+// GCY1.4: ws-транспорт оболочки (HostKitCore) протоколов не знает — команды реплея сверяются с
+// протоколом здесь, взглядом на тот же объект (не копия: те же функции, тот же `connectionState`).
+const wsService: WsTransport<BrowserMessage> = wsTransport
 
 const RAW_LINES_MAX = 1000
 const REPLAY_DEVICE_LABEL_MAC_PATTERN = /\[([^\]]+)\]/

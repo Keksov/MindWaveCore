@@ -3,7 +3,8 @@
 // ВОПРОС (решение FSC-D5 плана file-selection-command): может ли `wsService.send()` вернуть `true`,
 // когда канал уже мёртв, но close-фрейма не было? И сколько живёт такое состояние?
 //
-// ПОЧЕМУ ЭТО НЕСУЩЕЕ. `ui/services/ws.ts:100` — `if (socket === null || socket.readyState !== OPEN)
+// ПОЧЕМУ ЭТО НЕСУЩЕЕ. `ui/services/ws.ts:100` (с GCY1.4 — `HostKitCore/ui/ws/ws.ts`, `send`) —
+// `if (socket === null || socket.readyState !== OPEN)
 // return false`. Никакой другой проверки нет: `WebSocket.send()` сам по себе про доставку не говорит
 // НИЧЕГО. Значит вся конструкция починки «проверить возврат send() и по нему отказать» держится на
 // одном допущении — что `readyState` уходит из OPEN, как только канал сломался. Допущение надо
@@ -19,7 +20,9 @@
 //
 // ЧЕМ МЕРЯЕТСЯ. Настоящий `wsService` берётся ИЗ СТРАНИЦЫ: плагин Gnaural кладёт его в
 // app.provide(GNAURAL_WS_KEY) (GnauralCore/ui/plugin.ts:22), а туда попадает ровно синглтон из
-// ui/services/ws.ts (ui/src/boot/module-plugins.ts:15). Своей копии логики в пробе нет.
+// ui/services/ws.ts (ui/src/boot/module-plugins.ts:15). С GCY1.4 транспорт — `HostKitCore/ui/ws/ws.ts`,
+// а в провайде лежит объект с ЕГО функциями и его `connectionState` плюс пара спектрограммы
+// GnauralCore. Своей копии логики в пробе нет.
 // `readyState`/`bufferedAmount` берутся с НАСТОЯЩЕГО WebSocket: init-скрипт подменяет глобальный
 // WebSocket прозрачным наследником, который только запоминает экземпляры и штампует события.
 //

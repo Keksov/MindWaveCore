@@ -132,10 +132,15 @@ import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppTooltip from '@tooltip/AppTooltip.vue'
-import { wsService } from 'src/services/ws'
+import type { BrowserMessage } from '@protocol'
+import { wsService as wsTransport, type WsTransport } from '@hostkit/ws/ws'
 import { adminApi, type AdminBunActionStatusResponse } from '../services/admin-api'
 import { moduleRoutes } from '../src/modules'
 import { useSessionStore } from 'stores/session'
+
+// GCY1.4: ws-транспорт оболочки (HostKitCore) протоколов не знает — команда остановки BodyMonitor
+// сверяется с протоколом здесь, взглядом на тот же объект (не копия).
+const wsService: WsTransport<BrowserMessage> = wsTransport
 
 const { t, locale } = useI18n()
 const $q = useQuasar()

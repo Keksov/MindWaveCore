@@ -4,7 +4,7 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { wsService } from 'src/services/ws'
+import { wsService } from '@hostkit/ws/ws'
 
 onMounted(() => {
   wsService.init()

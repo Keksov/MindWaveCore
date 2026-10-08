@@ -2,7 +2,8 @@
 // перезаписал файл из бекапа — программа этого не заметила, раньше она отслеживала внешние изменения».
 //
 // В коде цепочка на месте вся: клиент шлёт audio_subscribe_schedule → сервер держит fs.watch с
-// дебаунсом 300 мс → publishAudioEvent('audio_schedule_changed') → register-ws-handlers →
+// дебаунсом 300 мс → publishAudioEvent('audio_schedule_changed') → register-ws-handlers (с GCY1.4 —
+// GnauralCore/ui/ws-routes.ts) →
 // audio.handleScheduleChanged → loadGnauralSchedule(reason='ws-watcher'). Значит вопрос не «есть ли
 // наблюдатель», а где рвётся живая цепь — и пробник ничего не утверждает, он её проходит.
 //

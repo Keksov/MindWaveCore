@@ -1,4 +1,4 @@
-import { wsService } from 'src/services/ws'
+import { wsService } from '@hostkit/ws/ws'
 
 export function useWs() {
   return {

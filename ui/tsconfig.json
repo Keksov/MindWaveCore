@@ -17,6 +17,7 @@
       "@protocol": ["../server/protocol.ts"],
       "@panel/*": ["../../HostKitCore/ui/panel/*"],
       "@tooltip/*": ["../../HostKitCore/ui/tooltip/*"],
+      "@hostkit/*": ["../../HostKitCore/ui/*"],
       "vue": ["./node_modules/vue"],
       "vue/*": ["./node_modules/vue/*"],
       "vue-router": ["./node_modules/vue-router"],

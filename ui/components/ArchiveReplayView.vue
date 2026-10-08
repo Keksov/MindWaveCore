@@ -448,7 +448,7 @@ import { ALGO_BP_KEYS, EEG_BAND_KEYS, type AlgoBpKey, type EegBandKey } from '..
 import type { EegDataCorrection, EegDataSource } from '../../../BodyMonitorCore/ui/stores/preferences'
 import { usePreferencesStore } from '../../../BodyMonitorCore/ui/stores/preferences'
 import { hasLogChartData } from '../../../SharedPasCore/ts/log-chart'
-import { wsService } from 'src/services/ws'
+import { wsService } from '@hostkit/ws/ws'
 import { useReplayStore } from 'stores/replay'
 import AppTooltip from '@tooltip/AppTooltip.vue'
 

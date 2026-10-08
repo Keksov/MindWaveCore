@@ -3,7 +3,8 @@
 //
 // ВОПРОС 1. ВСПЛЫВАЕТ ЛИ `bodymonitor_error` ПОЛЬЗОВАТЕЛЮ — И ГДЕ ИМЕННО.
 // Первый прогон мерил окна на #/audio и #/settings и не увидел на экране ничего. Но по коду
-// `bodymonitor_error` → register-ws-handlers.ts:120 → session.handleError → `lastError`, а
+// `bodymonitor_error` → register-ws-handlers.ts:120 (с GCY1.4 — BodyMonitorCore/ui/ws-routes.ts)
+// → session.handleError → `lastError`, а
 // `lastError` отрисовывается на СТРАНИЦЕ МОНИТОРИНГА красной строкой
 // (BodyMonitorCore/ui/pages/MonitoringPage.vue:300 `<div v-if="chartError !== null"
 // class="text-negative">`). То есть «не видно» первого прогона могло значить всего лишь «мы были не

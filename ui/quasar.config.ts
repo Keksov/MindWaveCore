@@ -37,7 +37,11 @@ export default function (/* ctx */) {
         // GCY1.3 (GCY-D2): it lives in HostKitCore now — the alias keeps its name, only its target moved.
         '@panel': resolve(currentDir, '..', '..', 'HostKitCore', 'ui', 'panel'),
         // TT1.2 (TT-D7): the universal tooltip control — the ONLY way to add a tooltip anywhere.
-        '@tooltip': resolve(currentDir, '..', '..', 'HostKitCore', 'ui', 'tooltip')
+        '@tooltip': resolve(currentDir, '..', '..', 'HostKitCore', 'ui', 'tooltip'),
+        // GCY1.4 (GCY-D29): the rest of the shell HostKitCore gives hosts and modules — the ws transport
+        // (`@hostkit/ws/ws`), the module registry and app assembly, the detached-panel page and route
+        // (`@hostkit/app/...`). Set together with its twin in tsconfig.json `paths` (GCY-D17).
+        '@hostkit': resolve(currentDir, '..', '..', 'HostKitCore', 'ui')
       },
       extendViteConf(viteConf) {
         // VWG1.1 (VWG-D2): рычаг предупреждений — НЕ `__DEV__` (слова `__DEV__` в сборках Vue нет
