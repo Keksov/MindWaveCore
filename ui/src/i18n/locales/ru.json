@@ -8,40 +8,15 @@
     "archive": "Архив"
   },
   "common": {
-    "bunConnected": "Bun подключен",
-    "bunConnecting": "Подключение к Bun...",
-    "bunDisconnected": "Bun отключен",
-    "bunActionsTitle": "Действия Bun",
-    "bunActionsHint": "Ctrl+Click открывает это меню. Выберите действия и нажмите OK.",
-    "bunActionBuildUi": "Build UI",
-    "bunActionRestartBun": "Restart bun",
     "bunActionRestartExe": "Restart exe",
-    "bunActionBuildUiCompleted": "Сборка UI завершена.",
     "bunActionRestartExeCompleted": "BodyMonitor.exe перезапущен.",
-    "bunActionRestartBunScheduled": "Перезапуск Bun запланирован.",
-    "bunActionStateIdle": "Ожидание",
-    "bunActionStatePending": "В очереди",
-    "bunActionStateRunning": "Выполняется",
-    "bunActionStateCompleted": "Готово",
-    "bunActionStateScheduled": "Запланировано",
-    "bunActionStateFailed": "Ошибка",
-    "bunActionStateSkipped": "Пропущено",
-    "bunActionsStatusLoading": "Проверка доступности действий Bun...",
-    "bunActionsStatusFailed": "Не удалось загрузить состояние действий Bun.",
-    "bunActionsProgressTitle": "Прогресс",
-    "bunActionsApplied": "Выбранные действия выполнены.",
-    "bunActionsRestartScheduled": "Выбранные действия выполнены. Перезапуск Bun запланирован.",
-    "bunActionsFailed": "Не удалось выполнить выбранные действия.",
-    "okAction": "OK",
-    "closeAction": "Закрыть",
     "exeIdle": "BodyMonitor.exe недоступен",
     "exeRunning": "BodyMonitor.exe подключен",
     "exeStarting": "BodyMonitor.exe запускается",
     "exeStopping": "BodyMonitor.exe останавливается",
     "wsConnected": "Подключено",
     "wsDisconnected": "Отключено",
-    "wsConnecting": "Подключение...",
-    "connectionLost": "Связь с сервером потеряна"
+    "wsConnecting": "Подключение..."
   },
   "archive": {
     "title": "Архив логов",
@@ -113,11 +88,6 @@
     "empty": "Архивных логов пока нет",
     "loading": "Загрузка архивных логов...",
     "noDevices": "Нет сводки по устройствам"
-  },
-  "language": {
-    "label": "Язык",
-    "en": "English",
-    "ru": "Русский"
   }
 }
 

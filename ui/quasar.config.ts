@@ -20,7 +20,8 @@ const vueWarnBuild = process.env.MW_VUE_WARN === '1'
 export default function (/* ctx */) {
   return {
     // GCY1.3 (GCY-D22): 'panel-kit' FIRST — it gives the panel framework MindWave's key prefix, and
-    // the framework refuses to name anything before that.
+    // the framework refuses to name anything before that. GCY1.5: the prefix is the whole shell's
+    // (`@hostkit/app/host-keys`) — 'i18n' right after it reads the saved language under it.
     boot: ['panel-kit', 'i18n', 'module-plugins'],
 
     css: ['app.scss'],
