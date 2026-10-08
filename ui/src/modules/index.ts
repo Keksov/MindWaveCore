@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
-import type { PanelContribution } from '../components/panel/panel-registry'
+import type { PanelContribution } from '@panel/panel-registry'
 import { bodyMonitorModule } from '../../../../BodyMonitorCore/ui/module'
 import { gnauralModule } from '../../../../GnauralCore/ui/module'
 

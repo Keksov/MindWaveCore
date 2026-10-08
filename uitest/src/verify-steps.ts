@@ -41,7 +41,8 @@ export const verifySteps: readonly Step[] = [
   // тесты). Ночью они разведены, и не ради скорости: продакшен без типов — дальше проверять нечего
   // (fatal), а устаревший двойник в тесте (новое обязательное поле общего типа — 14 из 36 ошибок
   // NP7.2 такие) не должен останавливать сборку, наборы и сценарии. Решение владельца QF-D10.
-  // Что тестовый проход существует и видит каждый тест трёх UI-деревьев — сверяет validate-qa.js.
+  // Что тестовый проход существует и видит каждый тест UI-деревьев (с GCY1.3 их четыре — и HostKitCore/ui)
+  // — сверяет validate-qa.js.
   { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc (продакшен)", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck:app"], fatal: true },
   { id: "ui-typecheck-tests", title: "MindWaveCore/ui — vue-tsc (тесты, tsconfig.test.json)", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck:tests"], fatal: false },
   { id: "ui-build", title: "MindWaveCore/ui — quasar build", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
@@ -53,7 +54,11 @@ export const verifySteps: readonly Step[] = [
   // `bun test` подхватывает новый файл где угодно в ui и ничего не стоит: обе команды порядка 0.1 с
   // (замеряли дважды, на разных машинах; разница в пределах разброса), а тестов широкая гоняет на
   // 24 больше — 72 в 4 файлах против 48 в 3.
-  { id: "ui-tests", title: "MindWaveCore/ui — bun test", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["test"], fatal: false },
+  // GCY1.3 (gnauralcity, GCY-D32; слово владельца 2026-10-08 «Набор едет с тестами»): все четыре
+  // тестовых файла набора — panel и tooltip — переехали в HostKitCore вместе со своим кодом, и шаг
+  // ui-tests уступил место этому. Путь в команде не пишем по той же причине (F-0065). Тест, который
+  // появится в MindWaveCore/ui, этот шаг не достанет — его покрасит validate-qa.js как «run by nothing».
+  { id: "hostkit-tests", title: "HostKitCore — bun test", cwd: join(workspaceDir, "HostKitCore"), cmd: "bun", args: ["test"], fatal: false },
   // QF14 (F-0089, QF-D11): серверный код и серверные тесты MindWaveCore, GnauralCore и BodyMonitorCore —
   // одна программа tsc (типы bun — рантайм сервера), tsc 5.7.3 по пути из ui/node_modules, без bunx.
   // До QF14 их не проверял на типы никто. Нефатальный по образцу QF-D10: в одной программе с

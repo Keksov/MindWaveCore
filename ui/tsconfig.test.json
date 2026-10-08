@@ -2,7 +2,8 @@
 // проверки, а tsconfig.json исключает *.test.ts — до QF5 тестовый код не проверял никто, и в нём
 // молча накопилось 36 ошибок (устаревшие фикстуры и двойники). По этому конфигу идёт скрипт
 // `typecheck:tests` (package.json) — второй проход `bun run typecheck` и, ночью, отдельный нефатальный
-// шаг `ui-typecheck-tests` (QF-D10). Что сюда попадает каждый тест трёх UI-деревьев, сверяет
+// шаг `ui-typecheck-tests` (QF-D10). Что сюда попадает каждый тест UI-деревьев (хост, GnauralCore,
+// BodyMonitorCore и с GCY1.3 — HostKitCore, куда переехали @panel и @tooltip), сверяет
 // validate-qa.js. Сборка (`quasar build`) этот конфиг не читает и не меняется.
 //
 // Отдельной программой, а не расширением include основного конфига: типы bun (глобалы Bun, `bun:test`)
@@ -24,6 +25,7 @@
     "**/*.test.ts",
     "../../GnauralCore/ui/**/*.test.ts",
     "../../BodyMonitorCore/ui/**/*.test.ts",
+    "../../HostKitCore/ui/**/*.test.ts",
     "env.d.ts"
   ],
   // Свой exclude целиком заменяет унаследованный — иначе маски тестов из tsconfig.json выкинули бы
@@ -33,6 +35,7 @@
     ".quasar",
     "dist",
     "../../GnauralCore/ui/node_modules",
-    "../../BodyMonitorCore/ui/node_modules"
+    "../../BodyMonitorCore/ui/node_modules",
+    "../../HostKitCore/ui/node_modules"
   ]
 }

@@ -15,8 +15,8 @@
       "boot/*": ["./src/boot/*"],
       "stores/*": ["./src/stores/*"],
       "@protocol": ["../server/protocol.ts"],
-      "@panel/*": ["./src/components/panel/*"],
-      "@tooltip/*": ["./src/components/tooltip/*"],
+      "@panel/*": ["../../HostKitCore/ui/panel/*"],
+      "@tooltip/*": ["../../HostKitCore/ui/tooltip/*"],
       "vue": ["./node_modules/vue"],
       "vue/*": ["./node_modules/vue/*"],
       "vue-router": ["./node_modules/vue-router"],
@@ -51,6 +51,8 @@
     "../../GnauralCore/ui/**/*.vue",
     "../../BodyMonitorCore/ui/**/*.ts",
     "../../BodyMonitorCore/ui/**/*.vue",
+    "../../HostKitCore/ui/**/*.ts",
+    "../../HostKitCore/ui/**/*.vue",
     "env.d.ts"
   ],
   "exclude": [
@@ -59,6 +61,7 @@
     "dist",
     "**/*.test.ts",
     "../../GnauralCore/ui/**/*.test.ts",
-    "../../BodyMonitorCore/ui/**/*.test.ts"
+    "../../BodyMonitorCore/ui/**/*.test.ts",
+    "../../HostKitCore/ui/**/*.test.ts"
   ]
 }

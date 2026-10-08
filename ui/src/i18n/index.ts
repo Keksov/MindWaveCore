@@ -1,5 +1,8 @@
 import en from './locales/en.json'
 import ru from './locales/ru.json'
+// GCY1.3: the panel framework's own captions (`panel.*`) moved to HostKitCore together with it.
+import panelEn from '@panel/locales/en.json'
+import panelRu from '@panel/locales/ru.json'
 import { registeredModules, type LocaleMessages, type MessageTree } from '../modules'
 
 type MutableMessageTree = Record<string, unknown>
@@ -39,4 +42,8 @@ const moduleMessages = registeredModules.map((module) => module.messages)
 
 const hostMessages: LocaleMessages = { en, ru }
 
-export default mergeLocaleMessages(hostMessages, ...moduleMessages)
+// Right after the host's own: `panel` was the last branch of the host locales, so the merged tree
+// keeps its former key order, and modules still merge on top exactly as before.
+const panelMessages: LocaleMessages = { en: panelEn, ru: panelRu }
+
+export default mergeLocaleMessages(hostMessages, panelMessages, ...moduleMessages)

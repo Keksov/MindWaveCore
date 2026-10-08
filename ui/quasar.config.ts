@@ -19,7 +19,9 @@ const vueWarnBuild = process.env.MW_VUE_WARN === '1'
 
 export default function (/* ctx */) {
   return {
-    boot: ['i18n', 'module-plugins'],
+    // GCY1.3 (GCY-D22): 'panel-kit' FIRST — it gives the panel framework MindWave's key prefix, and
+    // the framework refuses to name anything before that.
+    boot: ['panel-kit', 'i18n', 'module-plugins'],
 
     css: ['app.scss'],
 
@@ -32,9 +34,10 @@ export default function (/* ctx */) {
       alias: {
         '@protocol': resolve(currentDir, '..', '..', 'SharedPasCore', 'ts', 'protocol.ts'),
         // PW1.1 (PW-D8): the universal panel control, importable from module repos.
-        '@panel': resolve(currentDir, 'src', 'components', 'panel'),
+        // GCY1.3 (GCY-D2): it lives in HostKitCore now — the alias keeps its name, only its target moved.
+        '@panel': resolve(currentDir, '..', '..', 'HostKitCore', 'ui', 'panel'),
         // TT1.2 (TT-D7): the universal tooltip control — the ONLY way to add a tooltip anywhere.
-        '@tooltip': resolve(currentDir, 'src', 'components', 'tooltip')
+        '@tooltip': resolve(currentDir, '..', '..', 'HostKitCore', 'ui', 'tooltip')
       },
       extendViteConf(viteConf) {
         // VWG1.1 (VWG-D2): рычаг предупреждений — НЕ `__DEV__` (слова `__DEV__` в сборках Vue нет
@@ -76,6 +79,8 @@ export default function (/* ctx */) {
           // IMPORTING file, so without this pin a GnauralCore composable would bundle that second copy
           // of vue — two reactivity systems, one app, and singletons that stop being single. Pinia and
           // the rest were already pinned here for exactly this reason.
+          // GCY1.3: HostKitCore/ui carries its own vue (and, through bun's peer install, quasar and
+          // vue-i18n) for the same reason — the same pins keep @panel/@tooltip on the host's copies.
           { find: /^vue$/, replacement: `${packageRoot}/vue/dist/vue.runtime.esm-bundler.js` },
           { find: /^pinia$/, replacement: `${packageRoot}/pinia/dist/pinia.mjs` },
           { find: /^vue-i18n$/, replacement: `${packageRoot}/vue-i18n/dist/vue-i18n.mjs` },
