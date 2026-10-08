@@ -16,14 +16,14 @@
     },
     {
       "id": "GCY-D1",
-      "title": "Три слоя: GnauralCore — компонент, весь аудио-код; HostKitCore (новый) — общая оболочка и сборка хостов; хосты (Gnauralcity — минимальный, MindWave, будущие) без логики аудио. Зависимости: хосты → модули → HostKitCore",
+      "title": "Три слоя: GnauralCore — компонент (весь аудио-код и свой протокол); HostKitCore — общая оболочка и сборка хостов; хосты (Gnauralcity — минимальный, MindWave, будущие) без логики аудио. Хосты → модули → HostKitCore; модуль → публичный API другого модуля без циклов (BodyMonitorCore → GnauralCore, GCY-D20)",
       "decidedAt": "2026-10-06",
       "by": "owner",
-      "rationale": "Владелец выбрал «Новый тонкий репо» (п. 4) и «HostKitCore» (п. 14). Прочтение требования 2 («импортируя код из Gnauralcity») подтверждено п. 15: код в одном экземпляре — в компоненте GnauralCore, его импортируют все продукты; из тонкого репо Gnauralcity не импортирует никто."
+      "rationale": "Владелец выбрал «Новый тонкий репо» (п. 4) и «HostKitCore» (п. 14). Прочтение требования 2 («импортируя код из Gnauralcity») подтверждено п. 15: код в одном экземпляре — в компоненте GnauralCore, его импортируют все продукты; из тонкого репо Gnauralcity не импортирует никто. 2026-10-08 (п. 22): разрешена зависимость модуль → модуль через публичный API — BodyMonitor встраивает аудио-виджеты."
     },
     {
       "id": "GCY-D2",
-      "title": "HostKitCore: @panel, @tooltip, страница и маршрут отсоединённой панели, ws-клиент, контракт модуля и его загрузка, каркас сервера, фабрики хоста (GCY-D17); имена алиасов сохраняются",
+      "title": "HostKitCore: @panel, @tooltip, страница и маршрут отсоединённой панели, ws-транспорт с регистрацией модулей, контракт модуля и его загрузка, сервисы оболочки, каркас сервера, фабрики хоста (подробно — GCY-D29); имена алиасов сохраняются",
       "decidedAt": "2026-10-06",
       "by": "owner",
       "rationale": "Владелец выбрал «Новый общий репо» (п. 5). @panel/@tooltip импортируют и GnauralCore, и BodyMonitorCore (8 файлов) — нейтральное место не заставляет один модуль зависеть от другого."
@@ -37,10 +37,10 @@
     },
     {
       "id": "GCY-D4",
-      "title": "Аудио-домен сервера (project-store, version-log-store, fs-browser, audio-cache, noname-template, schedule-shadow, project-voice-state, аудио-часть server.ts) переезжает в GnauralCore/server; пограничные модули — на GCY0.3",
+      "title": "Аудио-домен сервера → GnauralCore/server: project-store, version-log-store, fs-browser-*, audio-cache-*, noname-template, schedule-shadow, project-voice-state, write-fence, local-name-rule, ui-diag-log, undo-log-perf-log, аудио-части server.ts и ui-ws-handler.ts; loopback-охранники и HTTP-утилиты → HostKitCore; log-db, log-replay, log-chart, publish, replay-audio-control, ЭЭГ-расписания остаются в MindWave",
       "decidedAt": "2026-10-06",
       "by": "owner+claude",
-      "rationale": "Следствие п. 4 и п. 6: тонкий Gnauralcity не может держать аудио-сервер, а MindWave не может оставаться его владельцем. BodyMonitor эти модули не использует (grep пуст). Подтверждено владельцем 2026-10-08 (п. 21): «Да, подтверждаю»."
+      "rationale": "Следствие п. 4 и п. 6: тонкий Gnauralcity не может держать аудио-сервер, а MindWave не может оставаться его владельцем. BodyMonitor эти модули не использует (grep пуст). Подтверждено владельцем 2026-10-08 (п. 21): «Да, подтверждаю». Состав уточнён исследованием GCY0.3 (research/server-inventory.md): у всех перечисленных потребители только аудио."
     },
     {
       "id": "GCY-D14",
@@ -68,28 +68,161 @@
       "title": "Главное окно Gnauralcity — содержимое вкладки «Аудио» без вкладок верхнего уровня; отсоединяемые панели работают как в MindWave",
       "decidedAt": "2026-10-06",
       "by": "owner",
-      "rationale": "Владелец (п. 8): «в новом приложении не должно быть вкладки верхнего уровня. Т.е. содержимое текущей вкладки Аудио и должно стать контентом главного окна»."
+      "rationale": "Владелец (п. 8): «в новом приложении не должно быть вкладки верхнего уровня. Т.е. содержимое текущей вкладки Аудио и должно стать контентом главного окна». Подробно — GCY-D21 (п. 23)."
     },
     {
       "id": "GCY-D7",
-      "title": "Один модуль + точки расширения: имя/бренд, пункты меню, корень данных, порты, собственные добавки хост передаёт через опции плагина и серверного модуля в формах GCY-D18; ветвлений по продукту внутри модуля нет",
+      "title": "Один модуль + точки расширения: имя/бренд, пункты меню, корень данных, префикс ключей вида, собственные добавки хост передаёт через опции плагина и серверного модуля в формах GCY-D18; ветвлений по продукту внутри модуля нет",
       "decidedAt": "2026-10-06",
       "by": "owner",
       "rationale": "Владелец выбрал «Один модуль + точки расширения» (п. 9)."
     },
     {
       "id": "GCY-D18",
-      "title": "Точки расширения — типовые формы (пункты меню, панели, свои секции проекта хоста, программное управление звуком и его события, свои ручки сервера), наполненные только нуждами MindWave и Gnauralcity сейчас; ЭЭГ-режимы — первый клиент",
+      "title": "Формы расширений: пункты меню AudioPage, панели, секции проекта хоста в своём пространстве имён, программное управление звуком и события (GCY-D25), встраиваемые виджеты (GCY-D20), свои ручки сервера хоста; наполнение v1 — меню Gnauralcity (язык, Bun-действия), ЭЭГ-режимы и replay MindWave, виджеты мониторинга и архива",
       "decidedAt": "2026-10-07",
       "by": "owner",
       "rationale": "Владелец выбрал «Типовые формы по реальным нуждам» (п. 19). Следующий продукт добавляет своё через те же формы, а не новой лазейкой; набор «на будущее» не закладывается."
     },
     {
       "id": "GCY-D19",
-      "title": "Нейтральность к хосту: нейтральные имена вместо MW_*; секции проекта хоста — в своём пространстве имён в реестре; правка GnauralCore/HostKitCore проверяется сборкой всех хостов (реестр хостов для verify)",
+      "title": "Нейтральность к хосту: нейтральные имена окружения (GCY-D38), префикс ключей вида от хоста (GCY-D22), имя корня данных — параметр (GCY-D27), секции проекта хоста в своём пространстве имён, правка GnauralCore/HostKitCore проверяется сборкой всех хостов (GCY-D32)",
       "decidedAt": "2026-10-07",
       "by": "owner+claude",
       "rationale": "Следствие п. 15: с третьим продуктом имена одного продукта в общем коде, коллизии секций и непроверенный хост станут дефектами. Подтверждено владельцем 2026-10-08 (п. 21): «Да, подтверждаю»."
+    },
+    {
+      "id": "GCY-D20",
+      "title": "BodyMonitor встраивает аудио-виджеты через публичный API: точка входа GnauralCore `widgets` (транспорт, use-audio-transport, вид расписания, стор звука); ею пользуются MonitoringPage и архив MindWave; разметка MonitoringPage не меняется",
+      "decidedAt": "2026-10-08",
+      "by": "owner",
+      "rationale": "Владелец выбрал «Разрешить через публичный API» (п. 22). Факт: BodyMonitorCore/ui/pages/MonitoringPage.vue:321-334 глубоко импортирует GnauralCore/ui."
+    },
+    {
+      "id": "GCY-D21",
+      "title": "Окно Gnauralcity — только AudioPage: голый макет HostKitCore (q-layout + q-page-container без шапки), плашка потери связи поверх страницы, язык и «Bun-действия» — пункты меню AudioPage (форма GCY-D18); маршрут главного окна остаётся #/audio, #/ перенаправляет туда; неиспользуемый useRouter убирается",
+      "decidedAt": "2026-10-08",
+      "by": "owner",
+      "rationale": "Владелец выбрал «Только AudioPage» (п. 23). Маршрут #/audio сохраняет 143 адреса uitest без правки; q-page требует q-layout выше; useRouter в AudioPage.vue:336,459 не используется (research/ui-inventory.md)."
+    },
+    {
+      "id": "GCY-D22",
+      "title": "Префикс ключей вида задаёт хост: одна функция построения ключей localStorage в компоненте и в каркасе панелей (ключи панелей, канал отсоединённых окон, язык); MindWave передаёт mindwave- (вид владельца на месте, миграции нет), Gnauralcity — свой; атрибут mindwave_color в файлах .gnaural не трогаем",
+      "decidedAt": "2026-10-08",
+      "by": "owner",
+      "rationale": "Владелец выбрал «Префикс задаёт хост» (п. 24). Около 60 ключей mindwave- в ~25 файлах компонента без общей точки подмены; в каркасе панелей — mindwave-panel-* и mw-panel:<id>."
+    },
+    {
+      "id": "GCY-D23",
+      "title": "Протокол режется в этом плане: аудио, спектрограмма, проекты, журнал, файловый браузер, редактор → GnauralCore (вход protocol); оболочка (ui_echo, admin) → HostKitCore; BodyMonitor → BodyMonitorCore; архив и replay — по фактическим потребителям; объединения BrowserMessage/ServerEvent собирает хост; алиас @protocol уходит; отдельный шаг GCY3.1 без изменения поведения",
+      "decidedAt": "2026-10-08",
+      "by": "owner",
+      "rationale": "Владелец выбрал «Резать в этом плане» (п. 25), рекомендация Claude была «позже»: разрез трогает ~70 импортов GnauralCore, 13 BodyMonitor и MindWave."
+    },
+    {
+      "id": "GCY-D24",
+      "title": "Настройки компонента (user_data_root, new_project_defaults) — в собственном файле компонента в каталоге рантайма хоста; MindWave при первом старте один раз переносит значения из app_settings базы BodyMonitor, старые строки не удаляет; аудио-колонки сеансов архива остаются в MindWave и наполняются подпиской на загрузку расписания",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: действующий корень данных читается из базы журнала BodyMonitor (server.ts:82-85, log-db.ts:757-807,926) — компонент не может импортировать log-db хоста (GCY-D14). Корень данных не может храниться в себе самом, поэтому файл — в каталоге рантайма. На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D25",
+      "title": "Серверный модуль createGnauralServerModule(host): от хоста — каталоги рантайма и диагностики, имя корня данных, заборчик, DEV, публикация в ws; отдаёт HTTP-обработчик своих путей, заявку на ws-типы audio_* и spectrogram:* с обработчиком, открытие/закрытие сокета, dispose и публичный API (транспорт GnauralSession, корни доступа, подписки на загрузку расписания и команды транспорта); releaseTempFile переворачивается в подписку replay; bodymonitor_request_* и app-ws-handler.ts удаляются",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: GnauralCore/server — библиотека без монтирования; аудио-ветки ws зовут BM-код replay; ЭЭГ-режимы используют только beginStart/start/stop и корни доступа. На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D26",
+      "title": "Каталог рантайма и каталог диагностики — отдельные параметры хоста; модуль не строит путей от import.meta.dir; MindWave передаёт свой server/var для диагностики — путь ui-diag.log для 22 читателей uitest не меняется",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: логи диагностики сейчас в <каталог модуля>/var и не следуют MW_RUNTIME_DIR; если бы последовали — песочница писала бы их к себе, читатели uitest молча теряли бы трассу (corpus-runner.ts:130 — return). На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D27",
+      "title": "Имя корня данных — параметр хоста: MindWave — KKSoundCore (без миграции), Gnauralcity — Gnauralcity (%LOCALAPPDATA%\\Gnauralcity); кэш следует за корнем",
+      "decidedAt": "2026-10-08",
+      "by": "owner",
+      "rationale": "Следствие п. 7 и п. 12; константа KKSoundCore сейчас в project-store.ts:145. Имя для Gnauralcity — допущение, на утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D28",
+      "title": "У компонента свои зависимости: GnauralCore/server получает package.json (fast-xml-parser, типы Bun) и скрипт test с NO_PROXY до старта процесса; ручная junction GnauralCore/node_modules уходит; GnauralCore/ui объявляет codemirror/@codemirror/* в peer-зависимостях",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: junction на MindWaveCore/server/node_modules не создаётся бутстрапом; тесты fs-browser переедут под шаг без NO_PROXY (F-0012). На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D29",
+      "title": "Состав HostKitCore: каркас панелей и подсказки (префикс от хоста), страница/маршрут отсоединённой панели, ws-транспорт без знания протоколов (модули регистрируют маршруты сообщений и отвечаемые команды часов живости), реестр модулей и сборка приложения, голый макет и сервисы оболочки, ключи i18n app/common/panel/language; сервер — старт, маршрутизация HTTP и ws по модулям, админ-ручки с расширением хоста, цепочка останова; MainLayout MindWave остаётся в MindWave",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: ws.ts знает аудио-протокол, register-ws-handlers — композиция трёх модулей, MainLayout смешанный (research/ui-inventory.md B2). На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D30",
+      "title": "Горячий перезапуск: сначала замер bun --watch на Bun 1.3.13 (правка в соседнем репо); если не видит — свой наблюдатель в фабрике старта HostKitCore с добиванием движка и воркера; --hot не годится",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: подтверждение — одно наблюдение 2026-07-15 без объяснённого механизма; --hot повторяет побочные эффекты верхнего уровня server.ts. На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D31",
+      "title": "uitest получает хост параметром: песочница берёт из реестра хостов каталог сервера, bun.exe, имя корня данных, маршрут; поле host в tests.json под замком validate-qa.js; корпус — свой на хост; аудио-сценарии → Gnauralcity, на MindWave — дым, ЭЭГ, архив и replay, оболочка",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Механизм п. 17. Исследование GCY0.3: единственная привязка раннера — serverDir (sandbox.ts:18), корень KKSoundCore в 17 файлах, корпус uitest/corpus/forest. На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D32",
+      "title": "Реестр хостов как данные: его читают verify-steps.ts, validate-qa.js, песочница uitest и bundle-worker.ps1; на каждый хост — typecheck и build; шаг тестов HostKitCore; validate-qa проверяет шаг сборки у каждого хоста и выводит типизацию UI-тестов из tsconfig каждого хоста и HostKitCore",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: шага «сборка всех хостов» нет; типизация UI-тестов выводится только из include tsconfig MindWave (validate-qa.js:422,599) — тесты новых репо молча выпали бы. На утверждение в GCY0.4."
+    },
+    {
+      "id": "GCY-D33",
+      "title": "Пути в истории не переписываем: текущие данные (tests.json file/cmd, проверяемые пути findings, AGENTS.md, CLAUDE.md, project-store-api.md) правятся в шаге переезда; для прозы — карта переезда docs/gnauralcity/relocation-map.md (заводится в GCY3.3), ссылка из AGENTS.md",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: MindWaveCore/server упомянут в 157 файлах docs (596 вхождений); validate-qa.js:80 проверяет существование tests.json file."
+    },
+    {
+      "id": "GCY-D34",
+      "title": "Тесты, читающие файлы по пути, чинятся раньше переезда: тихие пропуски становятся громкими (путь к Gnaural.exe через resolveGnauralExecutablePath, отсутствие ui-diag.log у читателей uitest — красное); каждый переезд правит своих читателей в том же шаге; key-references и uitest-labels читают оболочку из HostKitCore",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: project-store.test.ts:1202 молча пропустит три блока, corpus-runner.ts:130 молча вернётся, key-references.test.ts продолжит читать старые локали хоста."
+    },
+    {
+      "id": "GCY-D35",
+      "title": "Мёртвое удаляется там, где мешает разрезу: мёртвые реэкспорты MindWaveCore/ui/src — в шаге оболочки; bodymonitor_request_* и app-ws-handler.ts — в шаге диспетчера; server/tmp/audio-* (472 МБ, gitignored) — сообщить владельцу, не удалять",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: реэкспорты и ветки без потребителей; server/tmp/audio-* не пишутся с 2026-07-19."
+    },
+    {
+      "id": "GCY-D36",
+      "title": "Воркер спектра — в каждый хост из реестра: bundle-worker.ps1 и сборка воркера проходят по реестру; запасной путь к соседнему SpectrumCore остаётся",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: bundle-worker.ps1:11,24-25 знает один хост; поиск воркера — env → <cwd>/vendor → сосед."
+    },
+    {
+      "id": "GCY-D37",
+      "title": "Воркспейс: новые репо и пропущенный SpectrumCore в workspace-repos.txt; корневой .gitignore, code-workspace.template, README.md; бутстрап ставит зависимости HostKitCore, Gnauralcity, GnauralCore, uitest и синхронизирует AppCore для каждого хоста",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Исследование GCY0.3: скрипты воркспейса манифест-управляемые; SpectrumCore в манифесте отсутствует; бутстрап не ставит uitest и GnauralCore/ui, не синхронизирует AppCore."
+    },
+    {
+      "id": "GCY-D38",
+      "title": "Нейтральные имена окружения с префиксом HK_ (HK_RUNTIME_DIR, HK_WRITE_FENCE, HK_DEV, HK_IDLE_TIMEOUT_SEC, HK_UITEST_PORT, HK_SANDBOX_DIR); MW_UI_ONLY остаётся (про BodyMonitor); на время переезда старые имена — запасные, снимаются в фазе 6",
+      "decidedAt": "2026-10-08",
+      "by": "claude",
+      "rationale": "Следствие GCY-D19. Префикс HK_ — допущение, на утверждение в GCY0.4."
     },
     {
       "id": "GCY-D8",
@@ -100,14 +233,14 @@
     },
     {
       "id": "GCY-D9",
-      "title": "Поставка v1: Windows, AppCore WebView2, свой app.cfg и порты (оба продукта работают одновременно), своё имя окна и иконка; запуск из рабочего пространства, без установщика",
+      "title": "Поставка v1: Windows, AppCore WebView2, свой app.cfg, AppCore.ini и .ico; порты в app.cfg свои для предсказуемости (свободные AppCore находит сам); запуск из рабочего пространства, без установщика",
       "decidedAt": "2026-10-06",
       "by": "owner",
-      "rationale": "Владелец выбрал «Windows, запуск как у MindWave» (п. 10). Лицензия GPL исходного Gnaural станет вопросом только при поставке людям."
+      "rationale": "Владелец выбрал «Windows, запуск как у MindWave» (п. 10). Лицензия GPL исходного Gnaural станет вопросом только при поставке людям. Исследование GCY0.3: AppCore сам переносит сервер и quasar на свободные порты (AppMain.pas:180-202), прокси quasar следует за PORT — код хостов портов не знает."
     },
     {
       "id": "GCY-D10",
-      "title": "Планы, docs/qa и uitest остаются в MindWaveCore; новые репо входят в процедуру verify; на какой хост смотрят сценарии — GCY-D16",
+      "title": "Планы, docs/qa и uitest остаются в MindWaveCore; новые репо входят в процедуру verify через реестр хостов (GCY-D32); на какой хост смотрят сценарии — GCY-D16/D31",
       "decidedAt": "2026-10-06",
       "by": "owner",
       "rationale": "Владелец выбрал «Оставить в MindWaveCore» (п. 11). Новые репо в verify — по урокам F-0012/F-0059/F-0065: тест вне набираемой команды не исполняется."
@@ -121,14 +254,14 @@
     },
     {
       "id": "GCY-D11",
-      "title": "Переезд кода начинается после закрытия активных планов: ворота держит qa-np-findings; audio-editor ворот не держит и реализуется после переезда (п. 20); проектирование GCY0.3 ворот не ждёт",
+      "title": "Переезд кода начинается после закрытия активных планов: ворота держит qa-np-findings — закрыт на HEAD 8e08848; audio-editor ворот не держит и реализуется после переезда (п. 20)",
       "decidedAt": "2026-10-06",
       "by": "owner",
       "rationale": "Владелец выбрал «Сначала закрыть активные планы» (п. 13) и уточнил (п. 20): «План audio-editor будет реализовываться после переезда». Проектирование файлов не двигает и с параллельной работой не конфликтует."
     },
     {
       "id": "GCY-D15",
-      "title": "Gnauralcity собирается рано, как проверка компонента: пустой Gnauralcity сразу после HostKitCore; шаг переезда сделан, только когда работает в обоих хостах",
+      "title": "Gnauralcity собирается рано, как проверка компонента: пустой Gnauralcity сразу после HostKitCore (фаза 2); шаг переезда сделан, только когда работает в обоих хостах; список «ещё не работает» — в evidence GCY2.1, только сокращается",
       "decidedAt": "2026-10-07",
       "by": "owner",
       "rationale": "Владелец выбрал «Рано, как проверку компонента» (п. 16). Скрытые зависимости от MindWave всплывают на своём шаге, точки расширения проектируются по нуждам двух реальных хостов."
@@ -185,24 +318,33 @@
       "id": "GCY0.3",
       "phase": "0. Планирование",
       "title": "Подробное проектирование: точный состав переезда по файлам, граница HostKitCore↔GnauralCore, публичный API и наполнение форм расширений, замок контракта и реестр хостов, фабрики хоста, порты/корень/имена Gnauralcity, перевод uitest на адрес хоста, меры по рискам, разбивка фаз 1-6 на шаги",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY0.2"
       ],
       "artifacts": [
         "MindWaveCore/docs/gnauralcity/gnauralcity-plan.md",
-        "MindWaveCore/docs/gnauralcity/gnauralcity-progress.json"
+        "MindWaveCore/docs/gnauralcity/gnauralcity-progress.json",
+        "MindWaveCore/docs/gnauralcity/research/server-inventory.md",
+        "MindWaveCore/docs/gnauralcity/research/ui-inventory.md",
+        "MindWaveCore/docs/gnauralcity/research/tests-qa-inventory.md",
+        "MindWaveCore/docs/gnauralcity/research/runtime-inventory.md"
       ],
       "verify": "каждое несущее утверждение имеет file:line; открытые вопросы плана закрыты решениями; validate-ledger.js OK",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-08",
+      "finishedAt": "2026-10-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Четыре исследовательских прохода (сервер, UI, тесты/QA/verify, запуск/сборка; Agent sonnet, только чтение), отчёты в research/ с файл:строка против MindWaveCore 5403922, GnauralCore 7ff986f. Несущие факты перепроверены координатором: корень данных читается из app_settings базы BM (server.ts:82-85, log-db.ts:774,926), noname-template.ts хоста импортирует UI-композаблы GnauralCore (:30-33), ws.ts знает audio_* (:64-69), MonitoringPage.vue:321-334 глубоко импортирует GnauralCore.",
+        "Опровергнуто исследованием в прежнем плане: bodymonitor_request_* не имеет клиента и ЭЭГ звуком не управляет (только старт/стоп готового расписания); /api/fs/* на главном сервере — только /api/fs/info; 48→54 файла GnauralCore со словом MindWaveCore, путь в коде только в 7 тестах; 21→18 файлов в обход контракта; кэши не в server/tmp; порты раздаёт AppCore.",
+        "Владельцу заданы 4 развилки (п. 22-25): по трём принята рекомендация, по протоколу выбран разрез в этом плане. Остальное — решения Claude GCY-D24…D38 с пометкой «на утверждение в GCY0.4».",
+        "Фазы 1-6 разбиты на 30 шагов (таблица «Шаги» в плане), PAUSE: GCY1.8, GCY2.3, GCY3.9, GCY6.3."
+      ]
     },
     {
       "id": "GCY0.4",
       "phase": "0. Планирование",
-      "title": "PAUSE — владелец утверждает подробный проект",
+      "title": "PAUSE — владелец утверждает подробный проект: решения Claude GCY-D24…D38 (настройки компонента и их перенос, форма серверного модуля, каталоги рантайма/диагностики, зависимости, состав HostKitCore, горячий перезапуск, uitest и реестр хостов, пути в истории, имена HK_), имя корня данных Gnauralcity, разбивка на шаги",
       "status": "pending",
       "dependsOn": [
         "GCY0.3"
@@ -232,13 +374,118 @@
     {
       "id": "GCY1.1",
       "phase": "1. HostKitCore",
-      "title": "Фаза 1 целиком (разбивается на шаги в GCY0.3): репо HostKitCore — оболочка UI, каркас сервера, фабрики хоста (GCY-D17); MindWave собирается из них; поведение не меняется",
+      "title": "Замер bun --watch на Bun 1.3.13: видит ли правку в соседнем репо (GCY-D30)",
       "status": "pending",
       "dependsOn": [
         "GCY0.5"
       ],
       "artifacts": [],
-      "verify": "полная цепочка verify MindWave (CLAUDE.md) + probe-panel-dock.ts + живой запуск вкладки «Аудио»",
+      "verify": "протокол замера в evidence; выбранный вариант записан в GCY-D30",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.2",
+      "phase": "1. HostKitCore",
+      "title": "Репо HostKitCore; воркспейс (новые репо + SpectrumCore, GCY-D37); реестр хостов с записью MindWave (GCY-D32); шаги verify для HostKitCore",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.1"
+      ],
+      "artifacts": [],
+      "verify": "validate-qa.js OK; клон с нуля находит HostKitCore",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.3",
+      "phase": "1. HostKitCore",
+      "title": "@panel и @tooltip → HostKitCore с префиксом от хоста (GCY-D22); алиасы MindWave туда; их тесты из HostKitCore и в типизации (GCY-D32); key-references/uitest-labels читают HostKitCore (GCY-D34)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.2"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + probe-panel-dock.ts; сохранённая раскладка владельца на месте",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.4",
+      "phase": "1. HostKitCore",
+      "title": "ws-транспорт, реестр модулей и сборка приложения, страница отсоединённой панели, склейка i18n → HostKitCore (GCY-D29); аудио-знание ws.ts и register-ws-handlers — в регистрацию модулей",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.3"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + отсоединение панели + сценарии часов живости (LC)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.5",
+      "phase": "1. HostKitCore",
+      "title": "Сервисы оболочки и голый макет → HostKitCore; MainLayout MindWave собирается из них; мёртвые реэкспорты ui/src удаляются (GCY-D35)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.4"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + живой запуск: вкладки, плашка связи, язык, Bun-действия",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.6",
+      "phase": "1. HostKitCore",
+      "title": "Фабрика UI хоста: конфиг quasar и базовый tsconfig с пином одной копии (GCY-D17); MindWave собирается фабрикой",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.5"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); в бандле одна копия vue и quasar",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.7",
+      "phase": "1. HostKitCore",
+      "title": "Каркас сервера HostKitCore (старт, маршрутизация по модулям, админ-ручки, цепочка останова, HTTP- и loopback-утилиты, наблюдатель по GCY1.1); server.ts MindWave запускается каркасом",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.6"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + restart-bun и SIGTERM гасят звук; дым песочницы T-07",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY1.8",
+      "phase": "1. HostKitCore",
+      "title": "PAUSE — владелец проверяет MindWave на HostKitCore",
+      "status": "pending",
+      "dependsOn": [
+        "GCY1.7"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -247,13 +494,43 @@
     {
       "id": "GCY2.1",
       "phase": "2. Скелет Gnauralcity",
-      "title": "Фаза 2 целиком (разбивается на шаги в GCY0.3): репо Gnauralcity из конфигурации, главное окно = AudioPage без вкладок, свои порты и корень данных, workspace-repos.txt и bootstrap; список «ещё не работает» заведён в evidence",
+      "title": "Репо Gnauralcity из фабрик: UI (голый макет, модуль GnauralCore, #/ → #/audio), сервер на каркасе без аудио-модуля, app.cfg, AppCore.ini/.ico, корень Gnauralcity, вторая запись реестра, бутстрап; список «ещё не работает» в evidence",
       "status": "pending",
       "dependsOn": [
-        "GCY1.1"
+        "GCY1.8"
       ],
       "artifacts": [],
-      "verify": "Gnauralcity открывается через AppMain, модуль смонтирован; полная цепочка verify MindWave зелёная",
+      "verify": "окно Gnauralcity открывается через AppMain; полная цепочка verify MindWave (AGENTS.md п. 6)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY2.2",
+      "phase": "2. Скелет Gnauralcity",
+      "title": "AudioPage без хоста: форма «пункты меню» (GCY-D18) — язык и Bun-действия; плашка связи поверх страницы; лишний useRouter убран (GCY-D21)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY2.1"
+      ],
+      "artifacts": [],
+      "verify": "живой запуск обоих хостов; полная цепочка verify MindWave (AGENTS.md п. 6)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY2.3",
+      "phase": "2. Скелет Gnauralcity",
+      "title": "PAUSE — владелец видит окно Gnauralcity и список «ещё не работает»; утверждает имя окна и иконку",
+      "status": "pending",
+      "dependsOn": [
+        "GCY2.2"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -261,14 +538,134 @@
     },
     {
       "id": "GCY3.1",
-      "phase": "3. Серверный модуль GnauralCore",
-      "title": "Фаза 3 целиком (разбивается на шаги в GCY0.3): аудио-домен из MindWaveCore/server в GnauralCore/server кусками; кусок готов, когда его функция работает в обоих хостах",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Разрез протокола по владельцам (GCY-D23); хосты собирают объединения; алиас @protocol уходит",
       "status": "pending",
       "dependsOn": [
-        "GCY2.1"
+        "GCY2.3"
       ],
       "artifacts": [],
-      "verify": "полная цепочка verify MindWave + живой запуск обоих хостов; список «ещё не работает» в Gnauralcity только сокращается",
+      "verify": "typecheck всех хостов и модулей; полная цепочка verify MindWave (AGENTS.md п. 6)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.2",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Зависимости компонента (GCY-D28): package.json GnauralCore/server, скрипт test с NO_PROXY, без junction; шаг verify GnauralCore — скриптами",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.1"
+      ],
+      "artifacts": [],
+      "verify": "цепочка на клоне без junction",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.3",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Тихие пропуски → громкие (GCY-D34); заводится relocation-map.md (GCY-D33)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.2"
+      ],
+      "artifacts": [],
+      "verify": "red-before на подложенной поломке каждого места",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.4",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Настройки компонента в своём файле с однократным переносом из базы MindWave (GCY-D24)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.3"
+      ],
+      "artifacts": [],
+      "verify": "замок переноса; на копии живой базы владельца корень данных и умолчания нового проекта на месте; полная цепочка verify MindWave (AGENTS.md п. 6)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.5",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Аудио-домен → GnauralCore/server с тестами (GCY-D4); каталоги рантайма и диагностики, имя корня — параметры (GCY-D26, GCY-D27); tests.json и правила обновлены",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.4"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); ui-diag.log пишется туда, где его ждут читатели uitest",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.6",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Серверный модуль: аудио-ручки, рендер, кэш, события сессии из server.ts (GCY-D25); MindWave монтирует",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.5"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); живой MindWave: звук, правка, undo, спектр",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.7",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Разрез ws-диспетчера: аудио и спектрограмма — в модуль; ЭЭГ-режимы, replay, архив — MindWave поверх публичного API; переворот releaseTempFile; мёртвое удаляется (GCY-D35)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.6"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) с GNAURAL_AUDIO_TESTS=1; живой ЭЭГ-режим и replay со звуком",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.8",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "Gnauralcity монтирует серверный модуль; список «ещё не работает» → пусто",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.7"
+      ],
+      "artifacts": [],
+      "verify": "живой Gnauralcity: открыть, играть, править, undo, отсоединить панель",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY3.9",
+      "phase": "3. Протокол и серверный модуль",
+      "title": "PAUSE — звук работает в обоих продуктах",
+      "status": "pending",
+      "dependsOn": [
+        "GCY3.8"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -277,13 +674,58 @@
     {
       "id": "GCY4.1",
       "phase": "4. Контракт и точки расширения",
-      "title": "Фаза 4 целиком (разбивается на шаги в GCY0.3): публичный API (GCY-D14), формы расширений (GCY-D18), ЭЭГ-режимы и архив MindWave на публичном API, глубокие импорты убраны, замок контракта включён, нейтральные имена (GCY-D19)",
+      "title": "Публичные входы компонента (module, plugin, widgets, i18n, protocol, серверный); хосты, BodyMonitor и uitest переходят на них по имени пакета (GCY-D14, GCY-D20)",
       "status": "pending",
       "dependsOn": [
-        "GCY3.1"
+        "GCY3.9"
       ],
       "artifacts": [],
-      "verify": "замок контракта зелёный; полная цепочка verify; живой запуск ЭЭГ-режима со звуком в MindWave",
+      "verify": "глубоких импортов 0 по замеру; полная цепочка verify MindWave (AGENTS.md п. 6)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY4.2",
+      "phase": "4. Контракт и точки расширения",
+      "title": "Замок контракта: импорт-граф, циклы модулей, нет копий файлов компонента и HostKitCore в хостах",
+      "status": "pending",
+      "dependsOn": [
+        "GCY4.1"
+      ],
+      "artifacts": [],
+      "verify": "замок красит подложенный глубокий импорт и подложенную копию",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY4.3",
+      "phase": "4. Контракт и точки расширения",
+      "title": "Ключи вида через префикс хоста (GCY-D22)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY4.2"
+      ],
+      "artifacts": [],
+      "verify": "сохранённый вид владельца в MindWave на месте; Gnauralcity пишет под своим префиксом",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY4.4",
+      "phase": "4. Контракт и точки расширения",
+      "title": "Нейтральные имена окружения (GCY-D38); формы расширений и пространство имён секций хоста — в контракте компонента (README GnauralCore, project-store-api.md)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY4.3"
+      ],
+      "artifacts": [],
+      "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); песочница на новых именах",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -292,13 +734,43 @@
     {
       "id": "GCY5.1",
       "phase": "5. Тесты на минимальном хосте",
-      "title": "Фаза 5 целиком (разбивается на шаги в GCY0.3): раннер uitest с адресом хоста, аудио-сценарии против Gnauralcity, на MindWave — дым и его добавки (GCY-D16); новые репо и реестр хостов в verify",
+      "title": "Песочница uitest и корпус — от реестра хостов; поле host в tests.json под замком validate-qa.js (GCY-D31)",
       "status": "pending",
       "dependsOn": [
-        "GCY4.1"
+        "GCY4.4"
       ],
       "artifacts": [],
-      "verify": "validate-qa.js OK; каждый аудио-сценарий из tests.json прогнан против Gnauralcity; ни один не выпал из профилей",
+      "verify": "старые сценарии на MindWave зелёные без правки",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY5.2",
+      "phase": "5. Тесты на минимальном хосте",
+      "title": "Аудио-сценарии → Gnauralcity со своим корпусом; на MindWave — дым, ЭЭГ, архив и replay, оболочка",
+      "status": "pending",
+      "dependsOn": [
+        "GCY5.1"
+      ],
+      "artifacts": [],
+      "verify": "каждый аудио-сценарий прогнан против Gnauralcity; ни один не выпал из профилей",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY5.3",
+      "phase": "5. Тесты на минимальном хосте",
+      "title": "Воркер спектра и бутстрап — по реестру хостов (GCY-D36, GCY-D37)",
+      "status": "pending",
+      "dependsOn": [
+        "GCY5.2"
+      ],
+      "artifacts": [],
+      "verify": "клон с нуля поднимает оба хоста",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -307,13 +779,13 @@
     {
       "id": "GCY6.1",
       "phase": "6. Приёмка",
-      "title": "Обновлённые AGENTS.md/CLAUDE.md, замок «нет копий компонента в хостах», одновременный запуск продуктов",
+      "title": "Правила: AGENTS.md, CLAUDE.md (раскладка, verify), project-store-api.md, ссылка на карту переезда; запасные имена MW_* сняты",
       "status": "pending",
       "dependsOn": [
-        "GCY5.1"
+        "GCY5.3"
       ],
       "artifacts": [],
-      "verify": "полная цепочка всех наборов; продукты работают одновременно, данные Gnauralcity не попадают в KKSoundCore",
+      "verify": "validate-qa.js OK; полная цепочка всех наборов",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -322,13 +794,28 @@
     {
       "id": "GCY6.2",
       "phase": "6. Приёмка",
-      "title": "PAUSE — приёмка владельцем",
+      "title": "Одновременный запуск продуктов",
       "status": "pending",
       "dependsOn": [
         "GCY6.1"
       ],
       "artifacts": [],
-      "verify": "слово владельца записано в log",
+      "verify": "оба работают; данные Gnauralcity не попадают в KKSoundCore; вид и корень данных владельца в MindWave на месте",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GCY6.3",
+      "phase": "6. Приёмка",
+      "title": "PAUSE — приёмка владельцем",
+      "status": "pending",
+      "dependsOn": [
+        "GCY6.2"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -360,6 +847,16 @@
       "at": "2026-10-08",
       "step": "GCY0.2",
       "note": "PAUSE пройден: владелец подтвердил решения Claude GCY-D4, GCY-D12, GCY-D14, GCY-D19 без поправок (п. 21). Следующий шаг — GCY0.3, подробное проектирование; ворот GCY-D11 он не ждёт."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "GCY0.3",
+      "note": "Начато подробное проектирование: четыре исследовательских прохода (сервер, UI, тесты/QA/verify, запуск/сборка), отчёты в docs/gnauralcity/research/. Попутно: на HEAD 8e08848 qa-np-findings закрыт (QF7, «план завершён») — условие ворот GCY0.5 уже выполнено, сам шаг откроется после GCY0.4."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "GCY0.3",
+      "note": "Подробный проект готов: исследование в research/, развилки п. 22-25 отвечены владельцем (по протоколу выбран разрез в этом плане вопреки рекомендации «позже»), решения GCY-D20…D38, 30 шагов в фазах 1-6. Следующий шаг — PAUSE GCY0.4."
     }
   ]
 }
