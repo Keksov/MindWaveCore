@@ -1,43 +1,11 @@
+// GCY1.6 (GCY-D17): compiler options and the whole `paths` (the pin of one copy of shared libraries,
+// the shell's aliases, @protocol) come from the HostKitCore host UI factory through the GENERATED
+// tsconfig.hostkit.json — edit `hostUi` in quasar.config.ts and regenerate, never the paths by hand.
+// include/exclude stay here: they are this host's. The factory itself (HostKitCore/ui/factory) is
+// build-time node code, not browser code: it is excluded from this program and type-checked through its
+// own tests in the test program (tsconfig.test.json, with bun's types — the node environment it runs in).
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "Preserve",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "ignoreDeprecations": "5.0",
-    "jsx": "preserve",
-    "lib": ["ES2022", "DOM"],
-    "paths": {
-      "src/*": ["./src/*"],
-      "layouts/*": ["./src/layouts/*"],
-      "pages/*": ["./src/pages/*"],
-      "components/*": ["./src/components/*"],
-      "boot/*": ["./src/boot/*"],
-      "stores/*": ["./src/stores/*"],
-      "@protocol": ["../server/protocol.ts"],
-      "@panel/*": ["../../HostKitCore/ui/panel/*"],
-      "@tooltip/*": ["../../HostKitCore/ui/tooltip/*"],
-      "@hostkit/*": ["../../HostKitCore/ui/*"],
-      "vue": ["./node_modules/vue"],
-      "vue/*": ["./node_modules/vue/*"],
-      "vue-router": ["./node_modules/vue-router"],
-      "vue-router/*": ["./node_modules/vue-router/*"],
-      "vue-i18n": ["./node_modules/vue-i18n"],
-      "vue-i18n/*": ["./node_modules/vue-i18n/*"],
-      "quasar": ["./node_modules/quasar"],
-      "quasar/*": ["./node_modules/quasar/*"],
-      "pinia": ["./node_modules/pinia"],
-      "pinia/*": ["./node_modules/pinia/*"],
-      "codemirror": ["./node_modules/codemirror"],
-      "@codemirror/*": ["./node_modules/@codemirror/*"],
-      "echarts": ["./node_modules/echarts"],
-      "echarts/*": ["./node_modules/echarts/*"]
-    },
-    "types": ["@quasar/app-vite"],
-    "noEmit": true,
-    "isolatedModules": true,
-    "skipLibCheck": true
-  },
+  "extends": "./tsconfig.hostkit.json",
   "include": [
     "src/**/*.ts",
     "src/**/*.vue",
@@ -63,6 +31,7 @@
     "**/*.test.ts",
     "../../GnauralCore/ui/**/*.test.ts",
     "../../BodyMonitorCore/ui/**/*.test.ts",
-    "../../HostKitCore/ui/**/*.test.ts"
+    "../../HostKitCore/ui/**/*.test.ts",
+    "../../HostKitCore/ui/factory/**"
   ]
 }
