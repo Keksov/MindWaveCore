@@ -402,16 +402,31 @@
       "id": "GCY1.2",
       "phase": "1. HostKitCore",
       "title": "Репо HostKitCore; воркспейс (новые репо + SpectrumCore, GCY-D37); реестр хостов с записью MindWave (GCY-D32); шаги verify для HostKitCore",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/README.md",
+        "HostKitCore/.gitignore",
+        "hosts.json",
+        "validate-qa.js",
+        "workspace-repos.txt"
+      ],
       "verify": "validate-qa.js OK; клон с нуля находит HostKitCore",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-08",
+      "finishedAt": "2026-10-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 065cfeb (git init -b main, origin https://github.com/Keksov/HostKitCore.git; README + .gitignore, кода нет); корень KKMindWave e5e19fb. Удалённые HostKitCore и Gnauralcity владелец создал (ответ на вопрос 2026-10-08, git ls-remote: оба существуют и пусты). Ветка SpectrumCore — master (локально и HEAD на GitHub), вписана как есть по слову владельца.",
+        "Воркспейс (GCY-D37): workspace-repos.txt +SpectrumCore (master) и +HostKitCore (main, последней строкой: clone-workspace.bat останавливается на первой ошибке); корневой .gitignore +HostKitCore/; KKMindWave.code-workspace.template +папка; README и CLAUDE.md «Workspace layout» — HostKitCore, hosts.json, SpectrumCore на master (прежнее «all on main» было неверно). Строка Gnauralcity — в GCY2.1 вместе с репо. Концы строк сохранены (CRLF/LF по файлу), 0 NUL.",
+        "Реестр хостов (GCY-D32): hosts.json в корне воркспейса (состав воркспейса, рядом с workspace-repos.txt и validate-qa.js; HostKitCore списка продуктов не знает), schemaVersion 1, одна запись mindwave: MindWaveCore/ui, MindWaveCore/server, dataRootName KKSoundCore, route /#/audio. validate-qa.js читает его: схема, пути (относительные, прямые слэши, внутри repo, каталог существует); у каждого хоста шаги runner-а bun run build и bun run typecheck:app|typecheck с cwd = uiDir; типизация UI-тестов (F-0066) — циклом по хостам; хост QA-дома (MindWaveCore/ui) не может выпасть из реестра — иначе проверка, действовавшая безусловно, выключилась бы. verify-steps.ts, песочница и bundle-worker.ps1 реестр пока не читают — GCY5.1/GCY5.3.",
+        "Шаги verify HostKitCore в verify-steps.ts на этом шаге НЕ заведены (решение супервизора по замеру): bun test 1.3.13 в каталоге без тестов — «error: 0 test files matching …» rc=1, а --pass-with-no-tests — rc=0, тихий пропуск. Шаги появляются в GCY1.3 с первыми тестами; сеть уже стоит — подложенный HostKitCore/probe.test.ts даёт «test file run by nothing (F-0065): HostKitCore\\probe.test.ts — no verify step's command reaches it» (исполнитель, до и после правок; файл удалён).",
+        "Verify (супервизор): validate-qa.js — «OK: 79 invariants, 135 tests, 89 findings ({\"fixed\":80,\"rejected\":9}), 47 runs, 177 test files all reachable by a verify step, 131 UI test files and 100 server .ts files type-checked by typecheck and the night; 1 host(s) of hosts.json built and type-checked by the night; all refs resolve; 0 finding(s) awaiting a fix.» — числа совпадают с baseline. Red-before: второй хост BodyMonitorCore/ui без шагов → «host \"probe\" (hosts.json) is built by no verify step …», «… is type-checked by no verify step …», «BodyMonitorCore\\ui\\tsconfig.json: not found …»; реестр возвращён из копии, sha256 90a3552a60b0d7e1 совпал. Исполнитель дополнительно: несуществующий uiDir, битый JSON, нет файла, 9 ошибок схемы, реестр без MindWave — все красные; подложенный GnauralCore/ui/*.spec.ts даёт побайтно тот же вывод у старого и нового валидатора (старые проверки не ослаблены).",
+        "Клон с нуля (супервизор, без сети): clone-workspace.bat в пустом каталоге scratchpad, манифест из нового workspace-repos.txt с URL → локальные рабочие копии — «cloned 2 repositories»: HostKitCore main 065cfeb, SpectrumCore master b7899b1. Исполнитель: все 7 репо — «cloned 7 repositories»; с пустым удалённым HostKitCore (как сейчас на GitHub) — «fatal: Remote branch main not found in upstream origin», exit 3; pull-workspace.bat блокирует весь воркспейс («HostKitCore - current branch has no upstream»), пока HostKitCore не запушен с -u.",
+        "Набор шага: тронуты только корень воркспейса и новый HostKitCore (ни ui/, ни server/ ни одного репо) — по AGENTS.md п. 6a прогон validate-qa.js; ui/server-наборы не требуются.",
+        "Владельцу: (1) первый пуш HostKitCore — руками `git -C HostKitCore push -u origin main` (push-workspace.bat сам не может: его preflight требует upstream), до него pull/push-workspace блокируются; (2) локальный SpectrumCore впереди origin/master на 28 коммитов — клон с GitHub сейчас получит старый SpectrumCore."
+      ]
     },
     {
       "id": "GCY1.3",
@@ -884,6 +899,11 @@
       "at": "2026-10-08",
       "step": "GCY1.1",
       "note": "Исполнение начато в режиме супервизор → исполнитель (gnauralcity-run-prompt.md). Перед началом: чужих active-шагов нет, вне этого плана не done только запаркованный audio-editor. Baseline фазы 1 зелёный целиком. Замер: bun --watch не видит соседний репо — механизм установлен (только файлы под cwd, Bun сам предупреждает в stderr); GCY-D30 идёт по ветке «свой наблюдатель» (реализация — GCY1.7). Следующий шаг — GCY1.2; перед правкой workspace-repos.txt нужны удалённые репозитории HostKitCore и Gnauralcity от владельца."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "GCY1.2",
+      "note": "Владелец: удалённые HostKitCore и Gnauralcity созданы; SpectrumCore вписать с веткой master «как есть». Шаг сделан: HostKitCore 065cfeb (скелет), корень e5e19fb (воркспейс, hosts.json, validate-qa по реестру). Шаги verify HostKitCore перенесены в GCY1.3 — пустой репо дал бы красный или тихий пропуск. Ждут слова владельца: пуш HostKitCore (без него pull/push-workspace блокируются) и 28 незапушенных коммитов SpectrumCore. Следующий шаг — GCY1.3 (переезд @panel/@tooltip, двигает файлы — сначала назвать их владельцу)."
     }
   ]
 }
