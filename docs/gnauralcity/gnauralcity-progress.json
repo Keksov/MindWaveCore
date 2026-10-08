@@ -349,7 +349,9 @@
       "dependsOn": [
         "GCY0.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/docs/gnauralcity/gnauralcity-run-prompt.md"
+      ],
       "verify": "слово владельца записано в log",
       "startedAt": "2026-10-08",
       "finishedAt": "2026-10-08",
@@ -866,6 +868,11 @@
       "at": "2026-10-08",
       "step": "GCY0.4",
       "note": "PAUSE пройден (п. 26, «Утверждаю.»): 15 решений Claude (GCY-D24…D38) получили by=owner+claude. GCY0.5 закрыт проверкой по HEAD. Следующий шаг — GCY1.1 (замер bun --watch)."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "GCY0.4",
+      "note": "По слову владельца («Отдельной сессией-исполнителем, как в new-project») написан промпт сессии-исполнителя gnauralcity-run-prompt.md: супервизор ревьюит дифф и гоняет verify сам, код пишет Agent model:opus, один агент на шаг; особые шаги GCY1.1 (замер), GCY1.2/GCY2.1 (удалённый репо создаёт владелец), GCY3.4 (перенос настроек — только на копии живой базы), GCY3.6/3.7 (разрез сервера); стоп на PAUSE GCY1.8, GCY2.3, GCY3.9, GCY6.3."
     }
   ]
 }
