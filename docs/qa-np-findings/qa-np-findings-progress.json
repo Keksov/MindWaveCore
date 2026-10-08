@@ -3,9 +3,9 @@
   "plan": "qa-np-findings",
   "planDoc": "docs/qa-np-findings/qa-np-findings-plan.md",
   "title": "Исправление находок F-0066…F-0072 после плана new-project: автозапись при занятом файле, догон журнала, имена устройств и забор песочницы на сервере, типы тестов, пробы",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-10-05",
-  "updatedAt": "2026-10-07",
+  "updatedAt": "2026-10-08",
   "decisions": [
     {
       "id": "QF-D1",
@@ -373,17 +373,18 @@
       "id": "QF7",
       "phase": "1. Исправление",
       "title": "PAUSE — приёмка владельцем (плашка F-0070 вживую; сводка)",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "QF6"
       ],
       "artifacts": [],
       "verify": "полная цепочка verify; слово владельца",
       "startedAt": "2026-10-07",
-      "finishedAt": null,
+      "finishedAt": "2026-10-08",
       "blockedReason": null,
       "evidence": [
-        "Полная цепочка 2026-10-07 зелёная: MindWaveCore/ui typecheck (app+tests) 0, build 0, bun test 72/0; server typecheck 0, bun run test 352/0; GnauralCore GNAURAL_AUDIO_TESTS=1 bun test ui server 2074/0; validate-qa OK (79 инвариантов, 135 тестов, 89 находок: fixed 80, rejected 9, 0 ждут)."
+        "Полная цепочка 2026-10-07 зелёная: MindWaveCore/ui typecheck (app+tests) 0, build 0, bun test 72/0; server typecheck 0, bun run test 352/0; GnauralCore GNAURAL_AUDIO_TESTS=1 bun test ui server 2074/0; validate-qa OK (79 инвариантов, 135 тестов, 89 находок: fixed 80, rejected 9, 0 ждут).",
+        "Приёмка владельцем: пункт 1 (плашка при занятом файле, F-0070), пункт 2 (сообщения вкладок Настроек), пункт 3 (регрессия обычной работы) — «Принято»."
       ]
     }
   ],
@@ -447,6 +448,11 @@
       "at": "2026-10-07",
       "step": "QF5",
       "note": "QF5 закрыт. Ниты критика по validate-qa.js (vue-tsc не первым в команде засчитывается; UI-деревья вписаны руками; дублирующийся отказ «;||»; требование ui/node_modules/typescript) переданы в QF14, который расширяет тот же механизм на сервер."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "QF7",
+      "note": "PAUSE QF7 закрыта словом владельца; план qa-np-findings завершён: 24 находки (F-0066…F-0089) закрыты — 23 fixed, F-0069 rejected."
     }
   ]
 }
