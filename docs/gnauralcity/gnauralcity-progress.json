@@ -432,16 +432,30 @@
       "id": "GCY1.3",
       "phase": "1. HostKitCore",
       "title": "@panel и @tooltip → HostKitCore с префиксом от хоста (GCY-D22); алиасы MindWave туда; их тесты из HostKitCore и в типизации (GCY-D32); key-references/uitest-labels читают HostKitCore (GCY-D34)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/ui/panel/",
+        "HostKitCore/ui/tooltip/",
+        "HostKitCore/ui/panel/panel-kit.ts",
+        "MindWaveCore/ui/src/boot/panel-kit.ts"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + probe-panel-dock.ts; сохранённая раскладка владельца на месте",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-08",
+      "finishedAt": "2026-10-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 5dce859, MindWaveCore 46de148, GnauralCore bc13eac, корень KKMindWave 5074c10. Переехали 15 файлов MindWaveCore/ui/src/components/{panel (12), tooltip (3)} (с MindWaveCore bbfc2b5) → HostKitCore/ui/{panel,tooltip}; sha256 каждого сверен до правок — 15 из 15 совпали, все LF. Старые удалены, каталоги убраны. Поверх переноса правки только в 6 файлах (PanelWindow 4 строки, layout-model 2 — комментарий, use-panel-bridge 13, use-panel-layout 21, use-panel-window 15, use-panel-layout.test 28 — импорт и настройка префикса); PanelDock, PanelMinimap, dock-zones, panel-registry, AppTooltip, tooltip-place и его тест — побайтно как были.",
+        "Префикс от хоста (GCY-D22): HostKitCore/ui/panel/panel-kit.ts — configurePanelKit({ keyPrefix }) и panelKitName() — единственное место, где строятся ключи localStorage, канал (<prefix>panel:<id>) и имя окна (<prefix>panel-<id>); умолчания нет, обращение до настройки бросает. MindWave: boot/panel-kit.ts первым в quasar.config.ts boot — configurePanelKit({ keyPrefix: 'mindwave-' }); ни одного вызова на верхнем уровне модулей (grep по всем репо + тест в чистом процессе: импорт 7 модулей каркаса без настройки не бросает). Ключи MindWave побайтно прежние — литералы use-panel-layout.test.ts теперь замок совместимости; panel-kit.test.ts — 6 тестов параметризации. Канал mw-panel:<id> → mindwave-panel:<id>, имя окна mw-panel-<id> → mindwave-panel-<id> (внутренние имена, их не читает никто — grep всех репо и uitest). TRACKS_PANEL_ID='tracks' и panel.tracksArea оставлены — доменное имя в общем каркасе, на заметку.",
+        "Слово владельца 2026-10-08 по шагу: (1) «Набор едет с тестами» — все 4 тестовых файла MindWaveCore/ui были panel/tooltip; шаг ui-tests заменён hostkit-tests (cwd HostKitCore, bun test без пути), AGENTS.md п. 6/6a и CLAUDE.md «Verify» — так же; (2) «Да, как в GnauralCore/ui» — HostKitCore/ui/package.json: peer quasar/vue/vue-i18n, dev vue ^3.5, bun.lock; bun install поставил vue 3.5.43, quasar 2.35.0, vue-i18n 10.0.8 в HostKitCore/ui/node_modules (gitignored). В бандле одна копия: маркер vue хоста 3.5.32 — 1 файл, 3.5.43/3.5.40 — 0; quasar 2.19.3 — 1 файл, 2.35.0/2.23.3 — 0 (исполнитель, счёт маркеров в server/public/assets).",
+        "Читатели по пути (GCY-D34): локали panel.* (8 ключей, значения побайтно те же) → HostKitCore/ui/panel/locales, хост подмешивает их сразу за своими (JSON итогового дерева равен HEAD, включая порядок ключей); key-references.test.ts и uitest-labels.test.ts в GnauralCore склеивают хост + оболочку + модуль и сканируют разметку HostKitCore/ui (red-before: прежние версии на новом дереве — 3 fail); tests.json T-41 — file ../HostKitCore/ui/panel/layout-model.test.ts, cmd cd HostKitCore && bun test (правил супервизор); AGENTS.md «UI: tooltips» — новые пути; MindWaveCore/ui/src/modules/index.ts — import type через @panel.",
+        "validate-qa.js: правило «правила не предписывают суженный bun test внутри широкого шага» (QA-I67) давало 5 ложных «prescribes \"bun test ui\" inside HostKitCore» — это команда GnauralCore, а у HostKitCore теперь тоже ui/. Первая правка исполнителя оправдывала любой путь суженного шага и теряла случай «HostKitCore — bun test ui»; возвращена ревью. Итог: путь оправдан, только если ближайшее названное перед командой репо (имя папки или без «Core», 120 символов, сама команда включительно) — репо суженного шага и путь лежит в его покрытии. Red-before на копиях (sha до/после совпали): «`HostKitCore` — `bun test ui`» → красный; «… `bun test ui/panel`», «ui/tooltip» → красные; «(`GnauralCore/ui`, …) и для `HostKitCore` — `bun test ui`» → красный; «`GnauralCore` → `bun test ui`» → зелёный (суженный шаг GnauralCore этим правилом не судится, как и до шага). AGENTS.md п. 6a уточнён текстом: «у модуля (`GnauralCore`) — `bun test ui`».",
+        "Verify (супервизор, по одному набору): validate-qa.js OK — 178 тестовых файлов (было 177: +panel-kit.test.ts), 132 UI-теста под типизацией (было 131), 100 серверных .ts, 1 хост; ui typecheck:app 0, typecheck:tests 0; server typecheck 0; ui build OK; HostKitCore bun test 78 pass / 0 fail / 0 skip (5 файлов; было 72 в MindWaveCore/ui + 6 новых); server bun run test 352 / 0 / 0; GnauralCore bun test ui server (без звукового флага — шаг не трогает сервер, сессию и движок, AGENTS.md п. 6b) 2065 pass / 9 skip / 0 fail — 9 skip это звуковой замок gnaural-start-cancel (ровно одна строка «звуковой замок пропущен»; в baseline с флагом — 0 skip).",
+        "probe-panel-dock.ts (T-33): 40 ПРОШЛО, затем падение на шаге 12 (сплиттер, вторая страница с засеянной раскладкой): «locator.boundingBox: Timeout 30000ms exceeded — waiting for [data-panel-cell=\"file-open\"]» — ячейка файлов появилась (ожидание :386 прошло) и затем исчезла. Повторено дважды. RED-BEFORE: та же проба на сборке HEAD без шага (git archive MindWaveCore HEAD в scratchpad + junction соседних репо, server/public подменён копией и возвращён побайтно) — то же падение на том же месте после тех же 40 ПРОШЛО. Красный предсуществующий, не от GCY1.3; последний зелёный T-33 в tests.json — 2026-09-09. Отсоединение панели в пробе прошло («detach: после закрытия ребёнка панель вернулась в свой док») — новое имя канала работает. Сообщено владельцу.",
+        "Раскладка владельца (супервизор): снимок localStorage WebView2 владельца (копия LevelDB, только чтение; 103 ключа mindwave-* с origin localhost:9000, из них 52 mindwave-panel-*) засеян в песочницу 3377, /#/audio + preloadFixture, окно 2560×1400; подпись — ячейки дока с геометрией, окна вне дока, все mindwave-panel-* после загрузки. До шага (сборка HEAD) и после — подписи побайтно совпали (cmp); mindwave-panel-layout сохранён дословно, 4 панели стоят ровно по сохранённым -float координатам владельца."
+      ]
     },
     {
       "id": "GCY1.4",
@@ -904,6 +918,11 @@
       "at": "2026-10-08",
       "step": "GCY1.2",
       "note": "Владелец: удалённые HostKitCore и Gnauralcity созданы; SpectrumCore вписать с веткой master «как есть». Шаг сделан: HostKitCore 065cfeb (скелет), корень e5e19fb (воркспейс, hosts.json, validate-qa по реестру). Шаги verify HostKitCore перенесены в GCY1.3 — пустой репо дал бы красный или тихий пропуск. Ждут слова владельца: пуш HostKitCore (без него pull/push-workspace блокируются) и 28 незапушенных коммитов SpectrumCore. Следующий шаг — GCY1.3 (переезд @panel/@tooltip, двигает файлы — сначала назвать их владельцу)."
+    },
+    {
+      "at": "2026-10-08",
+      "step": "GCY1.3",
+      "note": "Владелец: пуш HostKitCore и SpectrumCore — «Да» (оба запушены: HostKitCore main → origin/main, SpectrumCore 1f582f0..b7899b1); набор UI-тестов — «Набор едет с тестами»; devDependency vue в HostKitCore/ui — «Да, как в GnauralCore/ui». Шаг сделан, раскладка владельца на месте. Предсуществующий красный T-33 (probe-panel-dock, шаг 12 сплиттера) воспроизведён на HEAD до шага — к владельцу. Следующий — GCY1.4."
     }
   ]
 }
