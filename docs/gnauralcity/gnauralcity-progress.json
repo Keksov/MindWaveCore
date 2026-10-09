@@ -542,28 +542,40 @@
       "id": "GCY1.7",
       "phase": "1. HostKitCore",
       "title": "Каркас сервера HostKitCore (старт, маршрутизация по модулям, админ-ручки, цепочка останова, HTTP- и loopback-утилиты, наблюдатель по GCY1.1); server.ts MindWave запускается каркасом",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/server/",
+        "MindWaveCore/server/server.ts",
+        "MindWaveCore/server/package.json"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) + restart-bun и SIGTERM гасят звук; дым песочницы T-07",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-09",
+      "finishedAt": "2026-10-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 2dec250, MindWaveCore bba06a9, корень KKMindWave 34d5ebc. Каркас HostKitCore/server (с MindWaveCore 0d8c7cb): http.ts (jsonResponse/errorResponse/parseJsonBody — тела побайтно) и loopback.ts (ensureLoopbackNoProxy/isLoopbackAddress — побайтно с поправкой на пробелы; fs-browser-server.ts реэкспортирует), static.ts (serveStatic — тело в фабрике), port.ts (getPort → resolveServerPort, умолчание от хоста), shutdown.ts (once SIGINT/SIGTERM → dispose модулей по порядку → exit(0); beforeExit → dispose; отказ модуля пишется в stderr, цепочка идёт дальше), admin.ts (статус, build-ui, restart-bun, POST со списком; расширение хоста restart-exe — тот же fallback и 409/500; порядок build → расширения → restart-bun), start.ts (Bun.serve 127.0.0.1, idleTimeout от хоста — у MindWave прежний SERVER_IDLE_TIMEOUT_SEC = 0 по F-0026; fetch: /ws/ui upgrade → админ → модули → статика). 44 теста каркаса без loopback-запросов.",
+        "server.ts MindWave (3040 → 2746 строк, CRLF): модуль MindWave = прежний fetch (/api/fs/info → loopback-охранник /api/audio/file|schedule → handleApiRequest), ws open/message/close с тем же контекстом, dispose = disposeAudioSession; server = startHostServer(...).server. Маршруты и их литералы errorResponse(...), SERVER_IDLE_TIMEOUT_SEC, renderGnauralAudioFile, mapProjectStoreError — на месте: читатели по пути (full-export-end-rule.test.ts, project-settings-failure.test.ts, new-project-sync-banner.test.ts) зелёные без правки. Порядок верхнеуровневых эффектов сохранён (Bun.serve и регистрация останова — внутри startHostServer, затем finalize, ретеншен, прунинг, BodyMonitor.exe, здоровье воркера). Админ-ручки разбираются каркасом раньше модулей — их пути не принимает ни одна ручка MindWave. Предсуществующий тихий пропуск scenario-idle-write-loss.ts:56 (регулярка не совпадает с Number(Bun.env…)) — как был, чинит GCY3.3.",
+        "Наблюдатель (GCY-D30, ветка «не видит» по GCY1.1): package.json dev = «MW_DEV=1 ./bun.exe run ../../HostKitCore/server/dev-watch.ts --entry server.ts --default-port 3300» (MW_DEV — у хоста, в общий код MW_* не вошло; признак ребёнка — новая HK_DEV_WATCHER по GCY-D38). Отступление от раскладки брифа, в рамках D30: следит не за списком каталогов от хоста, а за графом импортов точки входа (import-graph.ts, Bun.Transpiler.scanImports; 54 файла server.ts — сверены с metafile Bun.build один в один, в том числе 6 файлов GnauralCore/ui/composables, которых не было в списке брифа; добавлять весь GnauralCore/ui значило бы перезапускать сервер на правке любого компонента). fs.watch Bun 1.3.11/1.3.13 на Windows замерен ненадёжным (рекурсивный называет каталог вместо файла; из двух записей с зазором ~1 мс доходит одна в 2–3 случаях из 3–5): каталоги слушаются без рекурсии, событие лишь взводит проверку через 150 мс, перезапуск — только при смене mtime/размера файла графа против снимка; запись сервера в var/ перезапуска не даёт. Red-before (исполнитель): правило «верить имени из события» на настоящей ФС — 4 красных из 6 прогонов, со сверкой — 14 зелёных подряд. Перезапуск = taskkill дерева ребёнка по записанному PID (движок, BodyMonitor.exe, воркер — потомки).",
+        "Verify (супервизор, по одному): полная цепочка СО ЗВУКОВЫМ ФЛАГОМ — validate-qa.js OK (188 тестовых файлов, 136 UI-тестов, 116 серверных .ts — +HostKitCore/server, 1 хост); ui typecheck:app 0, typecheck:tests 0; server typecheck 0; ui build OK; HostKitCore bun test 149 pass / 0 fail / 0 skip; server bun run test 352 / 0 / 0; GnauralCore GNAURAL_AUDIO_TESTS=1 bun test ui server 2075 pass / 0 fail / 0 skip (0 строк «звуковой замок пропущен»).",
+        "uitest (night-run --only, по одному): T-07 (дым песочницы) OK; T-36, T-40 (отсоединение) OK; часы живости T-71…T-83 — 13/16 вместе с T-07/T-36/T-40, красные ровно три предсуществующих T-73, T-75, T-83 с теми же симптомами, что до плана (GCY1.4 evidence). probe-rtc32-shutdown-temp: ЗЕЛЁНО — штатный останов админ-ручкой за 305 мс, disposeAudioSession отработал, временный файл реплея исчез.",
+        "«restart-bun и SIGTERM гасят звук» (своя проба probe-stop-sound.ts, песочница, настоящий звук): до шага — копия HEAD 0d8c7cb в scratchpad (git archive server+uitest, соседние репо junction-ами) — A) restart-bun: 202, сервер вышел за 306 мс, Gnaural.exe --server под ним исчез за 282 мс; B) TerminateProcess одного процесса сервера (так SIGTERM на Windows): сервер за 304 мс, движок сам вышел (EOF stdin) за 295 мс. После шага — A) 202, сервер за 851 мс (в пределах шага опроса пробы), движок исчез за 273 мс; B) сервер за 286 мс, движок за 284 мс. Перезапущенный restart-bun сервер в безконсольной песочнице не поднимается — так же до шага (GCY1.5 evidence).",
+        "Живой bun run dev (супервизор, scratchpad-окружение, порт 3392, MW_UI_ONLY): дерево слушатель bun run server.ts → bun dev-watch.ts → bun run dev (как у bun --watch: сервер — потомок наблюдателя, глубина до cmd ≤ 6 — AppCore killRegisteredPorts находит её); лог «server started, pid …; watching 62 file(s) in 6 dir(s) (its import graph)»; GET /api/admin/bun-actions → {canRestartBun:false, restartBunReason:«…under the dev watcher…», isWatchMode:true}; останов taskkill /T /F по записанному PID со сверкой времени старта — все три процесса мертвы, порт свободен. Перезапуск на правке исполнитель показал дымом на scratchpad-каталоге (PID ребёнка сменился, порт снова слушается, сирот нет)."
+      ]
     },
     {
       "id": "GCY1.8",
       "phase": "1. HostKitCore",
       "title": "PAUSE — владелец проверяет MindWave на HostKitCore",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "GCY1.7"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-09",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -974,6 +986,11 @@
       "at": "2026-10-09",
       "step": "GCY1.6",
       "note": "Шаг сделан: фабрика UI хоста (пины, quasar-конфиг, сгенерированный tsconfig) в HostKitCore; MindWave собирается ей — бандл побайтно прежний. Замок синхронности tsconfig по ревью переехал из тестов HostKitCore в validate-qa.js (оболочка хостов не знает). Следующий — GCY1.7 (каркас сервера)."
+    },
+    {
+      "at": "2026-10-09",
+      "step": "GCY1.7",
+      "note": "Шаг сделан: каркас сервера и наблюдатель в HostKitCore; server.ts MindWave запускается каркасом. Полная цепочка со звуковыми замками зелёная (она же — полная цепочка PAUSE GCY1.8, на том же коде); останов гасит звук обоими путями. Отступление: наблюдатель следит за графом импортов, а не за списком каталогов (замеры fs.watch Bun на Windows). Дальше — PAUSE GCY1.8: доклад владельцу и ожидание его слова."
     }
   ]
 }
