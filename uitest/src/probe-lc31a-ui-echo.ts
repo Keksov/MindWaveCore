@@ -22,7 +22,18 @@
 //   S3  отклик ПРИ ИГРАЮЩЕМ ДВИЖКЕ, 8 повторов (обязателен по слову владельца: ложный обрыв хуже
 //       нераспознанного, а мерить надо там, где канал загружен фоновым потоком);
 //   S4  ЧУЖОЕ ОКНО: второе окно на том же сервере, открытое ВЕСЬ прогон, — сколько наших
-//       `requestId` оно получило (обязан быть ноль) и сколько вообще `ui_echo_ack`;
+//       `requestId` оно получило (обязан быть ноль) и сколько `ui_echo_ack` НЕ на свои эха (обязан
+//       быть ноль);
+//
+// ЧУЖОЙ ОТВЕТ — ЭТО ОТВЕТ НА ЭХО, КОТОРОГО ОКНО НЕ ОТПРАВЛЯЛО (F-0093, 2026-10-09). До NP3.2
+// (GnauralCore 3528f04, «запуск программы открывает noname») окно после загрузки молчало, и «любой
+// `ui_echo_ack` в окне B» и «любой requestId не из `ourIds` в окне A» означали утечку. С NP3.2 каждое
+// окно при старте само выбирает стартовый noname в простое, этот выбор заводит часы живости (LC3.3),
+// и окно ~через 120 мс после загрузки шлёт ОДНО продуктовое `ui_echo` (requestId `lc-<n>-<rand6>`,
+// HostKitCore/ui/ws/ws.ts) — и получает ответ ровно на него. Это не утечка, а то самое свойство
+// «ответ только отправителю», исполненное продуктом. Поэтому «свои» эха окна берутся из тапа его
+// ИСХОДЯЩИХ (`__lc31a.sent`, он пишет и продуктовые отправки), а нарушение — ответ, чей requestId
+// окно само не отправляло (в окне B — ещё и любой requestId, отправленный окном A).
 //   S5  ПОЛЬЗОВАТЕЛЮ НЕ ВИДНО НИЧЕГО — видимый текст обоих окон до и после, и ещё раз спустя 10 с;
 //   S6  ЛОГ СЕРВЕРА: ноль новых `invalid-message` и ноль строк `[ui:ws] ui_echo`;
 //   S7  МУТАЦИЯ СОБСТВЕННОГО ОХРАННИКА: `sendUiEcho('')` с ПУСТЫМ идентификатором обязан быть
@@ -148,6 +159,14 @@ const inbound = async (aPage: Page): Promise<Traced[]> =>
 
 const outbound = async (aPage: Page): Promise<{ t: number; type: string; requestId: string | null }[]> =>
   (await aPage.evaluate(`((window.__lc31a && window.__lc31a.sent) || []).slice()`)) as { t: number; type: string; requestId: string | null }[]
+
+/**
+ * F-0093: requestId всех `ui_echo`, которые окно САМО отправило за прогон, — и пробой, и продуктом
+ * (часы живости, LC3.3). Читать ПОСЛЕ снимка входящих: ответ не приходит раньше своей отправки,
+ * поэтому всё, на что ответ уже лёг во входящие, к этому чтению в исходящих уже есть.
+ */
+const sentEchoIds = async (aPage: Page): Promise<Set<string>> =>
+  new Set((await outbound(aPage)).filter((aM) => aM.type === "ui_echo" && aM.requestId !== null).map((aM) => aM.requestId as string))
 
 /**
  * ЗОВЁТ НАСТОЯЩУЮ ПРОДУКТОВУЮ `wsService.sendUiEcho`, взятую из провайда приложения. Не своя копия
@@ -345,8 +364,15 @@ try {
     info(`отправлен «${stamp.id}» → ответов с этим requestId: ${acks.length}${first === undefined ? "" : `, за ${r1(first.t - stamp.at)} мс`}`)
   }
   const allAcks = afterBurst.filter((aMessage) => aMessage.type === "ui_echo_ack")
-  const foreignAcks = allAcks.filter((aMessage) => aMessage.requestId !== null && !ourIds.includes(aMessage.requestId))
-  info(`всего ui_echo_ack в окне A за прогон: ${allAcks.length}; из них с ЧУЖИМ requestId: ${foreignAcks.length}`)
+  // F-0093: «свой» ответ — на эхо, которое окно A отправило САМО (проба ИЛИ продукт); чужой — всё
+  // остальное, включая ответ без requestId. Исходящие читаются ПОСЛЕ входящих (см. sentEchoIds).
+  const sentByA = await sentEchoIds(pageA)
+  const productIdsA = [...sentByA].filter((aId) => !ourIds.includes(aId))
+  const acksOnProbe = allAcks.filter((aMessage) => aMessage.requestId !== null && ourIds.includes(aMessage.requestId))
+  const acksOnOwnProduct = allAcks.filter((aMessage) => aMessage.requestId !== null && !ourIds.includes(aMessage.requestId) && sentByA.has(aMessage.requestId))
+  const foreignAcks = allAcks.filter((aMessage) => aMessage.requestId === null || !(ourIds.includes(aMessage.requestId) || sentByA.has(aMessage.requestId)))
+  info(`окно A само отправило продуктовых ui_echo (часы живости, LC3.3): ${productIdsA.length}${productIdsA.length === 0 ? "" : ` [${productIdsA.join(", ")}]`}`)
+  info(`всего ui_echo_ack в окне A за прогон: ${allAcks.length}; на эха пробы: ${acksOnProbe.length}; на СВОИ продуктовые эха: ${acksOnOwnProduct.length}; ЧУЖИХ (такого requestId окно A не отправляло): ${foreignAcks.length}${foreignAcks.length === 0 ? "" : ` [${foreignAcks.map((aM) => String(aM.requestId)).join(", ")}]`}`)
   info(`порядок ответов совпал с порядком запросов: ${burstIds.every((aId, aIndex) => allAcks.filter((aM) => aM.requestId === aId).length === 1) ? "да" : "НЕТ"}`)
   verdicts.push(corrOk && foreignAcks.length === 0 ? "S2 OK" : "S2 ПРОВАЛ")
   say("")
@@ -374,14 +400,23 @@ try {
   // ══════════════ S4. ЧУЖОЕ ОКНО ══════════════
   say("════════ S4. ЧУЖОЕ ОКНО B — СКОЛЬКО НАШИХ ОТВЕТОВ ОНО ПОЛУЧИЛО ════════")
   const inB = await inbound(pageB)
+  // Исходящие — ПОСЛЕ входящих (см. sentEchoIds); тот же снимок отдаёт и общий список `outB`.
   const outB = await outbound(pageB)
+  const sentByB = new Set(outB.filter((aM) => aM.type === "ui_echo" && aM.requestId !== null).map((aM) => aM.requestId as string))
+  const sentByAAll = await sentEchoIds(pageA)
   const acksInB = inB.filter((aMessage) => aMessage.type === "ui_echo_ack")
   const oursInB = inB.filter((aMessage) => aMessage.requestId !== null && ourIds.includes(aMessage.requestId))
+  // F-0093: до NP3.2 окно B не отправляло НИЧЕГО, и нарушением был любой `ui_echo_ack` в нём. Теперь
+  // оно само шлёт продуктовое эхо при старте и законно получает ответ на него. Нарушение — ответ,
+  // чей requestId окно B само не отправляло, либо отправленный окном A (на случай совпадения
+  // случайных хвостов `lc-<n>-<rand6>` у двух окон: утечка не имеет права спрятаться за ним).
+  const ownAcksInB = acksInB.filter((aMessage) => aMessage.requestId !== null && sentByB.has(aMessage.requestId) && !sentByAAll.has(aMessage.requestId))
+  const foreignAcksInB = acksInB.filter((aMessage) => aMessage.requestId === null || !sentByB.has(aMessage.requestId) || sentByAAll.has(aMessage.requestId))
   info(`окно B получило всего ${inB.length} сообщений, типы [${[...new Set(inB.map((aM) => aM.type))].join(", ")}]`)
-  info(`из них ui_echo_ack: ${acksInB.length}`)
+  info(`из них ui_echo_ack: ${acksInB.length}; на СВОИ продуктовые эха окна B: ${ownAcksInB.length}; ЧУЖИХ (такого requestId окно B не отправляло или его отправило окно A): ${foreignAcksInB.length}${foreignAcksInB.length === 0 ? "" : ` [${foreignAcksInB.map((aM) => String(aM.requestId)).join(", ")}]`}`)
   info(`из них с НАШИМИ requestId (их было ${ourIds.length}): ${oursInB.length}`)
-  info(`окно B за прогон ОТПРАВИЛО: ${outB.length === 0 ? "НИЧЕГО" : [...new Set(outB.map((aM) => aM.type))].join(", ")} (эха среди них: ${outB.filter((aM) => aM.type === "ui_echo").length})`)
-  verdicts.push(acksInB.length === 0 && oursInB.length === 0 ? "S4 OK" : "S4 ПРОВАЛ — ответ утёк в чужое окно")
+  info(`окно B за прогон ОТПРАВИЛО: ${outB.length === 0 ? "НИЧЕГО" : [...new Set(outB.map((aM) => aM.type))].join(", ")} (эха среди них: ${outB.filter((aM) => aM.type === "ui_echo").length}${sentByB.size === 0 ? "" : ` [${[...sentByB].join(", ")}]`})`)
+  verdicts.push(foreignAcksInB.length === 0 && oursInB.length === 0 ? "S4 OK" : "S4 ПРОВАЛ — ответ утёк в чужое окно")
   say("")
 
   // ══════════════ S5. ПОЛЬЗОВАТЕЛЮ НЕ ВИДНО НИЧЕГО ══════════════
@@ -432,7 +467,7 @@ try {
   say("══════════════════ СВОДКА LC3.1a ══════════════════")
   say(`S1 простой, сырые: ${rawList(idleTimes)} мс`)
   say(`S3 игра,    сырые: ${rawList(playTimes)} мс`)
-  say(`наших requestId отправлено: ${ourIds.length}; получено в ЧУЖОМ окне B: ${oursInB.length}; ui_echo_ack в B: ${acksInB.length}`)
+  say(`наших requestId отправлено: ${ourIds.length}; получено в ЧУЖОМ окне B: ${oursInB.length}; ui_echo_ack в B: ${acksInB.length} (на свои продуктовые эха: ${ownAcksInB.length}, чужих: ${foreignAcksInB.length})`)
   say(`вебсокетов в окне A за прогон: ${(await pageA.evaluate(`(window.__lc31a && window.__lc31a.socketsCreated) || 0`)) as number} (переподключений быть не должно: часы этот шаг не трогает)`)
   for (const verdict of verdicts) say(`  ${verdict}`)
   allGreen = verdicts.every((aVerdict) => aVerdict.includes("OK"))

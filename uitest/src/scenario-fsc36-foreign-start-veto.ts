@@ -34,7 +34,8 @@
 //
 // КОНТРОЛЬ (круг 1 рецензента): окно, которое НИЧЕГО не выбирало, чужой запуск не убивает и идёт за
 // снимком. Он был зелёным и до починки — он здесь затем, чтобы отличить «замок ловит дефект» от
-// «замок ругается на любой чужой запуск».
+// «замок ругается на любой чужой запуск». С NP3.2 «ничего не выбирало» = «не делало ЖЕСТА выбора»:
+// стартовый noname, который окно открывает само, жестом не считается (F-0092, разбор у контроля).
 //
 // ────────────────────────────────────────────────────────────────────────────────────────────────
 // ЧЕМ МЕРЯЕТСЯ (урок QA-I48 — «клиенту показали» и «на сервере на самом деле» врозь):
@@ -168,6 +169,33 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
     }
   })()`)) as StoreView
 
+/**
+ * F-0092 (NP3.2): что окно знает о СВОЁМ выборе помимо `selectedPath` — список недавних (из него
+ * жест `pickFromDropdown` берёт файл) и чем кончилась стартовая попытка открыть noname
+ * (`startup-project.state`: idle → opening → opened | skipped | failed).
+ */
+interface SelectionView {
+  readonly recentFiles: readonly string[]
+  readonly startupState: string
+}
+
+const selectionView = async (aPage: Page): Promise<SelectionView> =>
+  (await aPage.evaluate(`(() => {
+    const root = document.querySelector('#q-app')
+    const pinia = root && root.__vue_app__ && root.__vue_app__.config.globalProperties.$pinia
+    const audio = pinia ? pinia._s.get('audio') : undefined
+    const startup = pinia ? pinia._s.get('startup-project') : undefined
+    return {
+      recentFiles: audio && Array.isArray(audio.recentFiles) ? audio.recentFiles.slice() : [],
+      startupState: startup ? String(startup.state) : ${JSON.stringify(NO_STORE)},
+    }
+  })()`)) as SelectionView
+
+/** Пути из стора и с диска могут расходиться разделителями и регистром буквы диска (Windows). */
+const samePath = (aLeft: string | null, aRight: string | null): boolean =>
+  aLeft !== null && aRight !== null &&
+  aLeft.replace(/\\/g, "/").toLowerCase() === aRight.replace(/\\/g, "/").toLowerCase()
+
 const laneTitles = async (aPage: Page): Promise<string[]> =>
   (await aPage.evaluate(
     `[...document.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title')].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
@@ -228,6 +256,11 @@ const fixtureA = join(sandbox.filesDir, "fsc-alfa.gnaural")
 const fixtureB = join(sandbox.filesDir, "fsc-beta.gnaural")
 await writeFile(fixtureA, scheduleXml("FSC alfa", ["FSC GOLOS ODIN-AAA", "FSC GOLOS DVA-AAA"]), "utf8")
 await writeFile(fixtureB, scheduleXml("FSC beta", ["FSC GOLOS RAZ-BBB", "FSC GOLOS DVA-BBB", "FSC GOLOS TRI-BBB"]), "utf8")
+// F-0092 (NP3.2, GnauralCore 3528f04): стартовый проект этой песочницы. Каждое новое окно при
+// старте само открывает его, если выбор пуст и движок не занят; лежит он в
+// `<userDataRoot>/documents/noname.gnaural` (NP-D1), а `userDataRoot` песочницы по умолчанию —
+// `<sandbox>/localappdata/KKSoundCore` (LOCALAPPDATA подменён в sandbox.ts).
+const startupNonamePath = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "documents", "noname.gnaural")
 
 const browser: Browser = await chromium.launch({ headless: !headed })
 const pageErrors: string[] = []
@@ -249,6 +282,7 @@ try {
   say(`песочница: ${sandbox.sandboxDir}`)
   info(`файл A: ${fixtureA}`)
   info(`файл B: ${fixtureB}`)
+  info(`стартовый noname песочницы (NP3.2): ${startupNonamePath}`)
 
   // ── ЗАПУСКАЮЩЕЕ окно: оно же свидетель для «что на самом деле делает движок» ───────────────
   const starter = await newWindow()
@@ -261,7 +295,8 @@ try {
   info(`дорожки B: ${show(titlesB)}`)
   check("предусловие: A и B различимы НА ЭКРАНЕ", !same(titlesA, titlesB), `A → ${titlesA.length} шт., B → ${titlesB.length} шт.`)
 
-  // ── НАБЛЮДАЕМОЕ окно: пока БЕЗ единого выбора (нужно контрольному случаю) ──────────────────
+  // ── НАБЛЮДАЕМОЕ окно: пока БЕЗ единого ЖЕСТА выбора (нужно контрольному случаю; стартовый
+  //    noname NP3.2 жестом не является — см. F-0092 у контроля) ─────────────────────────────────
   const observed = await newWindow()
 
   /** Вернуть сервер в простой и дождаться, пока наблюдаемое окно это УВИДИТ (подтверждённый простой). */
@@ -348,12 +383,24 @@ try {
   }
 
   // ── КОНТРОЛЬ: наблюдаемое окно НИЧЕГО не выбирало ─────────────────────────────────────────
+  // F-0092 (NP3.2, GnauralCore 3528f04): «ничего не выбирало» значит «не делало ЖЕСТА выбора».
+  // До NP3.2 это было то же, что `selectedPath === null`; теперь окно при старте САМО открывает
+  // стартовый noname песочницы, если выбор пуст и движок не занят, — и `selectedPath` указывает на
+  // него, хотя жеста не было. Поэтому допускается ровно два значения: пусто (стартовая попытка
+  // пропущена или не удалась) или ровно стартовый noname ЭТОЙ песочницы; всё прочее — красное.
+  // Сперва ждём, пока стартовая попытка завершится (`startup-project.state` вышел из idle/opening):
+  // иначе noname мог бы лечь в выбор уже ПОСЛЕ проверки — посреди контрольного чужого запуска.
   if (ONLY === "" || ONLY === "control") {
+    const startup = await waitUntil(
+      () => selectionView(observed.page),
+      (aV) => aV.startupState === "opened" || aV.startupState === "skipped" || aV.startupState === "failed",
+      WAIT_MS,
+    )
     const fresh = await storeView(observed.page)
     check(
-      "КОНТРОЛЬ: предусловие — наблюдаемое окно НИЧЕГО не выбирало",
-      fresh.selectedPath === null,
-      `selectedPath=${fresh.selectedPath}`,
+      "КОНТРОЛЬ: предусловие — наблюдаемое окно не делало ЖЕСТА выбора (пусто или только стартовый noname, NP3.2)",
+      startup.ok && (fresh.selectedPath === null || samePath(fresh.selectedPath, startupNonamePath)),
+      `selectedPath=${fresh.selectedPath}, стартовая попытка=${startup.value.startupState}${startup.ok ? ` (за ${startup.ms} мс)` : " — НЕ ЗАВЕРШИЛАСЬ"}`,
     )
     await foreignStart(
       "КОНТРОЛЬ (окно ничего не выбирало)",
@@ -367,8 +414,14 @@ try {
 
   /** Взвести «свежую команду»: настоящий выбор файла при ПРОСТАИВАЮЩЕМ сервере. */
   async function armSelection(): Promise<void> {
-    if ((await storeView(observed.page)).selectedPath === null) {
+    // F-0092 (NP3.2): жесту `pickFromDropdown` нужно, чтобы B БЫЛ В СПИСКЕ НЕДАВНИХ наблюдаемого
+    // окна, — это и спрашиваем. Прежнее условие `selectedPath === null` было его заменителем, пока
+    // окно стартовало с пустым выбором; со стартовым noname выбор не пуст, B не подгружался, и жест
+    // ждал пункта, которого нет (TimeoutError в pickFromDropdown).
+    const recent = (await selectionView(observed.page)).recentFiles
+    if (!recent.some((aPath) => samePath(aPath, fixtureB))) {
       // Первый раз: положить B в недавние (тот же продуктовый путь, что и диалог открытия).
+      info(`B нет в недавних наблюдаемого окна (там: ${recent.length === 0 ? "пусто" : recent.map((aPath) => basename(aPath)).join(", ")}) — подгружаю его`)
       await preloadFixture(observed.page, fixtureB)
       await observed.page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
     }

@@ -12,7 +12,9 @@
 //   6. Перезагрузка: floating-журнал и правый док панели файлов переживают reload.
 //
 // Запуск: node src/probe-panel-dock.ts   (раннер node, не bun — chromium.launch под bun виснет)
-import { chromium, type Locator } from "playwright"
+import { join } from "node:path"
+
+import { chromium, type Locator, type Page, type Response as PwResponse } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 // Жесты дока — общие с сценариями (QS4.3): одна реализация на всех, чтобы правка хрома не оставила
@@ -351,34 +353,114 @@ try {
     `y=${Math.round(trMoved.y)} > ${Math.round(jrMoved.y)}`,
   )
 
+  // --- F-0090: per-file раскладка стартового noname (NP3.2) для страниц с ЗАСЕЯННОЙ раскладкой --
+  // Стартовый проект песочницы: `<userDataRoot>/documents/noname.gnaural` (NP-D1), `userDataRoot`
+  // песочницы по умолчанию — `<sandbox>/localappdata/KKSoundCore` (LOCALAPPDATA подменён в sandbox.ts).
+  const startupNonamePath = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "documents", "noname.gnaural")
+  const samePath = (aLeft: string | null, aRight: string): boolean =>
+    aLeft !== null && aLeft.replace(/\\/g, "/").toLowerCase() === aRight.replace(/\\/g, "/").toLowerCase()
+  /** Кладёт раскладку в секцию `panelLayout` проекта стартового noname той же ручкой, что клиент,
+   *  и читает её обратно. Возвращает id проекта (null — проекта нет: это красная проверка). */
+  async function seedStartupProjectLayout(aStep: string, aLayout: unknown): Promise<string | null> {
+    const listed = (await (await fetch(`${sandbox.baseUrl}/api/projects`)).json()) as {
+      projects?: Array<{ id: string; source?: { path?: string } }>
+    }
+    const projects = listed.projects ?? []
+    const project = projects.find((aProject) => samePath(aProject.source?.path ?? null, startupNonamePath))
+    if (project === undefined) {
+      check(
+        `${aStep}: стартовый noname есть среди проектов сервера (F-0090)`,
+        false,
+        `${startupNonamePath}; проекты: [${projects.map((aProject) => String(aProject.source?.path)).join(", ")}]`,
+      )
+      return null
+    }
+    const put = await fetch(`${sandbox.baseUrl}/api/projects/section`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: project.id, name: "panelLayout", value: aLayout }),
+    })
+    const back = (await (
+      await fetch(`${sandbox.baseUrl}/api/projects/section?${new URLSearchParams({ id: project.id, name: "panelLayout" }).toString()}`)
+    ).json()) as { value?: unknown }
+    check(
+      `${aStep}: засеянная раскладка записана и в секцию panelLayout стартового noname (F-0090)`,
+      put.ok && JSON.stringify(back.value) === JSON.stringify(aLayout),
+      `POST ${put.status}, проект ${project.id}`,
+    )
+    return project.id
+  }
+  /** Ожидание чтения per-file раскладки стартового noname страницей (ставить ДО goto). */
+  const waitStartupLayoutRead = (aPage: Page, aProjectId: string | null): Promise<PwResponse | null> =>
+    aProjectId === null
+      ? Promise.resolve(null)
+      : aPage
+          .waitForResponse(
+            (aResponse) => {
+              if (aResponse.request().method() !== "GET") return false
+              const url = new URL(aResponse.url())
+              return (
+                url.pathname === "/api/projects/section" &&
+                url.searchParams.get("id") === aProjectId &&
+                url.searchParams.get("name") === "panelLayout"
+              )
+            },
+            { timeout: 60_000 },
+          )
+          .catch(() => null)
+  /** Условие вместо паузы: страница прочла секцию `panelLayout` стартового noname, и в ней —
+   *  засеянная раскладка; применение такой секции ничего не меняет в засеянном доке. */
+  async function confirmStartupLayout(aStep: string, aRead: Promise<PwResponse | null>, aLayout: unknown): Promise<void> {
+    const response = await aRead
+    const body = response === null ? null : ((await response.json()) as { value?: unknown })
+    check(
+      `${aStep}: страница прочла per-file раскладку стартового noname — и это засеянная (F-0090)`,
+      body !== null && JSON.stringify(body.value) === JSON.stringify(aLayout),
+      response === null ? "чтения секции panelLayout стартового noname за 60 с не было" : `HTTP ${response.status()}`,
+    )
+  }
+
   // --- 12. Ресайз сплиттером (PL7.9, PL-D12) ---------------------------------------------------
   // Свежая страница (новый контекст) с ЗАСЕЯННОЙ раскладкой row [дорожки flex | журнал 300 |
   // файлы 300] — багу владельца нужен сплиттер между ДВУМЯ px-панелями, а состояние в конце
   // предыдущих шагов недетерминированно для такой геометрии.
+  //
+  // F-0090 (NP3.2, GnauralCore 3528f04): засева localStorage больше НЕ достаточно. Новая страница при
+  // старте сама открывает стартовый noname песочницы, а открытие файла применяет ЕГО раскладку из
+  // секции проекта `panelLayout` (PL-D6, GnauralCore/ui/composables/use-project-panel-layout.ts) —
+  // асинхронно, поверх засеянной. Секция у noname есть: шаги 1–9 этой пробы шли при открытом noname,
+  // и каждая правка дока писалась в неё (последняя — закрытие плавающей панели файлов в шаге 10, так
+  // что file-open в ней нет). Замер координатора: ячейка file-open сразу после загрузки была, через
+  // 3 с её не стало — шаг ловил её исчезновение (Timeout в boundingBox). Поэтому та же раскладка
+  // кладётся и в секцию стартового проекта — НАСТОЯЩЕЙ ручкой `POST /api/projects/section`, той, в
+  // которую пишет сам клиент, — до загрузки страницы; засев localStorage сохранён (он — раскладка
+  // до открытия файла и глобальное умолчание). Дальше ждём УСЛОВИЯ: страница прочла секцию
+  // `panelLayout` стартового noname, и в ней засеянная раскладка.
+  const step12Layout = {
+    v: 1,
+    root: {
+      kind: "split",
+      axis: "row",
+      sizePx: null,
+      children: [
+        { kind: "cell", panelId: "tracks", sizePx: null },
+        { kind: "cell", panelId: "undo-journal", sizePx: 300 },
+        { kind: "cell", panelId: "file-open", sizePx: 300 },
+      ],
+    },
+  }
+  const nonameId12 = await seedStartupProjectLayout("шаг 12", step12Layout)
   const page2 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
-  await page2.addInitScript(() => {
-    localStorage.setItem(
-      "mindwave-panel-layout",
-      JSON.stringify({
-        v: 1,
-        root: {
-          kind: "split",
-          axis: "row",
-          sizePx: null,
-          children: [
-            { kind: "cell", panelId: "tracks", sizePx: null },
-            { kind: "cell", panelId: "undo-journal", sizePx: 300 },
-            { kind: "cell", panelId: "file-open", sizePx: 300 },
-          ],
-        },
-      }),
-    )
+  await page2.addInitScript((aLayoutJson: string) => {
+    localStorage.setItem("mindwave-panel-layout", aLayoutJson)
     localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
     localStorage.setItem("mindwave-panel-undo-journal-open", "1")
     localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
     localStorage.setItem("mindwave-fs-browser-open", "1")
-  })
+  }, JSON.stringify(step12Layout))
+  const layoutRead2 = waitStartupLayoutRead(page2, nonameId12)
   await page2.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await confirmStartupLayout("шаг 12", layoutRead2, step12Layout)
   const tracksCell2 = page2.locator(".panel-dock__cell--tracks")
   const journalCell2 = page2.locator('[data-panel-cell="undo-journal"]')
   const fileCell2 = page2.locator('[data-panel-cell="file-open"]')
@@ -493,37 +575,42 @@ try {
   // --- 13. Минимум по ВЫСОТЕ: 155 контента + измеренный хром титлбара (PL7.10, PL-D13) --------
   // Свежий контекст: справа колонка [файлы 300px | журнал flex] шириной 400 — единственный
   // вертикальный сплиттер между двумя панелями с титлбарами.
-  const page3 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
-  await page3.addInitScript(() => {
-    localStorage.setItem(
-      "mindwave-panel-layout",
-      JSON.stringify({
-        v: 1,
-        root: {
+  // F-0090: та же причина, что у шага 12 (см. там), — страница при старте открывает стартовый noname
+  // и применяет ЕГО раскладку поверх засеянной; в секции к этому моменту лежит раскладка шага 12
+  // (ряд без колонки), и `.panel-dock__splitter--column` не появлялся (замер 2026-10-09: Timeout в
+  // boundingBox у dragColumnSplitter, как только шаг 12 перестал падать). Лекарство то же.
+  const step13Layout = {
+    v: 1,
+    root: {
+      kind: "split",
+      axis: "row",
+      sizePx: null,
+      children: [
+        { kind: "cell", panelId: "tracks", sizePx: null },
+        {
           kind: "split",
-          axis: "row",
-          sizePx: null,
+          axis: "column",
+          sizePx: 400,
           children: [
-            { kind: "cell", panelId: "tracks", sizePx: null },
-            {
-              kind: "split",
-              axis: "column",
-              sizePx: 400,
-              children: [
-                { kind: "cell", panelId: "file-open", sizePx: 300 },
-                { kind: "cell", panelId: "undo-journal", sizePx: null },
-              ],
-            },
+            { kind: "cell", panelId: "file-open", sizePx: 300 },
+            { kind: "cell", panelId: "undo-journal", sizePx: null },
           ],
         },
-      }),
-    )
+      ],
+    },
+  }
+  const nonameId13 = await seedStartupProjectLayout("шаг 13", step13Layout)
+  const page3 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
+  await page3.addInitScript((aLayoutJson: string) => {
+    localStorage.setItem("mindwave-panel-layout", aLayoutJson)
     localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
     localStorage.setItem("mindwave-panel-undo-journal-open", "1")
     localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
     localStorage.setItem("mindwave-fs-browser-open", "1")
-  })
+  }, JSON.stringify(step13Layout))
+  const layoutRead3 = waitStartupLayoutRead(page3, nonameId13)
   await page3.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await confirmStartupLayout("шаг 13", layoutRead3, step13Layout)
   const journalCell3 = page3.locator('[data-panel-cell="undo-journal"]')
   const fileCell3 = page3.locator('[data-panel-cell="file-open"]')
   await page3.locator(".panel-dock__cell--tracks").waitFor({ timeout: 30_000 })
