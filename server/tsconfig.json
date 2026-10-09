@@ -37,6 +37,9 @@
   "include": [
     "./**/*.ts",
     "../../BodyMonitorCore/server/**/*.ts",
-    "../../GnauralCore/server/**/*.ts"
+    "../../GnauralCore/server/**/*.ts",
+    // GCY1.7: каркас сервера HostKitCore — его код исполняет этот сервер, его тесты гоняет `bun test`
+    // в HostKitCore (шаг hostkit-tests); типы и тех, и других проверяются здесь (F-0089).
+    "../../HostKitCore/server/**/*.ts"
   ]
 }

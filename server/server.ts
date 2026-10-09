@@ -1,8 +1,7 @@
 import { mkdir, rename, stat, unlink } from "node:fs/promises"
-import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { tmpdir } from "node:os"
-import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path"
+import { basename, dirname, extname, join, resolve } from "node:path"
 import type { Server, Subprocess } from "bun"
 import { XMLParser, XMLBuilder } from "fast-xml-parser"
 import { createSession, type AppSession } from "../../BodyMonitorCore/server"
@@ -48,6 +47,14 @@ import { endRuleDiscriminator, fallbackDurationArgs, fallbackDurationDiscriminat
 import { writeScheduleWorkCopy } from "../../GnauralCore/server/gnaural-schedule-refs"
 import { sweepStaleRenderTemps } from "../../GnauralCore/server/stale-render-temps"
 import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogram-bridge"
+// GCY1.7 (gnauralcity, GCY-D29, GCY-D4): каркас сервера HostKitCore — старт (Bun.serve, статика,
+// upgrade /ws/ui, админ-ручки «Bun-действий», цепочка останова) и HTTP-утилиты ответа. Этот файл
+// остаётся точкой входа и модулем MindWave: его сессии, сторы, ручки (handleApiRequest), ws и уборка
+// (disposeAudioSession) отдаются каркасу списком модулей — см. вызов startHostServer внизу.
+import { errorResponse, jsonResponse, parseJsonBody } from "../../HostKitCore/server/http"
+import { resolveServerPort } from "../../HostKitCore/server/port"
+import { startHostServer, type HostServerModule } from "../../HostKitCore/server/start"
+import type { AdminBunActionExtension, AdminBunActionResponse } from "../../HostKitCore/server/admin"
 
 // Never route same-machine loopback fetches through a local HTTP proxy (owner: "bun must not use a
 // proxy in dev"). Must run before anything issues a loopback fetch.
@@ -199,8 +206,6 @@ let gnauralSession: GnauralSession
 const MAX_RESTART_ATTEMPTS = 5
 const BASE_RESTART_DELAY_MS = 1000
 const RETENTION_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
-const ADMIN_COMMAND_OUTPUT_LIMIT = 4000
-const BUN_RESTART_DELAY_SEC = 2
 // 0 = таймаут отключён, и это не «на всякий случай», а починка F-0026 (IW2.1, docs/idle-write-loss).
 // Bun 1.3.13: пока у клиента живо ws-соединение (канал «ui» ниже — сервер сам шлёт в него кадры
 // каждые ~15 с), по истечении КОНЕЧНОГО idleTimeout простаивающие HTTP-сокеты того же клиента не
@@ -219,19 +224,8 @@ let restartAttempt = 0
 let restartTimer: ReturnType<typeof setTimeout> | null = null
 let audioSessionDisposePromise: Promise<void> | null = null
 
-const jsonResponse = (aData: unknown, aStatus = 200): Response => {
-  return new Response(JSON.stringify(aData), {
-    status: aStatus,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store"
-    }
-  })
-}
-
-const errorResponse = (aStatus: number, aMessage: string): Response => {
-  return jsonResponse({ error: aMessage }, aStatus)
-}
+// GCY1.7: jsonResponse/errorResponse/parseJsonBody переехали в HostKitCore/server/http.ts (импорт
+// вверху — под теми же именами).
 
 const parseBooleanQuery = (aValue: string | null): boolean | undefined => {
   if (aValue === null || aValue === "") {
@@ -273,16 +267,6 @@ const parseSessionId = (aValue: string | undefined): number | null => {
   }
 
   return parsed
-}
-
-const parseJsonBody = async (aRequest: Request): Promise<unknown> => {
-  try {
-    return await aRequest.json()
-  } catch (error) {
-    throw new Error("Invalid JSON body", {
-      cause: error instanceof Error ? error : undefined,
-    })
-  }
 }
 
 const ensureDirectory = async (aPath: string): Promise<boolean> => {
@@ -1010,33 +994,6 @@ const mapProjectStoreError = (aError: unknown): Response => {
   return errorResponse(500, message)
 }
 
-const trimCommandOutput = (aValue: string): string => {
-  const normalized = aValue.trim()
-  if (normalized.length <= ADMIN_COMMAND_OUTPUT_LIMIT) {
-    return normalized
-  }
-
-  return normalized.slice(normalized.length - ADMIN_COMMAND_OUTPUT_LIMIT)
-}
-
-const collectCommandOutput = (aStdout: string, aStderr: string): string => {
-  return trimCommandOutput([aStdout, aStderr].filter((value) => value.trim() !== "").join("\n"))
-}
-
-type AdminBunActionName = "build_ui" | "restart_exe" | "restart_bun"
-type AdminBunActionState = "completed" | "scheduled"
-
-interface AdminBunActionResponse {
-  readonly action: AdminBunActionName
-  readonly status: AdminBunActionState
-}
-
-interface AdminBunActionStatusResponse {
-  readonly canRestartBun: boolean
-  readonly restartBunReason: string | null
-  readonly isWatchMode: boolean
-}
-
 interface AudioScheduleVoicePatchInput {
   readonly voiceId: number
   readonly hidden?: boolean
@@ -1054,26 +1011,6 @@ interface AudioScheduleVoiceBatchPatchResponse {
     readonly voiceIndex: number
     readonly changed: boolean
   }[]
-}
-
-const isBunWatchMode = (): boolean => {
-  return process.execArgv.includes("--watch")
-}
-
-const getRestartBunBlockedReason = (): string | null => {
-  return isBunWatchMode()
-    ? "Restart bun is disabled while the server is running with --watch"
-    : null
-}
-
-const getAdminBunActionStatus = (): AdminBunActionStatusResponse => {
-  const restartBunReason = getRestartBunBlockedReason()
-
-  return {
-    canRestartBun: restartBunReason === null,
-    restartBunReason,
-    isWatchMode: isBunWatchMode(),
-  }
 }
 
 const parseAudioScheduleVoicePatch = (value: unknown): AudioScheduleVoicePatchInput | null => {
@@ -1129,59 +1066,10 @@ const applyLiveVoiceMuteUpdates = (
   }
 }
 
-const runBunCommand = async (aArgs: readonly string[], aCwd: string): Promise<{
-  readonly exitCode: number | null
-  readonly output: string
-}> => {
-  return await new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(process.execPath, aArgs, {
-      cwd: aCwd,
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-    })
-
-    let stdout = ""
-    let stderr = ""
-
-    child.stdout?.setEncoding("utf8")
-    child.stdout?.on("data", (chunk: string) => {
-      stdout += chunk
-    })
-
-    child.stderr?.setEncoding("utf8")
-    child.stderr?.on("data", (chunk: string) => {
-      stderr += chunk
-    })
-
-    child.once("error", (error) => {
-      rejectPromise(error)
-    })
-
-    child.once("close", (code) => {
-      resolvePromise({
-        exitCode: code,
-        output: collectCommandOutput(stdout, stderr),
-      })
-    })
-  })
-}
-
-const executeBuildUiAction = async (): Promise<AdminBunActionResponse> => {
-  const buildResult = await runBunCommand(["run", "build"], uiDir)
-  if (buildResult.exitCode !== 0) {
-    throw new Error(
-      buildResult.output === ""
-        ? `UI build failed with exit code ${buildResult.exitCode ?? -1}`
-        : buildResult.output,
-    )
-  }
-
-  return {
-    action: "build_ui",
-    status: "completed",
-  }
-}
-
+// GCY1.7: админ-ручки «Bun-действий» (статус, build-ui, restart-bun, POST со списком) переехали в
+// каркас — HostKitCore/server/admin.ts. Здесь осталось действие MindWave — перезапуск BodyMonitor.exe;
+// каркас получает его расширением (restartExeBunAction ниже) и исполняет в прежнем порядке:
+// build-ui → restart-exe → restart-bun.
 const executeRestartExeAction = async (): Promise<AdminBunActionResponse> => {
   if (replayManager.isActive()) {
     const stopped = await replayManager.stopReplay(server)
@@ -1200,52 +1088,13 @@ const executeRestartExeAction = async (): Promise<AdminBunActionResponse> => {
   }
 }
 
-const scheduleDetachedServerRestart = (): void => {
-  const bunExecutablePath = process.execPath
-
-  if (process.platform === "win32") {
-    const child = spawn("cmd.exe", [
-      "/d",
-      "/s",
-      "/c",
-      `timeout /t ${BUN_RESTART_DELAY_SEC} /nobreak >nul && "${bunExecutablePath}" run server.ts`,
-    ], {
-      cwd: hostDir,
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    })
-    child.unref()
-  } else {
-    const escapedExecutablePath = bunExecutablePath.replace(/'/gu, `'\\''`)
-    const child = spawn("sh", [
-      "-lc",
-      `sleep ${BUN_RESTART_DELAY_SEC} && exec '${escapedExecutablePath}' run server.ts`,
-    ], {
-      cwd: hostDir,
-      detached: true,
-      stdio: "ignore",
-    })
-    child.unref()
-  }
-
-  setTimeout(() => {
-    exitAfterAudioDispose(0)
-  }, 50)
-}
-
-const executeRestartBunAction = (): AdminBunActionResponse => {
-  const blockedReason = getRestartBunBlockedReason()
-  if (blockedReason !== null) {
-    throw new Error(blockedReason)
-  }
-
-  scheduleDetachedServerRestart()
-
-  return {
-    action: "restart_bun",
-    status: "scheduled",
-  }
+/** Расширение «Bun-действий» каркаса: `restartExe` в теле POST и ручка `restart-exe` (коды и тексты прежние). */
+const restartExeBunAction: AdminBunActionExtension = {
+  bodyKey: "restartExe",
+  route: "restart-exe",
+  run: executeRestartExeAction,
+  fallbackError: "BodyMonitor.exe restart failed",
+  errorStatus: (aMessage) => (aMessage.includes("Replay is active") ? 409 : 500),
 }
 
 const runRetentionCleanup = (): void => {
@@ -1480,65 +1329,9 @@ const disposeAudioSession = async (): Promise<void> => {
   await replayTempReleased
 }
 
-const exitAfterAudioDispose = (aExitCode: number): void => {
-  void disposeAudioSession().finally(() => {
-    process.exit(aExitCode)
-  })
-}
-
-const executeAdminBunActions = async (aRequest: Request): Promise<Response> => {
-  try {
-    const body = await parseJsonBody(aRequest)
-    if (!isRecord(body)) {
-      return errorResponse(400, "Invalid admin action payload")
-    }
-
-    const buildUi = body.buildUi === true
-    const restartBun = body.restartBun === true
-    const restartExe = body.restartExe === true
-
-    if (!buildUi && !restartBun && !restartExe) {
-      return errorResponse(400, "At least one admin action must be selected")
-    }
-
-    const completed: string[] = []
-    const scheduled: string[] = []
-
-    if (buildUi) {
-      completed.push((await executeBuildUiAction()).action)
-    }
-
-    if (restartExe) {
-      completed.push((await executeRestartExeAction()).action)
-    }
-
-    if (restartBun) {
-      scheduled.push(executeRestartBunAction().action)
-    }
-
-    return jsonResponse({
-      completed,
-      scheduled,
-    }, restartBun ? 202 : 200)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Admin action failed"
-    return errorResponse(500, message)
-  }
-}
-
-const registerShutdownHandlers = (): void => {
-  process.once("SIGINT", () => {
-    exitAfterAudioDispose(0)
-  })
-
-  process.once("SIGTERM", () => {
-    exitAfterAudioDispose(0)
-  })
-
-  process.once("beforeExit", () => {
-    void disposeAudioSession()
-  })
-}
+// GCY1.7: выход после уборки (бывший exitAfterAudioDispose), POST /api/admin/bun-actions и подписка
+// на SIGINT/SIGTERM/beforeExit — в каркасе (HostKitCore/server/shutdown.ts, admin.ts). Уборка та же:
+// цепочка останова зовёт disposeAudioSession — dispose модуля MindWave (вызов startHostServer внизу).
 
 const handleApiRequest = async (aRequest: Request): Promise<Response | null> => {
   const url = new URL(aRequest.url)
@@ -2295,53 +2088,9 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
     }
   }
 
-  if (segments.length === 3 && segments[1] === "admin" && segments[2] === "bun-actions") {
-    if (aRequest.method === "GET") {
-      return jsonResponse(getAdminBunActionStatus())
-    }
-
-    if (aRequest.method !== "POST") {
-      return errorResponse(405, "Method not allowed")
-    }
-
-    return executeAdminBunActions(aRequest)
-  }
-
-  if (segments.length === 4 && segments[1] === "admin" && segments[2] === "bun-actions") {
-    if (aRequest.method !== "POST") {
-      return errorResponse(405, "Method not allowed")
-    }
-
-    if (segments[3] === "build-ui") {
-      try {
-        return jsonResponse(await executeBuildUiAction())
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "UI build failed"
-        return errorResponse(500, message)
-      }
-    }
-
-    if (segments[3] === "restart-exe") {
-      try {
-        return jsonResponse(await executeRestartExeAction())
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "BodyMonitor.exe restart failed"
-        const status = message.includes("Replay is active") ? 409 : 500
-        return errorResponse(status, message)
-      }
-    }
-
-    if (segments[3] === "restart-bun") {
-      try {
-        return jsonResponse(executeRestartBunAction(), 202)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Bun restart failed"
-        return errorResponse(409, message)
-      }
-    }
-
-    return errorResponse(404, "API route not found")
-  }
+  // GCY1.7: /api/admin/bun-actions[/build-ui|restart-exe|restart-bun] отвечает каркас
+  // (HostKitCore/server/admin.ts) раньше этого обработчика; restart-exe — расширение MindWave
+  // (restartExeBunAction выше).
 
   if (segments.length === 3 && segments[1] === "audio" && segments[2] === "file") {
     if (aRequest.method !== "GET") {
@@ -2726,53 +2475,9 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
   return errorResponse(404, "API route not found")
 }
 
-const getPort = (): number => {
-  const cliPortArg = Bun.argv.find((arg) => arg.startsWith("--port="))
-  const cliPort = cliPortArg ? Number(cliPortArg.slice("--port=".length)) : Number.NaN
-  if (Number.isFinite(cliPort) && cliPort > 0) {
-    return cliPort
-  }
-
-  const envPort = Number(Bun.env.PORT ?? "")
-  if (Number.isFinite(envPort) && envPort > 0) {
-    return envPort
-  }
-
-  return 3300
-}
-
-const mimeByExtension: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8"
-}
-
-const serveStatic = async (aPathname: string): Promise<Response> => {
-  const normalizedPath = aPathname === "/" ? "/index.html" : aPathname
-  const filePath = resolve(publicDir, `.${normalizedPath}`)
-  const relativePath = relative(publicDir, filePath)
-
-  if (relativePath.startsWith("..") || isAbsolute(relativePath)) {
-    return new Response("Forbidden", { status: 403 })
-  }
-
-  const file = Bun.file(filePath)
-
-  if (!(await file.exists())) {
-    return new Response("Not found", { status: 404 })
-  }
-
-  const extension = extname(filePath).toLowerCase()
-  const mime = mimeByExtension[extension] ?? "application/octet-stream"
-
-  return new Response(file, {
-    headers: {
-      "content-type": mime,
-      "cache-control": "no-store"
-    }
-  })
-}
+// GCY1.7: порт (бывший getPort: --port=N → PORT → умолчание) и статика из publicDir — в каркасе
+// (HostKitCore/server/port.ts, static.ts). Умолчание MindWave — 3300, им каркас и зовётся внизу.
+const DEFAULT_SERVER_PORT = 3300
 
 const rewriteGnauralXml = (xmlContent: string, schedule: GnauralScheduleData): string => {
   try {
@@ -2891,25 +2596,14 @@ const fsProviderRegistry = createFsProviderRegistry()
 fsProviderRegistry.register(localFsProvider)
 const fsBrowserServer: FsBrowserServer = startFsBrowserServer(fsProviderRegistry)
 
-server = Bun.serve<SocketData>({
-  port: getPort(),
-  // access-preset-root AR1.1 (AR-D1): bind loopback-only. The whole-machine file access this server
-  // grants is now safe behind 127.0.0.1 — no LAN client can reach it — so "write any file by default"
-  // (AR-D2) is safe. AC3.2's per-endpoint loopback gates become redundant but are kept (defense in
-  // depth). NOTE: this removes LAN access to the UI, reversing AC-D6.
-  hostname: "127.0.0.1",
-  idleTimeout: SERVER_IDLE_TIMEOUT_SEC,
+// GCY1.7 (gnauralcity, GCY-D29): модуль MindWave для каркаса сервера — его HTTP-ручки, ws и уборка.
+// HTTP: /api/fs/info → loopback-охранник аудио → handleApiRequest (всё, что было в fetch после
+// upgrade /ws/ui); не /api — null, и каркас отдаёт статику. ws: тот же контекст, что и раньше
+// (подписку на тему "ui" делает каркас). dispose — disposeAudioSession (звук, вотчер, fs-браузер).
+const mindWaveServerModule: HostServerModule = {
+  name: "mindwave",
   async fetch(aRequest, aServer) {
     const url = new URL(aRequest.url)
-
-    if (url.pathname === "/ws/ui") {
-      const ok = aServer.upgrade(aRequest, {
-        // AC3.2 (audio-panel-cleanup): remember the client's address so the spectrogram-open handler
-        // (which reads whole-machine files via the fs-browser roots) can restrict itself to loopback.
-        data: { kind: "ui", clientIp: aServer.requestIP(aRequest)?.address ?? null }
-      })
-      return ok ? undefined : new Response("WebSocket upgrade failed", { status: 400 })
-    }
 
     // FB-D2: only same-machine (loopback) callers may discover the file-browse server. Remote
     // clients get available:false and cannot reach the 127.0.0.1 bind regardless.
@@ -2932,16 +2626,11 @@ server = Bun.serve<SocketData>({
       }
     }
 
-    const apiResponse = await handleApiRequest(aRequest)
-    if (apiResponse !== null) {
-      return apiResponse
-    }
-
-    return serveStatic(url.pathname)
+    // Не /api — null: каркас отдаст статику.
+    return handleApiRequest(aRequest)
   },
-  websocket: {
+  ws: {
     open(aSocket) {
-      aSocket.subscribe("ui")
       handleUiOpen(aSocket, processManager, {
         audioSession: gnauralSession,
         archiveStore,
@@ -2958,8 +2647,7 @@ server = Bun.serve<SocketData>({
         fallbackDurationSec,
       })
     },
-    async message(aSocket, aMessage) {
-      const text = typeof aMessage === "string" ? aMessage : Buffer.from(aMessage).toString("utf8")
+    async message(aSocket, text) {
       await handleUiMessage(aSocket, processManager, text, {
         audioSession: gnauralSession,
         archiveStore,
@@ -2993,10 +2681,28 @@ server = Bun.serve<SocketData>({
         fallbackDurationSec,
       })
     }
-  }
-})
+  },
+  dispose: disposeAudioSession,
+}
 
-registerShutdownHandlers()
+// GCY1.7 (gnauralcity, GCY-D29): сервер поднимает каркас HostKitCore (HostKitCore/server/start.ts) —
+// Bun.serve на 127.0.0.1 (AR1.1, AR-D1: bind loopback-only; NOTE: this removes LAN access to the UI,
+// reversing AC-D6), upgrade /ws/ui с подпиской на тему "ui", админ-ручки «Bun-действий», статика из
+// publicDir и цепочка останова (SIGINT/SIGTERM/beforeExit → disposeAudioSession → exit), всё это —
+// синхронно, как прежний Bun.serve + registerShutdownHandlers. Порядок fetch прежний: /ws/ui →
+// /api/admin/bun-actions* (каркас) → модуль MindWave → статика. Возвращает тот же Bun.Server, что и
+// раньше отдавал Bun.serve: в него публикуют события (publishAudioEvent, replayPublisher, BodyMonitor).
+server = startHostServer({
+  port: resolveServerPort(DEFAULT_SERVER_PORT),
+  idleTimeout: SERVER_IDLE_TIMEOUT_SEC,
+  publicDir,
+  admin: {
+    uiDir,
+    restart: { cwd: hostDir, entry: "server.ts" },
+    extensions: [restartExeBunAction],
+  },
+  modules: [mindWaveServerModule],
+}).server
 
 console.log(`[server] listening on http://localhost:${server.port}`)
 console.log(`[server] file-browse (loopback-only): ${fsBrowserServer.url}`)

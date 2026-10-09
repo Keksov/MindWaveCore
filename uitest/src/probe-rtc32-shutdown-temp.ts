@@ -164,7 +164,9 @@ try {
     // ПОЧЕМУ НЕ СИГНАЛ. `taskkill /PID` без `/F` консольный bun не берёт вовсе (проверено прогоном:
     // процесс жив и через 20 с), а `/F` — это TerminateProcess мимо всякого shutdown. Настоящих
     // штатных остановов у сервера три, и все три сходятся в ОДНОЙ функции `disposeAudioSession`:
-    // SIGINT, SIGTERM и админское действие «перезапустить bun» (`exitAfterAudioDispose(0)`).
+    // SIGINT, SIGTERM и админское действие «перезапустить bun» — с GCY1.7 через цепочку останова
+    // каркаса HostKitCore (`HostKitCore/server/shutdown.ts`, `exitAfterDispose(0)`), которая зовёт
+    // `disposeAudioSession` как `dispose` модуля MindWave.
     // Дотянуться снаружи можно до третьего — это обычная ручка приложения, и идёт она ровно тем же
     // путём, что и закрытие окна.
     await fetch(`${baseUrl}/api/admin/bun-actions`, {
