@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-09",
-  "nextId": 94,
+  "nextId": 95,
   "findings": [
     {
       "id": "F-0017",
@@ -3514,7 +3514,7 @@
       "title": "T-33 (probe-panel-dock) падает на шаге 12: ячейка file-open на второй странице не дождалась boundingBox",
       "area": "MindWaveCore/uitest/src/probe-panel-dock.ts; док панелей (HostKitCore/ui/panel)",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-09",
       "source": {
         "layer": "scenario",
@@ -3529,7 +3529,9 @@
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
+      "notes": [
+        "2026-10-09 (/qa triage): НЕ дефект программы — устаревшая предпосылка теста. С NP3.2 (GnauralCore 3528f04, 2026-09-17) вторая страница пробы при старте открывает стартовый noname, и его СОБСТВЕННАЯ раскладка (секция проекта panelLayout, per-file layout PL-D6: открытие файла применяет его раскладку; все жесты первой страницы шли при открытом noname и записаны в его секцию) асинхронно применяется поверх раскладки, засеянной в localStorage. Воспроизведено пробой scratchpad/qa/repro-f0090.ts: секция noname без file-open → ячейки сразу после загрузки [tracks, undo-journal, file-open], через 3 с [tracks, undo-journal]; без секции (контроль) — все три остаются. Тест починен (uitest/src/probe-panel-dock.ts): шаги 12 и 13 засевают раскладку ещё и в секцию panelLayout стартового проекта настоящим API и ждут, что страница её прочла (шаг 13 сломан той же причиной — вскрылся после починки 12). 57/57 дважды у исполнителя; у координатора T-33 OK в R-2026-10-09-02."
+      ],
       "updatedAt": "2026-10-09"
     },
     {
@@ -3575,7 +3577,7 @@
       "title": "T-75 (scenario-fsc36-foreign-start-veto) падает: контрольное предусловие красное, маршрут 1 — таймаут на пункте fsc-beta в списке недавних",
       "area": "MindWaveCore/uitest/src/scenario-fsc36-foreign-start-veto.ts; вето чужого запуска (QA-I47)",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-09",
       "source": {
         "layer": "scenario",
@@ -3590,7 +3592,9 @@
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
+      "notes": [
+        "2026-10-09 (/qa triage): НЕ дефект программы — устаревшая предпосылка теста (NP3.2): (а) контрольное предусловие требовало selectedPath === null, а окно законно держит стартовый noname; (б) armSelection подгружал B в наблюдаемое окно только при selectedPath === null — при стартовом noname B не открывался, в недавние не попадал, и pickFromDropdown ждал пункт, которого нет. Главные проверки контрольного маршрута (стоп не послан, чужой звук жив) были зелёными. Тест починен (uitest/src/scenario-fsc36-foreign-start-veto.ts): предусловие — «окно не делало жеста выбора»: дождаться конца стартовой попытки, допускаются пусто или ровно стартовый noname песочницы; B подгружается, если его нет в недавних окна. 22/22 дважды у исполнителя; у координатора T-75 OK в R-2026-10-09-02."
+      ],
       "updatedAt": "2026-10-09"
     },
     {
@@ -3598,13 +3602,38 @@
       "title": "T-83 (probe-lc31a-ui-echo) падает: S2 и S4 красные",
       "area": "MindWaveCore/uitest/src/probe-lc31a-ui-echo.ts; ответ ui_echo_ack только отправителю (LC-D13, QA-I47)",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-09",
       "source": {
         "layer": "scenario",
         "run": "R-2026-10-09-01",
         "seed": null,
         "detail": "S2: «всего ui_echo_ack в окне A за прогон: 15; из них с ЧУЖИМ requestId: 1» → «S2 ПРОВАЛ»; S4: «окно B … из них ui_echo_ack: 1; из них с НАШИМИ requestId (их было 22): 0; окно B за прогон ОТПРАВИЛО: …ui_echo… (эха среди них: 1)» → «S4 ПРОВАЛ — ответ утёк в чужое окно». S0, S1, S3, S5, S6, S7 — OK. Артефакт: uitest/artifacts/forest-2026-10-09-02-18-26/T-83.log. Так же на сборке MindWaveCore bbfc2b5. lastResult до этого — pass 2026-09-09."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-10-09 (/qa triage): НЕ дефект программы — подсчёт пробы устарел. Замер пробой scratchpad/qa/repro-f0093.ts (кадры framesent/framereceived обоих окон, без эх пробы): каждое окно ~120 мс после загрузки само шлёт ОДНО продуктовое эхо живости (lc-1-…; часы заводит выбор стартового noname в простое, LC3.3) и получает ответ ровно на своё — чужих ответов 0 в обоих окнах. Проба считала их чужими (S2: requestId не из ourIds; S4: любой ui_echo_ack в окне B). Свойство «ответ только отправителю» держится. Тест починен (uitest/src/probe-lc31a-ui-echo.ts): чужой ответ — тот, чей requestId окно само не отправляло (тап __lc31a.sent). Red-before: временная рассылка ui_echo_ack всем (aSocket.publish(\"ui\", …) в server/ui-ws-handler.ts, возвращён побайтно, sha 9a1f1e32…) → S2 ПРОВАЛ (чужое продуктовое эхо окна B в окне A) и S4 ПРОВАЛ (23 чужих в B). У координатора T-83 OK в R-2026-10-09-02."
+      ],
+      "updatedAt": "2026-10-09"
+    },
+    {
+      "id": "F-0094",
+      "title": "Ресайз сплиттером дока, возможно, не доходит до секции panelLayout открытого проекта",
+      "area": "HostKitCore/ui/panel (setChildSizes) × GnauralCore/ui/composables/use-project-panel-layout.ts (per-file раскладка)",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-10-09",
+      "source": {
+        "layer": "analysis",
+        "run": "R-2026-10-09-02",
+        "seed": null,
+        "detail": "Наблюдение исполнителя при починке F-0090 (не воспроизведено): после прогона probe-panel-dock в секции panelLayout стартового noname осталась ровно засеянная шагом 12 раскладка (300/300), хотя шаг 12 двигает сплиттеры (setChildSizes). Возможно, отложенная запись per-file раскладки не успевает до page2.close() или не происходит. Гипотеза — до инструментального воспроизведения."
       },
       "repro": [],
       "expected": "",

@@ -4146,6 +4146,43 @@
         "F-0092",
         "F-0093"
       ]
+    },
+    {
+      "id": "R-2026-10-09-02",
+      "startedAt": "2026-10-09",
+      "finishedAt": "2026-10-09",
+      "profile": "targeted",
+      "build": "/qa triage — перепрогон после починки трёх устаревших замков (F-0090, F-0092, F-0093). Сборка server/public 2026-10-09 05:18:25 с HEAD MindWaveCore 5920b86 (UI не менялся); правки — только uitest/src (probe-panel-dock.ts, scenario-fsc36-foreign-start-veto.ts, probe-lc31a-ui-echo.ts). Раннер node: `node src/night-run.ts --no-verify --only=T-33,T-73,T-75,T-83`, по одному, без звукового флага.",
+      "results": [
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "57/57 после засева per-file раскладки стартового проекта в шагах 12 и 13; 33 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-56-18/T-33.log"
+        },
+        {
+          "test": "T-73",
+          "result": "fail",
+          "detail": "случай «F5 без жеста» — 3 проверки (подтверждённая F-0091, замок остаётся красным до исправления); 39 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-56-18/T-73.log"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "контроль и три маршрута зелёные; 25 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-56-18/T-75.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "все разделы зелёные; ответы только на свои эха; 33 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-56-18/T-83.log"
+        }
+      ],
+      "findings": [
+        "F-0091",
+        "F-0094"
+      ]
     }
   ]
 }
