@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-07",
-  "nextId": 90,
+  "updatedAt": "2026-10-09",
+  "nextId": 94,
   "findings": [
     {
       "id": "F-0017",
@@ -3508,6 +3508,98 @@
         "2026-10-07 (QF6): исправлено шагом QF14 (MindWaveCore 238c874: server/tsconfig.json починен, bun run typecheck — tsc 5.7.3 из ui/node_modules по пути, без bunx и сети; одна программа — продакшен и тесты server/ трёх репо; 10 настоящих ошибок с одной причиной — resolveTempDir нет в интерфейсе ProjectStore; ночной шаг server-typecheck нефатальный; корень 96103fd: проверка в validate-qa.js, AGENTS.md п. 6a — server typecheck вместе с typecheck хоста, QF-D12). Замок — T-103 (каждый .ts под server/ каждого репо — в программе серверного typecheck и ночного шага; red-before — откаты шага, скрипта и include → FAIL валидатора; внесённые ошибки в продакшене и тесте сервера → exit 2). Инвариант — QA-I73."
       ],
       "updatedAt": "2026-10-07"
+    },
+    {
+      "id": "F-0090",
+      "title": "T-33 (probe-panel-dock) падает на шаге 12: ячейка file-open на второй странице не дождалась boundingBox",
+      "area": "MindWaveCore/uitest/src/probe-panel-dock.ts; док панелей (HostKitCore/ui/panel)",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-09",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-09-01",
+        "seed": null,
+        "detail": "node src/probe-panel-dock.ts: 40 ПРОШЛО, затем «locator.boundingBox: Timeout 30000ms exceeded — waiting for locator('[data-panel-cell=\"file-open\"]')» в widths() (probe-panel-dock.ts:404/411); перед этим fileCell2.locator(\".panel-window\").waitFor (:386) прошёл. Артефакт: uitest/artifacts/forest-2026-10-09-02-18-26/T-33.log. Так же — на сборках MindWaveCore bbfc2b5 (до плана gnauralcity) и после GCY1.3/1.4 (evidence gnauralcity GCY1.3/GCY1.4). lastResult до этого — pass 2026-09-09."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-09"
+    },
+    {
+      "id": "F-0091",
+      "title": "T-73 (scenario-fsc-d6-honest-restore) падает: случай «F5 без жеста» — 3 проверки",
+      "area": "MindWaveCore/uitest/src/scenario-fsc-d6-honest-restore.ts; восстановление по первому снимку (FSC-D6, QA-I47)",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-09",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-09-01",
+        "seed": null,
+        "detail": "«НЕ ПРОШЛО случай 2: предусловие (СБРОС) — после F5 нет ни выбора, ни снимка … — selectedPath=…\\localappdata\\KKSoundCore\\documents\\noname.gnaural, тело=(нет дорожек), снимков получено 0»; «НЕ ПРОШЛО случай 2: ГЛАВНОЕ — редактор САМ вернулся на играющий файл A по первому снимку — на экране (нет дорожек)»; «НЕ ПРОШЛО случай 2: транспорт восстановлен вместе с показом — transport=idle, canStop=false». Случаи 1 и 3 — зелёные. Артефакт: uitest/artifacts/forest-2026-10-09-02-18-26/T-73.log. Так же на сборке MindWaveCore bbfc2b5. lastResult до этого — pass 2026-09-09."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-09"
+    },
+    {
+      "id": "F-0092",
+      "title": "T-75 (scenario-fsc36-foreign-start-veto) падает: контрольное предусловие красное, маршрут 1 — таймаут на пункте fsc-beta в списке недавних",
+      "area": "MindWaveCore/uitest/src/scenario-fsc36-foreign-start-veto.ts; вето чужого запуска (QA-I47)",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-09",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-09-01",
+        "seed": null,
+        "detail": "«НЕ ПРОШЛО КОНТРОЛЬ: предусловие — наблюдаемое окно НИЧЕГО не выбирало — selectedPath=…\\localappdata\\KKSoundCore\\documents…»; контрольный маршрут далее зелёный; маршрут 1: «locator.click: Timeout 15000ms exceeded — waiting for locator('.audio-page__recent-list').locator('.q-item').filter({ hasText: '…\\files\\fsc-beta.gnaural' })» в pickFromDropdown (:217) ← armSelection (:375) ← foreignStart (:294); exit 1. Артефакт: uitest/artifacts/forest-2026-10-09-02-18-26/T-75.log. Так же на сборке MindWaveCore bbfc2b5. lastResult до этого — pass 2026-09-09."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-09"
+    },
+    {
+      "id": "F-0093",
+      "title": "T-83 (probe-lc31a-ui-echo) падает: S2 и S4 красные",
+      "area": "MindWaveCore/uitest/src/probe-lc31a-ui-echo.ts; ответ ui_echo_ack только отправителю (LC-D13, QA-I47)",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-09",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-09-01",
+        "seed": null,
+        "detail": "S2: «всего ui_echo_ack в окне A за прогон: 15; из них с ЧУЖИМ requestId: 1» → «S2 ПРОВАЛ»; S4: «окно B … из них ui_echo_ack: 1; из них с НАШИМИ requestId (их было 22): 0; окно B за прогон ОТПРАВИЛО: …ui_echo… (эха среди них: 1)» → «S4 ПРОВАЛ — ответ утёк в чужое окно». S0, S1, S3, S5, S6, S7 — OK. Артефакт: uitest/artifacts/forest-2026-10-09-02-18-26/T-83.log. Так же на сборке MindWaveCore bbfc2b5. lastResult до этого — pass 2026-09-09."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-09"
     }
   ]
 }

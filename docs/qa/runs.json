@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-07",
+  "updatedAt": "2026-10-09",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -4107,6 +4107,45 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-10-09-01",
+      "startedAt": "2026-10-09",
+      "finishedAt": "2026-10-09",
+      "profile": "targeted",
+      "build": "/qa run по четырём предсуществующим красным, найденным при исполнении плана gnauralcity (фаза 1). Сборка MindWaveCore/ui `../server/bun.exe run build` 2026-10-09 05:18:25 (server/public) с HEAD MindWaveCore 5920b86 / GnauralCore d291797 / HostKitCore 2dec250. Раннер node: `node src/night-run.ts --no-verify --only=T-33,T-73,T-75,T-83` (по одному, каждый тест — своя песочница), без звукового флага.",
+      "results": [
+        {
+          "test": "T-33",
+          "result": "fail",
+          "detail": "40 ПРОШЛО, затем TimeoutError boundingBox [data-panel-cell=\"file-open\"] на шаге 12, 56 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-18-26/T-33.log"
+        },
+        {
+          "test": "T-73",
+          "result": "fail",
+          "detail": "случай «F5 без жеста»: 3 проверки красные; случаи 1, 3 зелёные; 35 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-18-26/T-73.log"
+        },
+        {
+          "test": "T-75",
+          "result": "fail",
+          "detail": "контрольное предусловие красное; маршрут 1 — TimeoutError на пункте fsc-beta в списке недавних; exit 1, 23 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-18-26/T-75.log"
+        },
+        {
+          "test": "T-83",
+          "result": "fail",
+          "detail": "S2 и S4 ПРОВАЛ, остальные OK; 29 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-09-02-18-26/T-83.log"
+        }
+      ],
+      "findings": [
+        "F-0090",
+        "F-0091",
+        "F-0092",
+        "F-0093"
+      ]
     }
   ]
 }
