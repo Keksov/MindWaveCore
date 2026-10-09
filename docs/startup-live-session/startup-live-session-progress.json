@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "plan": "startup-live-session",
+  "planDoc": "docs/startup-live-session/startup-live-session-plan.md",
+  "title": "Стартовый noname не трогает живую сессию: решение NP3.2 только по известному состоянию движка (исправление F-0091)",
+  "status": "active",
+  "createdAt": "2026-10-09",
+  "updatedAt": "2026-10-09",
+  "decisions": [
+    {
+      "id": "SLS-D1",
+      "title": "F-0091 — дефект, исправляется",
+      "decidedAt": "2026-10-09",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов в триаже F-0091: «Баг, исправить (Recommended)»."
+    },
+    {
+      "id": "SLS-D2",
+      "title": "Решение «открывать ли стартовый noname» (обе сверки) принимается только после первого снимка audio_status текущего подключения; занят — skip playback-busy и восстановление FSC-D6, свободен — open",
+      "decidedAt": "2026-10-09",
+      "by": "owner",
+      "rationale": "Текст выбранного владельцем варианта: «стартовый noname ждёт первого снимка сервера и открывается, только если движок свободен». До снимка canStop ложен из незнания, а не из свободы движка (триаж F-0091)."
+    },
+    {
+      "id": "SLS-D3",
+      "title": "Без таймаута-догадки: нет снимка — нет решения; выбор владельца в ожидании работает как обычно",
+      "decidedAt": "2026-10-09",
+      "by": "claude",
+      "rationale": "Таймаут вернул бы ту же ошибку при медленном сервере. Подтвердить на PAUSE SLS1.3."
+    },
+    {
+      "id": "SLS-D4",
+      "title": "Замок — существующий T-73 (случай «F5 без жеста», придержка апгрейда /ws/ui) + юнит чистого правила в startup-default-project.ts",
+      "decidedAt": "2026-10-09",
+      "by": "claude",
+      "rationale": "Правило QA-контура: находка закрывается только регрессионным замком; T-73 уже воспроизводит F-0091 детерминированно и входит в профиль fast."
+    },
+    {
+      "id": "SLS-D5",
+      "title": "Исполнение — /fix startup-live-session в новой сессии; затем /qa close F-0091; затем возврат к gnauralcity GCY2.1",
+      "decidedAt": "2026-10-09",
+      "by": "owner",
+      "rationale": "Владелец: «Пишем плана для F-0091 потом фиксим это в другой сессии потом возвращаемся к GCY2.1»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SLS1.1",
+      "phase": "1. Исправление",
+      "title": "Решение NP3.2 (первая и вторая сверка) ждёт первого снимка audio_status текущего подключения; юнит чистого правила",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [],
+      "verify": "GnauralCore bun test ui (+ новый юнит); bun run typecheck MindWaveCore/ui и MindWaveCore/server; bun run build; uitest T-116, T-117, T-120, T-128, T-75 зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLS1.2",
+      "phase": "1. Исправление",
+      "title": "Регрессионный замок: T-73 «F5 без жеста» красный до SLS1.1 и зелёный после; /qa close F-0091",
+      "status": "pending",
+      "dependsOn": [
+        "SLS1.1"
+      ],
+      "artifacts": [],
+      "verify": "T-73 зелёный дважды; red-before копией (не git checkout); часы живости T-71…T-83 без новых красных; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLS1.3",
+      "phase": "1. Исправление",
+      "title": "PAUSE — приёмка владельцем: F5 при играющем звуке звук не трогает; подтверждение SLS-D3",
+      "status": "pending",
+      "dependsOn": [
+        "SLS1.2"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-10-09",
+      "step": "SLS1.1",
+      "note": "План написан по /qa plan F-0091 (триаж в сессии исполнения gnauralcity). Исполнение — /fix startup-live-session в новой сессии; план gnauralcity стоит перед GCY2.1 до закрытия F-0091."
+    }
+  ]
+}

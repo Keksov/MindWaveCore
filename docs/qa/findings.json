@@ -3539,7 +3539,7 @@
       "title": "После F5 при медленном подключении стартовый noname открывается поверх играющей сессии и останавливает чужой звук",
       "area": "GnauralCore/ui/composables/startup-default-project.ts (NP3.2, NP-D2) × восстановление по первому снимку (FSC-D6, QA-I47); stores/audio долг остановки",
       "severity": "high",
-      "status": "confirmed",
+      "status": "planned",
       "discoveredAt": "2026-10-09",
       "source": {
         "layer": "scenario",
@@ -3558,7 +3558,7 @@
       "expected": "Перезагрузка окна при живой сессии звук не трогает: стартовое открытие noname не происходит, пока неизвестно, занят ли движок (NP3.2 само требует skip «playback-busy», FSC-D6 — штатное восстановление по первому снимку); окно возвращается на играющий файл, транспорт показывает «играет» и позволяет остановить.",
       "actual": "Если первый снимок приходит позже монтирования страницы, стартовая автоматика открывает noname, а с открытием подключения окно само шлёт audio_stop — звук, запущенный владельцем (в этом или другом окне), останавливается без его команды.",
       "invariant": "QA-I71",
-      "plan": null,
+      "plan": "docs/startup-live-session",
       "regressionTest": null,
       "ownerVerdict": {
         "verdict": "bug",
@@ -3568,7 +3568,8 @@
       },
       "notes": [
         "2026-10-09 (/qa triage, координатор gnauralcity): воспроизведено детерминированно пробой scratchpad/qa/repro-f0091.ts (настоящий preloadFixture, стенд ws-break-stand, наблюдатель — отдельное окно): режим hold — W.afterLoad selectedPath=noname, transport=idle; W.sentAfterReload [audio_subscribe_schedule@2903, audio_stop@2913, ui_echo@2913]; сервер «[ui:ws] audio_stop»; наблюдатель transport=idle. Режим pass (контроль) — selectedPath=null, отображение A, transport=playing, audio_stop нет. Это и есть случай 2 замка T-73 («F5 без жеста», придержка апгрейда — сценарий её делает намеренно, FSC1.3: на здоровом сервере окно −70 мс). Механизм по коду: decideEditorVacancy (startup-default-project.ts) смотрит playbackBusy = audio.canStop в момент решения, а до первого снимка canStop=false; применение noname → selectExternalPath → noteUserSelection → долг остановки при играющем движке (комментарий самого файла называет это «звук владельца был бы убит стартовой автоматикой»). Предшествует плану gnauralcity: так же на сборке MindWaveCore bbfc2b5; последний зелёный T-73 — 2026-09-09, NP3.2 — 2026-09-17.",
-        "2026-10-09: вердикт владельца — баг. Правило записано обещанием 4 инварианта QA-I71 («Старт не трогает живую сессию»). Замок — T-73 (случай «F5 без жеста»), не меняется: он сейчас красный ровно по этой находке."
+        "2026-10-09: вердикт владельца — баг. Правило записано обещанием 4 инварианта QA-I71 («Старт не трогает живую сессию»). Замок — T-73 (случай «F5 без жеста»), не меняется: он сейчас красный ровно по этой находке.",
+        "2026-10-09 (/qa plan): план docs/startup-live-session (SLS1.1 исправление, SLS1.2 замок T-73 + /qa close, SLS1.3 PAUSE). Исполнение — /fix startup-live-session в новой сессии (слово владельца)."
       ],
       "updatedAt": "2026-10-09"
     },
