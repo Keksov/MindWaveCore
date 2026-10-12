@@ -46,6 +46,14 @@ export const verifySteps: readonly Step[] = [
   { id: "ui-typecheck", title: "MindWaveCore/ui — vue-tsc (продакшен)", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck:app"], fatal: true },
   { id: "ui-typecheck-tests", title: "MindWaveCore/ui — vue-tsc (тесты, tsconfig.test.json)", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "typecheck:tests"], fatal: false },
   { id: "ui-build", title: "MindWaveCore/ui — quasar build", cwd: join(mindWaveDir, "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
+  // GCY2.1 (gnauralcity, GCY-D32, GCY-D19): второй хост реестра (hosts.json) — Gnauralcity. Правка
+  // GnauralCore или HostKitCore проверяется сборкой ВСЕХ хостов: те же три шага по образцу MindWave
+  // (продакшен — fatal, тесты — нет, QF-D10; сборка — fatal). Что у каждого хоста из реестра есть шаг
+  // сборки и типизации и что его тестовая программа видит тесты GnauralCore/ui и HostKitCore/ui —
+  // сверяет validate-qa.js. Своих тестов у Gnauralcity нет.
+  { id: "gnauralcity-ui-typecheck", title: "Gnauralcity/ui — vue-tsc (продакшен)", cwd: join(workspaceDir, "Gnauralcity", "ui"), cmd: "bun", args: ["run", "typecheck:app"], fatal: true },
+  { id: "gnauralcity-ui-typecheck-tests", title: "Gnauralcity/ui — vue-tsc (тесты, tsconfig.test.json)", cwd: join(workspaceDir, "Gnauralcity", "ui"), cmd: "bun", args: ["run", "typecheck:tests"], fatal: false },
+  { id: "gnauralcity-ui-build", title: "Gnauralcity/ui — quasar build", cwd: join(workspaceDir, "Gnauralcity", "ui"), cmd: "bun", args: ["run", "build"], fatal: true },
   // QS3.2 (2026-08-17, решение QS-D2): набор MindWaveCore/ui вошёл в verify 2026-08-14 (PL-D9,
   // AGENTS.md п.6), а сюда не попал — и три дня гонялся только вручную. Тогда взяли всю
   // src/components вместо panel: tooltip-place.test.ts иначе не запускал никто (QA-I21).

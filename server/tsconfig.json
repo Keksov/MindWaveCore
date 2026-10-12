@@ -40,6 +40,9 @@
     "../../GnauralCore/server/**/*.ts",
     // GCY1.7: каркас сервера HostKitCore — его код исполняет этот сервер, его тесты гоняет `bun test`
     // в HostKitCore (шаг hostkit-tests); типы и тех, и других проверяются здесь (F-0089).
-    "../../HostKitCore/server/**/*.ts"
+    "../../HostKitCore/server/**/*.ts",
+    // GCY2.1: сервер второго хоста, Gnauralcity (каркас HostKitCore без модулей), — та же программа:
+    // каждый .ts под server/ каждого репо обязан быть в ней (validate-qa.js, F-0089).
+    "../../Gnauralcity/server/**/*.ts"
   ]
 }
