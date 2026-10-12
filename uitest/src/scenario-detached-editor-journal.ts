@@ -24,6 +24,7 @@ import { join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { waitFileContent } from "./file-wait.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
@@ -42,10 +43,24 @@ const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
 
 /** Базовые частоты первого голоса ПО ФАЙЛУ — единственный свидетель, которому здесь верят. */
-const fileFreqs = async (): Promise<string[]> => {
-  const xml = await readFile(fixture, "utf8")
-  const voice = xml.slice(xml.indexOf("<voice>"), xml.indexOf("</voice>"))
+const freqsOf = (aXml: string): string[] => {
+  const voice = aXml.slice(aXml.indexOf("<voice>"), aXml.indexOf("</voice>"))
   return [...voice.matchAll(/<entry\b[^>]*\bbasefreq="([\d.]+)"/gu)].map((aMatch) => aMatch[1]!)
+}
+const fileFreqs = async (): Promise<string[]> => freqsOf(await readFile(fixture, "utf8"))
+
+/**
+ * Ждать, пока ПЕРВАЯ частота файла станет `aFirst`, и вернуть частоты; печатает, сколько ждали.
+ *
+ * F-0097: «файл затих» после жеста ничего не значит — файл был тихим и ДО жеста, а write-through
+ * пишет с дебаунсом и под нагрузкой серии запаздывает дольше окна тишины. Тогда проверка читала
+ * прежнее значение, хотя отмена уже прошла (ребёнок в том же прогоне показал возврат). Ждём условие.
+ */
+const waitFirstFreq = async (aFirst: string, aTimeoutMs = 20_000): Promise<string[]> => {
+  const started = Date.now()
+  const xml = await waitFileContent(fixture, (aXml) => aXml !== null && freqsOf(aXml)[0] === aFirst, aTimeoutMs)
+  info(`файл: первая частота ${aFirst} — ждали ${Date.now() - started} мс`)
+  return xml === null ? [] : freqsOf(xml)
 }
 
 /**
@@ -158,15 +173,13 @@ try {
   // Меряем прирост от состояния, где корень уже есть.
   await childCell.fill(warm)
   await childCell.press("Enter")
-  await waitFileSettled()
-  const afterWarm = await fileFreqs()
+  const afterWarm = await waitFirstFreq(warm)
   check("разогревочная правка легла в файл", afterWarm[0] === warm, `в файле ${afterWarm.slice(0, 3).join(", ")}`)
 
   const rowsBefore = await journalRows.count()
   await childCell.fill(edited)
   await childCell.press("Enter")
-  await waitFileSettled()
-  const afterEdit = await fileFreqs()
+  const afterEdit = await waitFirstFreq(edited)
   check(
     "правка из ОТСОЕДИНЁННОГО окна доехала до файла (QA-I03)",
     afterEdit[0] === edited,
@@ -193,8 +206,7 @@ try {
     await main.locator("body").click({ position: { x: 5, y: 5 } })
   })
   await main.keyboard.press("Control+z")
-  await waitFileSettled()
-  const afterUndo = await fileFreqs()
+  const afterUndo = await waitFirstFreq(warm)
   check(
     "Ctrl+Z в ГЛАВНОМ окне отменил правку дочернего окна (файл вернулся на шаг назад)",
     afterUndo[0] === warm,

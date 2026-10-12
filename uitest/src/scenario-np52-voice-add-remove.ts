@@ -98,6 +98,20 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
     }
   })
 
+/** Ждать, пока ДАМП (не дорожки и не файл) отдаст `aExpected` голосов; печатает, сколько ждали. */
+async function waitDumpVoiceCount(aPage: Page, aExpected: number, aTimeoutMs: number): Promise<StoreSnapshot> {
+  const started = Date.now()
+  const deadline = started + aTimeoutMs
+  let snapshot = await readStores(aPage)
+  const first = snapshot.voiceIds
+  while (Date.now() < deadline && snapshot.voiceIds.length !== aExpected) {
+    await aPage.waitForTimeout(100)
+    snapshot = await readStores(aPage)
+  }
+  info(`дамп: ${JSON.stringify(first)} → ${JSON.stringify(snapshot.voiceIds)} за ${Date.now() - started} мс`)
+  return snapshot
+}
+
 /** Число блоков `<voice>` в тексте документа; нет файла — -1. */
 const voiceCountOf = (aXml: string | null): number => aXml === null ? -1 : (aXml.match(/<voice>/g) ?? []).length
 
@@ -548,7 +562,10 @@ try {
     lanesAfterUndo.length === 1, JSON.stringify(lanesAfterUndo))
   const voicesAfterUndo = await waitFileVoiceCount(fixture, 1, OPERATION_WAIT_MS)
   check("UNDO: голос вернулся и в ФАЙЛ", voicesAfterUndo === 1, `<voice> в файле: ${voicesAfterUndo}`)
-  const afterUndo = await readStores(page)
+  // F-0096: дорожка и файл НЕ означают, что клиент уже получил новый дамп — его перечитывают по
+  // событию наблюдателя за файлом, ПОСЛЕ записи. Снимок, взятый сразу за файлом, видел дамп «без
+  // голосов»: фаза 6 оставалась без оригинала и ждала копию двумя полными сроками (60–89 с вместо 30).
+  const afterUndo = await waitDumpVoiceCount(page, 1, OPERATION_WAIT_MS)
   check("UNDO: расписание перечитано без ошибки", afterUndo.scheduleError === null, String(afterUndo.scheduleError))
 
   // ── ФАЗА 6. «ГОЛОС → ДУБЛИРОВАТЬ» ЧЕРЕЗ ДИАЛОГ (NP7.10, NP-D37) ────────────────────────────────
