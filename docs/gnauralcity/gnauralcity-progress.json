@@ -5,7 +5,7 @@
   "title": "Аудио-компонент для любого числа продуктов: Gnauralcity — минимальный продукт на нём, MindWave — продукт со своими добавками",
   "status": "active",
   "createdAt": "2026-10-06",
-  "updatedAt": "2026-10-09",
+  "updatedAt": "2026-10-12",
   "decisions": [
     {
       "id": "GCY-D13",
@@ -587,16 +587,32 @@
       "id": "GCY2.1",
       "phase": "2. Скелет Gnauralcity",
       "title": "Репо Gnauralcity из фабрик: UI (голый макет, модуль GnauralCore, #/ → #/audio), сервер на каркасе без аудио-модуля, app.cfg, AppCore.ini/.ico, корень Gnauralcity, вторая запись реестра, бутстрап; список «ещё не работает» в evidence",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY1.8"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "Gnauralcity/",
+        "HostKitCore/ui/app/{HostApp.vue,host-store.ts,host-router.ts,host-i18n.ts}",
+        "HostKitCore/scripts/{init-host.bat,sync-appcore-launcher.ps1}",
+        "HostKitCore/templates/",
+        "hosts.json"
+      ],
       "verify": "окно Gnauralcity открывается через AppMain; полная цепочка verify MindWave (AGENTS.md п. 6)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-12",
+      "finishedAt": "2026-10-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Baseline фазы 2 (полная цепочка со звуковыми замками на чистом HEAD: MindWaveCore cd660d5, GnauralCore 5fc9c3a, HostKitCore 2dec250, BodyMonitorCore e9efd7e, SharedPasCore e01ae62): validate-qa OK; ui typecheck app/tests 0; server typecheck 0; ui build OK; HostKitCore 149/0; server 352/0; GnauralCore GNAURAL_AUDIO_TESTS=1 2084 pass / 1 fail — «ESC1.1 … ПОЛОСА, ВНУТРЕННЯЯ СТОРОНА: промежуток втрое короче ИЗМЕРЕННОГО окна — отменяются ВСЕ пары» (server/gnaural-start-cancel.test.ts, 20 с; «пары с промежутком ВНУТРИ измеренного окна (87 / 108 / 113 мс) обязаны отменяться ВСЕ … Сыграли пары»). Повтор файла отдельно со звуком — 9/0 дважды подряд; в GnauralCore server/ и cli/ с 7ff986f не менялось ничего; в baseline фазы 1 и цепочке GCY1.7 этот замок зелёный. Наблюдение: холодное звуковое устройство в первом прогоне после простоя (повтор мог согреть сам себя — холодным было устройство, не код); при повторе — находка.",
+        "Слово владельца 2026-10-12 по шагу: установка — «Общий init-dev в HostKitCore»; репо и пуш — «Да, строка и пуш»; бренд до PAUSE GCY2.3 — «Gnauralcity» + черновая иконка (порты 3310/9010).",
+        "Коммиты: Gnauralcity 250076b (новый репо, запушен: main → origin/main), HostKitCore 28709a4, MindWaveCore 6156548, корень KKMindWave 7e59b6f. Gnauralcity: ui — boot/host.ts (configureHostKeys 'gnauralcity-', installHostI18n, createGnauralPlugin), router/index.ts (ShellLayout без шапки, '' → /audio, модульные маршруты, panelHostRoute), modules/index.ts ([gnauralModule]), locales app.title «Gnauralcity», quasar.config.ts (hostUi: пины codemirror/@codemirror, chunks [], defaultBackendPort 3310, без warn-сборки), tsconfig*.json (hostkit — сгенерирован фабрикой), package.json/bun.lock (версии как у MindWave: vue 3.5.32, quasar 2.19.3, pinia 2.3.1, vue-i18n 10.0.8, vue-router 4.6.4); server — server.ts (19 строк кода: ensureLoopbackNoProxy + startHostServer без модулей, порт 3310, idleTimeout 0 — F-0026), package.json (dev — наблюдатель HostKitCore --default-port 3310; start), app.cfg (prod, 3310, DevUrl 9010, BuildUi), AppCore.ini (AppTitle=Gnauralcity), AppCore.ico (черновая: белая «G» на бирюзовом, 16/32/48/256). Код хоста ~70 строк UI + 19 строк сервера.",
+        "Фабрики HostKitCore (GCY-D17): общее у двух хостов ушло из MindWave — HostApp.vue (бывший src/App.vue, wsService.init) и host-store.ts (pinia) отдаются quasar через sourceFiles фабрики (хосту не нужны свои файлы); host-router.ts (hostRouter, moduleRouteRecords), host-i18n.ts (installHostI18n — ключ <prefix>locale, ru, fallback en, legacy:false). MindWave на тех же фабриках; доказательство тождественности (исполнитель): debug-сборка HEAD против рабочего дерева — 136/136 файлов, различия только в порядке имён импортов, перенесённых функциях и снятой тождественной route()/store() из quasar/wrappers; ключ языка ровно mindwave-locale. Скрипты: HostKitCore/scripts/init-host.bat (из MindWaveCore/server/init-dev.bat, sha256 409dd6f8… сверен до правок; bun.exe — свой → копия соседнего хоста → загрузка через кэш VendorsCore; bun install в server и ui), sync-appcore-launcher.ps1 -ServerDir (sha256 6f9b974c… сверен); MindWave — тонкие обёртки; бутстрап зовёт init-host для обоих хостов. Прогон для Gnauralcity: init-host exit 0 (bun 1.3.13 копией из MindWave), синхронизация AppCore exit 0 (AppMain.exe + libwebview.dll из Games/AppCore/build/win_x64/bin, иконка проштампована). HostKitCore/ui: peer pinia, bun install --frozen-lockfile (pinia 2.3.1).",
+        "Реестр и воркспейс: hosts.json — вторая запись gnauralcity (Gnauralcity/ui, Gnauralcity/server, dataRootName Gnauralcity, route /#/audio); verify-steps — gnauralcity-ui-typecheck (fatal), -typecheck-tests, -ui-build (fatal); MindWaveCore/server/tsconfig.json покрывает Gnauralcity/server; workspace-repos.txt +Gnauralcity (CRLF/TAB, байты проверены), .gitignore, шаблон code-workspace, README, CLAUDE.md (раскладка, verify).",
+        "Verify (супервизор, по одному): validate-qa OK — «2 host(s) of hosts.json built and type-checked by the night», 189 тестовых файлов, 137 UI-тестов, 117 серверных .ts; MindWave ui typecheck app/tests 0, server typecheck 0, ui build OK; HostKitCore 154/0/0; server 352/0/0; GnauralCore bun test ui server (без звука — шаг не трогал сервер, сессию, движок) 2076 pass / 9 skip / 0 fail; Gnauralcity ui typecheck:app 0, typecheck:tests 0, build OK. MindWave: проба оболочки probe-shell.ts — подпись побайтно та же, что до фазы (шапка, вкладки, язык, Bun-действия, плашка связи).",
+        "Живой запуск через AppMain (супервизор): Gnauralcity/server/AppMain.exe (PID 37360) — сервер поднялся на 3310 за ~6 с (prod: bun run build + bun run start), видимое окно процесса с заголовком «Gnauralcity», GET / 200, /api/admin/bun-actions {canRestartBun:true,…}, у WebView2 7 установленных соединений с 3310; закрыто taskkill /T /F по записанному PID со сверкой времени старта, порт свободен, потомков нет. Headless-проба исполнителя (порт 3392): #/ → #/audio, .q-page.audio-page смонтирована, шапки и вкладок нет.",
+        "ЕЩЁ НЕ РАБОТАЕТ В GNAURALCITY (список только сокращается, GCY-D15): (1) ЭХО ЖИВОСТИ: на ui_echo отвечает MindWaveCore/server/ui-ws-handler.ts, а не каркас HostKitCore — в Gnauralcity эхо без ответа: отвечаемая команда или выбор файла через ~4,9 с объявляют канал мёртвым → обрыв сокета, плашка потери связи, переподключение (план: GCY2.2 — эхо оболочки в каркас, GCY-D23/D29); (2) ЗВУК И РЕДАКТОР: все 31 путь /api/* GnauralCore — 404 текстом «Not found» (клиент пишет «Invalid JSON response…»): нет воспроизведения, спектрограммы, проектов, журнала правок, сохранения (GCY3.6–3.8); ws audio_*, audio_subscribe_schedule, spectrogram:* без ответа; (3) СТАРТОВЫЙ noname не открывается — нет снимка движка (SLS-D2), на экране «Файл не выбран», дорожки пусты (GCY3.8); PUT /api/new-project-defaults — 404, в консоли «[new-project-defaults] умолчания не доехали до сервера»; (4) ФАЙЛОВЫЙ БРАУЗЕР — /api/fs/info 404 (GCY3.6); (5) ЯЗЫК и «Bun-ДЕЙСТВИЯ» не видны в интерфейсе — диалог смонтирован, открыть нечем (GCY2.2); лишний useRouter AudioPage (GCY2.2); (6) КЛЮЧИ ВИДА компонента — 27 файлов GnauralCore/ui с зашитыми mindwave-… (GCY4.3; оболочка уже пишет gnauralcity-…); оба AppMain делят папку WebView2 %APPDATA%\\AppMain.exe — ключи двух хостов разделены только origin (портами); (7) КОРЕНЬ ДАННЫХ %LOCALAPPDATA%\\Gnauralcity — только в реестре (нет аудио-модуля сервера); (8) ВОРКЕР СПЕКТРА в server/vendor не синхронизирован (GCY5.3); (9) /api/ui-diag — 404, журнального следа нет (GCY3.5/3.6); (10) песочница uitest для Gnauralcity — нет (GCY5.1); (11) импорты GnauralCore относительными путями ../../../../GnauralCore (GCY4.1).",
+        "Попутно (не правлено): 7 комментариев GnauralCore и uitest/src/probe-f0041-repro.ts:211 ссылаются на boot/i18n.ts как место значений createI18n — теперь они в HostKitCore/ui/app/host-i18n.ts (история комментариев, сверить в GCY6.1)."
+      ]
     },
     {
       "id": "GCY2.2",
@@ -1004,6 +1020,11 @@
       "at": "2026-10-09",
       "step": "GCY2.1",
       "note": "Перед GCY2.1 — /qa по предсуществующим красным: F-0090, F-0092, F-0093 — тесты устарели после NP3.2 (rejected, починены, MindWaveCore e09ad8d); F-0091 — дефект (стартовый noname глушит звук при медленном подключении), план docs/startup-live-session. Владелец: «Пишем плана для F-0091 потом фиксим это в другой сессии потом возвращаемся к GCY2.1» — gnauralcity стоит до закрытия F-0091; GCY2.1 не начат."
+    },
+    {
+      "at": "2026-10-12",
+      "step": "GCY2.1",
+      "note": "Фаза 2 начата (слово владельца «Согласен»). Gnauralcity создан и запушен; MindWave переведён на общие фабрики корня/роутера/i18n без изменения поведения; окно Gnauralcity открывается через AppMain. Список «ещё не работает» — в evidence GCY2.1 (11 пунктов); первый — эхо живости без ответа каркаса → GCY2.2. Следующий — GCY2.2."
     }
   ]
 }
