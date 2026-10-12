@@ -1,6 +1,6 @@
 # startup-live-session — стартовый noname не трогает живую сессию (исправление F-0091)
 
-> **Статус: план написан 2026-10-09 по `/qa plan F-0091`; исполнение — `/fix startup-live-session`
+> **Статус: выполнен 2026-10-12 (приёмка владельца «принято»); план написан 2026-10-09 по `/qa plan F-0091`; исполнение — `/fix startup-live-session`
 > в отдельной сессии.** Авторитетный леджер — [startup-live-session-progress.json](startup-live-session-progress.json).
 > План gnauralcity стоит перед GCY2.1 и возобновляется после этого плана (слово владельца, п. 4).
 
