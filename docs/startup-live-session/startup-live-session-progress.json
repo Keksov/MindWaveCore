@@ -77,16 +77,24 @@
       "id": "SLS1.2",
       "phase": "1. Исправление",
       "title": "Регрессионный замок: T-73 «F5 без жеста» красный до SLS1.1 и зелёный после; /qa close F-0091",
-      "status": "pending",
+      "status": "blocked",
       "dependsOn": [
         "SLS1.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore 2b6e65e (docs/qa: F-0091 fixed, R-2026-10-12-01, F-0095)",
+        "uitest/artifacts/sls-2026-10-12/"
+      ],
       "verify": "T-73 зелёный дважды; red-before копией (не git checkout); часы живости T-71…T-83 без новых красных; validate-qa.js",
-      "startedAt": null,
+      "startedAt": "2026-10-12",
       "finishedAt": null,
-      "blockedReason": null,
-      "evidence": []
+      "blockedReason": "verify «часы живости T-71…T-83 без новых красных» не выполнен буквально: T-76 упал 1 раз из 6 (TimeoutError в случае «диалог открытия», заведено F-0095 new; повторы 5/5 зелёные, сигнатура — окно случая 2 не дошло до сервера ничем). Решение владельца: принять как нестабильность стенда и триажить F-0095 отдельно (тогда SLS1.2 → done) или разбирать до приёмки.",
+      "evidence": [
+        "Red-before T-73 (копией, не git checkout): исходники GnauralCore stores/audio.ts, ws-routes.ts, plugin.ts, composables/startup-default-project.ts, stores/startup-project.ts подменены версиями 5fc9c3a^ (дифф с 5fc9c3a^ пуст), UI пересобран — T-73 exit 1, 39 с: «F5 без жеста: НЕ ПРОШЛО ПРОВЕРОК: 3» (предусловие — selectedPath=…documents\noname.gnaural, снимков 0; ГЛАВНОЕ — на экране нет дорожек; транспорт — transport=idle, canStop=false); «вторая вкладка» и «снимок после исполненной команды» — все проверки прошли. Ровно сигнатура F-0091.",
+        "Green-after: текущие исходники возвращены из scratchpad (git status GnauralCore чист), UI пересобран — T-73 дважды exit 0 (7 и 8 с), «ЗЕЛЁНО» во всех трёх случаях; случай 2: selectedPath=null, первый снимок за 69 мс, редактор сам вернулся на играющий A за 181 мс, transport=playing, canStop=true.",
+        "Часы живости (node, по одному): T-71 35 / T-72 28 / T-74 14 / T-77 32 / T-78 14 (ложных обрывов 0 за 57985 мс) / T-79 15 / T-80 19 / T-81 7 / T-82 7 проверок — все зелёные; T-83 S0…S7 OK; T-73 и T-75 — выше и в SLS1.1. T-76: первый прогон — 18 проверок случая 1 прошли, случай 2 оборвался TimeoutError (90 с нет .tracks-panel__gtrack-header после preloadFixture(B)), exit 1; повторы r2…r6 — 5/5 зелёные, 35 проверок, 30–32 с. → F-0095 (new), T-76 flaky 1.",
+        "/qa close F-0091 выполнен (MindWaveCore 2b6e65e): F-0091 fixed, regressionTest T-73, invariant QA-I71; T-73 guards + QA-I71; qa-knowledge QA-I71 п.4 — юнит-замки SLS-D2; прогон R-2026-10-12-01; validate-qa.js — OK (95 находок: fixed 81, rejected 12, new 2)."
+      ]
     },
     {
       "id": "SLS1.3",
@@ -114,6 +122,11 @@
       "at": "2026-10-12",
       "step": "SLS1.1",
       "note": "done: стартовое решение NP3.2 ждёт снимка движка текущего подключения (GnauralCore 5fc9c3a); verify зелёный, см. evidence. Следующий — SLS1.2 (red-before/green-after T-73)."
+    },
+    {
+      "at": "2026-10-12",
+      "step": "SLS1.2",
+      "note": "blocked: T-73 красный до SLS1.1 и зелёный дважды после; F-0091 закрыта (2b6e65e). Новый красный T-76 (1 из 6, F-0095 new) — ждёт слова владельца, прежде чем шаг станет done и откроется PAUSE SLS1.3."
     }
   ]
 }
