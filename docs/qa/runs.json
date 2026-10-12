@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-12",
+  "updatedAt": "2026-10-13",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -4442,6 +4442,28 @@
         "F-0096",
         "F-0097"
       ]
+    },
+    {
+      "id": "R-2026-10-13-01",
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-13",
+      "profile": "targeted",
+      "build": "MindWaveCore adcc4f4 (GCY2.2 в HEAD), сборка server/public пересобрана перед прогоном; uitest с починками F-0096/F-0097 (рабочее дерево). Триаж F-0096/F-0097: node напрямую (соло и парами на портах 3392/3393) и `node src/night-run.ts --no-verify --only=T-36` (корпус Forest).",
+      "results": [
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "соло 3/3; две копии параллельно ×3 — 6/6, в 2 прогонах снимок застал дамп [] (гонка F-0096 поймана, починка её дождалась за 293/323 мс)",
+          "artifacts": "uitest/artifacts/qa-triage-2026-10-13/T-119-solo-x3.txt, uitest/artifacts/qa-triage-2026-10-13/T-119-pairs-x3.txt"
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "соло 3/3 (запись отмены 0,42–1,08 с); корпус Forest 1/1 (1,10 с)",
+          "artifacts": "uitest/artifacts/qa-triage-2026-10-13/T-36-solo-x3.txt, uitest/artifacts/forest-2026-10-12-21-14-04/T-36.log"
+        }
+      ],
+      "findings": []
     }
   ]
 }
