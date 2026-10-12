@@ -242,15 +242,17 @@ export const handleUiMessage = async (
     return
   }
 
-  // LC3.1a (план liveness-clock, LC-D13 — форма выбрана владельцем 2026-08-29). ЭХО ЖИВОСТИ.
-  // Принял — ответил, работы никакой. `aSocket.send`, а НЕ `publish("ui")`: в этом весь смысл
-  // выбора — чужое окно ответа с нашим `requestId` породить не может.
-  // Ветка стоит ЗДЕСЬ, а не ниже, по трём проверяемым причинам: эхо не должно (1) доходить до
-  // `replayManager.isActive()` ниже — там любое неузнанное сообщение ОСТАНАВЛИВАЕТ ИДУЩИЙ РЕПЛЕЙ;
-  // (2) попадать в `archiveStore.noteBrowserMessage` — в архивной БД ему не место; (3) писать в
-  // лог: клиент шлёт эхо на каждую команду, а сведений сверх «канал жив» в нём нет (LC-D11).
+  // LC3.1a → gnauralcity GCY2.2 (GCY-D23): ЭХО ЖИВОСТИ (`ui_echo` с непустым `requestId`) отвечает
+  // теперь каркас HostKitCore — `createHostWebSocket` (`HostKitCore/server/start.ts`) по правилу и с
+  // ответом из `HostKitCore/server/ui-echo.ts`, тому же сокету и до раздачи модулям. Годное эхо сюда
+  // не доходит, и ответа здесь больше нет. Причины, по которым эхо обязано было уходить ДО строк ниже,
+  // остались в силе и соблюдены тем, что оно до них не доезжает: (1) `replayManager.isActive()`
+  // останавливает идущий реплей на неузнанном сообщении; (2) `archiveStore.noteBrowserMessage` — эху
+  // не место в архивной БД; (3) лог (LC-D11). `ui_echo` с пустым `requestId` по-прежнему отсекает
+  // `isBrowserMessage` выше — `invalid-message` (T-83, S7).
+  // Оставшийся `return` — только сужение типа (`UiEchoRequest` — член `BrowserMessage`, а строки ниже
+  // ждут сообщений BodyMonitor и аудио); под каркасом он недостижим.
   if (parsed.type === "ui_echo") {
-    aSocket.send(toJson({ type: "ui_echo_ack", requestId: parsed.requestId }))
     return
   }
 
