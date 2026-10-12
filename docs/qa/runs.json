@@ -4297,6 +4297,151 @@
       "findings": [
         "F-0095"
       ]
+    },
+    {
+      "id": "R-2026-10-12-02",
+      "startedAt": "2026-10-12",
+      "finishedAt": "2026-10-12",
+      "profile": "targeted",
+      "build": "gnauralcity GCY2.2 (эхо живости в каркасе, форма «пункты меню»): uitest на MindWave рабочего дерева GCY2.2 (MindWaveCore 892c718 + правки, GnauralCore 5fc9c3a + правки, HostKitCore 28709a4 + правки), сборка server/public из цепочки verify. Раннер node: `node src/night-run.ts --no-verify --only=…` (22 замка подряд), затем повторы по одному для T-36 и T-119 и сравнение T-119 с копией HEAD до шага.",
+      "results": [
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-07.log"
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-22.log"
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-40.log"
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-66.log"
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-71.log"
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-72.log"
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-73.log"
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-74.log"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-75.log"
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-76.log"
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-77.log"
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-78.log"
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-79.log"
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-80.log"
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-81.log"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-82.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-83.log"
+        },
+        {
+          "test": "T-117",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-117.log"
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-118.log"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "серия из 22",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-120.log"
+        },
+        {
+          "test": "T-36",
+          "result": "fail",
+          "detail": "в серии 1 красный (Ctrl+Z главного окна отменил правку дочернего); отдельно 4/4 зелёные",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-36.log"
+        },
+        {
+          "test": "T-119",
+          "result": "fail",
+          "detail": "рабочее дерево 2/5 красных (раздел «Дублировать»), копия HEAD до шага 1/5 с тем же симптомом — предшествует GCY2.2",
+          "artifacts": "uitest/artifacts/forest-2026-10-12-20-33-40/T-119.log"
+        }
+      ],
+      "findings": [
+        "F-0096",
+        "F-0097"
+      ]
     }
   ]
 }

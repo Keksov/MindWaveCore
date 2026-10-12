@@ -618,28 +618,43 @@
       "id": "GCY2.2",
       "phase": "2. Скелет Gnauralcity",
       "title": "AudioPage без хоста: форма «пункты меню» (GCY-D18) — язык и Bun-действия; плашка связи поверх страницы; лишний useRouter убран (GCY-D21)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY2.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/plugin.ts",
+        "GnauralCore/ui/composables/editor-commands.ts",
+        "HostKitCore/server/ui-echo.ts",
+        "HostKitCore/ui/shell/language.ts",
+        "Gnauralcity/ui/src/boot/host.ts"
+      ],
       "verify": "живой запуск обоих хостов; полная цепочка verify MindWave (AGENTS.md п. 6)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-12",
+      "finishedAt": "2026-10-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: GnauralCore bfeb3c9, HostKitCore fa8d3ed, Gnauralcity 35212de, MindWaveCore 7b519a2. Исполнитель один раз оборвался (watchdog 600 с) до первой правки — дерево проверено (git status всех репо чист, CRLF целы, портов и безголовых процессов нет), возвращён тем же агентом с узким заданием.",
+        "Форма «пункты меню» (GCY-D18): createGnauralPlugin({ ws, menuItems? }) провайдит GNAURAL_HOST_MENU_ITEMS_KEY; AudioPage берёт inject(…, []) и buildMenuModel ставит пункты хоста ПЕРЕД «Настройки»/«Выход»; контракт в комментарии ключа — id host.*, листья noMru, модуль по хосту не ветвится (GCY-D7). MindWave пунктов не передаёт — меню прежнее (юнит editor-commands: без пунктов порядок file, project, voice, point, settings, exit). useRouter() AudioPage снят (GCY-D21).",
+        "Gnauralcity: «Язык» (language.label, translate; подменю English/Русский → selectAppLocale) и «Действия Bun» (common.bunActionsTitle, build → openBunActionsDialog), все листья noMru. HostKitCore: installHostI18n возвращает locale; selectAppLocale меняет язык и пишет <prefix>locale — им пользуются и ShellLanguageSelect (вместо watch), и пункт меню; ключ MindWave ровно mindwave-locale.",
+        "Эхо живости (GCY-D23, пункт 1 списка «ещё не работает»): HostKitCore/server/ui-echo.ts + createHostWebSocket — ui_echo с непустым строковым requestId получает {\"type\":\"ui_echo_ack\",\"requestId\":…} только этим сокетом, модулям не раздаётся и не логируется; битый JSON, пустой/нестроковый requestId и всё прочее — модулям, как раньше (MindWave: invalid-message, T-83 S7). Ветка ответа в MindWaveCore/server/ui-ws-handler.ts снята, оставлен return ради сужения типа (без него TS2345 на noteBrowserMessage) — под каркасом недостижим.",
+        "Verify (супервизор, по одному): полная цепочка СО ЗВУКОМ + Gnauralcity — validate-qa OK (2 хоста, 118 серверных .ts); MindWave ui typecheck app/tests 0, server typecheck 0, ui build OK; HostKitCore 159/0/0; server 352/0/0; GnauralCore GNAURAL_AUDIO_TESTS=1 bun test ui server 2086 pass / 0 fail / 0 skip (звуковой замок baseline фазы 2 не повторился); Gnauralcity typecheck app/tests 0, build OK.",
+        "uitest на MindWave (R-2026-10-12-02, серия из 22): T-07, T-22, T-40, T-66, T-71…T-83 (часы живости — все, включая T-83 S7 и T-73), T-117, T-118, T-120 — OK. T-36 — 1 красный в серии («Ctrl+Z в ГЛАВНОМ окне отменил правку дочернего окна»), отдельно 4/4 зелёные → F-0097 (new). T-119 — раздел «Дублировать» (дамп сервера без имени и цвета копии): рабочее дерево 2/5 красных, копия HEAD ДО шага (git archive MindWaveCore 892c718, GnauralCore 5fc9c3a, HostKitCore 28709a4) 1/5 с тем же симптомом — предшествует GCY2.2 → F-0096 (new).",
+        "Gnauralcity (проба исполнителя scratchpad/gcy2.2/probe-gcy22.mjs, повторена супервизором): 19/19 — меню по-русски «Файл, Проект, Голос, Точка, Язык ›, Действия Bun, Настройки, Выход»; English → gnauralcity-locale=en, подписи английские, после перезагрузки «Menu»; Русский → ru; «Действия Bun» открывает диалог с Build UI / Restart bun; 3 эха отправлено — 3 ответа побайтно; переподключений нет (2 сокета на 2 загрузки), connectionState connected, плашки «Связь с сервером потеряна» нет; порт 3392 свободен.",
+        "Список «ещё не работает» (GCY2.1) после шага: закрыты (1) эхо живости и (5) язык/Bun-действия/useRouter; остаются (2) звук и редактор, (3) стартовый noname, (4) файловый браузер, (6) ключи вида компонента mindwave-…, (7) корень данных, (8) воркер спектра, (9) /api/ui-diag, (10) песочница uitest, (11) относительные импорты GnauralCore. Попутно: комментарий uitest/src/probe-lc31a-ui-echo.ts:443 («ветка стоит ДО console.log») описывает прежнее место эха — сверить в GCY6.1."
+      ]
     },
     {
       "id": "GCY2.3",
       "phase": "2. Скелет Gnauralcity",
       "title": "PAUSE — владелец видит окно Gnauralcity и список «ещё не работает»; утверждает имя окна и иконку",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "GCY2.2"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-12",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -1025,6 +1040,11 @@
       "at": "2026-10-12",
       "step": "GCY2.1",
       "note": "Фаза 2 начата (слово владельца «Согласен»). Gnauralcity создан и запушен; MindWave переведён на общие фабрики корня/роутера/i18n без изменения поведения; окно Gnauralcity открывается через AppMain. Список «ещё не работает» — в evidence GCY2.1 (11 пунктов); первый — эхо живости без ответа каркаса → GCY2.2. Следующий — GCY2.2."
+    },
+    {
+      "at": "2026-10-12",
+      "step": "GCY2.2",
+      "note": "Шаг сделан: пункты меню хоста, эхо в каркасе, useRouter снят; MindWave без изменений поведения. Найдены F-0096 (T-119 нестабилен, предшествует шагу) и F-0097 (T-36 упал в серии) — в очередь /qa triage. Открыт PAUSE GCY2.3."
     }
   ]
 }
