@@ -5,7 +5,7 @@
   "title": "Стартовый noname не трогает живую сессию: решение NP3.2 только по известному состоянию движка (исправление F-0091)",
   "status": "active",
   "createdAt": "2026-10-09",
-  "updatedAt": "2026-10-09",
+  "updatedAt": "2026-10-12",
   "decisions": [
     {
       "id": "SLS-D1",
@@ -48,14 +48,30 @@
       "id": "SLS1.1",
       "phase": "1. Исправление",
       "title": "Решение NP3.2 (первая и вторая сверка) ждёт первого снимка audio_status текущего подключения; юнит чистого правила",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore 5fc9c3a",
+        "../GnauralCore/ui/stores/audio.ts",
+        "../GnauralCore/ui/ws-routes.ts",
+        "../GnauralCore/ui/plugin.ts",
+        "../GnauralCore/ui/composables/startup-default-project.ts",
+        "../GnauralCore/ui/composables/startup-default-project.test.ts",
+        "../GnauralCore/ui/stores/startup-project.ts",
+        "../GnauralCore/ui/stores/startup-project.test.ts"
+      ],
       "verify": "GnauralCore bun test ui (+ новый юнит); bun run typecheck MindWaveCore/ui и MindWaveCore/server; bun run build; uitest T-116, T-117, T-120, T-128, T-75 зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-12",
+      "finishedAt": "2026-10-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правка (GnauralCore 5fc9c3a): стор аудио получил реактивный признак engineStateKnown — взводится handleStatus/handleExit, сбрасывается при выходе связи из connected (ws-routes.handleConnectionState, watch flush sync в plugin.ts). Чистое правило decideEditorVacancy получило вход engineStateKnown и исход wait, заменяющий только open (selection-taken и playback-busy достоверны и без снимка). Стор старта: обе сверки ждут решения в detached effectScope (без таймаута, SLS-D3), состояние waiting.",
+        "Юнит правила composables/startup-default-project.test.ts: 12 pass / 0 fail (4 новых случая SLS-D2). Замок стора stores/startup-project.test.ts: 24 pass / 0 fail (6 новых: решающий «снимка нет → играет: ни запроса, ни открытия, ни долга остановки», «→ простой: opened», выбор владельца в ожидании, возврат на вкладку в ожидании, размонтирование страницы в ожидании, обрыв связи во время запроса).",
+        "Мутации (копией из scratchpad, не git checkout): engineStateKnown: true в обоих входах стора — 3 fail из 24 (решающий, выбор в ожидании, обрыв во время запроса); effectScope() вместо effectScope(true) — 1 fail (размонтирование страницы; без гонки с таймером тест вис >90 с — переделан на явный провал за 1 с). Файл восстановлен после каждой.",
+        "GnauralCore bun test ui server: 2076 pass, 9 skip, 0 fail, 2085 тестов в 155 файлах (166 с); qf13-startup-busy и np56-noname-lanes (T-128) получили снимок «простой» перед стартом — 22 pass / 0 fail.",
+        "MindWaveCore/ui bun run typecheck (app + tests) — exit 0; MindWaveCore/server bun run typecheck — exit 0; MindWaveCore/ui bun run build — exit 0 (перед сценариями).",
+        "uitest (node, песочница, по одному): T-116 scenario-np32-startup-noname — 20 PASS / 0 FAIL, 9 с; T-120 scenario-np56-noname-lanes — 16 PASS / 0 FAIL, 9 с; T-75 scenario-fsc36-foreign-start-veto — «ЗЕЛЁНО», все три маршрута, 25 с; T-117 scenario-np33-project-new — 75 PASS / 0 FAIL, 163 с. T-128 — юнит, вошёл в bun test выше."
+      ]
     },
     {
       "id": "SLS1.2",
@@ -93,6 +109,11 @@
       "at": "2026-10-09",
       "step": "SLS1.1",
       "note": "План написан по /qa plan F-0091 (триаж в сессии исполнения gnauralcity). Исполнение — /fix startup-live-session в новой сессии; план gnauralcity стоит перед GCY2.1 до закрытия F-0091."
+    },
+    {
+      "at": "2026-10-12",
+      "step": "SLS1.1",
+      "note": "done: стартовое решение NP3.2 ждёт снимка движка текущего подключения (GnauralCore 5fc9c3a); verify зелёный, см. evidence. Следующий — SLS1.2 (red-before/green-after T-73)."
     }
   ]
 }
