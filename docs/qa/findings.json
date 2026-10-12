@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-09",
-  "nextId": 95,
+  "updatedAt": "2026-10-12",
+  "nextId": 96,
   "findings": [
     {
       "id": "F-0017",
@@ -3539,7 +3539,7 @@
       "title": "После F5 при медленном подключении стартовый noname открывается поверх играющей сессии и останавливает чужой звук",
       "area": "GnauralCore/ui/composables/startup-default-project.ts (NP3.2, NP-D2) × восстановление по первому снимку (FSC-D6, QA-I47); stores/audio долг остановки",
       "severity": "high",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-10-09",
       "source": {
         "layer": "scenario",
@@ -3559,7 +3559,7 @@
       "actual": "Если первый снимок приходит позже монтирования страницы, стартовая автоматика открывает noname, а с открытием подключения окно само шлёт audio_stop — звук, запущенный владельцем (в этом или другом окне), останавливается без его команды.",
       "invariant": "QA-I71",
       "plan": "docs/startup-live-session",
-      "regressionTest": null,
+      "regressionTest": "T-73",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-10-09",
@@ -3569,9 +3569,10 @@
       "notes": [
         "2026-10-09 (/qa triage, координатор gnauralcity): воспроизведено детерминированно пробой scratchpad/qa/repro-f0091.ts (настоящий preloadFixture, стенд ws-break-stand, наблюдатель — отдельное окно): режим hold — W.afterLoad selectedPath=noname, transport=idle; W.sentAfterReload [audio_subscribe_schedule@2903, audio_stop@2913, ui_echo@2913]; сервер «[ui:ws] audio_stop»; наблюдатель transport=idle. Режим pass (контроль) — selectedPath=null, отображение A, transport=playing, audio_stop нет. Это и есть случай 2 замка T-73 («F5 без жеста», придержка апгрейда — сценарий её делает намеренно, FSC1.3: на здоровом сервере окно −70 мс). Механизм по коду: decideEditorVacancy (startup-default-project.ts) смотрит playbackBusy = audio.canStop в момент решения, а до первого снимка canStop=false; применение noname → selectExternalPath → noteUserSelection → долг остановки при играющем движке (комментарий самого файла называет это «звук владельца был бы убит стартовой автоматикой»). Предшествует плану gnauralcity: так же на сборке MindWaveCore bbfc2b5; последний зелёный T-73 — 2026-09-09, NP3.2 — 2026-09-17.",
         "2026-10-09: вердикт владельца — баг. Правило записано обещанием 4 инварианта QA-I71 («Старт не трогает живую сессию»). Замок — T-73 (случай «F5 без жеста»), не меняется: он сейчас красный ровно по этой находке.",
-        "2026-10-09 (/qa plan): план docs/startup-live-session (SLS1.1 исправление, SLS1.2 замок T-73 + /qa close, SLS1.3 PAUSE). Исполнение — /fix startup-live-session в новой сессии (слово владельца)."
+        "2026-10-09 (/qa plan): план docs/startup-live-session (SLS1.1 исправление, SLS1.2 замок T-73 + /qa close, SLS1.3 PAUSE). Исполнение — /fix startup-live-session в новой сессии (слово владельца).",
+        "2026-10-12 (/qa close, шаг SLS1.2 плана docs/startup-live-session): исправлено шагом SLS1.1 (GnauralCore 5fc9c3a) — стартовое решение NP3.2 (обе сверки) ждёт первого снимка audio_status ТЕКУЩЕГО подключения (stores/audio engineStateKnown, сброс при выходе связи из connected), без таймаута (SLS-D2/SLS-D3). Замок — T-73 (guards + QA-I71). Проверка на ловкость: на коде ДО SLS1.1 (подмена исходников копиями из 5fc9c3a^, не git checkout, пересборка) T-73 красный ровно по 3 проверкам случая «F5 без жеста» (selectedPath=noname, тело без дорожек, transport=idle), случаи 1 и 3 зелёные, 39 с; на текущем коде (пересборка) — зелёный дважды, 7 и 8 с: после F5 selectedPath=null, первый снимок за 69 мс, редактор сам вернулся на играющий A за 181 мс, transport=playing. Юнит-замки SLS-D2: composables/startup-default-project.test.ts (4 случая), stores/startup-project.test.ts (6 случаев; мутации ловятся). Прогон R-2026-10-12-01, артефакты uitest/artifacts/sls-2026-10-12/."
       ],
-      "updatedAt": "2026-10-09"
+      "updatedAt": "2026-10-12"
     },
     {
       "id": "F-0092",
@@ -3645,6 +3646,29 @@
       "ownerVerdict": null,
       "notes": [],
       "updatedAt": "2026-10-09"
+    },
+    {
+      "id": "F-0095",
+      "title": "T-76 (scenario-f0049-oneway-break): случай «диалог открытия» оборвался TimeoutError — 90 с нет заголовка дорожки после preloadFixture(B); 1 падение из 6 прогонов",
+      "area": "uitest/src/scenario-f0049-oneway-break.ts (случай «диалог открытия», подготовка) × стенд ws-break-stand",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-10-12",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-12-01",
+        "seed": null,
+        "detail": "Первый прогон T-76 в цепочке T-71…T-83 (сразу после T-74, сборка с SLS1.1): случай «список «Текущий файл»» — 18 проверок прошли; случай «диалог открытия» — «подъём приложения: корень 0мс, приложение 0мс, стор 0мс, файл 4мс», затем locator('.tracks-panel__gtrack-header').first().waitFor: Timeout 90000ms exceeded (scenario-f0049-oneway-break.ts:461), сценарий упал исключением, exit 1, 110 с. Наблюдения без интерпретации: в server.log песочницы от окна случая 2 нет ни одного «[ui:ws] audio_subscribe_schedule» (в зелёных прогонах — 2–4), в начале случая 1 их 4 (в зелёных — 6); в server/var/ui-diag.log за окно случая 2 нет «UI session start» (в зелёном прогоне — есть). Повторы на той же сборке: 5 из 5 зелёные (35 проверок, 30–32 с). Артефакты: uitest/artifacts/sls-2026-10-12/live-T-76.txt, uitest/artifacts/sls-2026-10-12/T-76-fail-server.log, повторы uitest/artifacts/sls-2026-10-12/live-T-76-r2…r6.txt."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-12"
     }
   ]
 }

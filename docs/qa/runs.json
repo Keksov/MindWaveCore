@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-09",
+  "updatedAt": "2026-10-12",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -4182,6 +4182,120 @@
       "findings": [
         "F-0091",
         "F-0094"
+      ]
+    },
+    {
+      "id": "R-2026-10-12-01",
+      "startedAt": "2026-10-12",
+      "finishedAt": "2026-10-12",
+      "profile": "targeted",
+      "build": "/fix startup-live-session — verify SLS1.1 и SLS1.2 (F-0091). Сборка server/public с GnauralCore 5fc9c3a (SLS1.1) поверх MindWaveCore 380f6f5; для red-before T-73 — отдельная сборка с исходниками GnauralCore 5fc9c3a^ (копией), затем пересборка с текущими. Раннер node, сценарии по одному, без звукового флага. Логи — uitest/artifacts/sls-2026-10-12/.",
+      "results": [
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "20 PASS / 0 FAIL; 9 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/T-116.txt"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "16 PASS / 0 FAIL; 9 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/T-120.txt"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "контроль и три маршрута зелёные; 25 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/T-75.txt"
+        },
+        {
+          "test": "T-117",
+          "result": "pass",
+          "detail": "75 PASS / 0 FAIL; 163 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/T-117.txt"
+        },
+        {
+          "test": "T-128",
+          "result": "pass",
+          "detail": "юнит, в составе GnauralCore bun test ui server: 2076 pass, 9 skip, 0 fail",
+          "artifacts": ""
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "red-before на коде до SLS1.1: случай «F5 без жеста» — 3 непрошедших, случаи 1 и 3 зелёные, 39 с; на текущем коде — зелёный дважды (7 и 8 с)",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/T-73-red.txt, uitest/artifacts/sls-2026-10-12/T-73-green1.txt, uitest/artifacts/sls-2026-10-12/T-73-green2.txt"
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "35 проверок; 31 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-71.txt"
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "28 проверок; 22 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-72.txt"
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "14 проверок; 15 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-74.txt"
+        },
+        {
+          "test": "T-76",
+          "result": "fail",
+          "detail": "первый прогон: случай «диалог открытия» — TimeoutError 90 с на заголовке дорожки, exit 1, 110 с (F-0095); повторы r2…r6 — 5/5 зелёные, 35 проверок, 30–32 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-76.txt, uitest/artifacts/sls-2026-10-12/T-76-fail-server.log, uitest/artifacts/sls-2026-10-12/live-T-76-r2.txt … r6.txt"
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "32 проверки; 31 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-77.txt"
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "14 проверок, ложных обрывов 0 за 57985 мс; 71 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-78.txt"
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "15 проверок; 35 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-79.txt"
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "19 проверок; 29 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-80.txt"
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "7 проверок; 11 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-81.txt"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "7 проверок; 10 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-82.txt"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "S0…S7 OK; 30 с",
+          "artifacts": "uitest/artifacts/sls-2026-10-12/live-T-83.txt"
+        }
+      ],
+      "findings": [
+        "F-0095"
       ]
     }
   ]
