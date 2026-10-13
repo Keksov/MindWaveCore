@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-13",
-  "nextId": 99,
+  "updatedAt": "2026-10-14",
+  "nextId": 100,
   "findings": [
     {
       "id": "F-0017",
@@ -3746,6 +3746,29 @@
       "ownerVerdict": null,
       "notes": [],
       "updatedAt": "2026-10-13"
+    },
+    {
+      "id": "F-0099",
+      "title": "Пути /api/audio/file/ и /api/audio/schedule/ со слэшем на конце обходят loopback-охранник ручек",
+      "area": "MindWaveCore/server/server.ts (охранник loopback для аудио-ручек; маршрутизация по сегментам) — при GCY3.6 переезжает в GnauralCore/server",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-10-14",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено чтением кода при исследовании GCY3.6 (этап 1, MindWaveCore 027e3ee): охранник сравнивает путь точно, а маршрут разбирается по сегментам, поэтому вариант со слэшем на конце доходит до ручки, минуя проверку. Сервер слушает только 127.0.0.1, поэтому снаружи недостижимо. Не воспроизведено инструментально; в GCY3.6 переносится как есть (D12)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-14"
     }
   ]
 }
