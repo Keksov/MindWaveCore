@@ -1,12 +1,10 @@
-import { mkdir, rename, stat, unlink } from "node:fs/promises"
-import { randomUUID } from "node:crypto"
+import { stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, dirname, extname, join, resolve } from "node:path"
-import type { Server, Subprocess } from "bun"
+import { basename, join, resolve } from "node:path"
+import type { Server } from "bun"
 import { XMLParser, XMLBuilder } from "fast-xml-parser"
 import { createSession, type AppSession } from "../../BodyMonitorCore/server"
 import {
-  buildInlineContentDisposition,
   configureDiagnosticsDir,
   createGnauralEditorStore,
   createGnauralSession,
@@ -16,7 +14,6 @@ import {
   resolveGnauralExecutablePath,
   resolveAllowedAudioFilePath,
   type GnauralSession,
-  type SpectrogramWavCacheFn,
 } from "../../GnauralCore/server"
 // GCY3.5 (gnauralcity, GCY-D4): аудио-домен сервера — хранилище проектов, журнал версий, файловый
 // браузер, кэш, заготовка noname, тень расписания, голоса проекта, забор записи, правило имён и
@@ -24,13 +21,15 @@ import {
 // держит аудио-ручки и рендер, которые уходят в серверный модуль на GCY3.6 (GCY-D25), а точки входа
 // компонента объявляются на GCY4.1 (GCY-D14).
 import { AudioCacheManifest, pruneDirectoryToBudget } from "../../GnauralCore/server/audio-cache-manifest"
-import { getAudioOutputCachePath, gnauralContentFingerprint } from "../../GnauralCore/server/audio-cache-key"
+// GCY3.6 (GCY-D25, шаг 6a): конвейер рендера и дамп расписания — у компонента (фабрики, тела дословно).
+import { createAudioRenderer, ensureFile, parseRequestedAudioFormat, type LocalAudioFileKind } from "../../GnauralCore/server/audio-render"
+import { createScheduleDumper } from "../../GnauralCore/server/schedule-dump"
 import { createFsProviderRegistry } from "../../GnauralCore/server/fs-browser-provider"
 import { createLocalFsProvider } from "../../GnauralCore/server/fs-browser-local"
 import { startFsBrowserServer, type FsBrowserServer } from "../../GnauralCore/server/fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
 import { openGnauralSettings } from "./gnaural-settings-migration"
-import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "../../GnauralCore/server/project-voice-state"
+import { parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "../../GnauralCore/server/project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
 import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, projectIdentityKey, resolveProjectLogDir, type ProjectsMigrationSummary } from "../../GnauralCore/server/project-store"
@@ -42,18 +41,11 @@ import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "..
 import { uiDiagAppend, uiDiagReset } from "../../GnauralCore/server/ui-diag-log"
 import { createPublishCallbacks } from "./publish"
 import { userDataRootFenceProblem } from "../../GnauralCore/server/write-fence"
-import type { AudioFileKind, AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectShadowPutResponse, ProjectShadowResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "../../GnauralCore/server/protocol"
+import type { AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectShadowPutResponse, ProjectShadowResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "../../GnauralCore/server/protocol"
 import { isRecord } from "../../SharedPasCore/ts/json-line"
 import { toJson } from "./protocol"
 import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData } from "./ui-ws-handler"
 import { createScheduleWatcher } from "../../GnauralCore/server/schedule-watcher"
-import { applyVoiceMuteMap } from "../../GnauralCore/server/gnaural-solo-render"
-// new-project NP2.5 (NP-D20): форма флага `--fallback-duration` и правило, по которому его значение
-// попадает в ключ кэша. ОДНО определение на оба репозитория — HTTP-путь рендера здесь и WS-путь
-// спектрограммы в GnauralCore обязаны ключевать полномиксовый single-loop рендер одинаково, иначе
-// их общая запись кэша расколется надвое.
-import { endRuleDiscriminator, fallbackDurationArgs, fallbackDurationDiscriminator } from "../../GnauralCore/server/gnaural-fallback-duration"
-import { writeScheduleWorkCopy } from "../../GnauralCore/server/gnaural-schedule-refs"
 import { sweepStaleRenderTemps } from "../../GnauralCore/server/stale-render-temps"
 import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogram-bridge"
 // GCY1.7 (gnauralcity, GCY-D29, GCY-D4): каркас сервера HostKitCore — старт (Bun.serve, статика,
@@ -136,10 +128,8 @@ const resolveEffectiveUserDataRoot = (): string => {
 // Ровно то расхождение, из-за которого NP-D16 и написано.
 const fallbackDurationSec = (): number | null => gnauralSettings.getNewProjectDefaults()?.durationSec ?? null
 
-/** NP-D19: хвост argv для ЛЮБОГО вызова `-o`. Пуст, когда умолчания не присланы. Подставляется во
- *  все вызовы без разбора: расписание С длительностью движок игнорирует флаг байт в байт — именно
- *  затем, чтобы серверу не приходилось знать ответ ДО запуска движка. */
-const renderFallbackDurationArgs = (): readonly string[] => fallbackDurationArgs(fallbackDurationSec())
+// GCY3.6 (6a): хвост argv `-o` (renderFallbackDurationArgs, NP-D19) — внутри конвейера рендера,
+// GnauralCore/server/audio-render.ts; длительность он берёт отсюда, зависимостью fallbackDurationSec.
 
 /** NP-D20: запомнить присланные клиентом умолчания. ОДНА запись на все ручки, которые их приносят
  *  (`PUT /api/new-project-defaults`, `create-default`, `reset-default`), — вторая копия этой строки
@@ -305,51 +295,7 @@ const ensureDirectory = async (aPath: string): Promise<boolean> => {
   }
 }
 
-const ensureFile = async (aPath: string): Promise<boolean> => {
-  try {
-    return (await stat(aPath)).isFile()
-  } catch {
-    return false
-  }
-}
-
-const getAudioFileMimeType = (aFileKind: AudioFileKind): string => {
-  switch (aFileKind) {
-    case "wav":
-      return "audio/wav"
-    case "flac":
-      return "audio/flac"
-    case "gnaural":
-      return "application/xml; charset=utf-8"
-  }
-}
-
-type LocalAudioFileKind = Exclude<AudioFileKind, "gnaural">
-
-const isLocalAudioFileKind = (aFileKind: AudioFileKind): aFileKind is LocalAudioFileKind => {
-  return aFileKind === "wav" || aFileKind === "flac"
-}
-
-const parseRequestedAudioFormat = (aValue: string | null): LocalAudioFileKind | null => {
-  if (aValue === null || aValue === "") {
-    return null
-  }
-
-  const normalizedValue = aValue.toLowerCase()
-  if (normalizedValue === "wav" || normalizedValue === "flac") {
-    return normalizedValue
-  }
-
-  throw new Error("format must be wav or flac")
-}
-
-const getOutputAudioFileName = (
-  aSourceFilePath: string,
-  aFileKind: LocalAudioFileKind,
-): string => {
-  return `${basename(aSourceFilePath, extname(aSourceFilePath))}.${aFileKind}`
-}
-
+// GCY3.6 (6a): ensureFile, MIME и формат вывода — в GnauralCore/server/audio-render.ts (импорт вверху).
 
 // project-temp-files PTF1.2 (владелец 2026-08-10): рабочие копии расписания живут в папке проекта.
 // Хост знает про проекты, GnauralCore — нет, поэтому резолвер инъектируется туда так же, как
@@ -379,618 +325,26 @@ const projectVoiceStateMap = async (aSourceFilePath: string): Promise<Map<number
 const projectVoiceMuteMap = async (aSourceFilePath: string): Promise<Map<number, boolean>> =>
   voiceMuteMapFrom(await projectVoiceStateMap(aSourceFilePath))
 
-// Part of the render cache key: a different project mute set is a different render.
-const voiceMuteFingerprint = (aMuteMap: ReadonlyMap<number, boolean>): string => {
-  if (aMuteMap.size === 0) {
-    return ""
-  }
-
-  const parts = [...aMuteMap.entries()]
-    .sort((aLeft, aRight) => aLeft[0] - aRight[0])
-    .map(([voiceId, muted]) => `${voiceId}=${muted ? 1 : 0}`)
-  return `muted:${parts.join(",")}`
-}
-
-// Render a .gnaural to WAV for spectrogram display, forcing a SINGLE loop. Gnaural has no loop
-// override flag, so we render a temp copy with <loops>1</loops>. This keeps files like
-// "1 s x 4900 loops" (AndromedaHell) from producing an ~868 MB WAV the browser cannot decode.
-const GNAURAL_LOOPS_TAG = /<loops>\s*\d+\s*<\/loops>/i
-// F-0033 (RS2.1, владелец 2026-08-19): ЕДИНЫЙ ПРОПУСК на синтез WAV.
-//
-// Измерено пробником probe-render-concurrency: два процесса Gnaural.exe жили одно и то же окно
-// (14.8-21.9 с) и синтезировали ОДИНАКОВОЕ содержимое во временные файлы одного кэша — 25-минутная
-// дорожка (~264 МБ) дважды, и один результат выброшен переименованием поверх. Защиты от
-// одновременности не было ни в одном из двух мест, которые сюда рендерят.
-//
-// Ключ — ИТОГОВЫЙ ПУТЬ КЭША (RS-D1): его оба места вычисляют одинаково, и именно он означает «это
-// тот же самый звук». Ключи вызывающих по форме разные, и совпадение пришлось бы доказывать.
-//
-// Обещание кладётся в карту ДО первого await (RS-D3) — ровно на этом дефект и держался: пришедший
-// вторым видел пусто, потому что первый ещё не дошёл до записи.
-const rendersInFlight = new Map<string, Promise<string>>()
-const renderOnceInto = async (aCachePath: string, aProduce: () => Promise<void>): Promise<string> => {
-  const running = rendersInFlight.get(aCachePath)
-  if (running !== undefined) {
-    // Второй желающий ЖДЁТ первого, а не запускает свой Gnaural. Отказ первого станет и его отказом:
-    // причина у них общая (нет exe, битое расписание), и повторять её вторым процессом незачем.
-    return await running
-  }
-  const pending = (async (): Promise<string> => {
-    await aProduce()
-    return aCachePath
-  })()
-  rendersInFlight.set(aCachePath, pending)
-  try {
-    return await pending
-  } finally {
-    rendersInFlight.delete(aCachePath)
-  }
-}
-
-const renderGnauralSpectrogramWav = async (aSourceFilePath: string): Promise<string> => {
-  const muteMap = await projectVoiceMuteMap(aSourceFilePath)
-  const muteFingerprint = voiceMuteFingerprint(muteMap)
-  // wave-spectrum-cache WC1.1 (WC-D2): key the render on the .gnaural CONTENT (read once, reused for
-  // the single-loop transform below) so a touch / no-op re-save reuses the cached WAV. The project
-  // voice-mute set is external to the file and stays in the discriminator.
-  // incremental-resynth IR1.1 (IR-D2): fingerprint the EFFECTIVE input (project mutes applied) and
-  // only its audible scope, so an edit to a voice this render cannot hear reuses the cached WAV.
-  const original = await Bun.file(aSourceFilePath).text()
-  const effectiveXml = applyVoiceMuteMap(original, muteMap)
-  const sourceFingerprint = gnauralContentFingerprint(effectiveXml)
-  // new-project NP2.5 (NP-D20): у расписания БЕЗ собственного конца звук определяет ещё и
-  // длительность из Настроек — она обязана быть в ключе, иначе смена Настроек отдала бы прежний
-  // wav. У всех остальных кусок ПУСТ, и дискриминатор остаётся прежним байт в байт: класть
-  // длительность в ключ всегда значило бы обнулять весь дисковый кэш при каждой правке Настроек.
-  // Порядок кусков — тот же, что у спектрограммы (GnauralCore), чтобы полный микс без мьюта и соло
-  // по-прежнему делил ОДНУ запись кэша между проигрывателем и графиком.
-  const discriminator = [
-    "single-loop",
-    muteFingerprint,
-    fallbackDurationDiscriminator(effectiveXml, fallbackDurationSec()),
-  ].filter((aPart) => aPart !== "").join("|")
-  const cachePath = await getAudioOutputCachePath(aSourceFilePath, "wav", audioRenderCacheDir, discriminator, sourceFingerprint)
-  if (await ensureFile(cachePath)) {
-    return cachePath
-  }
-
-  await mkdir(audioRenderCacheDir, { recursive: true })
-  // F-0033: тот же единый пропуск, что и у пути спектра. Эти два места СПЕЦИАЛЬНО делят
-  // пространство ключей (см. WC1.3 ниже), поэтому дублировать могут не только два спектра, но и
-  // спектр с проигрывателем — защита в одном месте оставила бы дыру.
-  return await renderOnceInto(cachePath, async () => {
-    const singleLoopContent = applyVoiceMuteMap(original.replace(GNAURAL_LOOPS_TAG, "<loops>1</loops>"), muteMap)
-    // PTF2.1 (владелец 2026-08-10): копия уезжает в папку проекта, а ссылки в ней переписываются в
-    // абсолютные. Ограничение GT10.11 (требование № 59) при этом не нарушено: Gnaural резолвит
-    // preparse-генераторы и wav PCM-голосов относительно папки расписания, но абсолютный путь берёт
-    // как есть — измерено по GnauralSchedule.pas и подтверждено сравнением звука.
-    const tempGnauralPath = await writeScheduleWorkCopy(aSourceFilePath, singleLoopContent, "sl", projectTempDir)
-    const tempWavPath = join(audioRenderCacheDir, `.sl-${process.pid}-${randomUUID()}.wav`)
-
-    let exitCode: number
-    let stderrText: string
-    try {
-      // NP2.5 (NP-D19): флаг дописывается ПОСЛЕ пути вывода — там его ждёт разбор командной строки
-      // движка. Отказ расписания без длительности без флага доезжает до клиента текстом самого
-      // движка: ниже бросается `stderrText.trim()`, а wav в этом случае не создаётся вовсе.
-      const child = Bun.spawn([gnauralExePath, tempGnauralPath, "-o", tempWavPath, ...renderFallbackDurationArgs()], {
-        cwd: gnauralCwd,
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "pipe",
-      })
-      ;[stderrText, exitCode] = await Promise.all([new Response(child.stderr).text(), child.exited])
-    } finally {
-      await unlink(tempGnauralPath).catch(() => undefined)
-    }
-
-    if (exitCode !== 0 || !(await ensureFile(tempWavPath))) {
-      await unlink(tempWavPath).catch(() => undefined)
-      throw new Error(stderrText.trim() || `Gnaural single-loop render failed with exit code ${exitCode}`)
-    }
-
-    try {
-      await rename(tempWavPath, cachePath)
-    } catch (error) {
-      if (!(await ensureFile(cachePath))) {
-        const message = error instanceof Error ? error.message : "Failed to finalize the single-loop render"
-        throw new Error(message)
-      }
-      await unlink(tempWavPath).catch(() => undefined)
-    }
-    await audioCacheManifest.record(cachePath, aSourceFilePath, "wav", discriminator) // GT6.1
-  })
-}
-
-// wave-spectrum-cache WC1.2 (WC-D2/WC-D4): the persistent render cache handed to the WS spectrogram
-// path (SpectrogramAudioSource) so it stops re-rendering a throwaway WAV to OS temp on every open.
-// MindWaveCore owns the cache dir + content-hash key + manifest + read-only lifetime; GnauralCore
-// owns the transform (single-loop + solo), supplied as the `render` closure and only run on a miss.
-// The key layout matches renderGnauralSpectrogramWav, so an unchanged full-mix schedule shares one
-// WAV with the HTTP audio player/export.
-const spectrogramWavCache: SpectrogramWavCacheFn = async ({ sourcePath, fingerprint, discriminator, render }) => {
-  const cachePath = await getAudioOutputCachePath(sourcePath, "wav", audioRenderCacheDir, discriminator, fingerprint)
-  if (await ensureFile(cachePath)) {
-    return cachePath
-  }
-
-  await mkdir(audioRenderCacheDir, { recursive: true })
-  // F-0033: под единым пропуском — пришедший вторым за ЭТИМ ЖЕ звуком дождётся первого вместо того,
-  // чтобы запустить второй Gnaural на те же 264 МБ.
-  return await renderOnceInto(cachePath, async () => {
-    const tempWavPath = join(audioRenderCacheDir, `.sp-${process.pid}-${randomUUID()}.wav`)
-    try {
-      await render(tempWavPath)
-    } catch (error) {
-      await unlink(tempWavPath).catch(() => undefined)
-      throw error
-    }
-    if (!(await ensureFile(tempWavPath))) {
-      throw new Error("spectrogram render produced no output WAV")
-    }
-
-    try {
-      await rename(tempWavPath, cachePath)
-    } catch (error) {
-      if (!(await ensureFile(cachePath))) {
-        await unlink(tempWavPath).catch(() => undefined)
-        throw error instanceof Error ? error : new Error("Failed to finalize the spectrogram render")
-      }
-      await unlink(tempWavPath).catch(() => undefined)
-    }
-    await audioCacheManifest.record(cachePath, sourcePath, "wav", discriminator)
-  })
-}
-
-const createCachedAudioOutput = async (
-  aSourceFilePath: string,
-  aTargetFileKind: LocalAudioFileKind,
-  aCacheDir: string,
-  aCommandArgs: readonly string[],
-  aSpawnFailureMessage: string,
-  aReadFailureMessage: string,
-  aMissingOutputMessage: string,
-  aOptions?: {
-    readonly discriminator?: string
-    // project-store PR2.4: transformed .gnaural content to render INSTEAD of the source file. It
-    // is staged next to the source (Gnaural resolves preparse/pcm relative to the schedule dir,
-    // GT10.11) and substituted for the source path in the command args.
-    readonly stagedGnauralContent?: string | null
-    // new-project NP2.5 (NP-D20): хвост argv ПОСЛЕ пути вывода — сегодня это `--fallback-duration
-    // <сек>`. Отдельным полем, а не внутри aCommandArgs: там путь исходника подменяется рабочей
-    // копией по совпадению строки, и флаг в том же списке попал бы под ту же замену.
-    readonly extraArgs?: readonly string[]
-  },
-): Promise<string> => {
-  await mkdir(aCacheDir, { recursive: true })
-
-  const targetFilePath = await getAudioOutputCachePath(aSourceFilePath, aTargetFileKind, aCacheDir, aOptions?.discriminator ?? "")
-  if (await ensureFile(targetFilePath)) {
-    return targetFilePath
-  }
-
-  const targetExt = extname(targetFilePath)
-  const tempFilePath = join(
-    dirname(targetFilePath),
-    `${basename(targetFilePath, targetExt)}.${process.pid}.${randomUUID()}.tmp${targetExt}`,
-  )
-
-  const stagedContent = aOptions?.stagedGnauralContent ?? null
-  const stagedInputPath = stagedContent === null
-    ? null
-    : await writeScheduleWorkCopy(aSourceFilePath, stagedContent, "pm", projectTempDir) // PTF2.1
-  const effectiveArgs = stagedInputPath === null
-    ? aCommandArgs
-    : aCommandArgs.map((aArg) => (aArg === aSourceFilePath ? stagedInputPath : aArg))
-
-  let child: Subprocess<"ignore", "pipe", "pipe">
-  try {
-    child = Bun.spawn([
-      gnauralExePath,
-      ...effectiveArgs,
-      tempFilePath,
-      ...(aOptions?.extraArgs ?? []),
-    ], {
-      cwd: gnauralCwd,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-  } catch (error) {
-    if (stagedInputPath !== null) {
-      await unlink(stagedInputPath).catch(() => undefined)
-    }
-    const message = error instanceof Error ? error.message : aSpawnFailureMessage
-    throw new Error(message)
-  }
-
-  let stdoutText: string
-  let stderrText: string
-  let exitCode: number
-
-  try {
-    [stdoutText, stderrText, exitCode] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ])
-  } catch (error) {
-    await unlink(tempFilePath).catch(() => undefined)
-    const message = error instanceof Error ? error.message : aReadFailureMessage
-    throw new Error(message)
-  } finally {
-    if (stagedInputPath !== null) {
-      await unlink(stagedInputPath).catch(() => undefined)
-    }
-  }
-
-  if (exitCode !== 0) {
-    await unlink(tempFilePath).catch(() => undefined)
-    throw new Error(stderrText.trim() || stdoutText.trim() || `Audio conversion failed with exit code ${exitCode}`)
-  }
-
-  if (!(await ensureFile(tempFilePath))) {
-    throw new Error(aMissingOutputMessage)
-  }
-
-  try {
-    await rename(tempFilePath, targetFilePath)
-  } catch (error) {
-    if (!(await ensureFile(targetFilePath))) {
-      const message = error instanceof Error ? error.message : "Failed to finalize converted audio output"
-      throw new Error(message)
-    }
-  } finally {
-    await unlink(tempFilePath).catch(() => undefined)
-  }
-
-  // GT6.1: record provenance — 'convert' for the conversion cache, else a gnaural 'render'.
-  await audioCacheManifest.record(
-    targetFilePath,
-    aSourceFilePath,
-    aTargetFileKind,
-    aCacheDir === audioConversionCacheDir ? "convert" : "render",
-  )
-  return targetFilePath
-}
-
-const convertAudioFile = async (
-  aSourceFilePath: string,
-  aTargetFileKind: LocalAudioFileKind,
-): Promise<string> => {
-  return createCachedAudioOutput(
-    aSourceFilePath,
-    aTargetFileKind,
-    audioConversionCacheDir,
-    ["--convert-audio", aSourceFilePath],
-    "Failed to spawn Gnaural audio conversion process",
-    "Failed to read Gnaural audio conversion output",
-    "Converted audio output file was not created",
-  )
-}
-
-const renderGnauralAudioFile = async (
-  aSourceFilePath: string,
-  aTargetFileKind: LocalAudioFileKind,
-): Promise<string> => {
-  // project-store PR2.4: honour the project's mute overrides in the full render too.
-  const muteMap = await projectVoiceMuteMap(aSourceFilePath)
-  // NP2.5: текст расписания нужен теперь ВСЕГДА, а не только при наложении мьюта, — по нему
-  // считается, есть ли у расписания собственный конец (правило ключа кэша ниже). Это один короткий
-  // XML против рендера, ради которого сюда пришли.
-  const sourceXml = await Bun.file(aSourceFilePath).text()
-  const effectiveXml = muteMap.size === 0 ? sourceXml : applyVoiceMuteMap(sourceXml, muteMap)
-  const stagedGnauralContent = muteMap.size === 0 ? null : effectiveXml
-
-  return createCachedAudioOutput(
-    aSourceFilePath,
-    aTargetFileKind,
-    audioRenderCacheDir,
-    [aSourceFilePath, "-o"],
-    "Failed to spawn Gnaural audio render process",
-    "Failed to read Gnaural audio render output",
-    "Rendered audio output file was not created",
-    {
-      // NP-D20: то же правило ключа, что у single-loop выше, — длительность в дискриминаторе ровно
-      // у расписания без собственного конца; у всех прочих дискриминатор прежний байт в байт.
-      discriminator: [
-        voiceMuteFingerprint(muteMap),
-        fallbackDurationDiscriminator(effectiveXml, fallbackDurationSec()),
-        // NP-D40 (NP7.12): ключ этого кэша — size+mtime, отпечатка у него нет, и кусок правила конца
-        // расписания (самый длинный голос) нужен ему явно; пуст у всех незатронутых расписаний.
-        endRuleDiscriminator(effectiveXml),
-      ].filter((aPart) => aPart !== "").join("|"),
-      stagedGnauralContent,
-      extraArgs: renderFallbackDurationArgs(),
-    },
-  )
-}
-
-const createAudioFileResponse = async (
-  aFilePath: string,
-  aFileKind: AudioFileKind,
-  aRequestedFormat: LocalAudioFileKind | null,
-  aSingleLoop = false,
-): Promise<Response> => {
-  if (aRequestedFormat === null || aRequestedFormat === aFileKind) {
-    return new Response(Bun.file(aFilePath), {
-      headers: {
-        "content-type": getAudioFileMimeType(aFileKind),
-        "content-disposition": buildInlineContentDisposition(basename(aFilePath)),
-        "cache-control": "no-store"
-      }
-    })
-  }
-
-  if (!isLocalAudioFileKind(aFileKind)) {
-    // GT2.6 fix: the spectrogram fetch caps the render to one loop (small WAV that decodes);
-    // the export/download path renders every loop as before.
-    const renderedFilePath = aRequestedFormat === "wav" && aSingleLoop
-      ? await renderGnauralSpectrogramWav(aFilePath)
-      : await renderGnauralAudioFile(aFilePath, aRequestedFormat)
-    return new Response(Bun.file(renderedFilePath), {
-      headers: {
-        "content-type": getAudioFileMimeType(aRequestedFormat),
-        "content-disposition": buildInlineContentDisposition(getOutputAudioFileName(aFilePath, aRequestedFormat)),
-        "cache-control": "no-store"
-      }
-    })
-  }
-
-  const transcodedFilePath = await convertAudioFile(aFilePath, aRequestedFormat)
-  return new Response(Bun.file(transcodedFilePath), {
-    headers: {
-      "content-type": getAudioFileMimeType(aRequestedFormat),
-      "content-disposition": buildInlineContentDisposition(getOutputAudioFileName(aFilePath, aRequestedFormat)),
-      "cache-control": "no-store"
-    }
-  })
-}
-
-type JsonParseResult =
-  | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false }
-
-const tryParseJsonText = (aText: string): JsonParseResult => {
-  try {
-    return {
-      ok: true,
-      value: JSON.parse(aText) as unknown,
-    }
-  } catch {
-    return { ok: false }
-  }
-}
-
-const parseGnauralScheduleDump = (aText: string): JsonParseResult => {
-  const trimmed = aText.trim()
-  if (trimmed === "") {
-    return { ok: false }
-  }
-
-  const directResult = tryParseJsonText(trimmed)
-  if (directResult.ok) {
-    return directResult
-  }
-
-  const objectIndex = trimmed.indexOf("{")
-  const arrayIndex = trimmed.indexOf("[")
-  const jsonStartIndex = objectIndex === -1
-    ? arrayIndex
-    : arrayIndex === -1
-      ? objectIndex
-      : Math.min(objectIndex, arrayIndex)
-
-  if (jsonStartIndex < 0) {
-    return { ok: false }
-  }
-
-  const candidate = trimmed.slice(jsonStartIndex).trim()
-  const candidateResult = tryParseJsonText(candidate)
-  if (candidateResult.ok) {
-    if (jsonStartIndex > 0) {
-      console.warn("[server] Ignoring non-JSON schedule dump prefix emitted by Gnaural")
-    }
-
-    return candidateResult
-  }
-
-  const closingMarker = candidate.startsWith("{")
-    ? "}"
-    : candidate.startsWith("[")
-      ? "]"
-      : ""
-
-  if (closingMarker === "") {
-    return { ok: false }
-  }
-
-  const closingMarkerIndex = candidate.lastIndexOf(closingMarker)
-  if (closingMarkerIndex < 0) {
-    return { ok: false }
-  }
-
-  const boundedCandidate = candidate.slice(0, closingMarkerIndex + 1)
-  const boundedResult = tryParseJsonText(boundedCandidate)
-  if (boundedResult.ok) {
-    console.warn("[server] Ignoring non-JSON schedule dump output emitted by Gnaural")
-    return boundedResult
-  }
-
-  return { ok: false }
-}
-
-/**
- * VSD2.1 (F-0037, QA-I44, слово владельца «На сервере, в дампе»): THE schedule dump the UI reads,
- * and the place the project's voiceState is overlaid onto it. Before this, the dump carried the
- * file's own — stale by construction (PR2.4) — `voice_mute` / `mindwave_hidden` / `mindwave_color`,
- * so a muted voice went on sounding muted while the toggle said otherwise: any schedule reload wiped
- * the optimistic in-memory overlay that was the only thing making the state visible.
- *
- * `aVoiceStateSourcePath` names WHOSE project owns the voice state. It differs from `aFilePath` for
- * exactly one caller — validateGnauralCandidate hands Gnaural a throwaway probe copy, and keying the
- * section on that path would find-or-CREATE a project folder per keystroke. The candidate is the
- * real file's content, so the real file's project is the right owner.
- */
-const dumpGnauralSchedule = async (aFilePath: string, aVoiceStateSourcePath: string = aFilePath): Promise<Response> => {
-  let child: Subprocess<"ignore", "pipe", "pipe">
-
-  try {
-    child = Bun.spawn([
-      gnauralExePath,
-      "--dump-schedule",
-      aFilePath,
-    ], {
-      cwd: gnauralCwd,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to spawn Gnaural schedule dump process"
-    return errorResponse(500, message)
-  }
-
-  let stdoutText: string
-  let stderrText: string
-  let exitCode: number
-
-  try {
-    [stdoutText, stderrText, exitCode] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ])
-  } catch (error) {
-    const message = error instanceof Error
-      ? error.message
-      : "Failed to read Gnaural schedule dump output"
-    return errorResponse(500, message)
-  }
-
-  if (exitCode !== 0) {
-    const errorMessage = stderrText.trim() || `Gnaural schedule dump failed with exit code ${exitCode}`
-    return errorResponse(500, errorMessage)
-  }
-
-  if (stdoutText.trim() === "") {
-    return errorResponse(500, "Gnaural schedule dump returned empty output")
-  }
-
-  const parsedDump = parseGnauralScheduleDump(stdoutText)
-  if (!parsedDump.ok) {
-    const stderrMessage = stderrText.trim()
-    const stdoutPreview = stdoutText.trim().split(/\r?\n/u, 1)[0] ?? ""
-    const diagnostic = stderrMessage || stdoutPreview
-
-    return errorResponse(
-      500,
-      diagnostic === ""
-        ? "Gnaural schedule dump returned invalid JSON output"
-        : `Gnaural schedule dump returned invalid JSON output: ${diagnostic}`,
-    )
-  }
-
-  return jsonResponse(applyVoiceStateToDump(parsedDump.value, await projectVoiceStateMap(aVoiceStateSourcePath)))
-}
-
-/**
- * track-editor TE5.1 (TE-D12): validate a CANDIDATE document by handing it to Gnaural.exe, without
- * touching the real file. The probe is written NEXT TO the original (same directory) because a
- * .gnaural may reference resources relative to itself, and it is removed whatever happens.
- *
- * A parse failure here is the USER's XML being wrong, so it answers 400 with Gnaural's own diagnostic
- * — unlike the read path above, where a failed dump means the stored file or the exe is broken (500).
- * On success the parsed schedule comes back: one round-trip validates the text and yields the voice.
- */
-/**
- * track-editor TE5.5 (owner 2026-07-31: «Добавь --validate-strict в gnaural»): the STRICT pass, run by
- * Gnaural itself. It reports what the lenient parser swallows — a stale <entrycount>, a non-numeric
- * attribute, a value out of the editor's range — as issues naming the voice and the entry INDEX. Lines
- * are the caller's business: the editor has the text and maps index to line.
- *
- * No schedule is loaded and no generator is run, so this is cheap enough to call while the user types.
- */
-const runGnauralStrictValidation = async (aFilePath: string): Promise<{
-  readonly ok: boolean
-  readonly issues: readonly unknown[]
-  readonly error?: string
-}> => {
-  let child: Subprocess<"ignore", "pipe", "pipe">
-  try {
-    child = Bun.spawn([gnauralExePath, "--validate-strict", aFilePath], {
-      cwd: gnauralCwd,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-  } catch (error) {
-    return { ok: false, issues: [], error: error instanceof Error ? error.message : "Failed to spawn Gnaural" }
-  }
-
-  const [stdoutText, stderrText, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
-
-  // Malformed XML: Gnaural's own message, with line and position — the client maps it to its block.
-  if (exitCode !== 0) {
-    return { ok: false, issues: [], error: stderrText.trim() || `Gnaural strict validation failed (${exitCode})` }
-  }
-
-  try {
-    const parsed = JSON.parse(stdoutText) as { ok?: unknown; issues?: unknown }
-    const issues = Array.isArray(parsed.issues) ? parsed.issues : []
-    return { ok: parsed.ok === true, issues }
-  } catch {
-    return { ok: false, issues: [], error: "Gnaural strict validation returned invalid JSON" }
-  }
-}
-
-const validateGnauralCandidate = async (
-  aFilePath: string,
-  aContent: string,
-  aWithSchedule: boolean,
-): Promise<Response> => {
-  const probePath = join(dirname(aFilePath), `.${basename(aFilePath)}.probe-${randomUUID()}.gnaural`)
-  // Gnaural reports the path as a file:/// URL with forward slashes — both spellings get rewritten.
-  const probeUrl = `file:///${probePath.split("\\").join("/")}`
-  try {
-    await Bun.write(probePath, aContent)
-
-    // TE5.5: the strict pass FIRST — it is the cheaper of the two (no schedule, no generators) and it
-    // is the one the editor asks for while typing. `withSchedule` separates the two uses: linting wants
-    // issues only, accepting the text also wants the parsed voice.
-    const strict = await runGnauralStrictValidation(probePath)
-    if (strict.error !== undefined) {
-      const text = strict.error.split(probePath).join(basename(aFilePath)).split(probeUrl).join(basename(aFilePath))
-      return errorResponse(400, text.trim() === "" ? "Gnaural rejected the edited XML" : text)
-    }
-    if (!aWithSchedule || strict.issues.length > 0) {
-      return jsonResponse({ issues: strict.issues })
-    }
-
-    // Волю проекта берём у НАСТОЯЩЕГО файла, а не у одноразовой копии-пробы: у копии проекта нет, и
-    // ключ по её пути завёл бы новую папку проекта на каждую проверку набранного текста.
-    const dumped = await dumpGnauralSchedule(probePath, aFilePath)
-    if (dumped.status === 200) return jsonResponse({ issues: [], schedule: await dumped.json() })
-    // Unwrap the read path's error envelope so the client shows Gnaural's own words, not a 500 body.
-    const body = await dumped.json().catch(() => null) as { error?: unknown } | null
-    const raw = typeof body?.error === "string" ? body.error : ""
-    // Gnaural names the file it choked on, which here is our throwaway probe. The user pasted XML for
-    // THEIR file, so say so — a dotfile with a uuid in it is noise they cannot act on.
-    const message = raw.split(probePath).join(basename(aFilePath)).split(probeUrl).join(basename(aFilePath))
-    return errorResponse(400, message.trim() === "" ? "Gnaural rejected the edited XML" : message)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to validate the edited XML"
-    return errorResponse(500, message)
-  } finally {
-    await unlink(probePath).catch(() => {
-      // Ignore probe cleanup failures — a stray dotfile is better than a failed validation.
-    })
-  }
-}
+// GCY3.6 (GCY-D25, шаг 6a): конвейер рендера WAV (ключ кэша с voiceMuteFingerprint, единый пропуск
+// F-0033, single-loop для спектра, полный экспорт и конвертация, ответ /api/audio/file) и дамп
+// расписания с проверкой кандидата переехали в компонент ДОСЛОВНО — GnauralCore/server/audio-render.ts
+// и schedule-dump.ts. Здесь только экземпляры: зависимости — те же переменные этого файла, что эти
+// функции видели раньше. Один экземпляр на процесс, как была одна карта rendersInFlight.
+const { spectrogramWavCache, createAudioFileResponse } = createAudioRenderer({
+  gnauralExePath,
+  gnauralCwd,
+  audioRenderCacheDir,
+  audioConversionCacheDir,
+  audioCacheManifest,
+  projectVoiceMuteMap,
+  projectTempDir,
+  fallbackDurationSec,
+})
+const { dumpGnauralSchedule, validateGnauralCandidate } = createScheduleDumper({
+  gnauralExePath,
+  gnauralCwd,
+  projectVoiceStateMap,
+})
 
 const mapGnauralEditorError = (aError: unknown): Response => {
   if (isGnauralEditorStoreError(aError)) {
