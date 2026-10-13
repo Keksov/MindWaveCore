@@ -4528,6 +4528,28 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-10-14-02",
+      "startedAt": "2026-10-14",
+      "finishedAt": "2026-10-14",
+      "profile": "targeted",
+      "build": "gnauralcity GCY3.5 (аудио-домен сервера в GnauralCore/server; каталог диагностики — параметр хоста): uitest на MindWave рабочего дерева шага, сборка server/public из цепочки verify; проверка, что след ui-diag.log пишется в MindWaveCore/server/var. Раннер node: `node src/night-run.ts --no-verify --only=T-07,T-48`.",
+      "results": [
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "проводка следа доказана песочницей; лог владельца только дописан",
+          "artifacts": "uitest/artifacts/night-2026-10-13-22-05-07"
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "6-й зелёный подряд после единственного падения F-0098",
+          "artifacts": "uitest/artifacts/night-2026-10-13-22-05-07"
+        }
+      ],
+      "findings": []
     }
   ]
 }
