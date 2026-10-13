@@ -782,16 +782,27 @@
       "id": "GCY3.5",
       "phase": "3. Протокол и серверный модуль",
       "title": "Аудио-домен → GnauralCore/server с тестами (GCY-D4); каталоги рантайма и диагностики, имя корня — параметры (GCY-D26, GCY-D27); tests.json и правила обновлены",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/{project-store,version-log-store,fs-browser-{provider,local,server,log},audio-cache-{key,manifest},noname-template,schedule-shadow,project-voice-state,write-fence,local-name-rule,ui-diag-log,undo-log-perf-log,probe-f0013-orphan}.ts + 13 тестов",
+        "GnauralCore/server/diagnostics-dir.ts"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); ui-diag.log пишется туда, где его ждут читатели uitest",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-14",
+      "finishedAt": "2026-10-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Перенос (GCY-D4, D12): 16 модулей и 13 их тестов из MindWaveCore/server в GnauralCore/server побайтно (cp -p, sha256 копии = оригинала, таблица у исполнителя), затем правки. Проверка супервизора: diff каждого файла против MindWaveCore HEAD — 14 файлов без единой правки, у остальных 2–24 строки: импорты (./protocol, ./gnaural-audible-scope, ./audio-file-utils, ../ui/composables/…), каталог диагностики, имя корня. Ни один переехавший файл не импортирует хост. probe-f0013-orphan переехал (оставленный ломал бы typecheck; разрезу не мешает — D35 не велит удалять). full-export-end-rule.test.ts остаётся у хоста (читает исходник server.ts) до GCY3.6. checkNewProjectDefaults остаётся параметром хранилища настроек (смена API — не «перенос + импорты»; решится формой модуля GCY3.6).",
+        "Параметры (GCY-D26, D27): diagnostics-dir.ts — configureDiagnosticsDir(<абсолютный путь>), diagnosticsLogTarget(name); ui-diag-log, undo-log-perf-log, fs-browser-log пишут туда; не задан каталог — синхронный громкий отказ (умолчание от import.meta.dir увело бы след молча). MindWave: configureDiagnosticsDir(join(import.meta.dir, \"var\")) — прежний MindWaveCore/server/var, НЕ runtimeDir (песочница ставит MW_RUNTIME_DIR). defaultUserDataRoot(aRootName): MindWave USER_DATA_ROOT_NAME = \"KKSoundCore\" — тот же %LOCALAPPDATA%\\KKSoundCore и ~/.kksoundcore, имя не из одной папки — отказ. Тесты fs-browser пишут свой лог во временный каталог (раньше дописывали живой server/var/fs-browser.log владельца).",
+        "Потребители: server.ts, ui-ws-handler.ts, log-db.ts, gnaural-settings-migration(.test).ts, new-project-defaults/full-export-end-rule/uitest-project-dir/uitest-ui-diag-trail тесты хоста; 5 тестов GnauralCore/ui, читавших эти исходники по пути resolve(…,'MindWaveCore','server',…), — на новые пути; loopback — прямо из HostKitCore. Глубокие импорты хоста в модуль (20, временно до GCY3.6/GCY4.1; замка импорт-графа ещё нет): server.ts — 14 модулей, ui-ws-handler → ui-diag-log, log-db и gnaural-settings-migration → noname-template, 4 теста хоста. index.ts экспортирует только configureDiagnosticsDir.",
+        "Текущие данные (D33): tests.json T-20, T-21 (+title), T-114, T-125, T-126 — file/cmd на GnauralCore; project-store-api.md (имя корня — параметр, Server API → GnauralCore/server, путь протокола, устаревший с GCY3.1); AGENTS.md п. 6, perf, журнальный след; CLAUDE.md; .claude/skills/perf-profiling/SKILL.md; relocation-map.md — раздел GCY3.5. findings.json правок не требует (находки с этими путями — fixed).",
+        "Числа тестов: 13 переехавших файлов — 300 до (MindWaveCore/server, HEAD) и 300 после (GnauralCore), по файлам совпадают; тесты хоста без изменений. Verify супервизора (по одному набору): qa-validate OK (194 тестовых файла достижимы, 129 серверных .ts); MindWave typecheck:app/tests, server typecheck, build; HostKitCore 159/0; server 83/0 (было 383); GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2402/0 (было 2102: +300); Gnauralcity typecheck:app/tests, build — все rc=0.",
+        "Живая проверка следа: исполнитель — T-07 (sandbox-check) OK, лог владельца +58 байт ровно метки проводки, sha256 первого МБ прежний; супервизор — T-07 и T-48 2/2 OK (night-2026-10-13-22-05-07), server/var/ui-diag.log владельца 22339287 → 22347904 байт только дозаписью (sha256 первого МБ 2c092d42… до и после), каталога GnauralCore/server/var не появилось. Следствие правила AGENTS.md п. 6b: шаги, трогающие project-store и журнал версий, теперь трогают GnauralCore/server — флаг GNAURAL_AUDIO_TESTS им положен. Попутно: validate-qa.js падает ENOENT, пока удаления не застейджены (git ls-files --cached) — неустойчивость валидатора, не правилась.",
+        "Коммиты: GnauralCore c517815, MindWaveCore afb75d9, корень bc7275c."
+      ]
     },
     {
       "id": "GCY3.6",
@@ -1129,6 +1140,11 @@
       "at": "2026-10-14",
       "step": "GCY3.4",
       "note": "Шаг сделан: настройки компонента в <рантайм>/var/gnaural-settings.json, однократный перенос из базы журнала без удаления строк; на копии живой базы значения перенесены как есть, живые файлы не тронуты. Цепочка со звуком зелёная. Следующий — GCY3.5 (аудио-домен → GnauralCore/server)."
+    },
+    {
+      "at": "2026-10-14",
+      "step": "GCY3.5",
+      "note": "Шаг сделан: аудио-домен сервера (16 модулей, 13 тестов, 300 тестов) в GnauralCore/server; каталог диагностики и имя корня — параметры хоста; след ui-diag.log пишется туда же. Цепочка со звуком зелёная. Следующий — GCY3.6 (серверный модуль: аудио-ручки)."
     }
   ]
 }

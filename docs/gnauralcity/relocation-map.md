@@ -147,3 +147,15 @@ Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
 | Старый путь | Новый путь |
 |---|---|
 | строки `app_settings.user_data_root` и `app_settings.new_project_defaults` в `<каталог рантайма>/var/mindwave-logs.sqlite` (`MindWaveCore/server/log-db.ts`) | поля `userDataRoot` и `newProjectDefaults` файла `<каталог рантайма>/var/gnaural-settings.json` — хранилище `GnauralCore/server/gnaural-settings.ts`; однократный перенос при первом старте — `MindWaveCore/server/gnaural-settings-migration.ts` (строки базы остаются) |
+
+## GCY3.5 — аудио-домен сервера → GnauralCore/server
+
+Коммиты: GnauralCore `c517815`, MindWaveCore `afb75d9`, корень `bc7275c`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/server/` — `project-store.ts`, `version-log-store.ts`, `fs-browser-provider.ts`, `fs-browser-local.ts`, `fs-browser-server.ts`, `fs-browser-log.ts`, `audio-cache-key.ts`, `audio-cache-manifest.ts`, `noname-template.ts`, `schedule-shadow.ts`, `project-voice-state.ts`, `write-fence.ts`, `local-name-rule.ts`, `ui-diag-log.ts`, `undo-log-perf-log.ts`, `probe-f0013-orphan.ts` (проба F-0013) | `GnauralCore/server/` — те же имена |
+| `MindWaveCore/server/` — `audio-cache-key`, `audio-cache-manifest`, `fs-browser-local`, `fs-browser-server`, `noname-template`, `project-store`, `project-voice-state`, `version-log-store`, `version-log-conformance`, `version-log-crash`, `version-log-fuzz`, `version-log-gc`, `write-fence` (`*.test.ts`) | `GnauralCore/server/` — те же имена; идут скриптом `bun run test` в `GnauralCore` (шаг `gnaural-tests`), а не набором `MindWaveCore/server` |
+| каталог `ui-diag.log`, `fs-browser.log`, `undo-log-perf.log` — `join(import.meta.dir, "var")` в самих модулях | параметр хоста `configureDiagnosticsDir` (`GnauralCore/server/diagnostics-dir.ts`, `GCY-D26`; не задан — запись бросает); MindWave отдаёт `MindWaveCore/server/var` (`server.ts`) — файлы на прежнем месте, строка `uiDiagTrail` в `MindWaveCore/uitest/src/sandbox.ts` не менялась |
+| литерал `KKSoundCore` в `defaultUserDataRoot()` (`MindWaveCore/server/project-store.ts`) | `defaultUserDataRoot(имя)` (`GnauralCore/server/project-store.ts`, `GCY-D27`); имя — `USER_DATA_ROOT_NAME` в `MindWaveCore/server/server.ts` |
+| `ensureLoopbackNoProxy` / `isLoopbackAddress` у хоста — через реэкспорт `MindWaveCore/server/fs-browser-server.ts` | `HostKitCore/server/loopback.ts` напрямую (`server.ts`, `ui-ws-handler.ts`); реэкспорт остался в `GnauralCore/server/fs-browser-server.ts` ради его теста |

@@ -7,7 +7,8 @@ ledger [project-store-progress.json](project-store-progress.json).
 ## What a project is
 
 Every opened file (wav/flac/gnaural) gets a folder under the user-data root
-(`%LOCALAPPDATA%\KKSoundCore` by default; configurable in editor settings):
+(`%LOCALAPPDATA%\<root name>` by default — the name is the host's parameter, GCY-D27: MindWave
+`KKSoundCore`, Gnauralcity `Gnauralcity`; configurable in editor settings):
 
 ```
 <userDataRoot>/projects/<slug>-<hash8>/
@@ -40,13 +41,14 @@ useProject()                                // currentProject / projectOpenError
 `composables/use-project-view-state.ts` — `bindProjectViewState({sectionName, filePath, view,
 freqView})` wires a viewport pair to a section (register it AFTER your reset-on-file-change watch).
 
-## Server API (MindWaveCore/server)
+## Server API (GnauralCore/server)
 
-The `projectStore` singleton in `server.ts` (interface `ProjectStore` in `project-store.ts`):
-open/list/get, get/putSection, undo transport, delete, relink, export/import. REST mirror under
-`/api/projects*` (types in `SharedPasCore/ts/protocol.ts`). Server subsystems call the singleton
-directly; renders that must honour project state fold it into their **cache key** (see
-`voiceMuteFingerprint` in `server.ts` — a changed override must never serve a stale render).
+The `projectStore` singleton in `MindWaveCore/server/server.ts` (interface `ProjectStore` in
+`GnauralCore/server/project-store.ts`): open/list/get, get/putSection, undo transport, delete,
+relink, export/import. REST mirror under `/api/projects*` (types in
+`GnauralCore/ui/protocol/projects.ts`). Server subsystems call the singleton directly; renders that
+must honour project state fold it into their **cache key** (see `voiceMuteFingerprint` in
+`MindWaveCore/server/server.ts` — a changed override must never serve a stale render).
 
 ## Section registry
 
