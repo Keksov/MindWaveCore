@@ -6,25 +6,30 @@
 // `server.ts` поднимает `Bun.serve` прямо при импорте, поэтому изнутри набора его не позвать (та же
 // причина, по которой из него вынесен audio-cache-key). Замок поэтому стоит на ТРЁХ настоящих
 // частях, из которых сервер и складывает вызов:
-//   1) хранилище — НАСТОЯЩИЙ LogArchiveStore на временной базе (не заглушка: вопрос «переживает ли
-//      значение перезапуск» о SQLite и есть);
+//   1) хранилище — НАСТОЯЩИЙ файл настроек компонента во временном каталоге рантайма, открытый ТОЙ ЖЕ
+//      `openGnauralSettings`, что и `server.ts` (над настоящей базой журнала, из которой она один раз
+//      переносит старые строки), — не заглушка: вопрос «переживает ли значение перезапуск» о хранилище
+//      и есть. До GCY3.4 (GCY-D24) хранилищем была сама база журнала (`app_settings`); её методы для
+//      этих строк остались источником переноса, и их запирает gnaural-settings-migration.test.ts;
 //   2) сборка argv — НАСТОЯЩИЕ fallbackDurationArgs/fallbackDurationDiscriminator из GnauralCore,
 //      те самые, которые зовёт `server.ts` (переписанная здесь копия формулы не сказала бы ничего
 //      о вызове, который делает сервер);
 //   3) движок — НАСТОЯЩИЙ Gnaural.exe, найденный тем же resolveGnauralExecutablePath, и позванный
 //      тем же argv `[exe, файл, "-o", вывод, ...флаг]`.
-// Не покрыто ровно одно звено: выражение `archiveStore.getNewProjectDefaults()?.durationSec ?? null`
+// Не покрыто ровно одно звено: выражение `gnauralSettings.getNewProjectDefaults()?.durationSec ?? null`
 // в `server.ts` и HTTP-обёртка ручки — их проверяет владелец на живом приложении (NP3.x).
 //
 // Нет exe — файл красный (один падающий тест); громкий пропуск — только по GNAURAL_EXE_LOCKS=skip (GCY-D34).
 
-import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, beforeEach, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { createLogArchiveStore, type LogArchiveStore } from "./log-db"
+import { isGnauralSettingsError, type GnauralSettingsStore } from "../../GnauralCore/server"
+import { openGnauralSettings } from "./gnaural-settings-migration"
+import { createLogArchiveStore } from "./log-db"
 import { checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
 import {
   fallbackDurationArgs,
@@ -108,7 +113,17 @@ const nextDir = (aPrefix: string): string => {
   return dir
 }
 
-const openStore = (aDir: string): LogArchiveStore => createLogArchiveStore(aDir)
+/** Хранилище умолчаний так, как его открывает `server.ts` на старте: база журнала каталога рантайма
+ *  и `openGnauralSettings` над ней. Базу хранилище не держит — она закрывается сразу (на Windows
+ *  открытая база держала бы файл и уборку набора). */
+const openStore = (aDir: string): GnauralSettingsStore => {
+  const archive = createLogArchiveStore(aDir)
+  try {
+    return openGnauralSettings(aDir, archive, () => undefined)
+  } finally {
+    archive.close()
+  }
+}
 
 interface RenderResult {
   readonly argv: readonly string[]
@@ -151,48 +166,42 @@ const renderWithServerArgv = (aXml: string, aDurationSec: number | null): Render
 
 describe("NP2.5 (NP-D20): сервер хранит умолчания нового проекта", () => {
   let dir = ""
-  let store: LogArchiveStore
+  let store: GnauralSettingsStore
 
   beforeEach(() => {
     dir = nextDir("db")
     store = openStore(dir)
   })
 
-  // Базу закрывает оснастка: тест, забывший это сделать, оставил бы держатель файла и уборку
-  // набора — EBUSY. Повторное закрытие безвредно.
-  afterEach(() => {
-    try {
-      store.close()
-    } catch {
-      // уже закрыт этим тестом
-    }
-  })
-
-  test("свежая база: умолчаний НЕТ, и сервер своих не подставляет (NP-D16)", () => {
+  test("свежий каталог: умолчаний НЕТ, и сервер своих не подставляет (NP-D16)", () => {
     expect(store.getNewProjectDefaults()).toBeNull()
-    store.close()
   })
 
   test("присланные умолчания читаются обратно полем в поле", () => {
     store.updateNewProjectDefaults(DEFAULTS)
     expect(store.getNewProjectDefaults()).toEqual(DEFAULTS)
-    store.close()
   })
 
   test("значение переживает пересоздание стора (то есть перезапуск процесса)", () => {
     store.updateNewProjectDefaults(DEFAULTS)
-    store.close()
 
     const reopened = openStore(dir)
     expect(reopened.getNewProjectDefaults()).toEqual(DEFAULTS)
-    reopened.close()
   })
 
-  test("битое значение в базе читается как «умолчаний нет», а не как полупустой объект", () => {
-    // Строку мог оставить другой формат — чинить её задним числом стор не станет.
-    store.updateNewProjectDefaults({ durationSec: 60 } as unknown as NewProjectDefaults)
-    expect(store.getNewProjectDefaults()).toBeNull()
-    store.close()
+  test("негодное значение не записывается вовсе, а не превращается в полупустой объект", () => {
+    // GCY3.4: до переезда в файл негодная строка базы молча читалась как null. Файл проверяется
+    // той же функцией и при записи, и при чтении — негодному значению на диск не попасть, а
+    // испорченный руками файл отказывает громко (gnaural-settings.test.ts), а не тихим null.
+    store.updateNewProjectDefaults(DEFAULTS)
+    let caught: unknown = null
+    try {
+      store.updateNewProjectDefaults({ durationSec: 60 } as unknown as NewProjectDefaults)
+    } catch (error) {
+      caught = error
+    }
+    expect(isGnauralSettingsError(caught)).toBe(true)
+    expect(store.getNewProjectDefaults()).toEqual(DEFAULTS)
   })
 
   test("форма проверяется ТОЙ ЖЕ функцией, что даёт 400 у ручки и у create-default", () => {
@@ -214,7 +223,6 @@ describe("NP2.5 (NP-D19): флаг собирается из хранимого 
   test("умолчаний нет — хвоста argv нет", () => {
     const store = openStore(nextDir("db"))
     expect(fallbackDurationArgs(store.getNewProjectDefaults()?.durationSec ?? null)).toEqual([])
-    store.close()
   })
 
   test("умолчания есть — хвост argv собран из durationSec", () => {
@@ -224,7 +232,6 @@ describe("NP2.5 (NP-D19): флаг собирается из хранимого 
       "--fallback-duration",
       String(DEFAULTS.durationSec),
     ])
-    store.close()
   })
 
   test("правило ключа кэша: обычное расписание не тащит длительность в дискриминатор", () => {
@@ -243,7 +250,6 @@ describe.if(HAS_EXE)("NP2.5 (NP-D20): рендер тем же argv, что у �
     const store = openStore(nextDir("db"))
     store.updateNewProjectDefaults(DEFAULTS)
     const stored = store.getNewProjectDefaults()
-    store.close()
 
     expect(stored).not.toBeNull()
     const result = renderWithServerArgv(NO_DURATION_XML, stored?.durationSec ?? null)
@@ -257,7 +263,6 @@ describe.if(HAS_EXE)("NP2.5 (NP-D20): рендер тем же argv, что у �
   test("умолчаний нет -> явный ОТКАЗ с сообщением движка, и файла нет (не пустой wav)", () => {
     const store = openStore(nextDir("db"))
     const result = renderWithServerArgv(NO_DURATION_XML, store.getNewProjectDefaults()?.durationSec ?? null)
-    store.close()
 
     expect(result.argv).not.toContain("--fallback-duration")
     expect(result.exitCode).not.toBe(0)

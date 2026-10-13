@@ -11,6 +11,7 @@ import {
   createGnauralSession,
   getAudioFileKind,
   isGnauralEditorStoreError,
+  isGnauralSettingsError,
   resolveGnauralExecutablePath,
   resolveAllowedAudioFilePath,
   type GnauralSession,
@@ -22,6 +23,7 @@ import { createFsProviderRegistry } from "./fs-browser-provider"
 import { createLocalFsProvider } from "./fs-browser-local"
 import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
+import { openGnauralSettings } from "./gnaural-settings-migration"
 import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
@@ -84,11 +86,17 @@ const { gnauralCwd, gnauralExePath } = resolveGnauralExecutablePath()
 const processManager: AppSession = createSession("bodymonitor", workspaceRoot)
 const archiveStore = createLogArchiveStore(runtimeDir)
 const gnauralEditorStore = createGnauralEditorStore(runtimeDir)
+// GCY3.4 (gnauralcity, GCY-D24): the component's own settings — the user-data root and the new-project
+// defaults — live in `<runtimeDir>/var/gnaural-settings.json` (GnauralCore/server/gnaural-settings.ts),
+// no longer in the log database's `app_settings`. On the first start without that file they are copied
+// once from the database (its rows are kept) — openGnauralSettings migrates BEFORE handing the store
+// out, so nothing below can read the settings ahead of the migration. A broken file throws here.
+const gnauralSettings = openGnauralSettings(runtimeDir, archiveStore)
 
 // project-store PR1.4 (PR-D5/D6): per-file "Project" folders under the user-data root; the root is
 // re-resolved on every operation so a settings change needs no restart.
 const resolveEffectiveUserDataRoot = (): string => {
-  const configured = archiveStore.getProjectSettings().userDataRoot
+  const configured = gnauralSettings.getProjectSettings().userDataRoot
   return configured !== "" ? configured : defaultUserDataRoot()
 }
 
@@ -100,14 +108,14 @@ const resolveEffectiveUserDataRoot = (): string => {
 // `-o` без флага отказывает с явной ошибкой (NP-D19); длительность берётся из Настроек «Новый
 // проект», и другого места, где она на сервере известна, нет.
 //
-// Хранилище — строка в `app_settings` рядом с `user_data_root` (log-db), а не поле в памяти:
-// рендер бывает раньше первого сообщения клиента (AppCore поднимает сервер, окно ещё грузится), и
-// значение обязано переживать перезапуск процесса.
+// Хранилище — поле файла настроек компонента рядом с корнем данных (GCY3.4, GCY-D24; до него — строка
+// `app_settings` базы журнала), а не поле в памяти: рендер бывает раньше первого сообщения клиента
+// (AppCore поднимает сервер, окно ещё грузится), и значение обязано переживать перезапуск процесса.
 //
-// Спрашивается на КАЖДЫЙ вызов, как и корень данных выше: SQLite тут — один prepared-запрос по
-// ключу, а отдельный кэш в памяти был бы вторым источником правды, который обязан помнить про
-// каждую ручку записи. Ровно то расхождение, из-за которого NP-D16 и написано.
-const fallbackDurationSec = (): number | null => archiveStore.getNewProjectDefaults()?.durationSec ?? null
+// Спрашивается на КАЖДЫЙ вызов, как и корень данных выше: это чтение крошечного файла, а отдельный
+// кэш в памяти был бы вторым источником правды, который обязан помнить про каждую ручку записи.
+// Ровно то расхождение, из-за которого NP-D16 и написано.
+const fallbackDurationSec = (): number | null => gnauralSettings.getNewProjectDefaults()?.durationSec ?? null
 
 /** NP-D19: хвост argv для ЛЮБОГО вызова `-o`. Пуст, когда умолчания не присланы. Подставляется во
  *  все вызовы без разбора: расписание С длительностью движок игнорирует флаг байт в байт — именно
@@ -121,7 +129,7 @@ const renderFallbackDurationArgs = (): readonly string[] => fallbackDurationArgs
 const rememberNewProjectDefaults = (aValue: unknown): ReturnType<typeof checkNewProjectDefaults> => {
   const checked = checkNewProjectDefaults(aValue)
   if (checked.ok) {
-    archiveStore.updateNewProjectDefaults(checked.defaults)
+    gnauralSettings.updateNewProjectDefaults(checked.defaults)
   }
 
   return checked
@@ -150,7 +158,7 @@ const resolveUndoLogDir = async (aProjectId: string): Promise<string | null> => 
 }
 
 // wave-spectrum-cache WC1.5 (WC-D6, owner req 2026-07-19): all cache artifacts live under the common
-// cache root %LOCALAPPDATA%\KKSoundCore\cache (honouring a user_data_root override) instead of the
+// cache root %LOCALAPPDATA%\KKSoundCore\cache (honouring a configured userDataRoot) instead of the
 // repo's server/tmp. Resolved once at startup — a root change takes effect on the next restart.
 const cacheRoot = join(resolveEffectiveUserDataRoot(), "cache")
 const audioConversionCacheDir = join(cacheRoot, "audio-conversion")
@@ -978,6 +986,13 @@ const mapGnauralEditorError = (aError: unknown): Response => {
   return errorResponse(500, message)
 }
 
+/** GCY3.4 (GCY-D24): a refusal of the component's settings store (a broken or foreign settings file, a
+ *  failed write) keeps its status and its text with the file's path — never a 400 that would blame the
+ *  request. null — not such a refusal. */
+const gnauralSettingsFailure = (aError: unknown): Response | null => {
+  return isGnauralSettingsError(aError) ? errorResponse(aError.status, aError.message) : null
+}
+
 const mapProjectStoreError = (aError: unknown): Response => {
   if (isProjectStoreError(aError)) {
     return errorResponse(aError.status, aError.message)
@@ -985,6 +1000,13 @@ const mapProjectStoreError = (aError: unknown): Response => {
 
   if (isVersionLogError(aError)) {
     return errorResponse(aError.status, aError.message)
+  }
+
+  // GCY3.4: the user-data root is read from the component's settings file on every project operation;
+  // a broken file answers with its own status and a message that names the file.
+  const settingsFailure = gnauralSettingsFailure(aError)
+  if (settingsFailure !== null) {
+    return settingsFailure
   }
 
   if (aError instanceof Error && aError.message === "Invalid JSON body") {
@@ -1448,11 +1470,15 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
   // project-store PR3.1 (PR-D6): the user-data root setting behind the editor settings UI.
   if (segments.length === 2 && segments[1] === "project-settings") {
     if (aRequest.method === "GET") {
-      const payload: ProjectSettingsResponse = {
-        ...archiveStore.getProjectSettings(),
-        effectiveUserDataRoot: resolveEffectiveUserDataRoot(),
+      try {
+        const payload: ProjectSettingsResponse = {
+          ...gnauralSettings.getProjectSettings(),
+          effectiveUserDataRoot: resolveEffectiveUserDataRoot(),
+        }
+        return jsonResponse(payload)
+      } catch (error) {
+        return gnauralSettingsFailure(error) ?? errorResponse(500, error instanceof Error ? error.message : "Project settings are unavailable")
       }
-      return jsonResponse(payload)
     }
 
     if (aRequest.method !== "PATCH") {
@@ -1486,14 +1512,18 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
         migrated = await copyProjectsTree(previousRoot, nextRoot)
       }
 
-      archiveStore.updateProjectSettings({ userDataRoot })
+      gnauralSettings.updateUserDataRoot(userDataRoot)
       const payload: ProjectSettingsResponse = {
-        ...archiveStore.getProjectSettings(),
+        ...gnauralSettings.getProjectSettings(),
         effectiveUserDataRoot: resolveEffectiveUserDataRoot(),
         ...(migrated !== undefined ? { migrated } : {}),
       }
       return jsonResponse(payload)
     } catch (error) {
+      const settingsFailure = gnauralSettingsFailure(error)
+      if (settingsFailure !== null) {
+        return settingsFailure
+      }
       const message = error instanceof Error ? error.message : "Invalid project settings payload"
       return errorResponse(400, message)
     }
@@ -1511,8 +1541,12 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
   // объект: «сервер умолчаний не знает» — это состояние, о котором клиенту надо знать правду.
   if (segments.length === 2 && segments[1] === "new-project-defaults") {
     if (aRequest.method === "GET") {
-      const payload: { defaults: NewProjectDefaults | null } = { defaults: archiveStore.getNewProjectDefaults() }
-      return jsonResponse(payload)
+      try {
+        const payload: { defaults: NewProjectDefaults | null } = { defaults: gnauralSettings.getNewProjectDefaults() }
+        return jsonResponse(payload)
+      } catch (error) {
+        return gnauralSettingsFailure(error) ?? errorResponse(500, error instanceof Error ? error.message : "New-project defaults are unavailable")
+      }
     }
 
     if (aRequest.method !== "PUT") {
@@ -1528,9 +1562,13 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
 
       // Ответ читается из ХРАНИЛИЩА, а не из тела запроса: так ручка отвечает тем, что сервер
       // теперь действительно подставит в рендер, а не тем, что у него попросили записать.
-      const payload: { defaults: NewProjectDefaults | null } = { defaults: archiveStore.getNewProjectDefaults() }
+      const payload: { defaults: NewProjectDefaults | null } = { defaults: gnauralSettings.getNewProjectDefaults() }
       return jsonResponse(payload)
     } catch (error) {
+      const settingsFailure = gnauralSettingsFailure(error)
+      if (settingsFailure !== null) {
+        return settingsFailure
+      }
       const message = error instanceof Error ? error.message : "Invalid new-project defaults payload"
       return errorResponse(400, message)
     }

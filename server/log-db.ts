@@ -38,6 +38,10 @@ const DEFAULT_USER_DATA_ROOT = ""
 // new-project NP2.5 (NP-D20): ключ настройки с умолчаниями нового проекта — соседняя строка той же
 // таблицы `app_settings`, что и `user_data_root`. Умолчания приносит клиент (NP-D16), поэтому
 // УМОЛЧАНИЯ У ЭТОЙ НАСТРОЙКИ НЕТ: «не присылали» = null, и это не то же самое, что «ноль секунд».
+// GCY3.4 (gnauralcity, GCY-D24): обе строки — `user_data_root` и `new_project_defaults` — сервер больше
+// не читает и не пишет; их хранит файл настроек компонента (`GnauralCore/server/gnaural-settings.ts`).
+// Методы ниже остались ИСТОЧНИКОМ однократного переноса (`gnaural-settings-migration.ts`), строки в
+// базе не удаляются.
 const NEW_PROJECT_DEFAULTS_KEY = "new_project_defaults"
 const DEFAULT_EVENT_PAGE_SIZE = 500
 const REAL_DEVICE_DATA_EVENT_NAMES = new Set([
