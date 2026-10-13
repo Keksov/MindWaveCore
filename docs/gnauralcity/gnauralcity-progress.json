@@ -725,16 +725,31 @@
       "id": "GCY3.3",
       "phase": "3. Протокол и серверный модуль",
       "title": "Тихие пропуски → громкие (GCY-D34); заводится relocation-map.md (GCY-D33)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/docs/gnauralcity/relocation-map.md",
+        "GnauralCore/server/gnaural-exe-locks.ts",
+        "GnauralCore/server/spectrogram-worker-locks.ts",
+        "MindWaveCore/uitest/src/ui-diag-trail.ts",
+        "MindWaveCore/uitest/src/server-idle-setting.ts",
+        "MindWaveCore/server/uitest-ui-diag-trail.test.ts",
+        "MindWaveCore/server/uitest-server-idle-setting.test.ts"
+      ],
       "verify": "red-before на подложенной поломке каждого места",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Инвентаризация заново по коду (шире плана и исследования): тихие пропуски — 19 файлов GnauralCore с describe.if по Gnaural.exe/воркеру спектра; 5 тестов с самодельным путём к exe, не слушавших GNAURAL_EXE (MindWaveCore/server/project-store.test.ts:1202, GnauralCore/server/gnaural-fallback-duration.test.ts, 4 теста ui/composables); фикстуры из git (examples/circle, examples/hypnosis, SpectrumCore sine440) под skip, gnaural-range-render.test.ts:342 `return` — тест «проходил», ничего не проверив; gtrack-voice-color.test.ts обходил дерево от каталога запуска (из MindWaveCore — чужой ui/, 4 pass); 22 читателя ui-diag.log в uitest с `.catch(() => \"\")`/`existsSync → return`; T-42 (scenario-idle-write-loss.ts:55) с JLR2.3 (58775b7, 2026-08-19) не узнавал `Number(Bun.env.MW_IDLE_TIMEOUT_SEC ?? 0)` и молча брал 150 с. key-references и uitest-labels уже читали HostKitCore и падали громко (GCY1.3/GCY1.5) — подтверждено прогоном с подменой путей, правок нет.",
+        "Решения владельца 2026-10-13 (AskUserQuestion): нет собранного exe → «Красное, выключатель» — один падающий тест на файл с объяснением, явно GNAURAL_EXE_LOCKS=skip / SPECTRUMCORE_WORKER_LOCKS=skip — громкий пропуск строкой в stderr, иное значение выключателя — отказ; проба probe-spectrum-after-edit.ts шлёт reset:true и стирала живой server/var/ui-diag.log владельца → «Да, в этом шаге»: reset убран, печать от отметки uiDiagTrail.size().",
+        "Сделано: путь к exe — только resolveGnauralExecutablePath / resolveSpectrogramWorkerExe; модули gnaural-exe-locks.ts, spectrogram-worker-locks.ts; requireTrackedFixture — отказ на отсутствующей фикстуре из git; uiDiagTrail (sandbox.ts) — путь к следу в одном месте, строгое чтение, проводка доказывается на старте песочницы меткой через POST /api/ui-diag; server-idle-setting.ts разбирает настройку как сервер; замки uitest-ui-diag-trail (вкл. «ни один файл uitest не шлёт reset») и uitest-server-idle-setting в server-tests. relocation-map.md заведена (GCY1.3–GCY3.3, старый путь → новый, коммиты), ссылка в AGENTS.md; AGENTS.md п. 6b, CLAUDE.md, README.md — красное без сборок и выключатели.",
+        "Red-before (исполнитель, поломки через env/копии, живой код цел): нет exe без выключателя — HEAD 22 файла GnauralCore rc=0 pass=192 skip=54 молча (project-store подмену не слушал, 110/0); после — 22/22 rc=1, 24 fail «Gnaural.exe не найден: C:\\gcy33-missing\\Gnaural.exe. Без него замки этого файла нечем проверить, и прогон не имеет права быть зелёным…»; с =skip — rc=0 и 25 строк «ПРОПУЩЕНЫ по …=skip»; GNAURAL_EXE_LOCKS=yes при живых exe — отказ «у выключателя одно значение, \"skip\"». Фикстуры: batch 0 pass 2 skip → «фикстура из git не найдена»; PINK-NOISE (pass ничего не проверив) → fail. gtrack-voice-color: «обход видел composables/gtrack-voice-color.ts: false». ui-diag против копии uitest/src с HEAD: литерал ui-diag.log в 22 файлах вне sandbox.ts; мутация модуля под прежнюю семантику — 4 fail. T-42 логика HEAD: «0 (настройку в server.ts не нашли — историческая пауза)» вместо «200 (MW_IDLE_TIMEOUT_SEC=200 в окружении)». Проба: замок против HEAD — `+ \"probe-spectrum-after-edit.ts\"`; живой запуск — печать с «ПРАВКА 1», лог владельца только дописался (sha256 первого МБ совпал).",
+        "Verify супервизора (рабочее дерево, по одному набору): qa-validate OK (192 тестовых файла, 124 серверных .ts); MindWave typecheck:app/tests, server typecheck, build; HostKitCore 159/0; server 375/0; GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2086/0 (exe собраны — ни одного пропуска); Gnauralcity typecheck:app/tests, build — все rc=0. uitest: исполнитель T-07, T-47 и проба — OK; супервизор T-12 OK, T-48 — 1 из 5 процесс сценария завершился с 0xC0000409 без сообщения после «правка зафиксирована», затем 4/4 зелёные → F-0098 (new) в R-2026-10-13-02, на триаж /qa.",
+        "Коммиты: GnauralCore d7c3870, MindWaveCore f569860, корень e648744."
+      ]
     },
     {
       "id": "GCY3.4",
@@ -1092,6 +1107,11 @@
       "at": "2026-10-13",
       "step": "GCY3.2",
       "note": "Шаг сделан: у GnauralCore свои зависимости, шаг verify — скриптом с NO_PROXY, бутстрап ставит GnauralCore и HostKitCore/ui; junction снята. Цепочка на чистом клоне без junction и полная цепочка со звуком в настоящем дереве зелёные. Следующий — GCY3.3."
+    },
+    {
+      "at": "2026-10-13",
+      "step": "GCY3.3",
+      "note": "Шаг сделан: тихие пропуски громкие (exe — красное с выключателем по слову владельца; фикстуры из git — отказ; след ui-diag.log в uitest — одно место и строгое чтение; T-42 видит настройку), relocation-map.md заведена. Цепочка со звуком зелёная. F-0098 (T-48: 0xC0000409 один раз из пяти) — на триаж. Следующий — GCY3.4."
     }
   ]
 }

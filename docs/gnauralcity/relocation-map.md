@@ -1,0 +1,141 @@
+# Карта переезда gnauralcity — «старый путь → новый»
+
+Заведена в `GCY3.3` по решению `GCY-D33`: **пути в истории не переписываем**. Проза старых планов,
+находок (`findings.json`), прогонов (`runs.json`), `qa-knowledge.md` и комментариев в коде остаётся
+как была — она верна для своего времени. Встретил там путь, которого больше нет, — ищи его в левом
+столбце. Текущие данные (`tests.json` `file`/`cmd`, `findings` с проверяемыми путями, `AGENTS.md`,
+`CLAUDE.md`, `project-store-api.md`) правятся в самом шаге переезда, а сюда **каждый следующий шаг
+переезда (`GCY3.5` и дальше) дописывает свои строки в том же коммите**.
+
+Пути — от корня рабочего пространства (`c:\projects\KKMindWave`). Коммиты — короткие хэши в репо,
+названных в строке; «→ удалён» — файл исчез без преемника (мёртвый реэкспорт и т. п.), в скобках —
+где жил настоящий код. Восстановлено по `git show --name-status` коммитов шагов и `evidence` леджера
+[gnauralcity-progress.json](gnauralcity-progress.json).
+
+## GCY1.3 — `@panel` и `@tooltip` → HostKitCore
+
+Коммиты: MindWaveCore `46de148`, HostKitCore `5dce859`, GnauralCore `bc13eac`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/ui/src/components/panel/` — `PanelDock.vue`, `PanelMinimap.vue`, `PanelWindow.vue`, `dock-zones.ts`, `layout-model.ts`, `panel-registry.ts`, `use-panel-bridge.ts`, `use-panel-layout.ts`, `use-panel-window.ts` | `HostKitCore/ui/panel/` — те же имена |
+| `MindWaveCore/ui/src/components/panel/{layout-model,use-panel-bridge,use-panel-layout}.test.ts` | `HostKitCore/ui/panel/` — те же имена (T-41 в `tests.json` уже указывает туда) |
+| `MindWaveCore/ui/src/components/tooltip/` — `AppTooltip.vue`, `tooltip-place.ts`, `tooltip-place.test.ts` | `HostKitCore/ui/tooltip/` — те же имена |
+| алиасы `@panel/*`, `@tooltip/*` → `MindWaveCore/ui/src/components/{panel,tooltip}` | → `HostKitCore/ui/{panel,tooltip}` |
+| ключи `panel.*` в `MindWaveCore/ui/src/i18n/locales/{ru,en}.json` | `HostKitCore/ui/panel/locales/{ru,en}.json` |
+| канал `mw-panel:<id>`, имя окна `mw-panel-<id>` | `mindwave-panel:<id>`, `mindwave-panel-<id>` (префикс от хоста, `HostKitCore/ui/panel/panel-kit.ts`; ключи localStorage прежние) |
+| шаг ночного прогона `ui-tests` (`MindWaveCore/ui` → `bun test`) | `hostkit-tests` (`HostKitCore` → `bun test`) |
+
+## GCY1.4 — ws-транспорт, реестр модулей, страница панели, склейка i18n → HostKitCore
+
+Коммиты: MindWaveCore `74352b1`, HostKitCore `f371b93`, GnauralCore `abdf55d`, BodyMonitorCore `e9efd7e`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/ui/services/ws.ts` | `HostKitCore/ui/ws/ws.ts` (алиас `@hostkit`) |
+| `MindWaveCore/ui/pages/PanelHostPage.vue` | `HostKitCore/ui/app/PanelHostPage.vue`; маршрут `#/panel/:panelId` — `HostKitCore/ui/app/panel-host-route.ts` |
+| `MindWaveCore/ui/services/register-ws-handlers.ts` | разделён: `audio_*` → `GnauralCore/ui/ws-routes.ts`; `bodymonitor_*` → `BodyMonitorCore/ui/ws-routes.ts`; `replay_*` и перехватчик реплея → `MindWaveCore/ui/services/replay-ws-handlers.ts`; порядок регистрации — `MindWaveCore/ui/src/boot/module-plugins.ts` |
+| `ANSWERED_MESSAGE_TYPES` в `ws.ts` | `registerAnsweredTypes` транспорта; аудио-типы регистрирует `GnauralCore/ui/ws-routes.ts` |
+| `MindWaveCore/ui/src/services/{ws,register-ws-handlers}.ts` | → удалены (реэкспорты) |
+| склейка сообщений в `MindWaveCore/ui/src/i18n/index.ts` | `HostKitCore/ui/app/app-messages.ts` (`assembleAppMessages`) |
+| контракт реестра модулей (`MindWaveCore/ui/src/modules/index.ts`) | `HostKitCore/ui/app/module-registry.ts`; у хоста остался список модулей |
+
+## GCY1.5 — сервисы оболочки и голый макет → HostKitCore; мёртвые реэкспорты удалены
+
+Коммиты: MindWaveCore `5b9d534`, HostKitCore `1d27647`, GnauralCore `d291797`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/ui/services/admin-api.ts` | `HostKitCore/ui/shell/admin-api.ts`; действие `restart-exe` — у хоста, `MindWaveCore/ui/layouts/MainLayout.vue` через `HostKitCore/ui/shell/bun-actions.ts` |
+| части `MindWaveCore/ui/layouts/MainLayout.vue` (диалог «Действия Bun», индикатор связи, плашка потери связи, выбор языка, макет) | `HostKitCore/ui/shell/` — `ShellBunActionsDialog.vue`, `ShellConnectionIndicator.vue`, `connection-lost-notify.ts`, `ShellLanguageSelect.vue`, `language.ts`, `ShellLayout.vue`; `MainLayout.vue` остался и собирается из них |
+| 25 ключей `common.*` (`bun*`, `bunAction*` кроме `bunActionRestartExe*`, `connectionLost`, `okAction`, `closeAction`) и ветка `language.*` в `MindWaveCore/ui/src/i18n/locales/{ru,en}.json` | `HostKitCore/ui/shell/locales/{ru,en}.json` |
+| ключ языка `mindwave-locale` (строился в `MainLayout.vue`) | тот же ключ, строит `hostKey('locale')` — `HostKitCore/ui/app/host-keys.ts` |
+| `MindWaveCore/ui/src/components/{DeviceDataChart,DeviceList,DeviceScanBlock,EegBandBarChart,EegRadarChart,SessionControls}.vue` | → удалены (реэкспорты `BodyMonitorCore/ui/components/<то же имя>.vue`) |
+| `MindWaveCore/ui/src/components/{GnauralScheduleView,SpectrogramView}.vue` | → удалены (реэкспорты `GnauralCore/ui/components/<то же имя>.vue`) |
+| `MindWaveCore/ui/src/components/RawOutput.vue`, `MindWaveCore/ui/src/pages/{LogArchivePage,LogPage,SettingsPage}.vue`, `MindWaveCore/ui/src/layouts/MainLayout.vue` | → удалены (реэкспорты `MindWaveCore/ui/{components,pages,layouts}/<то же имя>.vue`) |
+| `MindWaveCore/ui/src/pages/AudioPage.vue` | → удалён (реэкспорт `GnauralCore/ui/pages/AudioPage.vue`) |
+| `MindWaveCore/ui/src/pages/MonitoringPage.vue` | → удалён (реэкспорт `BodyMonitorCore/ui/pages/MonitoringPage.vue`) |
+| `MindWaveCore/ui/src/services/audio-api.ts`, `MindWaveCore/ui/src/stores/audio.ts` | → удалены (реэкспорты `GnauralCore/ui/audio-api.ts`, `GnauralCore/ui/stores/audio.ts`) |
+| `MindWaveCore/ui/src/services/command-line.ts`, `MindWaveCore/ui/src/stores/preferences.ts` | → удалены (реэкспорты `BodyMonitorCore/ui/services/command-line.ts`, `BodyMonitorCore/ui/stores/preferences.ts`) |
+| `MindWaveCore/ui/src/utils/log-chart.ts` | → удалён (реэкспорт `SharedPasCore/ts/log-chart.ts`) |
+| `MindWaveCore/ui/src/services/admin-api.ts`, `MindWaveCore/ui/src/composables/use-ws.ts`, `MindWaveCore/ui/composables/use-ws.ts` | → удалены (обёртки; транспорт — `HostKitCore/ui/ws/ws.ts`, админ-клиент — `HostKitCore/ui/shell/admin-api.ts`) |
+
+## GCY1.6 — фабрика UI хоста → HostKitCore
+
+Коммиты: MindWaveCore `d990171`, HostKitCore `62b9096`.
+
+| Старый путь | Новый путь |
+|---|---|
+| тело `MindWaveCore/ui/quasar.config.ts` (алиасы, пины одной копии vue/pinia/vue-i18n/vue-router/quasar, правила чанков) | `HostKitCore/ui/factory/` — `quasar-config.ts` (`hostQuasarConfig`), `pins.ts`, `host-ui.ts`; у хоста — `export const hostUi` |
+| `paths` в `MindWaveCore/ui/tsconfig.json` | порождаемый `MindWaveCore/ui/tsconfig.hostkit.json` (`HostKitCore/ui/factory/host-tsconfig.ts`, `write-host-tsconfig.ts`; база `tsconfig.base.json`) |
+
+## GCY1.7 — каркас сервера → HostKitCore
+
+Коммиты: MindWaveCore `bba06a9`, HostKitCore `2dec250`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/server/server.ts`: `Bun.serve`, upgrade `/ws/ui`, порядок разбора запроса | `HostKitCore/server/start.ts` (`startHostServer`) |
+| `MindWaveCore/server/server.ts`: `serveStatic` | `HostKitCore/server/static.ts` |
+| `MindWaveCore/server/server.ts`: `getPort` | `HostKitCore/server/port.ts` (`resolveServerPort`) |
+| `MindWaveCore/server/server.ts`: ручки `bun-actions` (`build-ui`, `restart-bun`) | `HostKitCore/server/admin.ts`; `restart-exe` — расширение хоста в `server.ts` |
+| `MindWaveCore/server/server.ts`: останов SIGINT/SIGTERM/beforeExit | `HostKitCore/server/shutdown.ts` (→ `dispose` модулей) |
+| `MindWaveCore/server/server.ts`: признак `bun --watch` (`isBunWatchMode`) | `HostKitCore/server/watch-mode.ts` |
+| `jsonResponse` / `errorResponse` / `parseJsonBody` | `HostKitCore/server/http.ts` |
+| `ensureLoopbackNoProxy` / `isLoopbackAddress` в `MindWaveCore/server/fs-browser-server.ts` | `HostKitCore/server/loopback.ts` (`fs-browser-server.ts` реэкспортирует) |
+| `bun run dev` = `bun --watch run server.ts` (`MindWaveCore/server/package.json`) | `../../HostKitCore/server/dev-watch.ts --entry server.ts` (+ `import-graph.ts`) |
+
+## GCY2.1 — общие фабрики хоста, скрипты установки → HostKitCore
+
+Коммиты: MindWaveCore `6156548`, HostKitCore `28709a4`, Gnauralcity `250076b` (новый хост).
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/ui/src/App.vue` | `HostKitCore/ui/app/HostApp.vue` (отдаётся quasar фабрикой как `sourceFiles`) |
+| `MindWaveCore/ui/src/stores/index.ts` | `HostKitCore/ui/app/host-store.ts` |
+| создание роутера в `MindWaveCore/ui/src/router/index.ts` | `HostKitCore/ui/app/host-router.ts` (`hostRouter`, `moduleRouteRecords`); у хоста — маршруты |
+| `createI18n` и его значения в `MindWaveCore/ui/src/boot/i18n.ts` | `HostKitCore/ui/app/host-i18n.ts` (`installHostI18n`; с GCY2.2 и `selectAppLocale`) |
+| тело `MindWaveCore/server/init-dev.bat` | `HostKitCore/scripts/init-host.bat <каталог сервера хоста>`; `init-dev.bat` — тонкая обёртка |
+| тело `MindWaveCore/server/sync-appcore-launcher.ps1` | `HostKitCore/scripts/sync-appcore-launcher.ps1 -ServerDir …`; у MindWave — обёртка |
+
+## GCY2.2 — эхо живости → каркас HostKitCore
+
+Коммиты: MindWaveCore `7b519a2`, HostKitCore `fa8d3ed`, GnauralCore `bfeb3c9`.
+
+| Старый путь | Новый путь |
+|---|---|
+| ответ на `ui_echo` в `MindWaveCore/server/ui-ws-handler.ts` | правило — `HostKitCore/server/ui-echo.ts`, ответ шлёт `createHostWebSocket` в `HostKitCore/server/start.ts` |
+
+## GCY3.1 — протокол разрезан по владельцам; алиас `@protocol` снят
+
+Коммиты: SharedPasCore `ef852b6`, GnauralCore `f6c8f32`, BodyMonitorCore `fcdca0b`, HostKitCore `0bb2ce2`,
+Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `SharedPasCore/ts/protocol.ts`: аудио, расписание, редактор, проекты, журнал правок, файловый браузер | `GnauralCore/ui/protocol/` — `audio.ts`, `schedule.ts`, `editor.ts`, `projects.ts`, `undo-log.ts`, `fs-browser.ts` (сборка — `index.ts`; `GnauralCore/server/protocol.ts` реэкспортирует) |
+| `SharedPasCore/ts/spectrogram-protocol.ts` | `GnauralCore/ui/protocol/spectrogram.ts` (файл целиком) |
+| `SharedPasCore/ts/protocol.ts`: BodyMonitor без `replay_*` | `BodyMonitorCore/ui/protocol.ts` |
+| `SharedPasCore/ts/protocol.ts`: `ui_echo`/`ui_echo_ack`, `isUiEchoRequest` (было три копии) | `HostKitCore/server/ui-echo.ts` |
+| `SharedPasCore/ts/protocol.ts`: реплей, архив, объединения `BrowserMessage`/`ServerEvent`, `isBrowserMessage`, `toJson` | `MindWaveCore/server/protocol.ts` |
+| `SharedPasCore/ts/protocol.ts`: `isRecord`, `parseJsonLine`, `isNumber`, `isNonNegativeNumber` | `SharedPasCore/ts/json-line.ts` |
+| `SharedPasCore/ts/protocol.ts`: события датчиков и форма данных графика | `SharedPasCore/ts/sensor-events.ts` |
+| алиас `@protocol` → `SharedPasCore/ts/protocol.ts`; `MindWaveCore/server/protocol-alias.d.ts` | → сняты; импорты — относительным путём к протоколу владельца |
+
+## GCY3.2 — у компонента свои зависимости
+
+Коммиты: GnauralCore `ec44cab`, MindWaveCore `a4ab476`, корень `23741b3`.
+
+| Старый путь | Новый путь |
+|---|---|
+| junction `GnauralCore/node_modules` → `MindWaveCore/server/node_modules` | → снята; `GnauralCore/server/package.json` (+ `bun.lock`), `GnauralCore/ui/package.json` |
+| шаг `gnaural-tests`: `bun test ui server` в `GnauralCore` | `bun run test` в `GnauralCore` (корневой `package.json`, `NO_PROXY`) |
+
+## GCY3.3 — тихие пропуски стали громкими (путей не двигал)
+
+Коммиты: GnauralCore `d7c3870`, MindWaveCore `f569860`, корень `e648744`.
+
+| Старый путь | Новый путь |
+|---|---|
+| путь к `server/var/ui-diag.log` в 22 файлах `MindWaveCore/uitest/src` (свой в каждом) | одно место — `uiDiagTrail` в `MindWaveCore/uitest/src/sandbox.ts` (`ui-diag-trail.ts`); переезд лога (`GCY3.5`) правит эту строку |
+| самодельные пути к `Gnaural.exe` в тестах (`MindWaveCore/server/project-store.test.ts`, `GnauralCore/server/gnaural-fallback-duration.test.ts`, четыре теста `GnauralCore/ui/composables`) | `resolveGnauralExecutablePath()` (`GnauralCore/server/gnaural-path.ts`); без exe — красное, громкий пропуск только по `GNAURAL_EXE_LOCKS=skip` (`GnauralCore/server/gnaural-exe-locks.ts`) |
