@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-13",
+  "updatedAt": "2026-10-14",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -4500,6 +4500,34 @@
       "findings": [
         "F-0098"
       ]
+    },
+    {
+      "id": "R-2026-10-14-01",
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-14",
+      "profile": "targeted",
+      "build": "gnauralcity GCY3.4 (корень данных и умолчания нового проекта — в <MW_RUNTIME_DIR>/var/gnaural-settings.json, однократный перенос из базы журнала): uitest на MindWave рабочего дерева шага, сборка server/public из цепочки verify. Раннер node: `node src/night-run.ts --no-verify --only=…`; исполнитель — T-116 и T-07 по одному, супервизор — T-116,T-120.",
+      "results": [
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "исполнитель и супервизор; в песочнице перенос пустой базы — одна строка лога, файл получил корень и умолчания",
+          "artifacts": "uitest/artifacts/night-2026-10-13-21-24-57"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "супервизор",
+          "artifacts": "uitest/artifacts/night-2026-10-13-21-24-57"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "исполнитель (PATCH корня: 403, 200, \"\")",
+          "artifacts": "uitest/artifacts"
+        }
+      ],
+      "findings": []
     }
   ]
 }
