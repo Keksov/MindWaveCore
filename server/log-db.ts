@@ -8,7 +8,6 @@ import { buildArchivedLogChartData } from "./log-chart"
 import { checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
 import type { ProcessStateSnapshot } from "./process-manager"
 import type {
-  ProjectSettings,
   ArchivedLogChartData,
   ArchivedLogDetail,
   ArchivedLogEventRecord,
@@ -18,14 +17,17 @@ import type {
   LogSessionKind,
   LogSessionStatus,
   LogSettings,
+  ReplayServerEvent,
+} from "./protocol"
+import type { GnauralScheduleData, ProjectSettings } from "../../GnauralCore/server/protocol"
+import type {
   BodyMonitorBrowserMessage,
   BodyMonitorDeviceEvent,
   BodyMonitorDevicesEvent,
   BodyMonitorOutputEvent,
   BodyMonitorServerEvent,
   BodyMonitorStdioAckEvent,
-  GnauralScheduleData,
-} from "./protocol"
+} from "../../BodyMonitorCore/server/protocol"
 
 const DB_FILE_NAME = "mindwave-logs.sqlite"
 const DB_FILE_SIDE_SUFFIXES = ["", "-shm", "-wal"] as const
@@ -387,7 +389,9 @@ const isRealDeviceDataOutputEvent = (event: BodyMonitorOutputEvent): boolean => 
   return eventName !== null && REAL_DEVICE_DATA_EVENT_NAMES.has(eventName)
 }
 
-const isEventRelevantForArchive = (event: BodyMonitorServerEvent): boolean => {
+// GCY3.1 (GCY-D23): до разреза протокола события реплея были членами `BodyMonitorServerEvent`; теперь
+// это часть хоста (`ReplayServerEvent`), и параметр перечисляет обе, чтобы их ветки ниже остались как были.
+const isEventRelevantForArchive = (event: BodyMonitorServerEvent | ReplayServerEvent): boolean => {
   switch (event.type) {
     case "bodymonitor_scan_command":
     case "bodymonitor_output":

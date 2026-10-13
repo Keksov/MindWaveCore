@@ -442,7 +442,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { ReplaySpeed } from '@protocol'
+import type { ReplaySpeed } from '../../server/protocol'
 import { COMBINED_EEG_BAND_COLORS, EEG_BAND_COLORS } from '../../../BodyMonitorCore/ui/services/eeg-band-colors'
 import { ALGO_BP_KEYS, EEG_BAND_KEYS, type AlgoBpKey, type EegBandKey } from '../../../BodyMonitorCore/ui/services/eeg-band-snapshot'
 import type { EegDataCorrection, EegDataSource } from '../../../BodyMonitorCore/ui/stores/preferences'

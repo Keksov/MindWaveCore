@@ -12,7 +12,7 @@ import type { Dirent } from "node:fs"
 import { copyFile, mkdir, readFile, readdir, rename, rm, rmdir, stat } from "node:fs/promises"
 import { homedir } from "node:os"
 import { basename, dirname, extname, isAbsolute, join, parse, resolve, sep } from "node:path"
-import type { ProjectInfo, ProjectSourceInfo } from "./protocol"
+import type { ProjectInfo, ProjectSourceInfo } from "../../GnauralCore/server/protocol"
 // new-project NP2.1: заготовка noname и форма умолчаний нового проекта. Зависимость односторонняя —
 // noname-template про стор не знает (см. его шапку), поэтому цикла нет.
 import { buildNonameTemplateXml, checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
@@ -23,7 +23,7 @@ import { localFolderNameProblem, WINDOWS_FORBIDDEN_NAME_CHARS } from "./local-na
 // QF3 (F-0071): the sandbox write fence (MW_WRITE_FENCE) for the copy and the rename of a document.
 import { isInsideWriteFence } from "./write-fence"
 
-export type { ProjectInfo, ProjectSourceInfo } from "./protocol"
+export type { ProjectInfo, ProjectSourceInfo } from "../../GnauralCore/server/protocol"
 export type { NewProjectDefaults } from "./noname-template"
 
 export const PROJECTS_DIR_NAME = "projects"

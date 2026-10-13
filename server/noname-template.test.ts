@@ -32,9 +32,8 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-// `./protocol`, а не алиас `@protocol`: в наборе сервера так делают все соседи
-// (project-store.test.ts), и алиас здесь не резолвится компилятором.
-import type { GnauralScheduleData } from "./protocol"
+// Протокол владельца расписания — GnauralCore (GCY3.1, GCY-D23), через его серверный реэкспорт.
+import type { GnauralScheduleData } from "../../GnauralCore/server/protocol"
 import { scheduleContentSignature } from "../../GnauralCore/ui/composables/gtrack-model"
 import { serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
 import { resolveGnauralExecutablePath } from "../../GnauralCore/server/gnaural-path"

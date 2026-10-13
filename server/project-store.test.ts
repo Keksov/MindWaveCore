@@ -34,7 +34,7 @@ import type { ProjectInfo } from "./project-store"
 import { NONAME_TITLE, buildNonameTemplateXml } from "./noname-template"
 import { SHADOW_FILE_NAME, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
 import { createVersionLogStore, type VersionLogStore } from "./version-log-store"
-import type { GnauralScheduleData } from "./protocol"
+import type { GnauralScheduleData } from "../../GnauralCore/server/protocol"
 import { extractVoiceBlock, serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
 // QF3: правило «Создать папку» — то, с которым обязаны совпадать «Переименовать» и «Сохранить как».
 import { localFolderNameProblem } from "./local-name-rule"

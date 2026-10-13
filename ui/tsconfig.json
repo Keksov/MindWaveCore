@@ -1,5 +1,5 @@
 // GCY1.6 (GCY-D17): compiler options and the whole `paths` (the pin of one copy of shared libraries,
-// the shell's aliases, @protocol) come from the HostKitCore host UI factory through the GENERATED
+// the shell's aliases) come from the HostKitCore host UI factory through the GENERATED
 // tsconfig.hostkit.json — edit `hostUi` in quasar.config.ts and regenerate, never the paths by hand.
 // include/exclude stay here: they are this host's. The factory itself (HostKitCore/ui/factory) is
 // build-time node code, not browser code: it is excluded from this program and type-checked through its

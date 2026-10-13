@@ -31,13 +31,11 @@ export const hostUi: HostUiConfig = {
 
   distDir: resolve(currentDir, '..', 'server', 'public'),
 
-  aliases: {
-    '@protocol': resolve(currentDir, '..', '..', 'SharedPasCore', 'ts', 'protocol.ts')
-  },
-  // The type checker reaches the same protocol through the server's re-export (server/protocol.ts).
-  tsPaths: {
-    '@protocol': ['../server/protocol.ts']
-  },
+  // GCY3.1 (GCY-D23): no aliases of its own. The alias of the shared protocol went with the
+  // cut by owners — every file imports its owner's protocol by relative path (GnauralCore/ui/protocol,
+  // BodyMonitorCore/ui/protocol.ts, this host's server/protocol.ts, SharedPasCore/ts).
+  aliases: {},
+  tsPaths: {},
 
   // The modules' third-party libraries, installed here and pinned to this node_modules like the
   // shell's packages: codemirror — GnauralCore's XML editor; echarts — BodyMonitorCore's charts.

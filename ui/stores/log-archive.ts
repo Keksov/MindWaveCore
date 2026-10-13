@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { ArchivedLogDetail, ArchivedLogSummary } from '@protocol'
+import type { ArchivedLogDetail, ArchivedLogSummary } from '../../server/protocol'
 import { logsApi } from 'src/services/logs-api'
 
 const DEFAULT_PAGE_SIZE = 25

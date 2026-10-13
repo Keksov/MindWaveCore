@@ -4,7 +4,7 @@ import type {
   ArchivedLogEventRecord,
   ArchivedLogListResult,
   LogSettings,
-} from '@protocol'
+} from '../../server/protocol'
 
 interface LogEventsResponse {
   readonly items: readonly ArchivedLogEventRecord[]

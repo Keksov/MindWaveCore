@@ -6,9 +6,10 @@
 // NP7.16 (NP-D47): the browser gained its first and only WRITE — «Создать папку» in the folder
 // picker — so the interface carries createDir; its closed failure vocabulary is shared (protocol.ts).
 
-// The data shapes (FsEntry/FsRoot/ListDirResult/StatResult) live in the shared protocol so the UI
-// consumes the exact same types via @protocol (FB-D1). Re-exported here so server modules can keep
-// importing them from "./fs-browser-provider".
+// The data shapes (FsEntry/FsRoot/ListDirResult/StatResult) live in the protocol of the file browser's
+// owner, GnauralCore (GCY3.1, GCY-D23; before it — the shared protocol), so the UI consumes the exact
+// same types (FB-D1). Re-exported here so server modules can keep importing them from
+// "./fs-browser-provider".
 export type {
   FsEntry,
   FsEntryKind,
@@ -16,14 +17,14 @@ export type {
   FsRootKind,
   ListDirResult,
   StatResult,
-} from "./protocol"
+} from "../../GnauralCore/server/protocol"
 
 // NP7.16 (NP-D48): WHY a folder could not be created — the closed vocabulary every provider maps
-// its own failures onto lives in the shared protocol, next to FsEntry, so the UI classifies by the
+// its own failures onto lives in the same protocol, next to FsEntry, so the UI classifies by the
 // very same list (see the comment there). Re-exported for the server modules, like the shapes above.
-export type { FsCreateDirFailure } from "./protocol"
+export type { FsCreateDirFailure } from "../../GnauralCore/server/protocol"
 
-import type { FsCreateDirFailure, FsEntry, FsRoot, ListDirResult, StatResult } from "./protocol"
+import type { FsCreateDirFailure, FsEntry, FsRoot, ListDirResult, StatResult } from "../../GnauralCore/server/protocol"
 
 export interface ListDirOptions {
   // Include dotfiles / hidden entries. Default false.

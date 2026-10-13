@@ -3,7 +3,7 @@ import type { LogArchiveStore } from "./log-db"
 import type { LogReplayManager, ReplayPublisher } from "./log-replay"
 import { prepareAlphaRelaxationSchedule } from "./alpha-relaxation-schedule"
 import { prepareSleepDrowseSchedule } from "./sleep-drowse-schedule"
-import { isAudioBrowserMessage, isBrowserMessage, toJson } from "./protocol"
+import { isBrowserMessage, toJson } from "./protocol"
 import { isLoopbackAddress } from "./fs-browser-server"
 import type { ReplayAudioControl } from "./replay-audio-control"
 import type { AppSession } from "../../BodyMonitorCore/server"
@@ -15,7 +15,7 @@ import {
   type SpectrogramSourceResolver,
   type SpectrogramWavCacheFn,
 } from "../../GnauralCore/server"
-import { isSpectrogramClientMessage } from "../../GnauralCore/server/protocol"
+import { isAudioBrowserMessage, isSpectrogramClientMessage } from "../../GnauralCore/server/protocol"
 import { uiDiagAppend } from "./ui-diag-log"
 
 export interface UiSocketData {

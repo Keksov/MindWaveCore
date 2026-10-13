@@ -23,10 +23,9 @@
       "./node_modules/@types"
     ],
     "paths": {
-      "fast-xml-parser": ["./node_modules/fast-xml-parser"],
-      // GnauralCore/ui modules the server imports name the protocol by this Vite/vue-tsc alias; under
-      // bun it has no values, so here it is types only — see protocol-alias.d.ts.
-      "@protocol": ["./protocol-alias.d.ts"]
+      // GCY3.1 (GCY-D23): the shared protocol's alias (and its types-only map protocol-alias.d.ts, QF14)
+      // is gone — the GnauralCore/ui modules this server imports name their protocol by relative path.
+      "fast-xml-parser": ["./node_modules/fast-xml-parser"]
     },
     "types": ["bun"]
   },

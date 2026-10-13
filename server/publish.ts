@@ -1,11 +1,11 @@
 import type { Server } from "bun"
 import type { ProcessManagerCallbacks, ProcessStateSnapshot } from "./process-manager"
-import {
-  toJson,
-  type DeviceInfo,
-  type BodyMonitorServerEvent,
-  type BodyMonitorStdioAckEvent
-} from "./protocol"
+import { toJson } from "./protocol"
+import type {
+  DeviceInfo,
+  BodyMonitorServerEvent,
+  BodyMonitorStdioAckEvent
+} from "../../BodyMonitorCore/server/protocol"
 
 interface UiPublishSocketData {
   readonly kind: "ui"

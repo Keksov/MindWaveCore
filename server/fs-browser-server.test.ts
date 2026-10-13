@@ -10,7 +10,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 
 import { createFsProviderRegistry, type FsProviderRegistry } from "./fs-browser-provider"
-import { FS_CREATE_DIR_FAILURES } from "./protocol"
+import { FS_CREATE_DIR_FAILURES } from "../../GnauralCore/server/protocol"
 import { createLocalFsProvider, LOCAL_FS_PROVIDER_ID } from "./fs-browser-local"
 import {
   createFsBrowserHandler,

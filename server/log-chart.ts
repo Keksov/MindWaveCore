@@ -7,13 +7,11 @@ import {
   parseBreathPhaseEvent,
   parseHrNotificationEvent,
   parseSnapshotEvent,
-  type ArchivedLogChartData,
-  type ArchivedLogDetail,
-  type ArchivedLogEventRecord,
   type LogChartPoint,
   type LogChartSeries,
   type LogChartSeriesKey,
-} from "./protocol"
+} from "../../SharedPasCore/ts/sensor-events"
+import type { ArchivedLogChartData, ArchivedLogDetail, ArchivedLogEventRecord } from "./protocol"
 
 interface TimestampRange {
   minTimestampMs: number | null

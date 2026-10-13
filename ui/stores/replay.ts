@@ -2,11 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type {
   ArchivedLogChartData,
-  BodyMonitorOutputEvent,
-  BodyMonitorServerEvent,
   BrowserMessage,
-  DeviceInfo,
-  GnauralScheduleData,
   LogDeviceSummary,
   LogSessionKind,
   ReplayFinishedEvent,
@@ -15,8 +11,10 @@ import type {
   ReplaySpeed,
   ReplayStartedEvent,
   ReplayStoppedEvent,
-} from '@protocol'
-import { getRuntimeEventTimestampMs } from '@protocol'
+} from '../../server/protocol'
+import type { BodyMonitorOutputEvent, BodyMonitorServerEvent, DeviceInfo } from '../../../BodyMonitorCore/ui/protocol'
+import type { GnauralScheduleData } from '../../../GnauralCore/ui/protocol'
+import { getRuntimeEventTimestampMs } from '../../../SharedPasCore/ts/sensor-events'
 import { wsService as wsTransport, type WsTransport } from '@hostkit/ws/ws'
 import { logsApi } from 'src/services/logs-api'
 

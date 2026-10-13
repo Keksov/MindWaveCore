@@ -4,7 +4,8 @@
 // четвёртый (`bodymonitor_*`) — BodyMonitorCore, каждый при установке своего плагина. Перенесены без
 // изменения поведения; регистрирует их `src/boot/module-plugins.ts` — там же сказано, почему между
 // плагинами и почему именно в этом порядке.
-import type { BodyMonitorServerEvent, ServerEvent } from '@protocol'
+import type { BodyMonitorServerEvent } from '../../../BodyMonitorCore/ui/protocol'
+import type { ServerEvent } from '../../server/protocol'
 import { useReplayStore } from 'stores/replay'
 
 function isBodyMonitorEvent(event: ServerEvent): event is BodyMonitorServerEvent {

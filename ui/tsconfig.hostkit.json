@@ -25,9 +25,6 @@
       "stores/*": [
         "./src/stores/*"
       ],
-      "@protocol": [
-        "../server/protocol.ts"
-      ],
       "@panel/*": [
         "../../HostKitCore/ui/panel/*"
       ],
