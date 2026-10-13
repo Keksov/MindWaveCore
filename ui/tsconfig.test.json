@@ -14,8 +14,9 @@
   "compilerOptions": {
     // Типы bun берутся из MindWaveCore/server/node_modules (@types/bun — devDependency сервера,
     // ставится init-dev.bat вместе с зависимостями ui). В ui/node_modules их нет, и новый пакет сюда
-    // не заводился. НЕ полагаться на случайный путь: у GnauralCore/node_modules на машине владельца
-    // стоит ручная junction на серверные node_modules — не часть бутстрапа, на чистой машине её нет.
+    // не заводился. НЕ полагаться на случайный путь: до GCY3.2 у GnauralCore/node_modules на машине
+    // владельца стояла ручная junction на серверные node_modules — не часть бутстрапа; с GCY3.2
+    // (GCY-D28) её нет, а свои node_modules GnauralCore/server лежат вне пути поиска тестов ui.
     "types": ["@quasar/app-vite", "bun"],
     "typeRoots": ["./node_modules/@types", "../server/node_modules/@types"]
   },

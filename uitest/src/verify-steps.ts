@@ -77,7 +77,10 @@ export const verifySteps: readonly Step[] = [
   // NP7.8 (NP-D34): звуковой замок gnaural-start-cancel без флага пропускается; ночной прогон — одно
   // из мест, где звук и есть предмет проверки. validate-qa.js требует этот флаг у шага, который
   // достаёт файл, импортирующий server/gnaural-audio-locks.ts.
-  { id: "gnaural-tests", title: "GnauralCore — bun test ui server", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["test", "ui", "server"], fatal: false, env: { GNAURAL_AUDIO_TESTS: "1" } },
+  // GCY3.2 (gnauralcity, GCY-D28): скриптом, как server-tests, — `test` корневого package.json
+  // GnauralCore выставляет NO_PROXY ДО старта процесса (F-0012: туда переедут тесты fs-browser) и
+  // гоняет `test ui server` — оба дерева одной командой; охват validate-qa.js читает из самого скрипта.
+  { id: "gnaural-tests", title: "GnauralCore — bun run test (ui и server)", cwd: join(workspaceDir, "GnauralCore"), cmd: "bun", args: ["run", "test"], fatal: false, env: { GNAURAL_AUDIO_TESTS: "1" } },
 ]
 
 // Замки SpectrumCore живут в pwsh-суитах, и их не запускал НИКТО: corpus-runner отбрасывает
