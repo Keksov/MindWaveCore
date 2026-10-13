@@ -4464,6 +4464,42 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-10-13-02",
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-13",
+      "profile": "targeted",
+      "build": "gnauralcity GCY3.1–GCY3.3: uitest на MindWave рабочих деревьев шагов (GCY3.1 — разрез протокола, перед коммитом; GCY3.2 — после снятия junction GnauralCore/node_modules; GCY3.3 — громкие читатели следа и проверка проводки песочницы), сборка server/public из цепочки verify. Раннер node: `node src/night-run.ts --no-verify --only=…`.",
+      "results": [
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "GCY3.1 (night-2026-10-13-17-22-32) и GCY3.2 (night-2026-10-13-18-36-18)",
+          "artifacts": "uitest/artifacts/night-2026-10-13-18-36-18"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "GCY3.1 и GCY3.2",
+          "artifacts": "uitest/artifacts/night-2026-10-13-18-36-18"
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "GCY3.3, серия T-48,T-12",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-20-47-09/T-12.log"
+        },
+        {
+          "test": "T-48",
+          "result": "fail",
+          "detail": "GCY3.3: 1 из 5 — процесс сценария завершился с 0xC0000409 без сообщения; затем 4/4 зелёные (прямой запуск и три через раннер)",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-20-47-09/T-48.log"
+        }
+      ],
+      "findings": [
+        "F-0098"
+      ]
     }
   ]
 }
