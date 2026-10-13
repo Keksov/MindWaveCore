@@ -697,16 +697,29 @@
       "id": "GCY3.2",
       "phase": "3. Протокол и серверный модуль",
       "title": "Зависимости компонента (GCY-D28): package.json GnauralCore/server, скрипт test с NO_PROXY, без junction; шаг verify GnauralCore — скриптами",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/package.json (скрипт test — шаг verify)",
+        "GnauralCore/server/package.json + bun.lock",
+        "GnauralCore/ui/package.json + bun.lock (peer codemirror)",
+        "win_x64-bootstrap.bat (:install_component_deps)"
+      ],
       "verify": "цепочка на клоне без junction",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore/server/package.json: fast-xml-parser ^5.7.1, @types/bun ^1.3.12 — версии MindWaveCore/server, bun.lock начат с его лока (свежее разрешение брало @types/bun 1.4.3: рядом с 1.3.12 серверная программа tsc грузит обе копии, 116–121 конфликт под skipLibCheck); скрипт test `NO_PROXY=localhost,127.0.0.1,::1 \"$npm_execpath\" test`. Корневой GnauralCore/package.json — только скрипт test: то же с `test ui server` — команда шага gnaural-tests (bun test сканирует от cwd, валидатор запрещает cd в скрипте). \"$npm_execpath\" — Bun, вызвавший `bun run` (голый bun в скрипте — PATH-шный даже под bun.exe рабочего пространства, замер 1.3.13→1.3.11). GNAURAL_AUDIO_TESTS проходит сквозь bun run (проба на самом gnaural-audio-locks.ts). GnauralCore/ui: peer codemirror + 5 @codemirror/* (импортирует только components/gnaural-editor-runtime.ts), версии хостов в ui/bun.lock.",
+        "Бутстрап: bun install в GnauralCore\\server, GnauralCore\\ui и HostKitCore\\ui Bun-ом рабочего пространства (MindWaveCore\\server\\bun.exe), свои статусы и коды выхода 11/12. Неверный факт контекста: бутстрап не ставил ни GnauralCore/ui, ни HostKitCore/ui — на чистом клоне HostKitCore давал 9 fail «Cannot find package 'vue'» (поймано на замечании супервизора). MindWaveCore/uitest, BodyMonitorCore/ui, SharedPasCore/ts цепочке не нужны — не ставятся.",
+        "verify-steps.ts: gnaural-tests — `bun run test` в GnauralCore, env GNAURAL_AUDIO_TESTS=1 прежний. validate-qa.js понимает запускатель \"$npm_execpath\"; red-before: скрипт без server → 28× test file run by nothing; потерянный флаг → audio lock skipped by every run (NP-D34); не-bun запускатель → 155×; cd в скрипте → coverage cannot be derived; сужение до ui → 28×; положительный контроль exit 0. AGENTS.md п. 6/6a/6b, CLAUDE.md, README.md — новая команда.",
+        "Чистый клон без junction (исполнитель, scratchpad/gcy3.2/ws: git clone корня и 8 репо + правки, cmp сверен; бинарники cli/build, SpectrumCore, примеров — копиями; win_x64-bootstrap.bat --skip-build exit 0 «GnauralCore deps: success», «HostKitCore deps: success»; ReparsePoint 0 до и после; fast-xml-parser разрешается из GnauralCore/server/node_modules, без неё — Cannot find package): полная цепочка без звука по одному набору — validate-qa OK; typecheck:app/tests MindWave, server typecheck, build; HostKitCore 159/0; server 361/0; GnauralCore 2077 pass / 9 skip / 0 fail (2086); Gnauralcity typecheck:app/tests, build — все exit 0. --frozen-lockfile: ни один лок не меняется.",
+        "Junction GnauralCore/node_modules → MindWaveCore/server/node_modules снята в настоящем дереве супервизором ([IO.Directory]::Delete без рекурсии после проверки LinkType=Junction; цель цела, fast-xml-parser на месте). Затем полная цепочка со звуком в настоящем дереве по одному набору: qa-validate, MindWave typecheck:app/tests, server typecheck, build, HostKitCore 159/0, server 361/0, GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2086/0, Gnauralcity typecheck:app/tests, build — все rc=0. Живьём uitest T-07 и T-83 — 2/2 OK (night-2026-10-13-18-36-18).",
+        "Следствие для рантайма: сервер MindWave теперь грузит две копии fast-xml-parser 5.7.1 (свою и GnauralCore/server — XMLValidator редактора); junction сводила их в одну. Валидатор без состояния, версия одна. Глобальный кэш Bun получил пакеты проб разрешения версий (@types/bun 1.4.3, fast-xml-parser 5.11.2, codemirror свежие).",
+        "Коммиты: GnauralCore ec44cab, MindWaveCore a4ab476, корень 23741b3."
+      ]
     },
     {
       "id": "GCY3.3",
@@ -1074,6 +1087,11 @@
       "at": "2026-10-13",
       "step": "GCY3.1",
       "note": "Шаг сделан: протокол разрезан по владельцам, хост MindWave собирает объединения и isBrowserMessage, алиас @protocol снят; поведение гардов заперто замком на 2291 сообщении. Полная цепочка со звуком зелёная, T-83 и T-07 зелёные. Следующий — GCY3.2."
+    },
+    {
+      "at": "2026-10-13",
+      "step": "GCY3.2",
+      "note": "Шаг сделан: у GnauralCore свои зависимости, шаг verify — скриптом с NO_PROXY, бутстрап ставит GnauralCore и HostKitCore/ui; junction снята. Цепочка на чистом клоне без junction и полная цепочка со звуком в настоящем дереве зелёные. Следующий — GCY3.3."
     }
   ]
 }
