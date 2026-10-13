@@ -14,16 +14,14 @@
 //
 // Запуск: node src/probe-two-point-edits.ts [--headed] [--gap=800]
 import { readFile } from "node:fs/promises"
-import { join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const gapMs = Number(process.argv.find((a) => a.startsWith("--gap="))?.slice("--gap=".length) ?? 800)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 
 const useCorpus = process.argv.includes("--corpus")
 const { corpusDir, corpusGnauralPath } = await import("./corpus-seed.ts")
@@ -31,7 +29,7 @@ const sandbox = useCorpus
   ? await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: false })
   : await startSandboxServer()
 const fixture = useCorpus ? await corpusGnauralPath() : sandbox.fixturePaths[0]!
-const startOffset = await readFile(LOG_PATH).then((b) => b.byteLength, () => 0)
+const startOffset = await uiDiagTrail.size()
 
 const freqsOf = async (): Promise<string[]> => {
   const xml = await readFile(fixture, "utf8")
@@ -75,10 +73,10 @@ try {
   await sandbox.stop()
 }
 
-const buf = await readFile(LOG_PATH).catch(() => Buffer.alloc(0))
-const from = startOffset <= buf.byteLength ? startOffset : 0
+// GCY3.3 (GCY-D34): нет файла — отказ, а не пустой «СЛЕД»; файл короче отметки — срез с начала.
+const trailSlice = await uiDiagTrail.since(startOffset)
 console.log("\n===================== СЛЕД =====================")
-for (const line of buf.subarray(from).toString("utf8").split("\n")) {
+for (const line of trailSlice.toString("utf8").split("\n")) {
   if (line.trim() !== "") console.log(line.slice(0, 220))
 }
 console.log("================================================")

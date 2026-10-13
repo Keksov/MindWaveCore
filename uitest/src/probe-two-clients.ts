@@ -20,21 +20,17 @@
 // без queue/auto-write — ровно форма журнала владельца.
 //
 // Запуск: node src/probe-two-clients.ts [--headed]
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
-
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 
 const sandbox = await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: false })
 const fixture = await corpusGnauralPath()
-const startOffset = await readFile(LOG_PATH).then((aBuf) => aBuf.byteLength, () => 0)
+const startOffset = await uiDiagTrail.size()
 
 const openClient = async (aLabel: string): Promise<Page> => {
   const page = await browser.newPage({ viewport: { width: 1500, height: 880 } })
@@ -72,10 +68,10 @@ try {
   await sandbox.stop()
 }
 
-const buf = await readFile(LOG_PATH).catch(() => Buffer.alloc(0))
-const from = startOffset <= buf.byteLength ? startOffset : 0
+// GCY3.3 (GCY-D34): нет файла — отказ, а не пустой «СЛЕД»; файл короче отметки — срез с начала.
+const trailSlice = await uiDiagTrail.since(startOffset)
 console.log("\n===================== СЛЕД =====================")
-for (const line of buf.subarray(from).toString("utf8").split("\n")) {
+for (const line of trailSlice.toString("utf8").split("\n")) {
   if (line.includes("[journal]") || line.includes("UI session start")) console.log(line.slice(0, 200))
 }
 console.log("================================================")

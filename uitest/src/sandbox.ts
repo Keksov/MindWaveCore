@@ -13,9 +13,16 @@ import { fileURLToPath } from "node:url"
 // поэтому ворота достаются всем сценариям разом, а новый не может забыть их подключить. Подробности
 // и правило падения — в самом console-gate.ts.
 import "./console-gate.ts"
+import { createUiDiagTrail } from "./ui-diag-trail.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 export const serverDir = resolve(uitestDir, "..", "server")
+/**
+ * GCY3.3 (GCY-D34): журнальный след сервера — ЕДИНСТВЕННОЕ место, где uitest знает его путь.
+ * Читатели берут его отсюда; каждый старт песочницы доказывает, что её сервер пишет именно сюда
+ * (ui-diag-trail.ts). Переезд лога (GCY3.5) правит эту строку — и только её.
+ */
+export const uiDiagTrail = createUiDiagTrail(join(serverDir, "var", "ui-diag.log"))
 const examplesDir = resolve(uitestDir, "..", "..", "GnauralCore", "examples")
 const localFixturesDir = join(uitestDir, "fixtures")
 
@@ -195,6 +202,15 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   if (!ready) {
     await stop()
     throw new Error(`сервер в песочнице не поднялся за 30с — смотри ${serverLogPath}`)
+  }
+
+  // GCY3.3 (GCY-D34): след, который читают сценарии, пишется ЭТИМ сервером в ЭТОТ файл — иначе
+  // песочница не выдаётся. Дальше файл обязан существовать, и читатели читают его строго.
+  try {
+    await uiDiagTrail.proveWired(baseUrl)
+  } catch (error) {
+    await stop()
+    throw error
   }
 
   log(`[sandbox] server up: ${baseUrl} (sandbox: ${sandboxDir})`)

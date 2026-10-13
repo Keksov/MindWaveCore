@@ -27,6 +27,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { serverIdleTimeoutSec } from "./server-idle-setting.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
@@ -52,15 +53,13 @@ const idleSecFromServerSetting = async (): Promise<{ sec: number; why: string }>
   if (override !== undefined) {
     return { sec: Number(override.split("=")[1]), why: "ключ --idle" }
   }
+  // GCY3.3 (GCY-D34): неузнанная настройка — отказ, а не молчаливая «историческая пауза»; значение
+  // считается так же, как его посчитает сервер песочницы (её окружение — process.env целиком).
   const source = await readFile(join(serverDir, "server.ts"), "utf8")
-  const match = /const SERVER_IDLE_TIMEOUT_SEC\s*=\s*(\d+)/u.exec(source)
-  if (match === null) {
-    return { sec: HISTORIC_IDLE_SEC, why: "настройку в server.ts не нашли — историческая пауза" }
-  }
-  const configured = Number(match[1])
-  return configured > 0
-    ? { sec: configured + 20, why: `SERVER_IDLE_TIMEOUT_SEC = ${configured} + 20` }
-    : { sec: HISTORIC_IDLE_SEC, why: "таймаут отключён (0) — держим историческую паузу" }
+  const configured = serverIdleTimeoutSec(source, process.env)
+  return configured.sec > 0
+    ? { sec: configured.sec + 20, why: `${configured.source}: ${configured.sec} + 20` }
+    : { sec: HISTORIC_IDLE_SEC, why: `${configured.source} — таймаут отключён (0), держим историческую паузу` }
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `idle-write-${Date.now()}-${process.pid}`)

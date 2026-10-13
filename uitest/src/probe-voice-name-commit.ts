@@ -35,14 +35,14 @@
 // Выходы: 0 — все режимы отработали, наблюдения в сводке (вердикт ОТКАТ/доехало — по режимам);
 // 2 — отказ харнеса. Запуск: node src/probe-voice-name-commit.ts [--modes=name] [--type-delay=35]
 // [--headed]. Порт: MW_UITEST_PORT (по умолчанию 3394 — свой, F-0001). Раннер — node, не bun.
-import { createWriteStream, existsSync } from "node:fs"
-import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { createWriteStream } from "node:fs"
+import { copyFile, mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { startSandboxServer, serverDir } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3394)
 const argNum = (aName: string, aDefault: number): number => {
@@ -61,12 +61,12 @@ const MODES: GestureMode[] = (
   return aM
 })
 
-const uiDiagPath = join(serverDir, "var", "ui-diag.log")
 const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
 const runDir = join(import.meta.dirname, "..", "artifacts", `voice-name-commit-${stamp}`)
 await mkdir(runDir, { recursive: true })
 
-const uiDiagOffset0 = await stat(uiDiagPath).then((aS) => aS.size, () => 0)
+// Отметка до старта песочницы: файла ещё может не быть — это ноль (GCY3.3, ui-diag-trail.ts).
+const uiDiagOffset0 = await uiDiagTrail.size()
 const sandbox = await startSandboxServer({ port: PORT })
 const browser = await chromium.launch({ headless: !headed })
 
@@ -267,15 +267,12 @@ try {
   await sandbox.stop()
 }
 
-// Срез ui-diag.log: только завершённые строки (память ui-diag-tail-partial-line).
-if (existsSync(uiDiagPath)) {
-  const buf = await readFile(uiDiagPath).catch(() => null)
-  if (buf !== null) {
-    const from = uiDiagOffset0 <= buf.byteLength ? uiDiagOffset0 : 0
-    const slice = buf.subarray(from)
-    const lastNl = slice.lastIndexOf(0x0a)
-    if (lastNl >= 0) await writeFile(join(runDir, "ui-diag.slice.log"), slice.subarray(0, lastNl + 1))
-  }
+// Срез ui-diag.log: только завершённые строки (память ui-diag-tail-partial-line). GCY3.3 (GCY-D34):
+// нет файла — отказ, а не молча пропущенный срез; файл короче отметки — срез с начала (как было).
+{
+  const slice = await uiDiagTrail.since(uiDiagOffset0)
+  const lastNl = slice.lastIndexOf(0x0a)
+  if (lastNl >= 0) await writeFile(join(runDir, "ui-diag.slice.log"), slice.subarray(0, lastNl + 1))
 }
 
 // ---------- сводка: ветки buildModel вокруг каждого отката ---------------------------------------

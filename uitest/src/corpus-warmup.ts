@@ -7,25 +7,22 @@
 // прогретый рендер по отпечатку содержимого валиден для каждого следующего теста.
 //
 // Запуск: node src/corpus-warmup.ts [--deadline=SEC] [--headed]
-import { readFile, stat } from "node:fs/promises"
-import { join } from "node:path"
-
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const deadlineSec = Number(
   process.argv.find((aArg) => aArg.startsWith("--deadline="))?.slice("--deadline=".length) ?? 600,
 )
-const uiDiagPath = join(serverDir, "var", "ui-diag.log")
 
 const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 const gnauralPath = await corpusGnauralPath()
-const startOffset = await stat(uiDiagPath).then((aS) => aS.size, () => 0)
+// Отметка до старта песочницы: файла ещё может не быть — это ноль (GCY3.3, ui-diag-trail.ts).
+const startOffset = await uiDiagTrail.size()
 
 const sandbox = await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: false })
 const browser = await chromium.launch({ headless: !headed })
@@ -38,21 +35,18 @@ try {
   console.log(`[warmup] фикстура открыта, ждём завершения серверного open (до ${deadlineSec}с)`)
 
   // Готовность = серверная строка завершённого open (…total=…) ПОСЛЕ нашего офсета. Клиентский
-  // reset мог усечь файл — тогда читаем с нуля.
+  // reset мог усечь файл — тогда читаем с нуля (так срезает uiDiagTrail.since). Файла нет — отказ:
+  // песочница доказала, что след пишется сюда, и ждать до срока строки из пропавшего файла незачем.
   const deadline = Date.now() + deadlineSec * 1000
   let done: string | null = null
   while (Date.now() < deadline && done === null) {
-    const buf = await readFile(uiDiagPath).catch(() => null)
-    if (buf !== null) {
-      const from = startOffset <= buf.byteLength ? startOffset : 0
-      const text = buf.subarray(from).toString("utf8")
-      const m = text.match(/^.*server \| open solo=.*total=.*$/m)
-      if (m !== null) done = m[0]
-    }
+    const text = (await uiDiagTrail.since(startOffset)).toString("utf8")
+    const m = text.match(/^.*server \| open solo=.*total=.*$/m)
+    if (m !== null) done = m[0]
     if (done === null) await sleep(2000)
   }
   if (done === null) {
-    console.error(`[warmup] НЕ ДОЖДАЛИСЬ завершения open за ${deadlineSec}с — смотри ${uiDiagPath} и ${sandbox.serverLogPath}`)
+    console.error(`[warmup] НЕ ДОЖДАЛИСЬ завершения open за ${deadlineSec}с — смотри ${uiDiagTrail.path} и ${sandbox.serverLogPath}`)
     process.exit(1)
   }
   console.log(`[warmup] готово: ${done.trim().slice(0, 160)}`)

@@ -25,8 +25,8 @@
 //      именно он, и любая его особенность (например, печать чисел через `FormatFloat('0.000', …)`)
 //      обязана быть учтена, а не обойдена.
 //
-// ПРОПУСК ПРИ ОТСУТСТВИИ exe — молчаливый, как в соседних наборах. Пункты 1 и 2 при этом работают
-// всегда; молчит только пункт 3, и это стоит помнить, читая зелёный прогон на машине без сборки.
+// НЕТ exe — файл красный (один падающий тест); пункты 1 и 2 при этом идут всегда. На машине без
+// сборки пункт 3 пропускается только явно — GNAURAL_EXE_LOCKS=skip, со строкой в выводе (GCY-D34).
 import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -36,6 +36,7 @@ import { join } from "node:path"
 import type { GnauralScheduleData } from "../../GnauralCore/server/protocol"
 import { scheduleContentSignature } from "../../GnauralCore/ui/composables/gtrack-model"
 import { serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
+import { gnauralExeLocksEnabled } from "../../GnauralCore/server/gnaural-exe-locks"
 import { resolveGnauralExecutablePath } from "../../GnauralCore/server/gnaural-path"
 import {
   NONAME_TITLE,
@@ -46,7 +47,9 @@ import {
 import { nonameTemplateSignature } from "../../GnauralCore/ui/composables/noname-template"
 
 const { gnauralExePath, gnauralCwd } = resolveGnauralExecutablePath()
-const HAS_EXE = existsSync(gnauralExePath)
+// GCY3.3 (GCY-D34): нет собранного exe — файл красный; громкий пропуск только по GNAURAL_EXE_LOCKS=skip
+// (gnaural-exe-locks.ts, решение владельца 2026-10-13).
+const HAS_EXE = gnauralExeLocksEnabled("noname-template.test.ts")
 
 /** NP-D23 — умолчания, которые владелец видит в Настройках по умолчанию. */
 const ROUND: NewProjectDefaults = {

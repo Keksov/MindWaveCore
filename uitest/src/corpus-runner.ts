@@ -20,8 +20,8 @@
 // Запуск: node src/corpus-runner.ts [--only=T-03,T-04] [--skip=T-15]
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { createWriteStream, existsSync } from "node:fs"
-import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
+import { createWriteStream } from "node:fs"
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -35,11 +35,10 @@ import {
   readCorpusMeta,
   type ProjectPersistFile,
 } from "./corpus-seed.ts"
-import { serverDir } from "./sandbox.ts"
+import { uiDiagTrail } from "./sandbox.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const testsJsonPath = resolve(uitestDir, "..", "docs", "qa", "tests.json")
-const uiDiagPath = join(serverDir, "var", "ui-diag.log")
 
 const arg = (aName: string): string | undefined =>
   process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
@@ -98,8 +97,6 @@ const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
 const runDir = join(uitestDir, "artifacts", `forest-${stamp}`)
 await mkdir(runDir, { recursive: true })
 
-const fileSize = async (aPath: string): Promise<number> => stat(aPath).then((aS) => aS.size, () => 0)
-
 /** Запуск команды с ПОЛНЫМ захватом вывода в файл; хвост дублируется в консоль раннера. */
 function run(aCmd: string, aLogPath: string, aEnv: NodeJS.ProcessEnv): Promise<number> {
   return new Promise((aResolve) => {
@@ -125,16 +122,26 @@ function run(aCmd: string, aLogPath: string, aEnv: NodeJS.ProcessEnv): Promise<n
   })
 }
 
-/** Срез ui-diag.log от офсета — протокол пересчётов этого теста (FR-D5). */
-async function sliceUiDiag(aFromOffset: number, aTargetPath: string): Promise<void> {
-  if (!existsSync(uiDiagPath)) return
-  const buf = await readFile(uiDiagPath)
-  // Клиентский reset (первая пачка сессии) усекает файл: офсет мог стать больше размера.
-  const from = aFromOffset <= buf.byteLength ? aFromOffset : 0
-  const slice = buf.subarray(from)
+/**
+ * Срез ui-diag.log от офсета — протокол пересчётов этого теста (FR-D5). Файл короче офсета (его
+ * усекли) — срез с начала (uiDiagTrail.since).
+ *
+ * GCY3.3 (GCY-D34): раньше отсутствие файла давало молчаливый `return` — трасса терялась, и никто
+ * этого не видел. Теперь: файл был до теста и исчез — отказ (строка теста краснеет). Файла не было
+ * ни до, ни после — тест песочницы не поднимал: её старт доказывает проводку следа и тем самым
+ * создаёт файл, — срезать нечего, это говорится вслух. Возвращает причину отказа или null.
+ */
+async function sliceUiDiag(aFromOffset: number, aExistedBefore: boolean, aTestId: string, aTargetPath: string): Promise<string | null> {
+  if (!(await uiDiagTrail.exists())) {
+    if (aExistedBefore) return `ui-diag.log исчез за время теста — трассы нет: ${uiDiagTrail.path}`
+    console.log(`[runner] ${aTestId}: ui-diag.log нет ни до, ни после теста — песочницы он не поднимал, среза нет`)
+    return null
+  }
+  const slice = await uiDiagTrail.since(aFromOffset)
   if (slice.byteLength > 0) {
     await writeFile(aTargetPath, slice)
   }
+  return null
 }
 
 interface Row {
@@ -142,6 +149,8 @@ interface Row {
   readonly exit: number
   readonly rollbackExit: number
   readonly seconds: number
+  /** GCY3.3: трасса теста потеряна (ui-diag.log исчез) — строка краснеет, как и при exit≠0. */
+  readonly trailProblem: string | null
 }
 const rows: Row[] = []
 
@@ -191,13 +200,15 @@ for (const test of plan) {
   if (!corpusMode) console.log(`[runner] корпус этому тесту не даётся: ${test.corpusUnsafeReason ?? "причина не записана"}`)
   if (corpusMode) console.log(`[runner] вход ${test.id}: ${await describeCorpusInput()}`)
   const t0 = Date.now()
-  const uiDiagOffset = await fileSize(uiDiagPath)
+  const uiDiagExisted = await uiDiagTrail.exists()
+  const uiDiagOffset = await uiDiagTrail.size()
   const env: NodeJS.ProcessEnv = { ...process.env }
   if (corpusMode) env["MW_SANDBOX_DIR"] = corpusDir
   else delete env["MW_SANDBOX_DIR"]
 
   const exit = await run(test.cmd, join(runDir, `${test.id}.log`), env)
-  await sliceUiDiag(uiDiagOffset, join(runDir, `${test.id}.ui-diag.log`))
+  const trailProblem = await sliceUiDiag(uiDiagOffset, uiDiagExisted, test.id, join(runDir, `${test.id}.ui-diag.log`))
+  if (trailProblem !== null) console.error(`[runner] ${test.id}: ${trailProblem}`)
   await copyFile(join(corpusDir, "server.log"), join(runDir, `${test.id}.server.log`)).catch(() => undefined)
 
   let rollbackExit = 0
@@ -209,15 +220,17 @@ for (const test of plan) {
     )
   }
   const seconds = Math.round((Date.now() - t0) / 1000)
-  rows.push({ id: test.id, exit, rollbackExit, seconds })
+  rows.push({ id: test.id, exit, rollbackExit, seconds, trailProblem })
   console.log(`[runner] ${test.id}: exit=${exit} rollback=${rollbackExit} за ${seconds}с`)
 }
 
+const rowFailed = (aRow: Row): boolean => aRow.exit !== 0 || aRow.rollbackExit !== 0 || aRow.trailProblem !== null
 console.log(`\n[runner] ===== СВОДКА (${runDir}) =====`)
 for (const row of rows) {
-  const verdict = row.exit === 0 && row.rollbackExit === 0 ? "OK" : "FAIL"
-  console.log(`  ${row.id}: тест=${row.exit} откат=${row.rollbackExit} ${row.seconds}с ${verdict}`)
+  const verdict = rowFailed(row) ? "FAIL" : "OK"
+  const trail = row.trailProblem === null ? "" : ` СЛЕД: ${row.trailProblem}`
+  console.log(`  ${row.id}: тест=${row.exit} откат=${row.rollbackExit} ${row.seconds}с ${verdict}${trail}`)
 }
-const failed = rows.filter((aRow) => aRow.exit !== 0 || aRow.rollbackExit !== 0)
+const failed = rows.filter(rowFailed)
 console.log(`[runner] итог: ${rows.length - failed.length}/${rows.length} OK`)
 process.exit(failed.length > 0 ? 1 : 0)

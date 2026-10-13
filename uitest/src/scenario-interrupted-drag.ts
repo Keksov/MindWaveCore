@@ -19,11 +19,10 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { findVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag.ts"
-import { startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
-const DIAG_LOG = join(import.meta.dirname, "..", "..", "server", "var", "ui-diag.log")
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -49,7 +48,7 @@ const fileFreqs = async (): Promise<string[]> => {
 
 let diagRead = 0
 const diagTail = async (): Promise<string> => {
-  const all = await readFile(DIAG_LOG, "utf8").catch(() => "")
+  const all = await uiDiagTrail.readText()
   const tail = all.slice(diagRead)
   diagRead = all.length
   return tail

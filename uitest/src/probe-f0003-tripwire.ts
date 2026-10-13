@@ -18,14 +18,13 @@ import { join } from "node:path"
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
 // Улика лежит в evidence/, а НЕ в fixtures/ — всё, что в fixtures, песочница копирует в каждый
 // прогон, и повреждённый файл стал бы мишенью для чужих сценариев и фазза.
 const EVIDENCE = join(import.meta.dirname, "..", "evidence", "f0003-ForestMeditation-corrupt.gnaural")
-const DIAG_LOG = join(import.meta.dirname, "..", "..", "server", "var", "ui-diag.log")
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -41,7 +40,7 @@ try {
   const target = join(sandbox.filesDir, "ForestMeditation-corrupt.gnaural")
   await copyFile(EVIDENCE, target)
 
-  const diagBefore = (await readFile(DIAG_LOG, "utf8").catch(() => "")).length
+  const diagBefore = (await uiDiagTrail.readText()).length
 
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   const page = await context.newPage()
@@ -52,7 +51,7 @@ try {
   await preloadFixture(page, target)
   await page.waitForTimeout(4000)
 
-  const diagTail = (await readFile(DIAG_LOG, "utf8").catch(() => "")).slice(diagBefore)
+  const diagTail = (await uiDiagTrail.readText()).slice(diagBefore)
   const tripwire = diagTail.split("\n").filter((aLine) => aLine.includes("TRIPWIRE"))
   const openLines = diagTail.split("\n").filter((aLine) => aLine.includes("OPEN: after restore"))
 

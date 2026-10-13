@@ -16,17 +16,16 @@
 //
 // Запуск: node src/probe-spectrum-restart-cache.ts [--headed]
 //   MW_SANDBOX_DIR=<...>/uitest/corpus/forest node src/probe-spectrum-restart-cache.ts   (на корпусе)
-import { readdir, readFile, stat } from "node:fs/promises"
+import { readdir, stat } from "node:fs/promises"
 import { join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3381)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -86,7 +85,7 @@ const diffShot = (aBefore: CacheShot, aAfter: CacheShot): string => {
 /** Строки серверного следа, появившиеся после прошлой отметки. */
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const lines = (await readFile(LOG_PATH, "utf8").catch(() => "")).split("\n")
+  const lines = (await uiDiagTrail.readText()).split("\n")
   const fresh = lines.slice(logMark)
   logMark = lines.length
   return fresh.filter((aLine) =>

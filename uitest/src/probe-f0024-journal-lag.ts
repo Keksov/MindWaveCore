@@ -37,7 +37,7 @@
 // Порт: MW_UITEST_PORT (по умолчанию 3393 — свой, F-0001). Раннер — node (память: bun виснет на
 // chromium.launch). Археология JLR-D9: MW_IDLE_TIMEOUT_SEC=120 наследуется сервером песочницы.
 import { createHash } from "node:crypto"
-import { createWriteStream, existsSync } from "node:fs"
+import { createWriteStream } from "node:fs"
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -46,7 +46,7 @@ import { chromium, type Page, type Route } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { projectDirFor } from "./project-dir.ts"
-import { startSandboxServer, serverDir } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3393)
 const argNum = (aName: string, aDefault: number): number => {
@@ -60,7 +60,6 @@ const muteAppend = process.argv.includes("--mute-append")
 const noLoad = process.argv.includes("--no-load")
 const headed = process.argv.includes("--headed")
 
-const uiDiagPath = join(serverDir, "var", "ui-diag.log")
 const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
 const runDir = join(import.meta.dirname, "..", "artifacts", `f0024-journal-lag-${stamp}`)
 await mkdir(runDir, { recursive: true })
@@ -76,7 +75,8 @@ if (process.env.MW_SANDBOX_DIR === undefined) {
     join(freshDir, "files", "ForestMeditation.gnaural"),
   )
 }
-const uiDiagOffset0 = await stat(uiDiagPath).then((aS) => aS.size, () => 0)
+// Отметка до старта песочницы: файла ещё может не быть — это ноль (GCY3.3, ui-diag-trail.ts).
+const uiDiagOffset0 = await uiDiagTrail.size()
 const sandbox = await startSandboxServer(
   freshDir === undefined ? { port: PORT } : { port: PORT, sandboxDir: freshDir, copyFixtures: false },
 )
@@ -340,12 +340,10 @@ try {
 }
 
 async function sliceUiDiag(aFromOffset: number, aTargetPath: string): Promise<void> {
-  if (!existsSync(uiDiagPath)) return
-  const buf = await readFile(uiDiagPath).catch(() => null)
-  if (buf === null) return
-  const from = aFromOffset <= buf.byteLength ? aFromOffset : 0
+  // GCY3.3 (GCY-D34): нет файла — отказ (стенд сломан), а не молча пропущенный срез; файл короче
+  // отметки — срез с начала (как было).
+  const slice = await uiDiagTrail.since(aFromOffset)
   // Только завершённые строки (память ui-diag-tail-partial-line): дозапись жива, хвост режем по \n.
-  const slice = buf.subarray(from)
   const lastNl = slice.lastIndexOf(0x0a)
   if (lastNl >= 0) await writeFile(aTargetPath, slice.subarray(0, lastNl + 1))
 }

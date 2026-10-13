@@ -12,18 +12,17 @@
 //
 // Копия корпусной дорожки: на малой фикстуре подготовка мгновенна и видимость не измерить.
 // Запуск: node src/probe-sound-prep-indicator.ts [--headed]
-import { copyFile, mkdir, readFile } from "node:fs/promises"
+import { copyFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3387)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 const stamp = (): string => new Date().toISOString().slice(11, 23)
 
@@ -45,7 +44,7 @@ const fixture = sandbox.fixturePaths[0]!
 // Читатель следа — только завершённые строки (урок T-48: гонка с дозаписью теряет обрезанный хвост).
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const text = await readFile(LOG_PATH, "utf8").catch(() => "")
+  const text = await uiDiagTrail.readText()
   const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
   lines.pop()
   if (lines.length < logMark) logMark = 0

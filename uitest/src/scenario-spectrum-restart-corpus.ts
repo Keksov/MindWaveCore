@@ -24,19 +24,18 @@
 // Запуск: node src/scenario-spectrum-restart-corpus.ts [--headed] [--keep-panel]
 //   --keep-panel — выйти, НЕ закрывая панель редактора: геометрия вида при открытии другая, и это
 //                  причина 2 (геометрия входит в ключ тайла), чинить которую владелец не решал.
-import { copyFile, mkdir, readFile, readdir } from "node:fs/promises"
+import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const keepPanel = process.argv.includes("--keep-panel")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3386)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -64,7 +63,7 @@ const tiles = async (): Promise<Set<string>> => new Set(await readdir(tileDir).c
 /** Завершённые строки следа после прошлой отметки (обрезанный хвост теряется навсегда — T-48). */
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const text = await readFile(LOG_PATH, "utf8").catch(() => "")
+  const text = await uiDiagTrail.readText()
   const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
   lines.pop()
   if (lines.length < logMark) logMark = 0

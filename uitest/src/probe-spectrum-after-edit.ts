@@ -15,37 +15,41 @@
 //
 // Запуск: node src/probe-spectrum-after-edit.ts [--headed]
 import { readFile } from "node:fs/promises"
-import { join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 
 const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 const sandbox = await startSandboxServer()
+// GCY3.3 (решение владельца 2026-10-13): след — общий `server/var/ui-diag.log`, в нём живая сессия
+// владельца. Прежде первая правка слала `reset: true`, и сервер стирал файл целиком (uiDiagReset).
+// Теперь файл не трогаем: всё читается от отметок `uiDiagTrail.size()` — от старта песочницы и от
+// первой правки.
+const trailAtStart = await uiDiagTrail.size()
 
 /** Пишем маркер в тот же файл, куда пишут обе половины следа, — так гест виден внутри трассы. */
-async function mark(aText: string, aReset = false): Promise<void> {
+async function mark(aText: string): Promise<void> {
   await fetch(`${sandbox.baseUrl}/api/ui-diag`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ lines: [`\n########## ${aText} ##########`], ...(aReset ? { reset: true } : {}) }),
+    body: JSON.stringify({ lines: [`\n########## ${aText} ##########`] }),
   }).catch(() => undefined)
 }
 
-const readTrail = async (): Promise<string[]> =>
-  (await readFile(LOG_PATH, "utf8").catch(() => "")).split("\n")
+/** Строки следа от отметки aMark (`uiDiagTrail.size()`); прежняя история файла сюда не попадает. */
+const readTrailSince = async (aMark: number): Promise<string[]> =>
+  (await uiDiagTrail.since(aMark)).toString("utf8").split("\n")
 
 /** Ждём, пока сервер реально отрендерит источник (строка «source acquire» — JF8.1). */
 async function waitForRender(aDeadlineMs: number): Promise<boolean> {
   const deadline = Date.now() + aDeadlineMs
   while (Date.now() < deadline) {
-    if ((await readTrail()).some((line) => line.includes("source acquire"))) return true
+    if ((await readTrailSince(trailAtStart)).some((line) => line.includes("source acquire"))) return true
     await sleep(500)
   }
   return false
@@ -74,7 +78,7 @@ try {
   await page.waitForTimeout(1000)
   await preloadFixture(page, sandbox.fixturePaths[0])
 
-  console.log(`[probe] ждём первый рендер спектра (${LOG_PATH})`)
+  console.log(`[probe] ждём первый рендер спектра (${uiDiagTrail.path})`)
   console.log(`[probe] первый рендер: ${(await waitForRender(60_000)) ? "есть" : "НЕ ДОЖДАЛСЯ"}`)
   await page.waitForTimeout(3000)
 
@@ -88,8 +92,9 @@ try {
   // ещё и НОРМАЛИЗУЕТ файл (модель сериализует свои числа), и надо видеть, ведут ли себя вторая и
   // третья иначе — иначе не отличить разовую нормализацию от того, что повторяется всегда.
   let value = 171
+  const trailAtFirstEdit = await uiDiagTrail.size()
   for (const step of [1, 2, 3]) {
-    await mark(`ПРАВКА ${step}: базовая частота точки 0:1 -> ${value}`, step === 1)
+    await mark(`ПРАВКА ${step}: базовая частота точки 0:1 -> ${value}`)
     const seen = await cell.inputValue()
     await cell.fill(String(value))
     // Правка уходит в модель по потере фокуса (как в scenario-group-step перед Ctrl+Z): без blur
@@ -125,10 +130,11 @@ try {
   await mark("КОНЕЦ НАБЛЮДЕНИЯ")
   await page.waitForTimeout(1500)
 
-  const trail = await readTrail()
-  const from = trail.findIndex((line) => line.includes("ПРАВКА:"))
+  // От отметки перед первой правкой: прежний поиск «ПРАВКА:» не совпадал ни с одним маркером
+  // («ПРАВКА 1: …»), и печать держалась только на том, что reset стирал файл.
+  const trail = await readTrailSince(trailAtFirstEdit)
   console.log("\n===================== СЛЕД (от правки) =====================")
-  for (const line of trail.slice(from === -1 ? 0 : from)) {
+  for (const line of trail) {
     if (line.trim() !== "") console.log(line)
   }
   console.log("============================================================\n")

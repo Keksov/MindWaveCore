@@ -16,7 +16,7 @@
 // Не покрыто ровно одно звено: выражение `archiveStore.getNewProjectDefaults()?.durationSec ?? null`
 // в `server.ts` и HTTP-обёртка ручки — их проверяет владелец на живом приложении (NP3.x).
 //
-// Пропуск при отсутствии exe — молчаливый, как в соседних наборах (checkout без сборки).
+// Нет exe — файл красный (один падающий тест); громкий пропуск — только по GNAURAL_EXE_LOCKS=skip (GCY-D34).
 
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
@@ -30,10 +30,13 @@ import {
   fallbackDurationArgs,
   fallbackDurationDiscriminator,
 } from "../../GnauralCore/server/gnaural-fallback-duration"
+import { gnauralExeLocksEnabled } from "../../GnauralCore/server/gnaural-exe-locks"
 import { resolveGnauralExecutablePath } from "../../GnauralCore/server/gnaural-path"
 
 const { gnauralExePath, gnauralCwd } = resolveGnauralExecutablePath()
-const HAS_EXE = existsSync(gnauralExePath)
+// GCY3.3 (GCY-D34): нет собранного exe — файл красный; громкий пропуск только по GNAURAL_EXE_LOCKS=skip
+// (gnaural-exe-locks.ts, решение владельца 2026-10-13).
+const HAS_EXE = gnauralExeLocksEnabled("new-project-defaults.test.ts")
 
 const SAMPLE_RATE = 44100
 const WAV_HEADER_BYTES = 44

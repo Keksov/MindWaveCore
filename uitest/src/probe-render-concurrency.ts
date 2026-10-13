@@ -17,24 +17,23 @@
 //
 // Запуск: node src/probe-render-concurrency.ts [--headed]
 import { execSync } from "node:child_process"
-import { copyFile, mkdir, readFile } from "node:fs/promises"
+import { copyFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3383)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 // Отметка следа ДО правки: страховке от пустого прогона (ниже) нужны строки именно этого прогона.
 // Только завершённые строки — гонка чтения с дозаписью теряет обрезанный хвост (урок T-48).
 const completeTrailLines = async (): Promise<string[]> => {
-  const text = await (await import("node:fs/promises")).readFile(LOG_PATH, "utf8").catch(() => "")
+  const text = await uiDiagTrail.readText()
   const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
   lines.pop()
   return lines

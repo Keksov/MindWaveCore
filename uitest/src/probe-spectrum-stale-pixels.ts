@@ -17,18 +17,16 @@
 // Без него любая разница могла бы оказаться дрожью самой меры.
 //
 // Запуск: node src/probe-spectrum-stale-pixels.ts [--headed]
-import { readFile, stat } from "node:fs/promises"
+import { stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3382)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const CANVAS = "canvas.spectrogram-view__canvas"
 
 let failures = 0
@@ -48,7 +46,7 @@ const waitQuiet = async (aQuietMs = 6000, aMaxMs = 120_000): Promise<void> => {
   const deadline = Date.now() + aMaxMs
   let lastActivity = Date.now()
   for (;;) {
-    const lines = (await readFile(LOG_PATH, "utf8").catch(() => "")).split("\n")
+    const lines = (await uiDiagTrail.readText()).split("\n")
     const fresh = lines.slice(logMark).filter((aLine) => /source acquire|acquireMs|chunk |patch solo|tile warm/u.test(aLine))
     logMark = lines.length
     if (fresh.length > 0) lastActivity = Date.now()

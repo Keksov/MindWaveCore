@@ -35,6 +35,8 @@ import { NONAME_TITLE, buildNonameTemplateXml } from "./noname-template"
 import { SHADOW_FILE_NAME, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
 import { createVersionLogStore, type VersionLogStore } from "./version-log-store"
 import type { GnauralScheduleData } from "../../GnauralCore/server/protocol"
+import { gnauralExeLocksEnabled } from "../../GnauralCore/server/gnaural-exe-locks"
+import { resolveGnauralExecutablePath } from "../../GnauralCore/server/gnaural-path"
 import { extractVoiceBlock, serializeVoiceBlock } from "../../GnauralCore/ui/composables/gtrack-xml"
 // QF3: правило «Создать папку» — то, с которым обязаны совпадать «Переименовать» и «Сохранить как».
 import { localFolderNameProblem } from "./local-name-rule"
@@ -1198,9 +1200,13 @@ describe("заготовка noname — документ (NP2.1 / NP-D2)", () =>
 
 // Заготовку принимает не наш парсер, а движок: правила про `<mindwave_cyclic>` и терминальную
 // entry живут в Pascal, и проверять их копией на TypeScript значит проверять копию (замок в той же
-// форме, что gtrack-xml.test.ts — через живой exe, пропуск при его отсутствии).
-const NONAME_EXE = resolve(import.meta.dir, "..", "..", "GnauralCore", "cli", "build", "x64", "Gnaural.exe")
-const HAS_NONAME_EXE = existsSync(NONAME_EXE)
+// форме, что gtrack-xml.test.ts — через живой exe).
+// GCY3.3 (GCY-D34): путь — тем же резолвером, что у сервера (самодельный `..\..\GnauralCore\…` после
+// переезда файла в GnauralCore/server указал бы в пустоту, и три блока ниже молча пропускались бы).
+// Нет exe — файл красный (один падающий тест); громкий пропуск — только по GNAURAL_EXE_LOCKS=skip
+// (gnaural-exe-locks.ts, решение владельца 2026-10-13).
+const NONAME_EXE = resolveGnauralExecutablePath().gnauralExePath
+const HAS_NONAME_EXE = gnauralExeLocksEnabled("project-store.test.ts")
 
 const runGnaural = (aArgs: readonly string[]): { exitCode: number; stdout: string; stderr: string } => {
   const proc = Bun.spawnSync([NONAME_EXE, ...aArgs], { cwd: dirname(NONAME_EXE) })

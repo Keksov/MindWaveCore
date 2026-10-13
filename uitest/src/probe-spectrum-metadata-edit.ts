@@ -16,28 +16,22 @@
 //    чанки сиротеют.
 //
 // Запуск: node src/probe-spectrum-metadata-edit.ts [--headed]  (корпус должен быть посеян)
-import { readFile, stat } from "node:fs/promises"
-import { join } from "node:path"
-
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
-const uiDiagPath = join(serverDir, "var", "ui-diag.log")
 const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 const gnauralPath = await corpusGnauralPath()
-const startOffset = await stat(uiDiagPath).then((aS) => aS.size, () => 0)
+// Отметка до старта песочницы: файла ещё может не быть — это ноль (GCY3.3, ui-diag-trail.ts).
+const startOffset = await uiDiagTrail.size()
 
-const trail = async (): Promise<string> => {
-  const buf = await readFile(uiDiagPath).catch(() => null)
-  if (buf === null) return ""
-  const from = startOffset <= buf.byteLength ? startOffset : 0
-  return buf.subarray(from).toString("utf8")
-}
+// GCY3.3 (GCY-D34): раньше нет файла — пустая строка, и вердикт ниже говорил «ложного полного нет».
+// Теперь — отказ; файл короче отметки — срез с начала (как было).
+const trail = async (): Promise<string> => (await uiDiagTrail.since(startOffset)).toString("utf8")
 const waitTrail = async (aPattern: RegExp, aDeadlineMs: number): Promise<string | null> => {
   const deadline = Date.now() + aDeadlineMs
   while (Date.now() < deadline) {

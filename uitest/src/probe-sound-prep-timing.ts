@@ -6,18 +6,17 @@
 // видно, СОВПАДАЕТ ли появление индикатора с концом заплатки графика (гипотеза) или с чем-то ещё.
 //
 // Запуск: node src/probe-sound-prep-timing.ts [--headed]
-import { copyFile, mkdir, readFile } from "node:fs/promises"
+import { copyFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3388)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 const bigDir = join(tmpdir(), "mindwave-uitest", `prep-timing-${Date.now()}-${process.pid}`)
@@ -31,7 +30,7 @@ const fixture = sandbox.fixturePaths[0]!
 
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const text = await readFile(LOG_PATH, "utf8").catch(() => "")
+  const text = await uiDiagTrail.readText()
   const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
   lines.pop()
   if (lines.length < logMark) logMark = 0

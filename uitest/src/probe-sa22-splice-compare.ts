@@ -18,10 +18,9 @@ import { join } from "node:path"
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3386)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 let failures = 0
@@ -42,7 +41,7 @@ const renderCacheDir = join(bigDir, "localappdata", "KKSoundCore", "cache", "aud
 
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const text = await readFile(LOG_PATH, "utf8").catch(() => "")
+  const text = await uiDiagTrail.readText()
   const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
   lines.pop() // только завершённые строки: гонка с дозаписью теряла обрезанный хвост
   if (lines.length < logMark) logMark = 0

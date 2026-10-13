@@ -13,11 +13,10 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, findVertex, laneCanvases } from "./canvas-drag.ts"
-import { startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
-const DIAG_LOG = join(import.meta.dirname, "..", "..", "server", "var", "ui-diag.log")
 const GEOMETRY = { durationSec: 60 }
 
 let failures = 0
@@ -71,13 +70,13 @@ try {
   if (hit === null) throw new Error("вершина не найдена — дальше проверять нечего")
 
   // --- драг через соседа -------------------------------------------------------------------
-  const diagBefore = (await readFile(DIAG_LOG, "utf8").catch(() => "")).length
+  const diagBefore = (await uiDiagTrail.readText()).length
   await dragVertex(page, lane, 25, 5, GEOMETRY)
   await page.waitForTimeout(2500)
 
   const after = await filePoints()
   info(`файл после драга: ${show(after)}`)
-  const diagTail = (await readFile(DIAG_LOG, "utf8").catch(() => "")).slice(diagBefore)
+  const diagTail = (await uiDiagTrail.readText()).slice(diagBefore)
   const crossovers = diagTail.split("\n").filter((aLine) => aLine.includes("CROSSOVER"))
   const begins = diagTail.split("\n").filter((aLine) => aLine.includes("drag BEGIN")).length
   const ends = diagTail.split("\n").filter((aLine) => aLine.includes("drag END")).length

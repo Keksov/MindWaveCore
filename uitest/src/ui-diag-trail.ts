@@ -1,0 +1,168 @@
+// GCY3.3 (gnauralcity, GCY-D34): ЖУРНАЛЬНЫЙ СЛЕД ui-diag.log ГЛАЗАМИ uitest — ОДНО МЕСТО, ГДЕ ОН
+// ЛЕЖИТ, И ОТКАЗ ВМЕСТО ПУСТОТЫ.
+//
+// ЗАЧЕМ. Двадцать два файла uitest читали серверный след каждый по своему пути и каждый молча:
+// `readFile(…).catch(() => "")`, `if (!existsSync(…)) return`. Нет файла — пустой след, и проверка,
+// построенная на следе, проходила сама собой: «сторож не сработал», «тишина — значит, рендер
+// закончился», «ложного полного нет». Переезд лога (GCY3.5: каталог диагностики станет параметром)
+// сделал бы это молчание постоянным. И проверка «файл существует» его бы не поймала: прежний файл
+// владельца так и остался бы лежать на старом месте, а читатели видели бы чужой, замерший след.
+//
+// ПОЭТОМУ ДВЕ ВЕЩИ.
+//  1. Путь знает ОДИН объект — `uiDiagTrail` из sandbox.ts, рядом с `serverDir`; читатели берут
+//     его оттуда и своих путей не строят. GCY3.5 меняет путь в одной строке.
+//  2. Песочница при КАЖДОМ старте доказывает проводку (`proveWired`): шлёт своему серверу
+//     строку-метку через POST /api/ui-diag и ждёт её в этом файле. Не дождалась — песочница не
+//     поднимается: сервер пишет след не туда, где его читают. После этого файл обязан существовать,
+//     и все чтения — строгие: нет файла — отказ с объяснением, а не пустая строка.
+// Терпимое чтение одно — отметка ДО действий (`size`): до первой записи файла может не быть вовсе
+// (владелец чистит его руками), и это законный ноль.
+//
+// Метка — одна строка в общем `server/var/ui-diag.log` на старт песочницы (песочница и так делит его с
+// владельцем, см. AGENTS.md). Её префикс не совпадает ни с одним образцом, по которым сценарии
+// разбирают след (`server |`, `[journal]`, `TRIPWIRE`, `drag BEGIN`, `wav `, `chunk ` …).
+//
+// Модуль ЧИСТЫЙ (node:fs, node:crypto и fetch) и sandbox.ts не импортирует: его гоняет юнит
+// `MindWaveCore/server/uitest-ui-diag-trail.test.ts` под bun, а sandbox.ts тянет за собой ворота
+// консоли с playwright. Раннер uitest — node со strip-types: ни enum, ни parameter properties.
+import { randomUUID } from "node:crypto"
+import { open, stat } from "node:fs/promises"
+import type { FileHandle } from "node:fs/promises"
+
+export interface UiDiagTrail {
+  /** Где лежит след. Единственное место, где uitest его знает. */
+  readonly path: string
+  /** Есть ли файл сейчас. */
+  exists(): Promise<boolean>
+  /** Отметка ДО действий: размер в байтах; файла ещё нет — 0 (его создаст первая запись). */
+  size(): Promise<number>
+  /** След целиком. Нет файла — отказ. */
+  read(): Promise<Buffer>
+  /** След целиком текстом. Нет файла — отказ. */
+  readText(): Promise<string>
+  /**
+   * Срез от отметки `size()`. Файл короче отметки (его усекли или начали заново) — срез с начала,
+   * как это делали все прежние читатели. Нет файла — отказ.
+   */
+  since(aOffset: number): Promise<Buffer>
+  /**
+   * Доказать, что сервер по адресу aBaseUrl пишет след именно в этот файл: строка-метка уходит через
+   * POST /api/ui-diag и обязана появиться в файле за aTimeoutMs. Иначе — отказ.
+   */
+  proveWired(aBaseUrl: string, aTimeoutMs?: number): Promise<void>
+}
+
+/** Префикс строки-метки проводки (см. шапку: не совпадает с образцами сценариев). */
+export const UI_DIAG_WIRING_MARK = "#uitest-trail-wiring"
+
+const DEFAULT_WIRING_TIMEOUT_MS = 10_000
+const WIRING_POLL_MS = 50
+
+const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
+
+const isMissingFile = (aError: unknown): boolean =>
+  typeof aError === "object" && aError !== null && (aError as { code?: unknown }).code === "ENOENT"
+
+export function createUiDiagTrail(aPath: string): UiDiagTrail {
+  const missing = (): Error =>
+    new Error(
+      `ui-diag.log не найден: ${aPath}. Песочница на старте проверяет, что её сервер пишет след именно ` +
+        "сюда; файла нет после этого — значит, его удалили посреди прогона или след пишется в другое " +
+        "место (лог переехал? GCY-D34). Это отказ, а не пустой след.",
+    )
+
+  /** Байты от aOffset до конца; файла нет — null (решает вызывающий). */
+  const readFromIfPresent = async (aOffset: number): Promise<Buffer | null> => {
+    let handle: FileHandle
+    try {
+      handle = await open(aPath, "r")
+    } catch (error) {
+      if (isMissingFile(error)) return null
+      throw error
+    }
+    try {
+      const { size } = await handle.stat()
+      const from = aOffset <= size ? aOffset : 0
+      const buffer = Buffer.alloc(size - from)
+      let filled = 0
+      while (filled < buffer.length) {
+        const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, from + filled)
+        if (bytesRead === 0) break
+        filled += bytesRead
+      }
+      return buffer.subarray(0, filled)
+    } finally {
+      await handle.close()
+    }
+  }
+
+  const readFrom = async (aOffset: number): Promise<Buffer> => {
+    const buffer = await readFromIfPresent(aOffset)
+    if (buffer === null) throw missing()
+    return buffer
+  }
+
+  const size = async (): Promise<number> => {
+    try {
+      return (await stat(aPath)).size
+    } catch (error) {
+      if (isMissingFile(error)) return 0
+      throw error
+    }
+  }
+
+  const exists = async (): Promise<boolean> => {
+    try {
+      await stat(aPath)
+      return true
+    } catch (error) {
+      if (isMissingFile(error)) return false
+      throw error
+    }
+  }
+
+  const proveWired = async (aBaseUrl: string, aTimeoutMs = DEFAULT_WIRING_TIMEOUT_MS): Promise<void> => {
+    const nonce = randomUUID()
+    const from = await size()
+    let response: Response
+    try {
+      response = await fetch(`${aBaseUrl}/api/ui-diag`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ lines: [`${UI_DIAG_WIRING_MARK} ${nonce}`] }),
+      })
+    } catch (error) {
+      throw new Error(`след: POST ${aBaseUrl}/api/ui-diag не прошёл (${String(error)}) — проводку не проверить (GCY-D34)`)
+    }
+    await response.arrayBuffer().catch(() => undefined)
+    if (!response.ok) {
+      throw new Error(
+        `след: POST ${aBaseUrl}/api/ui-diag → ${response.status}: сервер песочницы не принимает строки ` +
+          "следа, читателям ui-diag.log читать нечего (GCY-D34)",
+      )
+    }
+    const deadline = Date.now() + aTimeoutMs
+    for (;;) {
+      // Файла может ещё не быть: запись идёт после ответа ручки (ui-diag-log.ts, цепочка записей).
+      const tail = await readFromIfPresent(from)
+      if (tail !== null && tail.includes(nonce)) return
+      if (Date.now() >= deadline) break
+      await sleep(WIRING_POLL_MS)
+    }
+    throw new Error(
+      `след не там, где его читают: сервер ${aBaseUrl} принял строку-метку, но за ${aTimeoutMs} мс она ` +
+        `не появилась в ${aPath}. Сервер пишет ui-diag.log в другой файл — путь в uitest устарел ` +
+        "(лог переехал?), и читатели следа видели бы чужой или пустой файл (GCY-D34).",
+    )
+  }
+
+  return {
+    path: aPath,
+    exists,
+    size,
+    read: async () => await readFrom(0),
+    readText: async () => (await readFrom(0)).toString("utf8"),
+    since: async (aOffset) => await readFrom(aOffset),
+    proveWired,
+  }
+}

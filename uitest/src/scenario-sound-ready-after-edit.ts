@@ -30,18 +30,17 @@
 // пережила бы сценарий (откат делает только corpus-runner).
 //
 // Запуск: node src/scenario-sound-ready-after-edit.ts [--headed]
-import { copyFile, mkdir, readFile } from "node:fs/promises"
+import { copyFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
-import { serverDir, startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3385)
-const LOG_PATH = join(serverDir, "var", "ui-diag.log")
 const READY_THRESHOLD_MS = 5000
 
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
@@ -71,7 +70,7 @@ const fixture = sandbox.fixturePaths[0]!
  */
 let logMark = 0
 const takeTrail = async (): Promise<string[]> => {
-  const text = await readFile(LOG_PATH, "utf8").catch(() => "")
+  const text = await uiDiagTrail.readText()
   const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
   lines.pop() // пустой хвост после завершающего \n
   if (lines.length < logMark) logMark = 0 // след начали заново (uiDiagReset)

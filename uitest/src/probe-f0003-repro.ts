@@ -22,7 +22,7 @@ import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, findVertex, laneCanvases } from "./canvas-drag.ts"
-import { startSandboxServer } from "./sandbox.ts"
+import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 
 const arg = (aName: string, aFallback: number): number => {
   const found = process.argv.find((aA) => aA.startsWith(`--${aName}=`))
@@ -34,7 +34,6 @@ const useBig = process.argv.includes("--big")
 const SEED = arg("seed", 20260805)
 const ACTIONS = arg("actions", 30)
 const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
-const DIAG_LOG = join(import.meta.dirname, "..", "..", "server", "var", "ui-diag.log")
 const BIG_FIXTURE = join(import.meta.dirname, "..", "evidence", "f0003-ForestMeditation-pristine.gnaural")
 const SETTLE_MS = 1400
 
@@ -87,7 +86,7 @@ const disorder = (aPoints: readonly FilePoint[]): string | null => {
 
 let diagRead = 0
 const diagTail = async (): Promise<string> => {
-  const all = await readFile(DIAG_LOG, "utf8").catch(() => "")
+  const all = await uiDiagTrail.readText()
   const tail = all.slice(diagRead)
   diagRead = all.length
   return tail
