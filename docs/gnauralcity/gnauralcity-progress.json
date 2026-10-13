@@ -666,16 +666,32 @@
       "id": "GCY3.1",
       "phase": "3. Протокол и серверный модуль",
       "title": "Разрез протокола по владельцам (GCY-D23); хосты собирают объединения; алиас @protocol уходит",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY2.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/protocol/{index,audio,schedule,editor,projects,undo-log,fs-browser,spectrogram}.ts",
+        "BodyMonitorCore/ui/protocol.ts",
+        "HostKitCore/server/ui-echo.ts",
+        "MindWaveCore/server/protocol.ts",
+        "SharedPasCore/ts/json-line.ts",
+        "SharedPasCore/ts/sensor-events.ts",
+        "MindWaveCore/server/browser-message-guards.{test,gen,codec}.ts + .fixture.json"
+      ],
       "verify": "typecheck всех хостов и модулей; полная цепочка verify MindWave (AGENTS.md п. 6)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Baseline фазы 3 на чистом HEAD (до шага, по одному набору): qa-validate, typecheck:app/tests MindWave, server typecheck, build, HostKitCore 159/0, server 352/0, GnauralCore ui+server с GNAURAL_AUDIO_TESTS=1 2086/0, Gnauralcity typecheck:app/tests и build — все rc=0.",
+        "Разрез (GCY-D23): SharedPasCore/ts/protocol.ts и spectrogram-protocol.ts удалены. Аудио, расписание, редактор, проекты, журнал правок, файловый браузер, спектрограмма → GnauralCore/ui/protocol/ (spectrogram.ts — файл целиком, sha256 a3485aae… совпал); BodyMonitor без replay_* → BodyMonitorCore/ui/protocol.ts; эхо ui_echo/ui_echo_ack и правило isUiEchoRequest — одно определение в HostKitCore/server/ui-echo.ts (было три копии); реплей, архив, объединения BrowserMessage/ServerEvent, сборный isBrowserMessage и toJson → MindWaveCore/server/protocol.ts; общее (isRecord, parseJsonLine, isNumber, isNonNegativeNumber; события датчиков и форма графика) → SharedPasCore/ts/json-line.ts, sensor-events.ts. Проверка супервизора: каждая непустая строка прежнего protocol.ts нашлась в новых файлах, кроме 33 — шапка LC3.1a (смысл в ui-echo.ts/ws.ts), прежние объединения и эхо-типы (заменены сборкой хоста), приватные isNumber/isNonNegativeNumber (стали экспортом), мёртвый isBodyMonitorBrowserMessage (удалён, GCY-D35), строка export * spectrogram-protocol; новые строки — только шапки, импорты и обёртки гардов владельцев.",
+        "Цикл архив↔BodyMonitor разорван: ArchivedLogEventRecord ссылается на BodyMonitorServerEvent без replay_*. Модуль BodyMonitorCore хоста не импортирует (GCY-D1): контракт адаптера реплея объявлен модулем (BodyMonitorReplaySpeed = 1|2|4|10, BodyMonitorReplayKind, LogChartDataSnapshot), совместимость с типами хоста проверяет компилятор; GnauralScheduleData — из протокола GnauralCore (GCY-D20). Неверный факт задания: BodyMonitorCore шлёт и audio_alpha_relaxation_*/audio_sleep_drowse_* (игровые панели) — send принимает BodyMonitorBrowserMessage | AudioBrowserMessage.",
+        "Алиас @protocol снят: aliases/tsPaths обоих хостов пусты, оба tsconfig.hostkit.json перегенерированы фабрикой, @protocol и protocol-alias.d.ts ушли из MindWaveCore/server/tsconfig.json; импорты всех деревьев — к протоколам владельцев относительным путём; rg @protocol по коду всех репо — только исторические комментарии. Правила: AGENTS.md п. 6a (триггер серверных наборов), CLAUDE.md (SharedPasCore).",
+        "Замок «без изменения поведения» — MindWaveCore/server/browser-message-guards.test.ts (9 тестов, в server-tests): фикстура вердиктов прежних isBrowserMessage/isAudioBrowserMessage/isSpectrogramClientMessage на 2291 сообщении (годные формы всех типов и мутации) снята генератором с SharedPasCore e01ae62 до первой правки; сборный гард хоста, сужение, гард спектрограммы, четыре гарда владельцев и uiEchoAckFor обязаны ответить так же. Red-before: isNumber вместо isNonNegativeNumber в audio_seek → 2 fail (#139 audio_seek positionSec ожидалось false, получено true); снятая проверка пустого requestId → 3 fail; код восстановлен из копий, sha256 сверены.",
+        "Verify супервизора (рабочее дерево, по одному набору): qa-validate OK (190 тестовых файлов достижимы, 120 серверных .ts в программе, 2 хоста); MindWave typecheck:app/tests, server typecheck, build; HostKitCore 159/0; server 361/0 (+9 замка); GnauralCore ui+server с GNAURAL_AUDIO_TESTS=1 2086/0; Gnauralcity typecheck:app/tests и build — все rc=0. Живьём: uitest T-83 (эхо живости, S7 invalid-message) и T-07 — 2/2 OK (night-2026-10-13-17-22-32); слушателя 3377 и headless-браузеров после не осталось. Концы строк: CRLF-файлы CR=LF, новые LF, NUL 0.",
+        "Коммиты: SharedPasCore ef852b6, GnauralCore f6c8f32, BodyMonitorCore fcdca0b, HostKitCore 0bb2ce2, Gnauralcity 35de4c7, MindWaveCore edd9c12, корень 821f5a6."
+      ]
     },
     {
       "id": "GCY3.2",
@@ -1053,6 +1069,11 @@
       "at": "2026-10-13",
       "step": "GCY2.3",
       "note": "PAUSE пройден: владелец принял окно Gnauralcity, список «ещё не работает», имя и черновую иконку. Фаза 2 закрыта. Следующий — GCY3.1 (разрез протокола), перед ним baseline фазы 3."
+    },
+    {
+      "at": "2026-10-13",
+      "step": "GCY3.1",
+      "note": "Шаг сделан: протокол разрезан по владельцам, хост MindWave собирает объединения и isBrowserMessage, алиас @protocol снят; поведение гардов заперто замком на 2291 сообщении. Полная цепочка со звуком зелёная, T-83 и T-07 зелёные. Следующий — GCY3.2."
     }
   ]
 }
