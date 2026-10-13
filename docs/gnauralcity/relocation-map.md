@@ -139,3 +139,11 @@ Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
 |---|---|
 | путь к `server/var/ui-diag.log` в 22 файлах `MindWaveCore/uitest/src` (свой в каждом) | одно место — `uiDiagTrail` в `MindWaveCore/uitest/src/sandbox.ts` (`ui-diag-trail.ts`); переезд лога (`GCY3.5`) правит эту строку |
 | самодельные пути к `Gnaural.exe` в тестах (`MindWaveCore/server/project-store.test.ts`, `GnauralCore/server/gnaural-fallback-duration.test.ts`, четыре теста `GnauralCore/ui/composables`) | `resolveGnauralExecutablePath()` (`GnauralCore/server/gnaural-path.ts`); без exe — красное, громкий пропуск только по `GNAURAL_EXE_LOCKS=skip` (`GnauralCore/server/gnaural-exe-locks.ts`) |
+
+## GCY3.4 — настройки компонента в своём файле
+
+Коммиты: GnauralCore `ca30c17`, MindWaveCore `71e1726`.
+
+| Старый путь | Новый путь |
+|---|---|
+| строки `app_settings.user_data_root` и `app_settings.new_project_defaults` в `<каталог рантайма>/var/mindwave-logs.sqlite` (`MindWaveCore/server/log-db.ts`) | поля `userDataRoot` и `newProjectDefaults` файла `<каталог рантайма>/var/gnaural-settings.json` — хранилище `GnauralCore/server/gnaural-settings.ts`; однократный перенос при первом старте — `MindWaveCore/server/gnaural-settings-migration.ts` (строки базы остаются) |

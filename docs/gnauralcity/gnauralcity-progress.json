@@ -755,16 +755,28 @@
       "id": "GCY3.4",
       "phase": "3. Протокол и серверный модуль",
       "title": "Настройки компонента в своём файле с однократным переносом из базы MindWave (GCY-D24)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/gnaural-settings.ts (+ .test.ts)",
+        "MindWaveCore/server/gnaural-settings-migration.ts (+ .test.ts)",
+        "<каталог рантайма>/var/gnaural-settings.json (рантайм, gitignored)"
+      ],
       "verify": "замок переноса; на копии живой базы владельца корень данных и умолчания нового проекта на месте; полная цепочка verify MindWave (AGENTS.md п. 6)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Хранилище компонента GnauralCore/server/gnaural-settings.ts: файл <каталог рантайма хоста>/var/gnaural-settings.json (каталог — параметр, GCY-D26; var/ — рядом с базой, gitignored; не внутри корня данных), {\"schemaVersion\":1,\"userDataRoot\",\"newProjectDefaults\"}, точный набор полей; нет файла — умолчания; битый/чужой (9 видов) — GnauralSettingsError с путём; атомарная запись (tmp wx + fsync + rename, повторы при занятом файле как у project-store); синхронно, копии в памяти нет. checkNewProjectDefaults остаётся у хоста (noname-template.ts уедет в GCY3.5) и передаётся параметром.",
+        "Перенос (хост) MindWaveCore/server/gnaural-settings-migration.ts: openGnauralSettings создаёт стор и сразу переносит — нет файла → значения из app_settings старыми методами log-db (getProjectSettings/getNewProjectDefaults), запись файла, одна строка лога; есть файл → база не читается. Строки базы не удаляются и не меняются; методы log-db оставлены как источник переноса. server.ts: все чтения/записи через стор; ответы ручек прежние, отказ хранилища — 500 с путём файла (не 403: клиент читает 403 как забор песочницы). В app_settings есть ещё строка audio_presets_root — в коде её не читает никто (проверено grep по трём репо), не переносится.",
+        "Проверка на копии живой базы (исполнитель; все три файла побайтно, сервер владельца не запущен — порты 3300/9000/3377 свободны): до переноса userDataRoot=\"\" (строка есть, значение пустое — корень по умолчанию %LOCALAPPDATA%\\KKSoundCore), newProjectDefaults={durationSec:60, baseFreq:100, beatFreq:10, volL:0.5, volR:0.55, voiceTypeIndex:0}; файл после — ровно эти значения; строки app_settings до/после идентичны; повторный старт ничего не меняет. sha256 живых файлов до/после совпали (sqlite a3ca114c…, -wal 2103ae5f…, -shm 3a225d5e…) — сверено и супервизором; server/var/gnaural-settings.json у владельца не создан.",
+        "Замки: gnaural-settings-migration.test.ts (8, server-tests) и gnaural-settings.test.ts (16, gnaural-tests). Red-before: перенос без умолчаний → 2 fail (newProjectDefaults: null вместо значений); перезапись существующего файла → 4 fail («Z:\\\\Stale» вместо корня владельца, база читалась при файле, битый файл молча перезаписан); тихое умолчание на битом файле → 9 fail стора и 1 fail переноса.",
+        "Verify супервизора (по одному набору): qa-validate OK; MindWave typecheck:app/tests, server typecheck, build; HostKitCore 159/0; server 383/0; GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2102/0; Gnauralcity typecheck:app/tests, build — все rc=0. uitest: исполнитель T-116, T-07 — OK (в песочнице перенос пустой базы — одна строка лога); супервизор T-116, T-120 — 2/2 OK (night-2026-10-13-21-24-57), server/var/gnaural-settings.json владельца после — не создан.",
+        "Текущие данные по GCY-D33: tests.json corpusUnsafeReason у T-116, T-117, T-118, T-120 — «поле userDataRoot файла <MW_RUNTIME_DIR>/var/gnaural-settings.json» вместо строки app_settings; relocation-map.md — раздел GCY3.4. AGENTS.md, CLAUDE.md, project-store-api.md хранения корня в базе не упоминают.",
+        "При первом старте MindWave владельца: одна строка «[gnaural-settings] one-time copy from app_settings … to …\\server\\var\\gnaural-settings.json: userDataRoot=\"\" …, newProjectDefaults={…}», новый файл в server/var; корень данных и проекты на месте. Коммиты: GnauralCore ca30c17, MindWaveCore 71e1726."
+      ]
     },
     {
       "id": "GCY3.5",
@@ -1112,6 +1124,11 @@
       "at": "2026-10-13",
       "step": "GCY3.3",
       "note": "Шаг сделан: тихие пропуски громкие (exe — красное с выключателем по слову владельца; фикстуры из git — отказ; след ui-diag.log в uitest — одно место и строгое чтение; T-42 видит настройку), relocation-map.md заведена. Цепочка со звуком зелёная. F-0098 (T-48: 0xC0000409 один раз из пяти) — на триаж. Следующий — GCY3.4."
+    },
+    {
+      "at": "2026-10-14",
+      "step": "GCY3.4",
+      "note": "Шаг сделан: настройки компонента в <рантайм>/var/gnaural-settings.json, однократный перенос из базы журнала без удаления строк; на копии живой базы значения перенесены как есть, живые файлы не тронуты. Цепочка со звуком зелёная. Следующий — GCY3.5 (аудио-домен → GnauralCore/server)."
     }
   ]
 }
