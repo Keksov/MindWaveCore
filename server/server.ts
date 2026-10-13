@@ -7,6 +7,7 @@ import { XMLParser, XMLBuilder } from "fast-xml-parser"
 import { createSession, type AppSession } from "../../BodyMonitorCore/server"
 import {
   buildInlineContentDisposition,
+  configureDiagnosticsDir,
   createGnauralEditorStore,
   createGnauralSession,
   getAudioFileKind,
@@ -17,25 +18,30 @@ import {
   type GnauralSession,
   type SpectrogramWavCacheFn,
 } from "../../GnauralCore/server"
-import { AudioCacheManifest, pruneDirectoryToBudget } from "./audio-cache-manifest"
-import { getAudioOutputCachePath, gnauralContentFingerprint } from "./audio-cache-key"
-import { createFsProviderRegistry } from "./fs-browser-provider"
-import { createLocalFsProvider } from "./fs-browser-local"
-import { startFsBrowserServer, isLoopbackAddress, ensureLoopbackNoProxy, type FsBrowserServer } from "./fs-browser-server"
+// GCY3.5 (gnauralcity, GCY-D4): аудио-домен сервера — хранилище проектов, журнал версий, файловый
+// браузер, кэш, заготовка noname, тень расписания, голоса проекта, забор записи, правило имён и
+// диагностические логи — переехал в GnauralCore/server. Глубокие пути ниже временны: этот файл ещё
+// держит аудио-ручки и рендер, которые уходят в серверный модуль на GCY3.6 (GCY-D25), а точки входа
+// компонента объявляются на GCY4.1 (GCY-D14).
+import { AudioCacheManifest, pruneDirectoryToBudget } from "../../GnauralCore/server/audio-cache-manifest"
+import { getAudioOutputCachePath, gnauralContentFingerprint } from "../../GnauralCore/server/audio-cache-key"
+import { createFsProviderRegistry } from "../../GnauralCore/server/fs-browser-provider"
+import { createLocalFsProvider } from "../../GnauralCore/server/fs-browser-local"
+import { startFsBrowserServer, type FsBrowserServer } from "../../GnauralCore/server/fs-browser-server"
 import { createLogArchiveStore } from "./log-db"
 import { openGnauralSettings } from "./gnaural-settings-migration"
-import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "./project-voice-state"
+import { applyVoiceStateToDump, parseVoiceStates, publishLoadedScheduleOnce, resolveVoiceMuteTargets, voiceMuteItemsByIndex, voiceMuteMapFrom, type ProjectVoiceState } from "../../GnauralCore/server/project-voice-state"
 import { createLogReplayManager } from "./log-replay"
 import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
-import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, projectIdentityKey, resolveProjectLogDir, type ProjectsMigrationSummary } from "./project-store"
+import { copyProjectsTree, createProjectStore, defaultUserDataRoot, isProjectStoreError, projectIdentityKey, resolveProjectLogDir, type ProjectsMigrationSummary } from "../../GnauralCore/server/project-store"
 // new-project NP2.5 (NP-D16): проверка формы умолчаний нового проекта — та же, что у стора проектов.
-import { checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
-import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "./version-log-store"
-import { armEventLoopLagProbe, perfLog, perfNow } from "./undo-log-perf-log"
-import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "./schedule-shadow"
-import { uiDiagAppend, uiDiagReset } from "./ui-diag-log"
+import { checkNewProjectDefaults, type NewProjectDefaults } from "../../GnauralCore/server/noname-template"
+import { createVersionLogStore, isVersionLogError, type VersionLogCommitInput, type VersionLogGcPolicy, type VersionLogRefsPatch } from "../../GnauralCore/server/version-log-store"
+import { armEventLoopLagProbe, perfLog, perfNow } from "../../GnauralCore/server/undo-log-perf-log"
+import { clearScheduleShadow, readScheduleShadow, writeScheduleShadow } from "../../GnauralCore/server/schedule-shadow"
+import { uiDiagAppend, uiDiagReset } from "../../GnauralCore/server/ui-diag-log"
 import { createPublishCallbacks } from "./publish"
-import { userDataRootFenceProblem } from "./write-fence"
+import { userDataRootFenceProblem } from "../../GnauralCore/server/write-fence"
 import type { AudioFileKind, AudioServerEvent, AudioVoiceMuteItem, AudioVoiceMuteResponse, GnauralScheduleData, ProjectListResponse, ProjectSectionResponse, ProjectSettingsResponse, ProjectShadowPutResponse, ProjectShadowResponse, ProjectUndoLogAppendResponse, ProjectUndoLogBranchesResponse, ProjectUndoLogChainResponse, ProjectUndoLogDeleteBranchResponse, ProjectUndoLogRefsResponse } from "../../GnauralCore/server/protocol"
 import { isRecord } from "../../SharedPasCore/ts/json-line"
 import { toJson } from "./protocol"
@@ -55,6 +61,8 @@ import { checkSpectrogramWorkerHealth } from "../../GnauralCore/server/spectrogr
 // остаётся точкой входа и модулем MindWave: его сессии, сторы, ручки (handleApiRequest), ws и уборка
 // (disposeAudioSession) отдаются каркасу списком модулей — см. вызов startHostServer внизу.
 import { errorResponse, jsonResponse, parseJsonBody } from "../../HostKitCore/server/http"
+// GCY3.5: сетевые охранники — каркаса (GCY1.7), берутся у него, а не через реэкспорт файлового браузера.
+import { ensureLoopbackNoProxy, isLoopbackAddress } from "../../HostKitCore/server/loopback"
 import { resolveServerPort } from "../../HostKitCore/server/port"
 import { startHostServer, type HostServerModule } from "../../HostKitCore/server/start"
 import type { AdminBunActionExtension, AdminBunActionResponse } from "../../HostKitCore/server/admin"
@@ -62,6 +70,13 @@ import type { AdminBunActionExtension, AdminBunActionResponse } from "../../Host
 // Never route same-machine loopback fetches through a local HTTP proxy (owner: "bun must not use a
 // proxy in dev"). Must run before anything issues a loopback fetch.
 ensureLoopbackNoProxy()
+
+// GCY3.5 (gnauralcity, GCY-D26): каталог диагностических логов компонента (ui-diag.log, fs-browser.log,
+// undo-log-perf.log) — параметр хоста. MindWave отдаёт свой server/var — тот же путь, что до переезда,
+// где след ждут читатели uitest (`uiDiagTrail` в uitest/src/sandbox.ts). НЕ runtimeDir: песочница ставит
+// MW_RUNTIME_DIR, и след ушёл бы в её каталог. До любого запроса и до пробы лага ниже: без этого вызова
+// первая запись в лог — отказ (GnauralCore/server/diagnostics-dir.ts).
+configureDiagnosticsDir(join(import.meta.dir, "var"))
 
 // undo-log perf investigation (2026-07-22): catch the process's event loop being blocked by
 // something other than the undo-log code itself (see undo-log-perf-log.ts).
@@ -93,11 +108,15 @@ const gnauralEditorStore = createGnauralEditorStore(runtimeDir)
 // out, so nothing below can read the settings ahead of the migration. A broken file throws here.
 const gnauralSettings = openGnauralSettings(runtimeDir, archiveStore)
 
+// GCY3.5 (gnauralcity, GCY-D27): имя корня данных — параметр хоста. MindWave остаётся на
+// %LOCALAPPDATA%\KKSoundCore без миграции — это ровно тот литерал, что стоял в project-store до переезда.
+const USER_DATA_ROOT_NAME = "KKSoundCore"
+
 // project-store PR1.4 (PR-D5/D6): per-file "Project" folders under the user-data root; the root is
 // re-resolved on every operation so a settings change needs no restart.
 const resolveEffectiveUserDataRoot = (): string => {
   const configured = gnauralSettings.getProjectSettings().userDataRoot
-  return configured !== "" ? configured : defaultUserDataRoot()
+  return configured !== "" ? configured : defaultUserDataRoot(USER_DATA_ROOT_NAME)
 }
 
 // --- new-project NP2.5 (NP-D20): умолчания нового проекта на сервере -----------------------------
@@ -1508,7 +1527,7 @@ const handleApiRequest = async (aRequest: Request): Promise<Response | null> => 
       let migrated: ProjectsMigrationSummary | undefined
       if (body.migrate === true) {
         const previousRoot = resolveEffectiveUserDataRoot()
-        const nextRoot = userDataRoot !== "" ? userDataRoot : defaultUserDataRoot()
+        const nextRoot = userDataRoot !== "" ? userDataRoot : defaultUserDataRoot(USER_DATA_ROOT_NAME)
         migrated = await copyProjectsTree(previousRoot, nextRoot)
       }
 

@@ -11,7 +11,7 @@ The editor carries a built-in profiling apparatus, written during the undo-journ
 | Flag | File | Covers |
 |---|---|---|
 | `PERF_LOG_ENABLED` | `GnauralCore/ui/composables/perf-log.ts` | all client timings (`[gtrack-perf]` console lines), the longtask + Vue-measure observers, live-instance counters, **and** `app.config.performance` |
-| `UNDO_LOG_PERF_LOG_ENABLED` | `MindWaveCore/server/undo-log-perf-log.ts` | server timings → `server/var/undo-log-perf.log` + stdout, and the event-loop lag probe |
+| `UNDO_LOG_PERF_LOG_ENABLED` | `GnauralCore/server/undo-log-perf-log.ts` (since GCY3.5) | server timings → `undo-log-perf.log` in the host's diagnostics directory (MindWave: `MindWaveCore/server/var`, GCY-D26) + stdout, and the event-loop lag probe |
 
 **To profile again, set the relevant flag(s) to `true` and rebuild** (`MindWaveCore/ui`:
 `bun run build`). A useful session usually wants both — a client fetch measured at 300–700 ms

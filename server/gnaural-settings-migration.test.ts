@@ -19,7 +19,7 @@ import { join } from "node:path"
 import { GNAURAL_SETTINGS_FILE_NAME, isGnauralSettingsError } from "../../GnauralCore/server"
 import { createLogArchiveStore, type LogArchiveStore } from "./log-db"
 import { openGnauralSettings, type GnauralSettingsMigrationSource } from "./gnaural-settings-migration"
-import type { NewProjectDefaults } from "./noname-template"
+import type { NewProjectDefaults } from "../../GnauralCore/server/noname-template"
 
 /** Умолчания «как из Настроек» владельца — не те 60 секунд клиентских умолчаний, чтобы совпадение с
  *  чужой константой не могло объяснить зелёное. */

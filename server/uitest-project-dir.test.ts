@@ -15,8 +15,9 @@
 // `bun run test` сервера, команда, которую по AGENTS.md набирают руками в verify. В самом
 // `uitest` замку места нет: по этому каталогу не проходит ни одна команда verify, и тест, который
 // никто не зовёт, не выполняется вовсе (F-0012). Дотягиваться отсюда в соседний пакет —
-// не новость для этой папки: noname-template.test.ts точно так же импортирует
-// `../../GnauralCore/ui/composables/noname-template`.
+// не новость для этой папки: с GCY3.5 сам стор проектов лежит в `GnauralCore/server/project-store.ts`
+// (GCY-D4), а замок остался у хоста — он связывает модуль с `uitest` хоста, и в компоненте, который
+// хост не импортирует (GCY-D1), ему не место.
 //
 // ЧТО ИМЕННО ЗАПЕРТО. Не форма записи, а поведение:
 //   1. САМА РЕГРЕССИЯ, проигранная на диске: в projects/ лежат ДВА настоящих проекта, заготовка
@@ -45,7 +46,7 @@ import {
   projectIdentityKey as serverIdentityKey,
   resolveProjectDir,
   writeProjectFile,
-} from "./project-store"
+} from "../../GnauralCore/server/project-store"
 
 import {
   projectDirFor,

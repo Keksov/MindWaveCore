@@ -23,7 +23,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { getAudioOutputCachePath } from "./audio-cache-key"
+import { getAudioOutputCachePath } from "../../GnauralCore/server/audio-cache-key"
 import {
   endRuleDiscriminator,
   fallbackDurationDiscriminator,

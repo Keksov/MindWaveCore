@@ -30,7 +30,7 @@ import { join } from "node:path"
 import { isGnauralSettingsError, type GnauralSettingsStore } from "../../GnauralCore/server"
 import { openGnauralSettings } from "./gnaural-settings-migration"
 import { createLogArchiveStore } from "./log-db"
-import { checkNewProjectDefaults, type NewProjectDefaults } from "./noname-template"
+import { checkNewProjectDefaults, type NewProjectDefaults } from "../../GnauralCore/server/noname-template"
 import {
   fallbackDurationArgs,
   fallbackDurationDiscriminator,

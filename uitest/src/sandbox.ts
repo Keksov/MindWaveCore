@@ -20,7 +20,9 @@ export const serverDir = resolve(uitestDir, "..", "server")
 /**
  * GCY3.3 (GCY-D34): журнальный след сервера — ЕДИНСТВЕННОЕ место, где uitest знает его путь.
  * Читатели берут его отсюда; каждый старт песочницы доказывает, что её сервер пишет именно сюда
- * (ui-diag-trail.ts). Переезд лога (GCY3.5) правит эту строку — и только её.
+ * (ui-diag-trail.ts). Переезд лога правит эту строку — и только её. GCY3.5 путь не сдвинул: писатель
+ * уехал в GnauralCore/server, а каталог диагностики стал параметром хоста — MindWave передаёт свой
+ * server/var (server.ts, GCY-D26).
  */
 export const uiDiagTrail = createUiDiagTrail(join(serverDir, "var", "ui-diag.log"))
 const examplesDir = resolve(uitestDir, "..", "..", "GnauralCore", "examples")
