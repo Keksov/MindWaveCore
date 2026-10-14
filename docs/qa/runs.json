@@ -4882,6 +4882,34 @@
         "F-0101",
         "F-0102"
       ]
+    },
+    {
+      "id": "R-2026-10-14-04",
+      "startedAt": "2026-10-14",
+      "finishedAt": "2026-10-14",
+      "profile": "targeted",
+      "build": "Восстановление корпуса uitest/corpus/forest после инцидента R-2026-10-14-03 (расследование удалило посеянный проект Forest с журналом сквозь junction). Решение владельца 2026-10-14: «Новый журнал на том же треке» — полный --reseed отвергнут (источник d:\\bin\\…\\ForestMeditation с 2026-08-13 — другой трек e269ad05, корпус переснят на 4b9b5c72; --reseed снёс бы и seed-persist). Трек 4b9b5c72, seed-persist, initial-meta не тронуты; штатный пре-ролл раннера завёл forestmeditation-26e357ef заново (headBefore null → база smv8gl5bj-base) и вернул persist из посева. Долгая дистанция журнала начинается с нуля. Код: рабочие деревья после GCY3.6.",
+      "results": [
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "первый сценарий на восстановленном корпусе",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-18-38-02/T-12.log"
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-18-38-02/T-22.log"
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-18-38-02/T-36.log"
+        }
+      ],
+      "findings": []
     }
   ]
 }
