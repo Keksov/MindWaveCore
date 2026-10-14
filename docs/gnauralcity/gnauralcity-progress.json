@@ -865,16 +865,25 @@
       "id": "GCY3.8",
       "phase": "3. Протокол и серверный модуль",
       "title": "Gnauralcity монтирует серверный модуль; список «ещё не работает» → пусто",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.7"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "Gnauralcity/server/server.ts (createGnauralServerModule)",
+        "Gnauralcity/server/package.json (HK_DEV)",
+        "Gnauralcity/README.md"
+      ],
       "verify": "живой Gnauralcity: открыть, играть, править, undo, отсоединить панель",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-15",
+      "finishedAt": "2026-10-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Gnauralcity/server/server.ts монтирует createGnauralServerModule: корень данных Gnauralcity (GCY-D27), каталог рантайма HK_RUNTIME_DIR (по умолчанию server/), каталог диагностики всегда server/var (GCY-D26), заборчик HK_WRITE_FENCE, DEV — HK_DEV (имена GCY-D38; запасных MW_* нет — наследия у Gnauralcity нет); хранилище настроек — своё у модуля (<рантайм>/var/gnaural-settings.json; перенос из базы только у MindWave, GCY-D24); модули [gnaural] — незаявленное ws-сообщение каркас отбрасывает; startBackgroundTasks и строка консоли файлового браузера — как у MindWave. Общая функция чтения каталогов/переменных для обоих хостов в HostKitCore — в GCY4.4 (там же MindWave получит HK_* с запасными MW_*). Клиенту Gnauralcity ничего добавлять не пришлось.",
+        "Живой прогон Gnauralcity (исполнитель; Playwright под node, сервер на 3411, LOCALAPPDATA/HK_RUNTIME_DIR/HK_WRITE_FENCE в scratchpad, настоящий %LOCALAPPDATA%\\Gnauralcity не создан): 31/31 PASS — открытие #/audio (ws audio_status на открытии, PUT /api/new-project-defaults 200); стартовый noname открыт (стор startup-project opened, …\\localappdata\\Gnauralcity\\documents\\noname.gnaural, 2 дорожки); корень данных <LOCALAPPDATA>\\Gnauralcity с cache/projects; файловый браузер жестом Меню → Файл → Открыть… (/api/fs/info, 6 корней, двойной клик открыл circle.gnaural и points.gnaural); игра — playing, позиция 0 → 2,06 с, Стоп → idle (звук ~3 с); спектр — воркер найден запасным путём SpectrumCore/build, 54 кадра spectrogram:tile, ни одного spectrogram:error, панель отрисована (скриншот окна пробы); правка точки Ctrl-драгом на points.gnaural — в файле 15/160 → 15/208.552, Ctrl+Z — исходный файл, save 200; отсоединённая панель #/panel/track-editor — правка в дочернем окне 140 → 177, Ctrl+Z в главном — 140; /api/ui-diag POST 200, маркер и 14 строк [journal-srv] в Gnauralcity/server/var/ui-diag.log; ответов /api ≥ 400 и ошибок консоли — 0. Прогон без забора (как в продукте) — 30/30. С забором на files и корнем по умолчанию стартовый noname вне забора (403) — свойство песочницы (как np32), решено перестановкой корня PATCH /api/project-settings. Останов — SIGINT обёртки (цепочка каркаса), после: нет слушателя 3411, Gnaural.exe, воркера, браузера пробы. Оговорки: каталог тайлов cache/spectrogram-overview пустой (кэш чанков заполнен) — с MindWave не сверено; правка circle.gnaural не сохраняется по природе (генератор точек), поэтому правка/undo — на points.gnaural.",
+        "Список «ещё не работает» (GCY-D15) после шага: закрыты (2) звук и редактор, (3) стартовый noname, (4) файловый браузер, (7) корень данных, (9) /api/ui-diag (ранее, GCY2.2 — (1) эхо, (5) язык/Bun-действия). Остаются со своими шагами: (6) ключи вида компонента mindwave-… — GCY4.3 (ключи каркаса панелей уже gnauralcity-panel-*); (8) воркер спектра в server/vendor — GCY5.3 (на этой машине спектр работает через соседний SpectrumCore/build, без сборки SpectrumCore спектра нет); (10) песочница uitest для Gnauralcity — GCY5.1; (11) относительные импорты GnauralCore — GCY4.1. Толкование супервизора: строка шага «список → пусто» противоречит самому плану, относящему (6)(8)(10)(11) к поздним шагам; GCY3.8 закрывает принадлежащее фазе 3 — вынесено на PAUSE GCY3.9.",
+        "Verify супервизора: полная цепочка со звуком по одному набору — qa-validate OK; MindWave typecheck:app/tests, server typecheck (Gnauralcity/server в программе), build; HostKitCore 167/0; server 88/0; GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2430/0; Gnauralcity typecheck:app/tests, build — rc=0. Побочный эффект живого прогона: в настоящем Gnauralcity/server/var (gitignored) созданы ui-diag.log и fs-browser.log. Коммиты: Gnauralcity 1c655b5, корень 8600d84."
+      ]
     },
     {
       "id": "GCY3.9",
@@ -1182,6 +1191,11 @@
       "at": "2026-10-15",
       "step": "GCY3.7",
       "note": "Шаг сделан: ws-диспетчер разрезан — аудио и спектрограмма в модуле GnauralCore по заявке, ЭЭГ/replay/архив/BodyMonitor у хоста, releaseTempFile перевёрнут на подписку, мёртвое удалено; золотая таблица ws 0 отличий; цепочка со звуком и 15 живых сценариев зелёные. Следующий — GCY3.8 (Gnauralcity монтирует модуль)."
+    },
+    {
+      "at": "2026-10-15",
+      "step": "GCY3.8",
+      "note": "Шаг сделан: Gnauralcity монтирует серверный модуль GnauralCore — живой прогон 31/31 (noname, файловый браузер, игра, спектр, правка и undo, отсоединённая панель, ui-diag); из списка «ещё не работает» закрыты пункты фазы 3, остаются (6)(8)(10)(11) со своими шагами. Цепочка со звуком зелёная. Открыт PAUSE GCY3.9."
     }
   ]
 }
