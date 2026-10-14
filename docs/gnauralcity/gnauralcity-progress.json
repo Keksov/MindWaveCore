@@ -838,16 +838,28 @@
       "id": "GCY3.7",
       "phase": "3. Протокол и серверный модуль",
       "title": "Разрез ws-диспетчера: аудио и спектрограмма — в модуль; ЭЭГ-режимы, replay, архив — MindWave поверх публичного API; переворот releaseTempFile; мёртвое удаляется (GCY-D35)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/server-ws.ts (createGnauralWsHandler, isGnauralWsMessage, createTransportCommandHub) + server-ws.test.ts",
+        "HostKitCore/server/start.ts (claims)",
+        "BodyMonitorCore/ui/protocol.ts (ЭЭГ-команды, isValidBodyMonitorAudioModeMessage)",
+        "MindWaveCore/server/ui-ws-dispatch.test.ts; replay-audio-control.ts (subscribeReplayToTransportCommands)"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6) с GNAURAL_AUDIO_TESTS=1; живой ЭЭГ-режим и replay со звуком",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-14",
+      "finishedAt": "2026-10-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Этап 1 (исполнитель, без правок): карта ui-ws-handler.ts (490 строк) по меткам WS-AUDIO/WS-SPECTRO/HOST-EEG/HOST-REPLAY/HOST-ARCHIVE/HOST-BM/DEAD; выводы — хвост диспетчера работает только для bodymonitor_server_*/stdio_*; строка лога «[ui:ws] <type>» — контракт ~10 uitest-сценариев; клиенты опираются на audio_status при каждом открытии, но не на порядок семей; заявка по префиксу audio_* захватила бы ЭЭГ-команды и негодные audio_* (хост перестал бы отвечать invalid-message). Решения супервизора 2026-10-14 в рамках D12/D23/D25/D35: заявка ws = проверяющий гард, первый заявивший — исключительно; ЭЭГ-типы — в протокол BodyMonitorCore (E2: их шлёт BodyMonitorCore/ui, провод прежний); bodymonitor_request_* удалить; порядок open побайтно (O2 — третий модуль хоста только с open); onTransportCommand \"start\"|\"stop\" синхронно до действия; мост удалить; isAudioBrowserMessage удалить.",
+        "7a (HostKitCore ac344ec): HostServerModuleWs.claims — разобранный JSON заявкам по порядку списка, первый заявивший получает сообщение один, незаявленное и битый JSON — модулям без заявки, эхо у каркаса, до вызова модуля без await. Замок L-W1 (6 тестов), red-before на 6 мутациях. Супервизор: HostKitCore 167/0, server 85/0, server typecheck.",
+        "7b (GnauralCore fd22121, BodyMonitorCore 7210c83, MindWaveCore d44e578): удалены app-ws-handler.ts, ветка, типы и гард bodymonitor_request_*, isAudioBrowserMessage; ЭЭГ-команды перенесены в BodyMonitorCore (ветки гарда дословно). Корпус browser-message-guards: сборный вердикт прежний, кроме объявленной дельты — ровно 24 прежде принятых bodymonitor_request_* теперь false (заперто тестом); ЭЭГ в семье bodymonitor. T-69 16 → 10, T-82 без R3. Red-before на 5 мутациях. Супервизор: server 80/0, build, живьём T-82, T-83 — 2/2.",
+        "7c (GnauralCore 7f96155, MindWaveCore 7a0d4b1): server-ws.ts — аудио-ветки и спектрограмма дословно (обратная сверка: 158 из 193 удалённых строк дословно, 35 — разрешённые группы: импорты, типы сокета, сигнатуры, toJson → JSON.stringify, переписанный комментарий RTC3.1), заявка isGnauralWsMessage, команда транспорта первой строкой audio_start/audio_stop до beginStart/stop; мост удалён; хост — BodyMonitor, ЭЭГ (releaseTempFile напрямую), replay, архив, ответы на негодное; реплей подписан subscribeReplayToTransportCommands; модули каркаса [mindwave, gnaural, mindwave-replay-open] — третий только с open, цепочка останова прежняя. Золотая таблица ws (копия байтов HEAD после 7b без junction; 61 шаг, 184 строки: open с реплеем и без, битое/неизвестное/эхо, аудио-команды, подписка и правка файла, ЭЭГ, спектрограмма на путях отказа, replay_*, bodymonitor_* с неостановимым реплеем, гонка start+stop в одном тике, три сокета) — до/после 0 отличий трижды; чувствительность: порядок O1 даёт ровно одно отличие. Замки L-W2…L-W5, red-before на 17 мутациях (+M5b — снимок поколения после await: краснеют L-W3 и T-69).",
+        "Verify супервизора: полная цепочка со звуком по одному набору — qa-validate OK (199 тестовых файлов, 139 серверных .ts); MindWave typecheck:app/tests, server typecheck, build; HostKitCore 167/0; server 88/0; GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2430/0; Gnauralcity typecheck:app/tests, build — rc=0. Живьём 15/15 (forest-2026-10-14-21-48-06): T-85 реплей со звуком — реальный «Стоп» транспорта убрал временный файл через подписку; ЭЭГ-режим T-75, T-82; эхо T-83; читатели строки [ui:ws] T-71, T-72, T-74, T-76, T-77, T-78, T-79; спектр T-44, T-45, T-49; T-07. Ручным остаётся игровая панель ЭЭГ: её кнопка требует живого ЭЭГ-прибора (canStartCalibration).",
+        "7d: AGENTS.md п. 6, CLAUDE.md (заявки ws, ws модуля и onTransportCommand, мост удалён, ЭЭГ в BodyMonitorCore, три модуля MindWave), комментарий SLS-D2 GnauralCore/ui/stores/audio.ts, relocation-map.md — раздел GCY3.7; tests.json: T-69, T-86, T-82 — текущие данные, новые T-136 (server-ws.test.ts, QA-I48/I52) и T-137 (ui-ws-dispatch.test.ts, QA-I52); замки GCY3.6 (server-module, component-imports, archive-audio-schedule) в tests.json не заведены — инварианта поведения под них нет, их охват держит validate-qa через шаги verify. Коммиты: 7a HostKitCore ac344ec; 7b GnauralCore fd22121, BodyMonitorCore 7210c83, MindWaveCore d44e578; 7c GnauralCore 7f96155, MindWaveCore 7a0d4b1; 7d GnauralCore c9e776f, корень 3a01719."
+      ]
     },
     {
       "id": "GCY3.8",
@@ -1165,6 +1177,11 @@
       "at": "2026-10-14",
       "step": "GCY3.6",
       "note": "Шаг сделан: серверный модуль GnauralCore (createGnauralServerModule) смонтирован в MindWave, хвост /api 404 у каркаса; 57 ручек побайтно те же; цепочка со звуком зелёная, fast 50/53 — три красных старше шага (F-0100…F-0102). Инцидент: корпус Forest повреждён расследованием — ждёт решения владельца. Следующий — GCY3.7 (разрез ws-диспетчера)."
+    },
+    {
+      "at": "2026-10-15",
+      "step": "GCY3.7",
+      "note": "Шаг сделан: ws-диспетчер разрезан — аудио и спектрограмма в модуле GnauralCore по заявке, ЭЭГ/replay/архив/BodyMonitor у хоста, releaseTempFile перевёрнут на подписку, мёртвое удалено; золотая таблица ws 0 отличий; цепочка со звуком и 15 живых сценариев зелёные. Следующий — GCY3.8 (Gnauralcity монтирует модуль)."
     }
   ]
 }

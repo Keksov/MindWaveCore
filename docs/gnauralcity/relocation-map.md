@@ -187,3 +187,49 @@ Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
 | `MindWaveCore/server/server.ts`: хвост `404 «API route not found»` последней строкой `handleApiRequest` | `HostKitCore/server/start.ts` (`createHostFetch`, после всех модулей) |
 | `MindWaveCore/server/server.ts`: `releaseTempFile` реплея внутри `disposeAudioSession` | `dispose` модуля MindWave (`disposeReplayTemp`), стоит в списке каркаса первым |
 | исходник ручек для `GnauralCore/ui/settings/{project-settings-failure,new-project-sync-banner}.test.ts` — `MindWaveCore/server/server.ts` | `GnauralCore/server/server-routes.ts` |
+
+## GCY3.7 — разрез ws-диспетчера: аудио и спектрограмма — в модуль GnauralCore
+
+### 7a — заявки ws у каркаса
+
+Коммиты: HostKitCore `ac344ec`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `HostKitCore/server/start.ts`, `createHostWebSocket`: каждое ws-сообщение (кроме эха) — `message` КАЖДОГО модуля | там же, по заявкам: `HostServerModuleWs.claims(parsed)`; первый заявивший получает сообщение один, незаявленное (и битый JSON) — модули без заявки; замок — `HostKitCore/server/start.test.ts` |
+
+### 7b — мёртвое и протокол ЭЭГ-режимов
+
+Коммиты: GnauralCore `fd22121`, BodyMonitorCore `7210c83`, MindWaveCore `d44e578`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/server/app-ws-handler.ts` (`AppSocketData`, `handleAppMessage`; маршрута `/ws/app` не было) | → удалён (`GCY-D35`) |
+| ветки `bodymonitor_request_alpha_relaxation_*`/`_sleep_drowse_*` в `MindWaveCore/server/ui-ws-handler.ts`; их типы и ветки гарда в `BodyMonitorCore/ui/protocol.ts` | → удалены (`GCY-D25`, `GCY-D35`); такое сообщение теперь — `invalid-message`, дельта объявлена в `MindWaveCore/server/browser-message-guards.test.ts` |
+| ЭЭГ-команды `audio_alpha_relaxation_*`, `audio_sleep_drowse_*` в `GnauralCore/ui/protocol/audio.ts` (`AudioBrowserMessage`, `isValidAudioBrowserMessage`) | `BodyMonitorCore/ui/protocol.ts` — `BodyMonitorAudioModeBrowserMessage`, `isValidBodyMonitorAudioModeMessage` (внутри `isValidBodyMonitorBrowserMessage`); строки `type` прежние |
+| `isAudioBrowserMessage` (сужение по префиксу `audio_`, `GnauralCore/ui/protocol/audio.ts`) | → удалён (`GCY-D35`); вместе с ним — его проверка в корпусе `browser-message-guards.test.ts` |
+| вход R3 (`bodymonitor_request_alpha_relaxation_start`) в `MindWaveCore/uitest/src/probe-lc32-foreign-status-no-douse.ts` (T-82) | → снят; пробы вне каталога (`probe-lc12-foreign-status.ts`, `probe-cr41-echo-cost-foreign.ts`) не правились |
+
+### 7c — разрез диспетчера и переворот `releaseTempFile`
+
+Коммиты: GnauralCore `7f96155`, MindWaveCore `7a0d4b1`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/server/ui-ws-handler.ts`: `socketWatchedPath`, `socketSpectrogram`, `getSpectrogramSession`, `handleUiClose`, ветка `spectrogram:*`, аудио-ветки `audio_start/stop/pause/resume/seek/set_volume/subscribe_schedule`, `audio_status` в `handleUiOpen`, строка лога `[ui:ws] <type>` для них | `GnauralCore/server/server-ws.ts` — `createGnauralWsHandler` (тела дословно; карты — локальные переменные фабрики), заявка `isGnauralWsMessage`; смонтирована как `ws` модуля (`server-module.ts`) |
+| `void replayAudioControl.releaseTempFile()` в ветках `audio_start`/`audio_stop` диспетчера хоста | модуль сообщает о команде транспорта (`emitTransportCommand` → `api.onTransportCommand`, `GnauralCore/server/server-ws.ts`, `server-module.ts`); реплей хоста подписан — `subscribeReplayToTransportCommands` в `MindWaveCore/server/replay-audio-control.ts`, подписка в `server.ts` |
+| `gnaural.bridge` (`GnauralUiWsBridge`: сессия, вотчер, кэши спектрограммы, секция голосов, папка проекта, длительность) | → удалён; хосту хватает `gnaural.api` (`UiWsContext.audioSession` — `Pick<GnauralServerApi, …>`; `createReplayAudioControl({ getSession: () => gnaural.api })`, тип `ReplayAudioSession`) |
+| снимки реплея в `handleUiOpen` (`MindWaveCore/server/ui-ws-handler.ts`) | `handleUiOpenReplaySnapshots` там же; зовёт его третий модуль хоста `mindwave-replay-open` (только `ws.open`, без `dispose`) в `server.ts` — после модуля GnauralCore, ради прежнего порядка `open` (решение O2) |
+| ЭЭГ-ветки в общем аудио-блоке диспетчера хоста | свой блок `isValidBodyMonitorAudioModeMessage` в `MindWaveCore/server/ui-ws-handler.ts` поверх публичного API модуля (тот же try/catch с `audio_error`) |
+| `MindWaveCore/server/audio-start-cancel.test.ts` (T-69), `replay-temp-cleanup.test.ts` (T-86): стенд — `handleUiMessage` с полным контекстом | те же файлы: стенд — каркас `createHostWebSocket` с модулем хоста и ws-частью модуля (`createGnauralWsHandler`) и подпиской реплея |
+| — | новые замки: `GnauralCore/server/server-ws.test.ts` (ws-часть модуля), `MindWaveCore/server/ui-ws-dispatch.test.ts` (ответы ws через каркас, порядок `open`, сборка модулей в `server.ts`); заявка модуля на корпусе — в `browser-message-guards.test.ts` |
+
+### 7d — документы
+
+Коммиты: GnauralCore `c9e776f`, корень `3a01719`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `CLAUDE.md`: временный `bridge`, два модуля MindWave, раздача ws всем модулям | заявки ws каркаса, `ws` и `onTransportCommand` модуля GnauralCore, три модуля MindWave (третий — только `open`), ЭЭГ-команды в протоколе BodyMonitorCore |
+| `AGENTS.md` п. 6: замки хоста без разреза ws | плюс `ui-ws-dispatch.test.ts`; ws-часть модуля — в наборе `GnauralCore`, заявки — в `HostKitCore` |
+| комментарий SLS-D2 в `GnauralCore/ui/stores/audio.ts`: `audio_status` на открытии шлёт `handleUiOpen` хоста | шлёт `open` ws-части модуля (`GnauralCore/server/server-ws.ts`) |
