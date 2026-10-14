@@ -39,6 +39,8 @@ import {
   isValidAudioBrowserMessage,
 } from "../../GnauralCore/server/protocol"
 import { isUiEchoRequest, uiEchoAckFor } from "../../HostKitCore/server/ui-echo"
+// GCY3.7 (L-W2): заявка ws-части модуля GnauralCore (тестовый глубокий импорт до замка контракта GCY4.2).
+import { isGnauralWsMessage } from "../../GnauralCore/server/server-ws"
 import { decodeGuardValue } from "./browser-message-guards.codec"
 import { isBrowserMessage, isValidReplayBrowserMessage } from "./protocol"
 
@@ -164,6 +166,21 @@ describe("GCY3.1: гарды входящих сообщений после ра
     const changed = cases.filter((aCase) => isRemovedType(aCase) && aCase.isBrowserMessage === true)
     expect(changed.length).toBe(24)
     expect(changed.filter((aCase) => outcomeOf(() => isBrowserMessage(aCase.decoded)) !== false).map((aCase) => aCase.label)).toEqual([])
+  })
+
+  // GCY3.7 (GCY-D25), замок L-W2: каркас отдаёт модулю GnauralCore только то, что тот заявил, а всё прочее —
+  // модулю хоста без заявки. Заявка обязана совпасть с прежним разбором диспетчера хоста: спектрограмма — то,
+  // что брал прежний `isSpectrogramClientMessage` (он стоял ДО `isBrowserMessage`); аудио — прежде принятые
+  // сообщения семьи `audio` (без ЭЭГ-режимов). Шире — и хост перестал бы отвечать `invalid-message` на
+  // негодное или обслуживать ЭЭГ-режимы; уже — и годная команда ушла бы хосту.
+  test("GCY3.7 (L-W2): заявка модуля GnauralCore = прежняя спектрограмма + прежде принятые аудио-команды компонента", () => {
+    expect(mismatches(
+      (aCase) => outcomeOf(() => isGnauralWsMessage(aCase.decoded)),
+      (aCase) => aCase.isSpectrogramClientMessage === true || (aCase.isBrowserMessage === true && familyOf(aCase.decoded) === "audio"),
+    )).toEqual([])
+    // Не по пустоте: заявленных случаев обоих видов достаточно.
+    expect(cases.filter((aCase) => aCase.isSpectrogramClientMessage === true).length).toBeGreaterThan(100)
+    expect(cases.filter((aCase) => aCase.isBrowserMessage === true && familyOf(aCase.decoded) === "audio").length).toBeGreaterThan(0)
   })
 
   test("GCY3.7: гард ЭЭГ-режимов BodyMonitorCore принимает ровно прежде принятые ЭЭГ-команды", () => {

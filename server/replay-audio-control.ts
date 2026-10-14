@@ -23,11 +23,21 @@ import { readdir, rm, stat, unlink } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
 import { dirname, join } from "node:path"
 
-import type { GnauralSession } from "../../GnauralCore/server"
+import type { GnauralServerApi } from "../../GnauralCore/server"
+
+/**
+ * GCY3.7 (GCY-D25): то, чем реплей управляет звуком, — часть публичного API серверного модуля GnauralCore
+ * (`gnaural.api`). До GCY3.7 это была сама сессия движка (`GnauralSession`, через временный мост модуля);
+ * методы и их смысл те же — API зовёт сессию напрямую. Сессия движка этому типу тоже удовлетворяет (тесты).
+ */
+export type ReplayAudioSession = Pick<GnauralServerApi, "beginStart" | "start" | "stop" | "pause" | "resume" | "seek">
 
 export interface ReplayAudioControlOptions {
-  /** Сессия движка. Геттер, а не значение: в server.ts она создаётся ПОЗЖЕ этой фабрики. */
-  readonly getSession: () => GnauralSession
+  /**
+   * Звук — публичный API модуля GnauralCore. Геттер, а не значение: так было, пока сессия в server.ts
+   * создавалась ПОЗЖЕ этой фабрики (до GCY3.6); замыкание читает значение в момент вызова.
+   */
+  readonly getSession: () => ReplayAudioSession
   /** Корни, разрешённые движку к чтению (fs-browser roots или заборчик MW_WRITE_FENCE). */
   readonly getAccessRoots: () => Promise<readonly string[]>
   /** Куда класть временный файл реплея; в проде — tmpdir(). */
@@ -45,7 +55,9 @@ export interface ReplayAudioControl {
    * записанный за нами файл. Сессию НЕ трогает — её останавливает или перезапускает сам
    * вызывающий; здесь только уборка за реплеем.
    *
-   * Зовут его шесть пользовательских веток смены транспорта в ui-ws-handler.ts. Инвариант
+   * Зовут его шесть пользовательских веток смены транспорта: четыре ветки ЭЭГ-режимов в ui-ws-handler.ts
+   * напрямую и — с GCY3.7 — `audio_start`/`audio_stop` модуля GnauralCore через подписку на его команды
+   * транспорта (`subscribeReplayToTransportCommands` ниже). Инвариант
    * владельца — «файл убирается, когда воспроизведение прекращено ЛЮБЫМ способом», а запуск
    * другого файла прекращает воспроизведение реплейного так же верно, как Стоп.
    *
@@ -215,3 +227,20 @@ export const createReplayAudioControl = (aOptions: ReplayAudioControlOptions): R
     },
   }
 }
+
+/**
+ * GCY3.7 (план gnauralcity, GCY-D25) — ПЕРЕВОРОТ `releaseTempFile`. До GCY3.7 ветки `audio_start` и
+ * `audio_stop` диспетчера хоста звали `releaseTempFile()` первой строкой сами; эти ветки уехали в
+ * серверный модуль GnauralCore, а модуль не знает реплея MindWave (компонент не импортирует хост, GCY-D14).
+ * Поэтому связь перевёрнута: модуль сообщает о КОМАНДЕ транспорта (`api.onTransportCommand`) — синхронно,
+ * в том же месте ветки, где стоял вызов, до `beginStart`/`stop`, — а реплей отпускает свой файл здесь.
+ * Как и прежде, промис сноса брошен без ожидания: ветке транспорта ждать нечего (см. `releaseTempFile`).
+ * Команд у модуля две — `start` и `stop`, и обе прекращают воспроизведение реплейного файла.
+ * Подписывается хост один раз при старте (server.ts); возвращает отписку.
+ */
+export const subscribeReplayToTransportCommands = (
+  aApi: Pick<GnauralServerApi, "onTransportCommand">,
+  aControl: Pick<ReplayAudioControl, "releaseTempFile">,
+): (() => void) => aApi.onTransportCommand(() => {
+  void aControl.releaseTempFile()
+})

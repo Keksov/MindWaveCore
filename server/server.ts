@@ -12,11 +12,11 @@ import { createLogArchiveStore } from "./log-db"
 import { openGnauralSettings } from "./gnaural-settings-migration"
 import { subscribeArchiveToScheduleLoads } from "./archive-audio-schedule"
 import { createLogReplayManager } from "./log-replay"
-import { createReplayAudioControl, sweepOrphanReplayTempFiles } from "./replay-audio-control"
+import { createReplayAudioControl, subscribeReplayToTransportCommands, sweepOrphanReplayTempFiles } from "./replay-audio-control"
 import { createPublishCallbacks } from "./publish"
 import { isRecord } from "../../SharedPasCore/ts/json-line"
 import { toJson } from "./protocol"
-import { handleUiClose, handleUiMessage, handleUiOpen, type UiSocketData, type UiWsContext } from "./ui-ws-handler"
+import { handleUiMessage, handleUiOpen, handleUiOpenReplaySnapshots, type UiSocketData, type UiWsContext } from "./ui-ws-handler"
 // GCY1.7 (gnauralcity, GCY-D29, GCY-D4): каркас сервера HostKitCore — старт (Bun.serve, статика,
 // upgrade /ws/ui, админ-ручки «Bun-действий», хвост 404 для /api, цепочка останова) и HTTP-утилиты.
 // Этот файл остаётся точкой входа и модулем MindWave: его ручки (handleApiRequest — архив и логи), ws
@@ -271,12 +271,18 @@ const ensureBodyMonitorRunning = async (aServer: Server<SocketData>): Promise<vo
 // F-0042 (путь 5) — переехало в replay-audio-control.ts ДОСЛОВНО. Здесь остался только вызов
 // фабрики: пока код лежал литералом внутри createLogReplayManager, маршрут реплея нельзя было
 // накрыть замком, не подняв весь сервер (это и записано в находке F-0044).
-// GCY3.6: сессия и корни доступа — у модуля GnauralCore (сессия пока мостом, до GCY3.7).
+// GCY3.6, GCY3.7: звук и корни доступа — публичный API модуля GnauralCore (до GCY3.7 сессия шла мостом).
 const replayAudioControl = createReplayAudioControl({
-  getSession: () => gnaural.bridge.session,
+  getSession: () => gnaural.api,
   getAccessRoots: gnaural.api.getAccessRoots,
   tempDir: tmpdir(),
 })
+
+// GCY3.7 (GCY-D25): ПЕРЕВОРОТ `releaseTempFile` (F-0044). Ветки `audio_start`/`audio_stop` — у модуля
+// GnauralCore; он сообщает о команде транспорта синхронно, первой строкой ветки, а реплей отпускает свой
+// временный файл здесь — подпиской (replay-audio-control.ts). Подписка — до старта сервера, то есть до
+// первого ws-сообщения.
+subscribeReplayToTransportCommands(gnaural.api, replayAudioControl)
 
 // RTC3.2 (replay-temp-cleanup, RTC-D4): стартовая уборка СИРОТ реплея. Единственное, что убирает
 // мусор, уже накопленный на машине, и единственное, что закрывает нештатное завершение (kill), до
@@ -499,28 +505,23 @@ const DEFAULT_SERVER_PORT = 3300
 
 // GCY3.6 (GCY-D25): контекст ws-диспетчера хоста — той же формы, что и раньше, и, как раньше, собирается
 // на КАЖДЫЙ вызов: replayPublisher — это `server`, который присваивается только после старта каркаса,
-// а объект, собранный заранее, держал бы его undefined навсегда. Аудио-поля — у модуля GnauralCore:
-// публичный API (корни доступа) и временный мост (сессия, вотчер, кэши спектрограммы; уходит в GCY3.7,
-// когда аудио-ветки ws переедут в модуль).
+// а объект, собранный заранее, держал бы его undefined навсегда. Звук — публичный API модуля GnauralCore
+// (GCY3.7: временный мост удалён — аудио-ветки и спектрограмма ws теперь у модуля, server-ws.ts).
 const uiWsContext = (): UiWsContext => ({
-  audioSession: gnaural.bridge.session,
+  audioSession: gnaural.api,
   archiveStore,
   getAudioAccessRoots: gnaural.api.getAccessRoots,
   replayManager,
   replayAudioControl,
   replayPublisher: server,
-  scheduleWatcher: gnaural.bridge.scheduleWatcher,
-  spectrogramWavCache: gnaural.bridge.spectrogramWavCache,
-  spectrogramTileCacheDir: gnaural.bridge.spectrogramTileCacheDir,
-  spectrogramChunkCacheDir: gnaural.bridge.spectrogramChunkCacheDir,
-  projectVoiceMuteMap: gnaural.bridge.projectVoiceMuteMap,
-  projectTempDir: gnaural.bridge.projectTempDir,
-  fallbackDurationSec: gnaural.bridge.fallbackDurationSec,
 })
 
-// GCY1.7 (gnauralcity, GCY-D29), GCY3.6: модуль MindWave для каркаса сервера — его HTTP-ручки (логи и
-// архив сеансов), ws (весь диспетчер /ws/ui, включая аудио-ветки до GCY3.7) и уборка реплея. /api/fs/info,
-// loopback-охранник аудио и аудио-ручки — у модуля GnauralCore; не /api — null, и каркас отдаёт статику.
+// GCY1.7 (gnauralcity, GCY-D29), GCY3.6, GCY3.7: модуль MindWave для каркаса сервера — его HTTP-ручки (логи
+// и архив сеансов), ws и уборка реплея. ws у него БЕЗ заявки: каркас отдаёт ему всё, что не заявил модуль
+// GnauralCore (его заявка — годные аудио-команды и спектрограмма), — ЭЭГ-режимы, реплей, BodyMonitor и
+// ответы на негодное (`invalid-json`, `invalid-message`). На открытии — `bodymonitor_status`; закрытия нет.
+// /api/fs/info, loopback-охранник аудио и аудио-ручки — у модуля GnauralCore; не /api — null, и каркас
+// отдаёт статику.
 const mindWaveServerModule: HostServerModule = {
   name: "mindwave",
   async fetch(aRequest) {
@@ -528,16 +529,27 @@ const mindWaveServerModule: HostServerModule = {
   },
   ws: {
     open(aSocket) {
-      handleUiOpen(aSocket, processManager, uiWsContext())
+      handleUiOpen(aSocket, processManager)
     },
     async message(aSocket, text) {
       await handleUiMessage(aSocket, processManager, text, uiWsContext())
     },
-    close(aSocket) {
-      handleUiClose(aSocket, uiWsContext())
-    }
   },
   dispose: disposeReplayTemp,
+}
+
+// GCY3.7 (решение O2, GCY-D12): снимки идущего реплея на открытии сокета. Отдельный модуль хоста — только
+// `open`, без HTTP, ws-сообщений и `dispose`: он стоит в списке каркаса ПОСЛЕ модуля GnauralCore, чтобы
+// клиент получал прежнюю последовательность побайтно — bodymonitor_status (MindWave) → audio_status
+// (GnauralCore) → снимки реплея (этот). `dispose` у него нет, поэтому цепочка останова остаётся
+// [MindWave, GnauralCore].
+const mindWaveReplayOpenModule: HostServerModule = {
+  name: "mindwave-replay-open",
+  ws: {
+    open(aSocket) {
+      handleUiOpenReplaySnapshots(aSocket, uiWsContext())
+    },
+  },
 }
 
 // GCY1.7 (gnauralcity, GCY-D29): сервер поднимает каркас HostKitCore (HostKitCore/server/start.ts) —
@@ -551,6 +563,7 @@ const mindWaveServerModule: HostServerModule = {
 // GCY3.6 (T1): MindWave — ПЕРВЫМ. Его ручки с ручками компонента не пересекаются, а цепочка останова идёт
 // по этому списку: сначала уборка реплея (поколение реплея), потом dispose компонента (движок, вотчер,
 // файловый браузер) — тот же порядок, что был внутри прежнего disposeAudioSession.
+// GCY3.7: ws — по заявкам каркаса; третий модуль (снимки реплея на открытии, O2) — без dispose и без HTTP.
 server = startHostServer({
   port: resolveServerPort(DEFAULT_SERVER_PORT),
   idleTimeout: SERVER_IDLE_TIMEOUT_SEC,
@@ -560,7 +573,7 @@ server = startHostServer({
     restart: { cwd: hostDir, entry: "server.ts" },
     extensions: [restartExeBunAction],
   },
-  modules: [mindWaveServerModule, gnaural],
+  modules: [mindWaveServerModule, gnaural, mindWaveReplayOpenModule],
 }).server
 
 console.log(`[server] listening on http://localhost:${server.port}`)

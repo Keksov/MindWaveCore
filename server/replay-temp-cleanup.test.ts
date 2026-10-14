@@ -27,6 +27,12 @@ import {
   restoreInstalledEngine,
   type Harness,
 } from "../../GnauralCore/server/gnaural-fake-engine"
+// GCY3.7 (план gnauralcity, GCY-D25): ветки audio_start/audio_stop — ws-часть модуля GnauralCore, реплей
+// отпускает файл по её командам транспорта. Стенд — настоящий каркас с обоими обработчиками, как в server.ts
+// (тестовый глубокий импорт ws-части до замка контракта GCY4.2).
+import { createGnauralWsHandler, createTransportCommandHub } from "../../GnauralCore/server/server-ws"
+import { createHostWebSocket } from "../../HostKitCore/server/start"
+import { subscribeReplayToTransportCommands } from "./replay-audio-control"
 
 // ────────────────────────────────────────────────────────────────────────────────────────────────
 // RTC3.2 (RTC-D4) — СТАРТОВАЯ УБОРКА СИРОТ.
@@ -104,7 +110,9 @@ describe("RTC3.2 (RTC-D4): стартовая уборка сирот репле
 // RTC4.1 (RTC-D5б) — ПОСТОЯННЫЙ СТОРОЖ ПОЧИНКИ F-0044.
 //
 // СТЕНД. Настоящий `handleUiMessage`, настоящая `GnauralSession`, настоящий
-// `createReplayAudioControl`. Подменён РОВНО ОДИН шов — `Bun.spawn`, и не своей заглушкой, а общей
+// `createReplayAudioControl`; с GCY3.7 — ещё настоящий каркас (`createHostWebSocket`) и ws-часть модуля
+// GnauralCore (`createGnauralWsHandler`), а реплей подписан на её команды транспорта тем же
+// `subscribeReplayToTransportCommands`, что и в server.ts. Подменён РОВНО ОДИН шов — `Bun.spawn`, и не своей заглушкой, а общей
 // оснасткой `gnaural-fake-engine` (SRK-D4: переиспользуя стенд, переиспользуешь и его гарантии).
 //
 // ПОЧЕМУ ИМЕННО ОНА, А НЕ ПРОСТАЯ ЗАГЛУШКА. Своя заглушка, которая только записывает stdin и
@@ -128,10 +136,11 @@ describe("RTC4.1 (RTC-D5б): временный файл реплея и пол�
 
   let harness: Harness
   let control: ReplayAudioControl
-  let context: UiWsContext
+  let ws: ReturnType<typeof createHostWebSocket>
   let socketErrors: string[] = []
 
   const socket = {
+    data: { kind: "ui", clientIp: "127.0.0.1" },
     send: (aText: string): void => {
       try {
         const parsed = JSON.parse(aText) as { type?: string; message?: string }
@@ -162,20 +171,33 @@ describe("RTC4.1 (RTC-D5б): временный файл реплея и пол�
       getAccessRoots: async (): Promise<readonly string[]> => [workRoot],
       tempDir: workRoot,
     })
-    context = {
+    const transportCommands = createTransportCommandHub()
+    subscribeReplayToTransportCommands({ onTransportCommand: transportCommands.subscribe }, control)
+    const context = {
       audioSession: harness.session,
       archiveStore: null,
       getAudioAccessRoots: async (): Promise<readonly string[]> => [workRoot],
       replayManager: null,
       replayAudioControl: control,
       replayPublisher: null,
+    } as unknown as UiWsContext
+    const gnauralWs = createGnauralWsHandler({
+      audioSession: harness.session,
+      getAudioAccessRoots: async (): Promise<readonly string[]> => [workRoot],
       scheduleWatcher: { watch: (): void => {}, unwatch: (): void => {} },
-      spectrogramWavCache: null,
+      spectrogramWavCache: null as never,
       spectrogramTileCacheDir: "",
       spectrogramChunkCacheDir: "",
       projectVoiceMuteMap: async (): Promise<ReadonlyMap<number, boolean>> => new Map(),
       projectTempDir: async (): Promise<string | null> => null,
-    } as unknown as UiWsContext
+      fallbackDurationSec: () => null,
+      emitTransportCommand: transportCommands.emit,
+    })
+    // Порядок и форма — как в server.ts: модуль хоста без заявки, затем ws-часть модуля GnauralCore.
+    ws = createHostWebSocket([
+      { name: "mindwave", ws: { message: (aSocket, aText) => handleUiMessage(aSocket, null as never, aText, context) } },
+      { name: "gnaural", ws: gnauralWs },
+    ])
   })
 
   afterEach(async () => {
@@ -184,7 +206,7 @@ describe("RTC4.1 (RTC-D5б): временный файл реплея и пол�
   })
 
   const send = (aMessage: Record<string, unknown>): Promise<void> =>
-    handleUiMessage(socket as never, null as never, JSON.stringify(aMessage), context)
+    Promise.resolve(ws.message(socket as never, JSON.stringify(aMessage)))
 
   const loadCount = (): number => harness.engine.commands().filter((aCommand) => aCommand === "load").length
 
@@ -220,7 +242,7 @@ describe("RTC4.1 (RTC-D5б): временный файл реплея и пол�
   }
 
   // (а) СЛУЧАЙ САМОЙ НАХОДКИ F-0044.
-  test("audio_stop через настоящий handleUiMessage сносит временный файл играющего реплея", async () => {
+  test("audio_stop через настоящий каркас (ws модуля → подписка реплея) сносит временный файл играющего реплея", async () => {
     const tempName = await startReplayAudioAndWaitForEngine()
     expect(existsSync(join(workRoot, tempName))).toBe(true)
 
@@ -292,5 +314,28 @@ describe("RTC4.1 (RTC-D5б): временный файл реплея и пол�
     await waitUntil("движок получил `stop`", async () => harness.engine.commands().includes("stop"))
     expect(await replayTempFiles()).toEqual([])
     expect(socketErrors).toEqual([])
+  })
+})
+
+// ────────────────────────────────────────────────────────────────────────────────────────────────
+// GCY3.7 (план gnauralcity, GCY-D25), замок L-W4 — ПОДПИСКА РЕПЛЕЯ НА КОМАНДЫ ТРАНСПОРТА МОДУЛЯ.
+// Каждая команда (`start`, `stop`) отпускает файл реплея ровно один раз и синхронно — в тот же тик, в
+// котором модуль о ней сообщил (иначе подъём поколения реплея опоздал бы за `beginStart`/`stop` ветки);
+// отписка снимает подписку. Сквозной путь от ws до сноса файла — тесты RTC4.1 выше.
+describe("L-W4 (GCY3.7): subscribeReplayToTransportCommands", () => {
+  test("start и stop — по одному releaseTempFile, синхронно; после отписки — ни одного", () => {
+    const hub = createTransportCommandHub()
+    const calls: string[] = []
+    const unsubscribe = subscribeReplayToTransportCommands(
+      { onTransportCommand: hub.subscribe },
+      { releaseTempFile: () => { calls.push("release"); return Promise.resolve() } },
+    )
+    hub.emit("start")
+    expect(calls).toEqual(["release"])
+    hub.emit("stop")
+    expect(calls).toEqual(["release", "release"])
+    unsubscribe()
+    hub.emit("stop")
+    expect(calls).toEqual(["release", "release"])
   })
 })

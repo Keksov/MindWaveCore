@@ -12,6 +12,15 @@
 // 2.1..4.0 мс холодное, и до 5000..8000 мс, если подключена НЕДОСТУПНАЯ сетевая буква диска
 // (listRoots делает stat по всем 26 буквам и платит за самую медленную SMB-таймаутом).
 //
+// GCY3.7 (план gnauralcity, GCY-D25): ветка `audio_start` переехала в ws-часть серверного модуля
+// GnauralCore (`GnauralCore/server/server-ws.ts`), ЭЭГ-режимы остались у хоста. Замок поэтому идёт через
+// НАСТОЯЩИЙ каркас (`createHostWebSocket`, HostKitCore) с теми же двумя обработчиками, что и в сервере:
+// модулем хоста без заявки (`handleUiMessage`) и ws-частью модуля с заявкой (`createGnauralWsHandler`),
+// и реплей подписан на команды транспорта тем же `subscribeReplayToTransportCommands`, что и в server.ts.
+// Окно каждого входа — там, где его код: `audio_start` — в модуле, ЭЭГ — в хосте; стережёт замок оба,
+// плюс то, что каркас не вставил своего `await` перед модулем. Входы `bodymonitor_request_*` удалены в
+// GCY3.7 вместе с мёртвой веткой (GCY-D35).
+//
 // SSW-D5: два факта проверяются РАЗДЕЛЬНО —
 //   (а) что реально ушло ДВИЖКУ  — по строкам, записанным в stdin заглушки;
 //   (б) что опубликовано КЛИЕНТУ — по потоку onEvent.
@@ -24,8 +33,12 @@ import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 
 import { handleUiMessage, type UiWsContext } from "./ui-ws-handler"
-import { createReplayAudioControl } from "./replay-audio-control"
+import { createReplayAudioControl, subscribeReplayToTransportCommands } from "./replay-audio-control"
 import { createGnauralSession, type GnauralSession } from "../../GnauralCore/server"
+// GCY3.7: ws-часть модуля собирается здесь отдельно (тестовый глубокий импорт до замка контракта GCY4.2):
+// поднимать весь модуль в наборе хоста значило бы трогать общий каталог диагностики и файловый браузер.
+import { createGnauralWsHandler, createTransportCommandHub } from "../../GnauralCore/server/server-ws"
+import { createHostWebSocket } from "../../HostKitCore/server/start"
 
 const ALPHA_BASE_SCHEDULE = resolve(
   import.meta.dir, "..", "..", "BodyMonitorCore", "server", "etc", "alpha-relaxation.gnaural",
@@ -65,7 +78,8 @@ const createStubProcess = (aSink: string[], aExitedNever: Promise<number>): unkn
 
 interface Harness {
   readonly session: GnauralSession
-  readonly context: UiWsContext
+  /** GCY3.7: ws-обработчик каркаса с модулем хоста и ws-частью модуля GnauralCore — как в server.ts. */
+  readonly ws: ReturnType<typeof createHostWebSocket>
   readonly socket: unknown
   /** (а) что ушло движку */
   readonly engineCommands: () => readonly EngineCommand[]
@@ -121,6 +135,7 @@ const createHarness = (): Harness => {
   })
 
   const socket = {
+    data: { kind: "ui", clientIp: "127.0.0.1" },
     send: (aText: string): void => {
       try {
         const parsed = JSON.parse(aText) as { type?: string; message?: string }
@@ -134,34 +149,53 @@ const createHarness = (): Harness => {
     subscribe: (): void => {},
   }
 
+  // Настоящий getAudioAccessRoots ходит в listRoots() (26 stat по буквам дисков) — здесь он
+  // подменён детерминированным списком: тест про окно отмены, а не про перебор дисков.
+  const getAudioAccessRoots = async (): Promise<readonly string[]> => [tempRoot]
+  // RTC3.1 (replay-temp-cleanup, F-0044): шесть пользовательских веток транспорта отпускают
+  // временный файл реплея, поэтому в стенде обязан лежать НАСТОЯЩИЙ модуль — иначе стенд
+  // проверял бы отмену запуска на обработчике, который падает на первой же строке. Каталог свой,
+  // не %TEMP%: этому набору реплей не нужен, и класть что-либо в общий %TEMP% ему незачем.
+  // GCY3.7: ветки audio_start/audio_stop отпускают его через подписку на команды транспорта модуля.
+  const replayAudioControl = createReplayAudioControl({
+    getSession: () => session,
+    getAccessRoots: getAudioAccessRoots,
+    tempDir: tempRoot,
+  })
+  const transportCommands = createTransportCommandHub()
+  subscribeReplayToTransportCommands({ onTransportCommand: transportCommands.subscribe }, replayAudioControl)
+
   const context = {
     audioSession: session,
     archiveStore: null,
-    // Настоящий getAudioAccessRoots ходит в listRoots() (26 stat по буквам дисков) — здесь он
-    // подменён детерминированным списком: тест про окно отмены, а не про перебор дисков.
-    getAudioAccessRoots: async (): Promise<readonly string[]> => [tempRoot],
+    getAudioAccessRoots,
     replayManager: null,
-    // RTC3.1 (replay-temp-cleanup, F-0044): шесть пользовательских веток транспорта теперь отпускают
-    // временный файл реплея, поэтому в контексте обязан лежать НАСТОЯЩИЙ модуль — иначе стенд
-    // проверял бы отмену запуска на обработчике, который падает на первой же строке. Каталог свой,
-    // не %TEMP%: этому набору реплей не нужен, и класть что-либо в общий %TEMP% ему незачем.
-    replayAudioControl: createReplayAudioControl({
-      getSession: () => session,
-      getAccessRoots: async (): Promise<readonly string[]> => [tempRoot],
-      tempDir: tempRoot,
-    }),
+    replayAudioControl,
     replayPublisher: null,
+  } as unknown as UiWsContext
+
+  const gnauralWs = createGnauralWsHandler({
+    audioSession: session,
+    getAudioAccessRoots,
     scheduleWatcher: { watch: (): void => {}, unwatch: (): void => {} },
-    spectrogramWavCache: null,
+    spectrogramWavCache: null as never,
     spectrogramTileCacheDir: "",
     spectrogramChunkCacheDir: "",
     projectVoiceMuteMap: async (): Promise<ReadonlyMap<number, boolean>> => new Map(),
     projectTempDir: async (): Promise<string | null> => null,
-  } as unknown as UiWsContext
+    fallbackDurationSec: () => null,
+    emitTransportCommand: transportCommands.emit,
+  })
+
+  // Порядок и форма — как в server.ts: модуль хоста без заявки, затем ws-часть модуля GnauralCore.
+  const ws = createHostWebSocket([
+    { name: "mindwave", ws: { message: (aSocket, aText) => handleUiMessage(aSocket, null as never, aText, context) } },
+    { name: "gnaural", ws: gnauralWs },
+  ])
 
   return {
     session,
-    context,
+    ws,
     socket,
     engineCommands: () => stdinLines.map((aLine): EngineCommand => {
       try {
@@ -177,12 +211,7 @@ const createHarness = (): Harness => {
 }
 
 const send = (aHarness: Harness, aMessage: Record<string, unknown>): Promise<void> =>
-  handleUiMessage(
-    aHarness.socket as never,
-    null as never,
-    JSON.stringify(aMessage),
-    aHarness.context,
-  )
+  Promise.resolve(aHarness.ws.message(aHarness.socket as never, JSON.stringify(aMessage)))
 
 /** Прокачка микрозадач: очередь записи в stdin — цепочка промисов без единого таймера. */
 const drainMicrotasks = async (aRounds = 50): Promise<void> => {
