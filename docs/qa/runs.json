@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-14",
+  "updatedAt": "2026-10-15",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -4907,6 +4907,106 @@
           "result": "pass",
           "detail": "",
           "artifacts": "uitest/artifacts/forest-2026-10-14-18-38-02/T-36.log"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-10-15-01",
+      "startedAt": "2026-10-14",
+      "finishedAt": "2026-10-15",
+      "profile": "targeted",
+      "build": "gnauralcity GCY3.7 (разрез ws-диспетчера: аудио и спектрограмма — в модуль GnauralCore по заявке, ЭЭГ/replay/архив/BodyMonitor — хост; переворот releaseTempFile; bodymonitor_request_* удалены): 7b — T-82, T-83 (2/2); после 7c — 15 сценариев: реплей со звуком (T-85: реальный «Стоп» убирает временный файл через подписку), ЭЭГ-режим (T-75, T-82), эхо (T-83), читатели строки [ui:ws] (T-71, T-72, T-74, T-76, T-77, T-78, T-79), спектр (T-44, T-45, T-49), T-07. `node src/night-run.ts --no-verify --only=…`.",
+      "results": [
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-85.log"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-75.log"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-82.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-83.log"
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-71.log"
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-72.log"
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-74.log"
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-76.log"
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-77.log"
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-78.log"
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-79.log"
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-44.log"
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-45.log"
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-49.log"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "после 7c",
+          "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-07.log"
         }
       ],
       "findings": []
