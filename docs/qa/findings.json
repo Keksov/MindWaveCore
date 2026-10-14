@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-14",
-  "nextId": 100,
+  "nextId": 103,
   "findings": [
     {
       "id": "F-0017",
@@ -3744,8 +3744,10 @@
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-13"
+      "notes": [
+        "2026-10-14: вероятно то же, что F-0102: процесс сценария, опрашивающий след ui-diag.log (22 МБ) с удержанием строк-срезов, падает с 0xC0000409 при исчерпании commit машины (замер в F-0102). Не подтверждено на T-48 отдельно."
+      ],
+      "updatedAt": "2026-10-14"
     },
     {
       "id": "F-0099",
@@ -3759,6 +3761,75 @@
         "run": null,
         "seed": null,
         "detail": "Найдено чтением кода при исследовании GCY3.6 (этап 1, MindWaveCore 027e3ee): охранник сравнивает путь точно, а маршрут разбирается по сегментам, поэтому вариант со слэшем на конце доходит до ручки, минуя проверку. Сервер слушает только 127.0.0.1, поэтому снаружи недостижимо. Не воспроизведено инструментально; в GCY3.6 переносится как есть (D12)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-14"
+    },
+    {
+      "id": "F-0100",
+      "title": "T-38 (probe-lane-solo-eye) красный: подформа вида дорожки — три блока вместо ожидаемых двух",
+      "area": "MindWaveCore/uitest/src/probe-lane-solo-eye.ts:296 (count === 2); GnauralCore/ui/components/LaneViewDropdown.vue:116 (блок «Удалить голос»)",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-14",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-14-03",
+        "seed": null,
+        "detail": "«НЕ ПРОШЛО подформа = два обведённых блока, «Gnaural расписание» первым — {\"count\":3,\"order\":[\"Gnaural расписание\",\"Аудио-графики\",\"\"],\"bordered\":true,\"headFirst\":false}» (42/43) — в профиле fast GCY3.6 и в повторе (uitest/artifacts/forest-2026-10-13-23-39-55, uitest/artifacts/forest-2026-10-14-00-35-27). Красный дословно так же на коде до GCY3.6 (MindWaveCore dcd382c, GnauralCore c517815) и до плана gnauralcity (MindWaveCore bbfc2b5, GnauralCore 7ff986f) — scratchpad сессии gnauralcity: gcy36-bisect/ (копии ws — до GCY3.6, wsplan — до плана, ws36 — HEAD+6b; логи run*.log, mem-*.csv, пробы trail-retain-probe*.ts). Последний зелёный 2026-09-09. Кандидат по коду (бисекцией не подтверждён): третий блок lane-view__block--voice добавлен GnauralCore b81db5a (NP5.2, 2026-09-18)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-14"
+    },
+    {
+      "id": "F-0101",
+      "title": "T-88 (scenario-point-number-nav) красный: «голос опустел эхом записи — строка идентификации скрыта, редактора нет»",
+      "area": "MindWaveCore/uitest/src/scenario-point-number-nav.ts (PN-D11/PN-D12); голос с одной точкой (план new-project NP1.1/NP1.6)",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-14",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-14-03",
+        "seed": null,
+        "detail": "«FAIL: PN-D11/PN-D12: голос опустел эхом записи — строка идентификации скрыта, редактора нет — identity=1», 366 с — в профиле fast GCY3.6 и в повторе (uitest/artifacts/forest-2026-10-13-23-39-55, uitest/artifacts/forest-2026-10-14-00-35-27). Красный дословно так же на коде до GCY3.6 и до плана gnauralcity (scratchpad сессии gnauralcity: gcy36-bisect/ (копии ws — до GCY3.6, wsplan — до плана, ws36 — HEAD+6b; логи run*.log, mem-*.csv, пробы trail-retain-probe*.ts)). Последний зелёный 2026-09-09. Кандидат по коду (бисекцией не подтверждён): предпосылка PN-D11 «одинокая точка не образует сегмента — голос пустеет» снята GnauralCore 4c7757b (NP1.1, 2026-09-15) и 9e19db5 (NP1.6, 2026-09-16)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-14"
+    },
+    {
+      "id": "F-0102",
+      "title": "T-51 (scenario-spectrum-restart-corpus): процесс сценария падает с 0xC0000409 / воркер спектра «Out of memory» — исчерпание памяти машины, читатель следа держит копии лога 22 МБ",
+      "area": "MindWaveCore/uitest/src/scenario-spectrum-restart-corpus.ts (takeTrail/settle — срезы split() удерживают весь текст лога); машина владельца: commit у предела",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-14",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-14-03",
+        "seed": null,
+        "detail": "Профиль fast GCY3.6 и повтор: «T-51: exit=3221226505» (uitest/artifacts/forest-2026-10-13-23-39-55, uitest/artifacts/forest-2026-10-14-00-35-27); прямой запуск — «tile warm … FAILED: get-tile (warm) failed: Out of memory». Расследование (scratchpad сессии gnauralcity: gcy36-bisect/ (копии ws — до GCY3.6, wsplan — до плана, ws36 — HEAD+6b; логи run*.log, mem-*.csv, пробы trail-retain-probe*.ts)): commit машины 56.5–57.8 ГБ при лимите 59.06 ГБ (nonpaged pool 11.9 ГБ, аптайм с 28.09); с копией лога 22 МБ процесс сценария держит 630–1124 МБ (куча до 882 МБ), с маленьким логом ≈140 МБ и зелёный; на коде до GCY3.6 с тем же логом 1 красный из 3 (OOM воркера и «посчитано заново 9»), на HEAD+6b — 0xC0000409. Механизм замером (проба с боевым createUiDiagTrail и --expose-gc): каждый тик takeTrail читает весь лог, отфильтрованные строки-срезы удерживают полную строку-родителя — heapUsed 53 → 351 МБ за 8 тиков; с читателем до GCY3.3 (readFile) те же цифры — не GCY3.3 и не GCY3.6. Отчёта node нет (--report-on-fatalerror не сработал — fail-fast мимо обработчика; WER выключен). Тот же шаблон чтения в T-48 — вероятно, это и F-0098."
       },
       "repro": [],
       "expected": "",

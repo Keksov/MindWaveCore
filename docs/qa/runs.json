@@ -4550,6 +4550,338 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-10-14-03",
+      "startedAt": "2026-10-13",
+      "finishedAt": "2026-10-14",
+      "profile": "fast",
+      "build": "gnauralcity GCY3.6 (серверный модуль GnauralCore смонтирован в MindWave; 6a закоммичен, 6b — рабочее дерево, позже e11042b/64e61cc/4f3d4c2), сборка server/public из цепочки verify. `node src/night-run.ts --no-verify --profile=fast` (53 из 59 — остальные не enabled), затем повтор T-38,T-88,T-51 и расследование на копиях до шага и до плана. ИНЦИДЕНТ расследования: копия рабочего пространства с junction на uitest/corpus — пре-ролл копии счёл посеянный проект Forest «вне посева» и удалил его сквозь junction (forestmeditation-26e357ef: журнал ~1214 строк, тень, project.scp.json; noname-dc6f7100). ForestMeditation.gnaural, seed-persist, initial-meta.json целы; журнала не вернуть — нужен пересев корпуса (решение владельца).",
+      "results": [
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-01.log"
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-03.log"
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-04.log"
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-06.log"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-07.log"
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-08.log"
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-09.log"
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-10.log"
+        },
+        {
+          "test": "T-102",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-102.log"
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-11.log"
+        },
+        {
+          "test": "T-115",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-115.log"
+        },
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-116.log"
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-118.log"
+        },
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-119.log"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-120.log"
+        },
+        {
+          "test": "T-121",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-121.log"
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-13.log"
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-14.log"
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-16.log"
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-22.log"
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-28.log"
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-30.log"
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-31.log"
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-33.log"
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-34.log"
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-35.log"
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-36.log"
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-37.log"
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-39.log"
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-40.log"
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-43.log"
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-46.log"
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-47.log"
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-54.log"
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-55.log"
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-57.log"
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-59.log"
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-61.log"
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-62.log"
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-63.log"
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-65.log"
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-66.log"
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-67.log"
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-73.log"
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-81.log"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-82.log"
+        },
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-85.log"
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-87.log"
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-89.log"
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "профиль fast",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-97.log"
+        },
+        {
+          "test": "T-38",
+          "result": "fail",
+          "detail": "3 блока подформы вместо 2; красный и до плана",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-38.log"
+        },
+        {
+          "test": "T-88",
+          "result": "fail",
+          "detail": "голос опустел эхом записи; красный и до плана",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-88.log"
+        },
+        {
+          "test": "T-51",
+          "result": "fail",
+          "detail": "0xC0000409 / OOM воркера — исчерпание commit машины",
+          "artifacts": "uitest/artifacts/forest-2026-10-13-23-39-55/T-51.log"
+        }
+      ],
+      "findings": [
+        "F-0100",
+        "F-0101",
+        "F-0102"
+      ]
     }
   ]
 }
