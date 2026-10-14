@@ -16,7 +16,8 @@ import {
   type SpectrogramSourceResolver,
   type SpectrogramWavCacheFn,
 } from "../../GnauralCore/server"
-import { isAudioBrowserMessage, isSpectrogramClientMessage } from "../../GnauralCore/server/protocol"
+import { isSpectrogramClientMessage, isValidAudioBrowserMessage } from "../../GnauralCore/server/protocol"
+import { isValidBodyMonitorAudioModeMessage } from "../../BodyMonitorCore/server/protocol"
 // GCY3.5 (GCY-D4): журнальный след — у компонента; глубокий путь временный (диспетчер уходит в модуль на GCY3.7).
 import { uiDiagAppend } from "../../GnauralCore/server/ui-diag-log"
 
@@ -260,7 +261,11 @@ export const handleUiMessage = async (
 
   console.log(`[ui:ws] ${parsed.type}`)
 
-  if (isAudioBrowserMessage(parsed)) {
+  // GCY3.7 (7b): прежнее сужение по префиксу `audio_` (`isAudioBrowserMessage`) удалено вместе с переносом
+  // ЭЭГ-режимов в протокол BodyMonitorCore. Сообщение здесь уже прошло `isBrowserMessage`, а среди годных
+  // сообщений браузера префикс `audio_` носят ровно эти две подсемьи — аудио GnauralCore и ЭЭГ-режимы, —
+  // так что ветка получает то же множество, что и раньше (запирает browser-message-guards.test.ts).
+  if (isValidAudioBrowserMessage(parsed) || isValidBodyMonitorAudioModeMessage(parsed)) {
     try {
       // RTC3.1 (RTC-D2), починка F-0044 — ШЕСТЬ ПОЛЬЗОВАТЕЛЬСКИХ ВЕТОК СМЕНЫ ТРАНСПОРТА ОТПУСКАЮТ
       // ВРЕМЕННЫЙ ФАЙЛ РЕПЛЕЯ. Ниже `releaseTempFile()` стоит ПЕРВОЙ строкой в каждой из них:
@@ -363,35 +368,9 @@ export const handleUiMessage = async (
     return
   }
 
-  if (parsed.type === "bodymonitor_request_alpha_relaxation_start") {
-    try {
-      await startAlphaRelaxationAudio(aContext, parsed.durationMin)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Alpha relaxation audio start failed"
-      sendUiError(aSocket, message)
-    }
-    return
-  }
-
-  if (parsed.type === "bodymonitor_request_alpha_relaxation_stop") {
-    aContext.audioSession.stop()
-    return
-  }
-
-  if (parsed.type === "bodymonitor_request_sleep_drowse_start") {
-    try {
-      await startSleepDrowseAudio(aContext, parsed.durationMin)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Sleep drowse audio start failed"
-      sendUiError(aSocket, message)
-    }
-    return
-  }
-
-  if (parsed.type === "bodymonitor_request_sleep_drowse_stop") {
-    aContext.audioSession.stop()
-    return
-  }
+  // GCY3.7 (GCY-D25, GCY-D35): мёртвые ветки `bodymonitor_request_*` (клиента не было ни в одном репо)
+  // удалены вместе с их типами в протоколе BodyMonitorCore — такое сообщение теперь отсекает
+  // `isBrowserMessage` выше (`invalid-message`).
 
   if (parsed.type === "replay_start") {
     const result = await aContext.replayManager.startReplay(aContext.replayPublisher, parsed.sessionId, parsed.timestampMs)

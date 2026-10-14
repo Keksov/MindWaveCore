@@ -241,13 +241,14 @@ try {
   await pickFromDropdown(pageA, fixtureB)
   info(`жест окна A сделан (выбор файла B в игре) — команда ушла в чёрную дыру, часы пошли`)
 
-  // ── ЧУЖОЙ ЗАПУСК, ПОКА ЧАСЫ ИДУТ. Два маршрута подряд, оба заведомо внутри срока 4912 мс ─────
+  // ── ЧУЖОЙ ЗАПУСК, ПОКА ЧАСЫ ИДУТ, заведомо внутри срока 4912 мс ─────────────────────────────────
+  // GCY3.7 (GCY-D25, GCY-D35): второй маршрут, R3 `bodymonitor_request_alpha_relaxation_start`, снят вместе
+  // с мёртвой веткой сервера и её типом — клиента у него не было, теперь это неизвестный тип. Пауза 800 мс
+  // перед ним оставлена, чтобы наблюдение начиналось с той же задержки, что и раньше.
   await sleep(400)
   const r2 = await rawSend(pageB, { type: "audio_alpha_relaxation_start", durationMin: 1 })
   info(`R2 audio_alpha_relaxation_start из ЧУЖОГО окна B на +${Date.now() - gestureAt} мс: send()=${String(r2)}`)
   await sleep(800)
-  const r3 = await rawSend(pageB, { type: "bodymonitor_request_alpha_relaxation_start", durationMin: 1 })
-  info(`R3 bodymonitor_request_alpha_relaxation_start из ЧУЖОГО окна B на +${Date.now() - gestureAt} мс: send()=${String(r3)}`)
 
   // ── НАБЛЮДЕНИЕ ──────────────────────────────────────────────────────────────────────────────
   let dropAt: number | null = null

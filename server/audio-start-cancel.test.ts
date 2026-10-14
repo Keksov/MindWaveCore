@@ -233,18 +233,8 @@ const entryPoints = (): readonly EntryPoint[] => [
     stop: { type: "audio_sleep_drowse_stop" },
     expectedLoadFile: () => SLEEP_BASE_SCHEDULE,
   },
-  {
-    label: "bodymonitor_request_alpha_relaxation_start",
-    start: () => ({ type: "bodymonitor_request_alpha_relaxation_start", durationMin: 1 }),
-    stop: { type: "bodymonitor_request_alpha_relaxation_stop" },
-    expectedLoadFile: () => ALPHA_BASE_SCHEDULE,
-  },
-  {
-    label: "bodymonitor_request_sleep_drowse_start",
-    start: () => ({ type: "bodymonitor_request_sleep_drowse_start", durationMin: 1 }),
-    stop: { type: "bodymonitor_request_sleep_drowse_stop" },
-    expectedLoadFile: () => SLEEP_BASE_SCHEDULE,
-  },
+  // GCY3.7 (GCY-D25, GCY-D35): входы `bodymonitor_request_alpha_relaxation_*`/`_sleep_drowse_*` ушли
+  // вместе с мёртвой веткой хоста и её типами — клиента у них не было ни в одном репо.
 ]
 
 describe("F-0042 путь 5: стоп в окне ПЕРЕД start()", () => {
