@@ -808,16 +808,31 @@
       "id": "GCY3.6",
       "phase": "3. Протокол и серверный модуль",
       "title": "Серверный модуль: аудио-ручки, рендер, кэш, события сессии из server.ts (GCY-D25); MindWave монтирует",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/server-module.ts (createGnauralServerModule)",
+        "GnauralCore/server/server-routes.ts",
+        "GnauralCore/server/audio-render.ts, schedule-dump.ts",
+        "GnauralCore/server/{server-module,component-imports,full-export-end-rule}.test.ts",
+        "MindWaveCore/server/archive-audio-schedule.ts (+ .test.ts)",
+        "HostKitCore/server/start.ts (хвост /api 404), http.ts (parseBooleanQuery)"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); живой MindWave: звук, правка, undo, спектр",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-14",
+      "finishedAt": "2026-10-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Этап 1 (исполнитель, без правок): карта server.ts (2804 строки) по меткам AUDIO/WS-AUDIO/HOST-MW/SHELL/SHARED, связи с ui-ws-handler.ts (UiWsContext собирается на каждый вызов — replayPublisher = server, присваивается после старта), проект модуля и три места, ломающиеся молча при переносе «как есть»: порядок останова (поколение реплея раньше движка), хвост /api 404 после ручек модуля, ленивый контекст ws. Решения супервизора 2026-10-14 в рамках D25: T1 — хвост 404 у каркаса HostKitCore после всех модулей, модули [mindwave, gnaural], dispose хоста = releaseTempFile; settings передаёт хост (D24); parseBooleanQuery → HostKitCore/server/http.ts (D4); rewriteGnauralXml остаётся у хоста (кандидат на вынос); замки L1–L4; шаг режется на 6a/6b/6c. Попутная находка исследования — F-0099 (слэш на конце обходит loopback-охранник).",
+        "6a (GnauralCore a185348, MindWaveCore 45b7899): рендер и дамп → audio-render.ts (createAudioRenderer) и schedule-dump.ts (createScheduleDumper), сгенерированы скриптом из HEAD; замок full-export-end-rule переехал за функцией (red-before: снятый endRuleDiscriminator → 2 fail). Супервизор: каждая из 613 удалённых строк server.ts найдена в новых файлах, кроме старых импортов и четырёх объявлений с export; полная цепочка со звуком: server 80/0, GnauralCore 2405/0, HostKitCore 159/0, typecheck и сборки — rc=0.",
+        "6b: server-module.ts и server-routes.ts сгенерированы из HEAD (45b7899); server.ts 2158 → 594 строки (CRLF, CR=LF), без глубоких импортов компонента. Супервизор: обратная сверка 1576 удалённых строк — вне новых файлов только разрешённые группы (импорты, три литерала UiWsContext → uiWsContext(), let gnauralSession → const в модуле, хук rename, releaseTempFile → dispose хоста, публикация, монтирование, строка консоли). Порядок проверен по коду: let server до модуля; UiWsContext на каждый вызов; sessionWatchedPath в одной области с обработчиком сессии и хуком rename; слушатели onScheduleLoaded первыми, синхронно, без try/catch; startBackgroundTasks на месте прежних фоновых задач (проверка воркера теперь до ensureBodyMonitorRunning, обе без ожидания).",
+        "Проба «золотой таблицы» (исполнитель): 57 запросов ко всем семьям D25, ручкам хоста, неизвестному /api, админке и статике на свежих песочницах — копия HEAD до 6b против рабочего дерева: статус, content-type, нормализованное тело, sha256 WAV/XML — 57/57 одинаково. Изменение для Gnauralcity: неизвестный /api — JSON 404 вместо «Not found» (замок в start.test.ts). Red-before замков: L1 (компонент импортирует хост) — 2 fail; L2 (модуль отвечает 404 на чужой /api) — 1; L3a/L3b (слушатели не вызваны / вызваны после публикации) — по 1; L4 (?? 0 вместо ?? null; server.ts не подписывает архив) — по 1; T1 без хвоста — 1; parseBooleanQuery — 1.",
+        "Verify супервизора (по одному набору): qa-validate OK (197 тестовых файлов, 137 серверных .ts); MindWave typecheck:app/tests, server typecheck, build; HostKitCore 161/0; server 85/0; GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2414/0; Gnauralcity typecheck:app/tests, build — все rc=0. Живой профиль uitest fast (53 сценария: звук, правка, undo, спектр): 50/53; T-38, T-88, T-51 красные и в повторе.",
+        "Расследование трёх красных (отдельный агент, копии в scratchpad): T-38 и T-88 дословно красные и на коде до GCY3.6 (MindWaveCore dcd382c), и до плана (bbfc2b5) — старше плана, тесты отстали от NP5.2 (блок «Удалить голос») и NP1.1/NP1.6 (голос с одной точкой); T-51 — исчерпание commit машины владельца (56.5–59.06 из 59.06 ГБ, nonpaged pool 11.9 ГБ, аптайм с 28.09) плюс удержание копий лога 22 МБ читателем следа сценария (heapUsed 53 → 351 МБ за 8 тиков; так же с читателем до GCY3.3), на коде до GCY3.6 с тем же логом тоже красный — не GCY3.6. Заведены F-0100…F-0102 (new), к F-0098 — заметка. ИНЦИДЕНТ: копия с junction на uitest/corpus — пре-ролл копии удалил сквозь junction посеянный проект Forest (журнал ~1214 строк, тень, project.scp.json); ForestMeditation.gnaural и seed-persist целы; правило записано в память супервизора; пересев корпуса — на решение владельца.",
+        "6c: AGENTS.md (voiceMuteFingerprint, JOURNAL_SRV_DIAG_MANUAL и dev, состав замков), CLAUDE.md (серверный модуль, хвост 404 и parseBooleanQuery каркаса, два модуля MindWave), project-store-api.md, relocation-map.md (раздел GCY3.6). Коммиты: 6a — GnauralCore a185348, MindWaveCore 45b7899; 6b/6c — GnauralCore e11042b, HostKitCore 64e61cc, MindWaveCore 4f3d4c2, корень 71410e8."
+      ]
     },
     {
       "id": "GCY3.7",
@@ -1145,6 +1160,11 @@
       "at": "2026-10-14",
       "step": "GCY3.5",
       "note": "Шаг сделан: аудио-домен сервера (16 модулей, 13 тестов, 300 тестов) в GnauralCore/server; каталог диагностики и имя корня — параметры хоста; след ui-diag.log пишется туда же. Цепочка со звуком зелёная. Следующий — GCY3.6 (серверный модуль: аудио-ручки)."
+    },
+    {
+      "at": "2026-10-14",
+      "step": "GCY3.6",
+      "note": "Шаг сделан: серверный модуль GnauralCore (createGnauralServerModule) смонтирован в MindWave, хвост /api 404 у каркаса; 57 ручек побайтно те же; цепочка со звуком зелёная, fast 50/53 — три красных старше шага (F-0100…F-0102). Инцидент: корпус Forest повреждён расследованием — ждёт решения владельца. Следующий — GCY3.7 (разрез ws-диспетчера)."
     }
   ]
 }

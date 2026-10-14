@@ -43,12 +43,14 @@ freqView})` wires a viewport pair to a section (register it AFTER your reset-on-
 
 ## Server API (GnauralCore/server)
 
-The `projectStore` singleton in `MindWaveCore/server/server.ts` (interface `ProjectStore` in
-`GnauralCore/server/project-store.ts`): open/list/get, get/putSection, undo transport, delete,
-relink, export/import. REST mirror under `/api/projects*` (types in
-`GnauralCore/ui/protocol/projects.ts`). Server subsystems call the singleton directly; renders that
+The `projectStore` instance of the server module — one per process, created by
+`createGnauralServerModule` in `GnauralCore/server/server-module.ts` since GCY3.6 (before it, a singleton
+in `MindWaveCore/server/server.ts`; interface `ProjectStore` in `GnauralCore/server/project-store.ts`):
+open/list/get, get/putSection, undo transport, delete, relink, export/import. REST mirror under
+`/api/projects*` (routes in `GnauralCore/server/server-routes.ts`, types in
+`GnauralCore/ui/protocol/projects.ts`). Server subsystems inside the module call it directly; renders that
 must honour project state fold it into their **cache key** (see `voiceMuteFingerprint` in
-`MindWaveCore/server/server.ts` — a changed override must never serve a stale render).
+`GnauralCore/server/audio-render.ts` — a changed override must never serve a stale render).
 
 ## Section registry
 

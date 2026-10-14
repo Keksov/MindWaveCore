@@ -159,3 +159,31 @@ Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
 | каталог `ui-diag.log`, `fs-browser.log`, `undo-log-perf.log` — `join(import.meta.dir, "var")` в самих модулях | параметр хоста `configureDiagnosticsDir` (`GnauralCore/server/diagnostics-dir.ts`, `GCY-D26`; не задан — запись бросает); MindWave отдаёт `MindWaveCore/server/var` (`server.ts`) — файлы на прежнем месте, строка `uiDiagTrail` в `MindWaveCore/uitest/src/sandbox.ts` не менялась |
 | литерал `KKSoundCore` в `defaultUserDataRoot()` (`MindWaveCore/server/project-store.ts`) | `defaultUserDataRoot(имя)` (`GnauralCore/server/project-store.ts`, `GCY-D27`); имя — `USER_DATA_ROOT_NAME` в `MindWaveCore/server/server.ts` |
 | `ensureLoopbackNoProxy` / `isLoopbackAddress` у хоста — через реэкспорт `MindWaveCore/server/fs-browser-server.ts` | `HostKitCore/server/loopback.ts` напрямую (`server.ts`, `ui-ws-handler.ts`); реэкспорт остался в `GnauralCore/server/fs-browser-server.ts` ради его теста |
+
+## GCY3.6 — серверный модуль GnauralCore; MindWave его монтирует
+
+### 6a — конвейер рендера и дамп расписания
+
+Коммиты: GnauralCore `a185348`, MindWaveCore `45b7899`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/server/server.ts`: `ensureFile`, MIME и формат вывода, `voiceMuteFingerprint`, `renderOnceInto`/`rendersInFlight` (F-0033), `renderGnauralSpectrogramWav`, `spectrogramWavCache`, `createCachedAudioOutput`, `convertAudioFile`, `renderGnauralAudioFile`, `createAudioFileResponse`, `renderFallbackDurationArgs` | `GnauralCore/server/audio-render.ts` — фабрика `createAudioRenderer`, тела дословно |
+| `MindWaveCore/server/server.ts`: разбор дампа, `dumpGnauralSchedule`, `runGnauralStrictValidation`, `validateGnauralCandidate` | `GnauralCore/server/schedule-dump.ts` — фабрика `createScheduleDumper`, тела дословно |
+| `MindWaveCore/server/full-export-end-rule.test.ts` (читал `renderGnauralAudioFile` в `server.ts`) | `GnauralCore/server/full-export-end-rule.test.ts` (читает `audio-render.ts`); набор `GnauralCore`, шаг `gnaural-tests` |
+
+### 6b — серверный модуль, ручки, монтирование
+
+Коммиты: GnauralCore `e11042b`, HostKitCore `64e61cc`, MindWaveCore `4f3d4c2`, корень `71410e8`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `MindWaveCore/server/server.ts`: аудио-ручки `handleApiRequest` — `/api/audio/*`, `/api/project-settings`, `/api/new-project-defaults`, `/api/projects*`, `/api/ui-diag`; `ensureDirectory`, `mapGnauralEditorError`, `gnauralSettingsFailure`, `mapProjectStoreError`, разбор патчей голосов, `applyLiveVoiceMuteUpdates` | `GnauralCore/server/server-routes.ts` — `createGnauralApiHandler`, тела дословно; «не моя ручка» — `null` |
+| `MindWaveCore/server/server.ts`: `/api/fs/info` и loopback-охранник `/api/audio/file`/`/api/audio/schedule` (начало `fetch` модуля MindWave) | `fetch` модуля GnauralCore — `GnauralCore/server/server-module.ts` |
+| `MindWaveCore/server/server.ts`: корень данных, умолчания нового проекта, журнал версий, стор проектов, каталоги и чистка кэша, `localFsProvider`/`getAudioAccessRoots`, секция голосов проекта, экземпляры рендера и дампа, журнальный след (`JOURNAL_SRV_DIAG_MANUAL`, `journalSrvDiag`), вотчер расписания, `sessionWatchedPath`, `isSameProjectPath`, сессия движка и обработчик её событий, файловый браузер, `disposeAudioSession` (без уборки реплея), хук rename, проверка воркера спектра | `GnauralCore/server/server-module.ts` — `createGnauralServerModule(host)` (точка входа `GnauralCore/server/index.ts`); фоновые задачи — `startBackgroundTasks` |
+| `MindWaveCore/server/server.ts`: `configureDiagnosticsDir(server/var)`, `armEventLoopLagProbe()` при загрузке | модуль зовёт их сам; каталог — параметр хоста `diagnosticsDir` (MindWave — тот же `server/var`) |
+| `MindWaveCore/server/server.ts`: запись загруженного расписания в архив (первые строки `onEvent` сессии) и `rewriteGnauralXml` | `MindWaveCore/server/archive-audio-schedule.ts` — подписка на `api.onScheduleLoaded` модуля |
+| `MindWaveCore/server/server.ts`: `parseBooleanQuery` | `HostKitCore/server/http.ts` |
+| `MindWaveCore/server/server.ts`: хвост `404 «API route not found»` последней строкой `handleApiRequest` | `HostKitCore/server/start.ts` (`createHostFetch`, после всех модулей) |
+| `MindWaveCore/server/server.ts`: `releaseTempFile` реплея внутри `disposeAudioSession` | `dispose` модуля MindWave (`disposeReplayTemp`), стоит в списке каркаса первым |
+| исходник ручек для `GnauralCore/ui/settings/{project-settings-failure,new-project-sync-banner}.test.ts` — `MindWaveCore/server/server.ts` | `GnauralCore/server/server-routes.ts` |
