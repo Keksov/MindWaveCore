@@ -889,16 +889,21 @@
       "id": "GCY3.9",
       "phase": "3. Протокол и серверный модуль",
       "title": "PAUSE — звук работает в обоих продуктах",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.8"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-15",
+      "finishedAt": "2026-10-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-10-15 (AskUserQuestion): «звук работает в обоих продуктах» — «Работает в обоих» (MindWave как обычно; Gnauralcity — Gnauralcity\\server\\AppMain.exe, Mode=prod, порт 3310: открыть файл, играть, править, undo, спектр).",
+        "Толкование строки GCY3.8 «список «ещё не работает» → пусто» — «Принимаю»: пункты фазы 3 закрыты, (6) ключи вида mindwave-… — GCY4.3, (8) воркер спектра в vendor — GCY5.3, (10) песочница uitest — GCY5.1, (11) относительные импорты — GCY4.1 остаются в списке со своими шагами.",
+        "Первый старт MindWave владельца после GCY3.4: MindWaveCore/server/var/gnaural-settings.json создан переносом — userDataRoot \"\" (корень по умолчанию KKSoundCore), newProjectDefaults {durationSec 60, baseFreq 100, beatFreq 10, volL 0.5, volR 0.55, voiceTypeIndex 0} — ровно значения, снятые на копии живой базы в GCY3.4. Gnauralcity создал свой корень %LOCALAPPDATA%\\Gnauralcity.",
+        "Полная цепочка со звуком на коде PAUSE — прогон verify GCY3.8 (код не менялся после него): все наборы rc=0 (server 88/0, GnauralCore 2430/0, HostKitCore 167/0). Gnauralcity запушен по слову владельца («Да, запушь Gnauralcity»): 250076b..1c655b5. Открытые находки для /qa в другой сессии (слово владельца 2026-10-14): F-0098…F-0102."
+      ]
     },
     {
       "id": "GCY4.1",
@@ -1196,6 +1201,11 @@
       "at": "2026-10-15",
       "step": "GCY3.8",
       "note": "Шаг сделан: Gnauralcity монтирует серверный модуль GnauralCore — живой прогон 31/31 (noname, файловый браузер, игра, спектр, правка и undo, отсоединённая панель, ui-diag); из списка «ещё не работает» закрыты пункты фазы 3, остаются (6)(8)(10)(11) со своими шагами. Цепочка со звуком зелёная. Открыт PAUSE GCY3.9."
+    },
+    {
+      "at": "2026-10-15",
+      "step": "GCY3.9",
+      "note": "PAUSE пройден: владелец подтвердил звук в обоих продуктах и принял толкование списка «ещё не работает». Фаза 3 закрыта. Следующий — GCY4.1, перед ним baseline фазы 4."
     }
   ]
 }
