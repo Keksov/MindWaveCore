@@ -448,6 +448,7 @@ import { ALGO_BP_KEYS, EEG_BAND_KEYS, type AlgoBpKey, type EegBandKey } from '..
 import type { EegDataCorrection, EegDataSource } from '../../../BodyMonitorCore/ui/stores/preferences'
 import { usePreferencesStore } from '../../../BodyMonitorCore/ui/stores/preferences'
 import { hasLogChartData } from '../../../SharedPasCore/ts/log-chart'
+import { loadGnauralScheduleView } from '@gnauralcore/ui/widgets'
 import { wsService } from '@hostkit/ws/ws'
 import { useReplayStore } from 'stores/replay'
 import AppTooltip from '@tooltip/AppTooltip.vue'
@@ -457,7 +458,7 @@ const EegRadarChart = defineAsyncComponent(() => import('../../../BodyMonitorCor
 const EegCurrentReadingsChart = defineAsyncComponent(() => import('../../../BodyMonitorCore/ui/components/EegCurrentReadingsChart.vue'))
 const EegLineTimelineChart = defineAsyncComponent(() => import('../../../BodyMonitorCore/ui/components/EegLineTimelineChart.vue'))
 const EegChartSettingsBar = defineAsyncComponent(() => import('../../../BodyMonitorCore/ui/components/EegChartSettingsBar.vue'))
-const GnauralScheduleView = defineAsyncComponent(() => import('../../../GnauralCore/ui/components/GnauralScheduleView.vue'))
+const GnauralScheduleView = defineAsyncComponent(loadGnauralScheduleView)
 
 const props = defineProps<{
   readonly sessionId: number

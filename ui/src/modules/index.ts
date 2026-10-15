@@ -1,6 +1,6 @@
 import { assembleModules, type CoreModuleDescriptor } from '@hostkit/app/module-registry'
 import { bodyMonitorModule } from '../../../../BodyMonitorCore/ui/module'
-import { gnauralModule } from '../../../../GnauralCore/ui/module'
+import { gnauralModule } from '@gnauralcore/ui/module'
 
 // GCY1.4 (GCY-D29): the module contract and app assembly live in HostKitCore; the host is just its
 // configuration — WHICH modules, in WHICH order (navigation, settings tabs, panel lookup and the i18n

@@ -13,7 +13,7 @@ import type {
   ReplayStoppedEvent,
 } from '../../server/protocol'
 import type { BodyMonitorOutputEvent, BodyMonitorServerEvent, DeviceInfo } from '../../../BodyMonitorCore/ui/protocol'
-import type { GnauralScheduleData } from '../../../GnauralCore/ui/protocol'
+import type { GnauralScheduleData } from '@gnauralcore/ui/protocol'
 import { getRuntimeEventTimestampMs } from '../../../SharedPasCore/ts/sensor-events'
 import { wsService as wsTransport, type WsTransport } from '@hostkit/ws/ws'
 import { logsApi } from 'src/services/logs-api'
