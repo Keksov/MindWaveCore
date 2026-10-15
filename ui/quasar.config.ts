@@ -44,6 +44,10 @@ export const hostUi: HostUiConfig = {
     { scope: '@codemirror' },
     { name: 'echarts', deep: 'bundle-and-types' }
   ],
+  // GCY4.1 (GCY-D14): the modules imported BY NAME — `@gnauralcore/ui` and its declared entries (the
+  // `exports` of GnauralCore/ui/package.json), turned by the factory into anchored aliases and exact
+  // tsconfig paths. BodyMonitorCore is still imported by relative path (outside GCY4.1).
+  modulePackages: [resolve(currentDir, '..', '..', 'GnauralCore', 'ui')],
   // BodyMonitorCore's charts in chunks of their own.
   chunks: [
     { package: 'zrender', chunk: 'charts-renderer' },
