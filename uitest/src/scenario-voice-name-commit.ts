@@ -38,6 +38,7 @@ import { projectDirFor } from "./project-dir.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const PORT = uitestPort(3395)
 const headed = process.argv.includes("--headed")
@@ -182,7 +183,7 @@ const settledStepCount = async (aTimeoutMs = 8000): Promise<number> => {
 try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   // Плавающие панели: редактору нужна таблица точек, журнал открыт для проверки B (счёт шагов).
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     // Шаги считаются по спутнику «История трека» (открывается ВМЕСТЕ с редактором, TE-D3) — в DOM
     // ДВЕ панели журнала (урок T-08), и скоуп обязателен. Спутнику — почти вся высота: список
     // ВИРТУАЛЬНЫЙ (q-virtual-scroll рендерит только видимый срез), счёт по DOM видит максимум
@@ -192,10 +193,10 @@ try {
       "track-history": { x: 860, y: 60, w: 400, h: 900 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
   const page = await context.newPage()
   wirePage(page)
 

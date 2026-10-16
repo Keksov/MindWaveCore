@@ -30,12 +30,14 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKey } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
 
-const WAVE_KEY = "mindwave-tracks-waveform-track-heights"
-const SPEC_KEY = "mindwave-tracks-spectrogram-track-heights"
+// Ключи вида хоста процесса (GCY5.2): у MindWave — mindwave-tracks-…, у Gnauralcity — gnauralcity-tracks-….
+const WAVE_KEY = viewKey("tracks-waveform-track-heights")
+const SPEC_KEY = viewKey("tracks-spectrogram-track-heights")
 // Разные значения внутри пары — иначе «обе высоты одинаковые» неотличимо от затирания.
 // Оба в пределах клампов своих графиков (волна 48…800, спектрограмма 120…1200).
 const WAVE_SEEDED = "[170,110]"

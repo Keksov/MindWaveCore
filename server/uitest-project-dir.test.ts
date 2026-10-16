@@ -49,6 +49,7 @@ import {
 } from "@gnauralcore/server/testing"
 
 import {
+  dataRootOf,
   projectDirFor,
   projectIdentityKey as uitestIdentityKey,
   projectsRootOf,
@@ -170,6 +171,8 @@ describe("NP4.4: копия тождества в uitest не разъезжае
     expect(await projectDirFor(sandbox, fixture))
       .toBe(join(projectsRootOf(sandbox), projectDirName(fixture)))
     expect(projectsRootOf(sandbox)).toBe(join(userDataRootOf(sandbox), "projects"))
+    // GCY5.2: корень данных песочницы — та же раскладка (по умолчанию — хост mindwave, KKSoundCore).
+    expect(dataRootOf(sandbox)).toBe(userDataRootOf(sandbox))
   })
 })
 
@@ -199,13 +202,19 @@ describe("NP4.4: страховочный слой — позиционного 
       .map(({ name }) => name)
       .sort()
 
+    // GCY5.2: + четыре сценария, бравшие корень данных литералом `KKSoundCore` (на Gnauralcity он чужой),
+    // теперь берут его здесь — `projectsRootOf` / `dataRootOf` хоста процесса.
     expect(importers).toEqual([
       "probe-f0024-journal-lag.ts",
       "probe-sm0-edges.ts",
+      "scenario-delete-project-journal.ts",
       "scenario-f0024-unlogged-attribution.ts",
       "scenario-journal-cursor.ts",
       "scenario-journal-root-identity.ts",
       "scenario-schedule-props-commit.ts",
+      "scenario-shadow-identity.ts",
+      "scenario-shadow-rebase-wrap.ts",
+      "scenario-spectrum-restart-corpus.ts",
       "scenario-voice-name-commit.ts",
     ])
   })

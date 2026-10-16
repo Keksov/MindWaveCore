@@ -51,6 +51,7 @@ import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
 import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3392)
@@ -394,7 +395,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   // Формы и панели — плавающими в известных местах: доковые ячейки зависят от раскладки владельца,
   // а жест обязан быть воспроизводимым (тот же приём, что у scenario-np33/np34).
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     // Журнал стоит НИЖЕ тулбара нарочно: он плавающий, и в первом прогоне окно, поставленное у
     // верхнего края, перекрыло и кнопку «Добавить голос…», и собственный тоггл в тулбаре — панель
     // нельзя было даже закрыть. Тулбар — верхняя полоса панели дорожек, поэтому окно живёт в
@@ -404,10 +405,10 @@ try {
       "voice-create": { x: 120, y: 120, w: 640, h: 620 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
 
   const page = await context.newPage()
   page.on("pageerror", (aError) => errors.push(`pageerror: ${String(aError)}`))

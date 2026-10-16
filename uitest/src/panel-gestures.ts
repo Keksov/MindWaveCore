@@ -6,6 +6,8 @@
 // проба осталась бы зелёной на своей копии.
 import type { Locator, Page } from "playwright"
 
+import { viewKey } from "./hosts.ts"
+
 export interface Rect {
   x: number
   y: number
@@ -33,10 +35,10 @@ export const clickMinimapZone = async (aPage: Page, aPanel: Locator, aZoneSelect
   await aPage.waitForTimeout(400)
 }
 
-/** Ключ раскладки в localStorage: сырой текст и список id ячеек дерева. */
+/** Ключ раскладки в localStorage (хоста процесса, GCY5.2): сырой текст и список id ячеек дерева. */
 export const readLayoutKey = async (aPage: Page): Promise<{ raw: string | null; ids: string[] }> =>
-  aPage.evaluate(() => {
-    const raw = localStorage.getItem("mindwave-panel-layout")
+  aPage.evaluate((aLayoutKey) => {
+    const raw = localStorage.getItem(aLayoutKey)
     const ids: string[] = []
     const walk = (aNode: { kind?: string; panelId?: string; children?: unknown[] } | null): void => {
       if (aNode === null || typeof aNode !== "object") return
@@ -49,4 +51,4 @@ export const readLayoutKey = async (aPage: Page): Promise<{ raw: string | null; 
       /* битый JSON отразится пустым ids */
     }
     return { raw, ids }
-  })
+  }, viewKey("panel-layout"))

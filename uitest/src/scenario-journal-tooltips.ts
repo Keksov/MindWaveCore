@@ -25,6 +25,7 @@ import { chromium, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const PORT = uitestPort(3397)
 const headed = process.argv.includes("--headed")
@@ -52,7 +53,7 @@ const browser = await chromium.launch({ headless: !headed })
 const pageErrors: string[] = []
 try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
       "track-editor": { x: 20, y: 180, w: 800, h: 780 },
       "track-history": { x: 830, y: 60, w: 400, h: 440 },
@@ -63,10 +64,10 @@ try {
       "schedule-props": { x: 1250, y: 180, w: 400, h: 560 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
   const page: Page = await context.newPage()
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
   page.on("console", (aM) => {

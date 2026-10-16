@@ -105,6 +105,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { laneCanvases, laneDurationSecFromFile, xToTime } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3395)
@@ -404,10 +405,10 @@ try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   // Журнал — плавающим в ИЗВЕСТНОМ месте (нижняя правая четверть): доковые ячейки зависят от
   // раскладки владельца, а панель обязана не перекрывать графики, по которым идут все жесты.
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "floating")
-    localStorage.setItem("mindwave-panel-undo-journal-float", JSON.stringify({ x: 1180, y: 560, w: 470, h: 400 }))
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-float`, JSON.stringify({ x: 1180, y: 560, w: 470, h: 400 }))
+  }, viewKeyPrefix())
   const page = await context.newPage()
   page.on("pageerror", (aError) => errors.push(`pageerror: ${String(aError)}`))
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })

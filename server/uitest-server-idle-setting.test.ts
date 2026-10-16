@@ -17,6 +17,7 @@ import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { hostIds, uitestHost } from "../uitest/src/hosts.ts"
 import { serverIdleTimeoutSec } from "../uitest/src/server-idle-setting.ts"
 
 const SERVER_SOURCE = readFileSync(join(import.meta.dir, "server.ts"), "utf8")
@@ -71,7 +72,10 @@ describe("T-42: idleTimeout песочницы читается из server.ts �
     expect(outcome(envForm, { MW_IDLE_TIMEOUT_SEC: "200" })).toBe("200 (MW_IDLE_TIMEOUT_SEC=200 в окружении)")
   })
 
-  test("форма readHostEnv без запасного имени (как у Gnauralcity) узнаётся и старое имя не читает", () => {
+  // До GCY5.2 подпись говорила «(как у Gnauralcity)», а в Gnauralcity/server/server.ts стоял литерал
+  // `idleTimeout: 0` без этой константы — T-42 на нём отказал бы. С GCY5.2 форма там именно эта; настоящие
+  // server.ts КАЖДОГО хоста реестра сверяет тест ниже.
+  test("форма readHostEnv без запасного имени узнаётся и старое имя не читает", () => {
     const source = `${HOST_ENV_IMPORT}const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC") ?? 0)\n`
     expect(outcome(source, { MW_IDLE_TIMEOUT_SEC: "200" })).toBe("0 (HK_IDLE_TIMEOUT_SEC не задана — умолчание 0)")
     expect(outcome(source, { HK_IDLE_TIMEOUT_SEC: "30" })).toBe("30 (HK_IDLE_TIMEOUT_SEC=30 в окружении)")
@@ -95,4 +99,22 @@ describe("T-42: idleTimeout песочницы читается из server.ts �
     expect(outcome(line, {})).toContain("отказ: SERVER_IDLE_TIMEOUT_SEC в server.ts читается через readHostEnv, но не через функцию HostKitCore")
     expect(outcome(`import { readHostEnv } from "./my-env"\n${line}`, {})).toContain("не через функцию HostKitCore")
   })
+})
+
+// GCY5.2 (gnauralcity): T-42 идёт против хоста теста (Gnauralcity), а паузу выводит из server.ts ЭТОГО хоста
+// (`serverDir` песочницы). Значит форма настройки обязана узнаваться у КАЖДОГО хоста реестра, и сервер обязан
+// отдавать её в `idleTimeout` — иначе разбор читал бы константу, которой сервер не пользуется.
+describe("T-42: server.ts каждого хоста реестра — настройка узнана и передана в idleTimeout", () => {
+  for (const id of hostIds()) {
+    const host = uitestHost(id)
+    const source = readFileSync(join(host.serverDir, host.serverEntry), "utf8")
+    test(`${id}: без переменных — 0, HK_IDLE_TIMEOUT_SEC побеждает`, () => {
+      expect(outcome(source, {})).toStartWith("0 (HK_IDLE_TIMEOUT_SEC ")
+      expect(outcome(source, { HK_IDLE_TIMEOUT_SEC: "30" })).toBe("30 (HK_IDLE_TIMEOUT_SEC=30 в окружении)")
+    })
+    test(`${id}: idleTimeout сервера — эта константа`, () => {
+      expect(source).toMatch(/\bidleTimeout:\s*SERVER_IDLE_TIMEOUT_SEC\b/)
+      expect(source).not.toMatch(/\bidleTimeout:\s*\d/)
+    })
+  }
 })

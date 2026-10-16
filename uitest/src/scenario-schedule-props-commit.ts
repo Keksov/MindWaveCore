@@ -41,6 +41,7 @@ import { projectDirFor } from "./project-dir.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const PORT = uitestPort(3396)
 const headed = process.argv.includes("--headed")
@@ -152,13 +153,13 @@ try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 950 } })
   // Панель — плавающая с предсказуемым прямоугольником: жест адресует ВЬЮПОРТ, и «где-то внизу»
   // означало бы проверку не того, что задумано.
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-schedule-props-mode", "floating")
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-schedule-props-mode`, "floating")
     localStorage.setItem(
-      "mindwave-panel-schedule-props-float",
+      `${aKeyPrefix}panel-schedule-props-float`,
       JSON.stringify({ x: 380, y: 80, w: 640, h: 700 }),
     )
-  })
+  }, viewKeyPrefix())
   const page = await context.newPage()
   wirePage(page)
 

@@ -22,6 +22,7 @@ import { join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 
@@ -46,7 +47,7 @@ if (process.argv.includes("--big")) {
   const bigDir = join(tmpdir(), "mindwave-uitest", `spectrum-big-${Date.now()}-${process.pid}`)
   await mkdir(join(bigDir, "files"), { recursive: true })
   await copyFile(
-    join(import.meta.dirname, "..", "corpus", "forest", "files", "ForestMeditation", "ForestMeditation.gnaural"),
+    await corpusGnauralPath(),
     join(bigDir, "files", "ForestMeditation.gnaural"),
   )
   sandbox = await startSandboxServer({ port: PORT, sandboxDir: bigDir, copyFixtures: false })
@@ -54,7 +55,7 @@ if (process.argv.includes("--big")) {
   sandbox = await startSandboxServer({ port: PORT })
 }
 const fixture = sandbox.fixturePaths[0]!
-const cacheDir = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "cache")
+const cacheDir = join(sandbox.dataRootDir, "cache")
 
 interface CacheShot {
   readonly tiles: Set<string>

@@ -14,7 +14,8 @@
 // молча развёл бы песочницу с ними. Кому нужны несколько хостов в одном процессе — раннеру — тот берёт
 // всё по id явно: `uitestHost(id)`, `uiDiagTrailFor(id)`, `corpusOf(id)` (corpus-host.ts).
 //
-// ЧТО ИЗ РЕЕСТРА, А ЧТО — ПРАВИЛО. Из `hosts.json`: каталоги ui и server, имя корня данных, маршрут.
+// ЧТО ИЗ РЕЕСТРА, А ЧТО — ПРАВИЛО. Из `hosts.json`: каталоги ui и server, имя корня данных, маршрут и (GCY5.2)
+// префикс ключей вида.
 // Правила, общие для всех хостов, — здесь, по одному месту на каждое: `bun.exe` лежит в каталоге сервера
 // (его кладёт туда `HostKitCore/scripts/init-host.bat`), точка входа — `server.ts` (её же запускает
 // `bun run start` каждого хоста и рестарт каркаса), собранный UI — `public/index.html` там же, след
@@ -63,6 +64,7 @@ export interface RegistryHost {
   readonly serverDir: string
   readonly dataRootName: string
   readonly route: string
+  readonly viewKeyPrefix: string
 }
 
 /** Хост глазами uitest: запись реестра и всё, что из неё следует, — абсолютными путями. */
@@ -82,9 +84,14 @@ export interface UitestHost {
   readonly dataRootName: string
   /** Маршрут страницы хоста (`/#/audio`): `sandbox.appUrl` = адрес сервера + он. */
   readonly route: string
+  /**
+   * GCY5.2 (GCY-D22): префикс ключей вида хоста в localStorage (`mindwave-`, `gnauralcity-`) — то, что его
+   * boot-файл передаёт в `configureHostKeys({ keyPrefix })`; совпадение сверяет `validate-qa.js`.
+   */
+  readonly viewKeyPrefix: string
 }
 
-const REGISTRY_FIELDS = ["id", "title", "repo", "uiDir", "serverDir", "dataRootName", "route"] as const
+const REGISTRY_FIELDS = ["id", "title", "repo", "uiDir", "serverDir", "dataRootName", "route", "viewKeyPrefix"] as const
 
 let registry: readonly RegistryHost[] | null = null
 
@@ -139,6 +146,7 @@ export function uitestHost(aId: string): UitestHost {
     uiDiagPath: join(serverDir, "var", "ui-diag.log"),
     dataRootName: entry.dataRootName,
     route: entry.route,
+    viewKeyPrefix: entry.viewKeyPrefix,
   }
 }
 
@@ -155,6 +163,21 @@ export function processHost(): UitestHost {
   } catch (error) {
     throw new Error(`${UITEST_HOST_ENV}=${id}: ${error instanceof Error ? error.message : String(error)}`)
   }
+}
+
+/**
+ * GCY5.2 (GCY-D22): префикс ключей вида хоста ПРОЦЕССА (`mindwave-` у MindWave, `gnauralcity-` у Gnauralcity) —
+ * из реестра. Сценарий, который сеет или читает ключ вида внутри страницы (`addInitScript`, `evaluate`),
+ * передаёт туда этот префикс аргументом: код страницы модулей uitest не видит. Литерал `mindwave-…` в коде
+ * тестов запрещён (`validate-qa.js`): на Gnauralcity такой засев молча ничего не значит.
+ */
+export function viewKeyPrefix(): string {
+  return processHost().viewKeyPrefix
+}
+
+/** Ключ вида хоста процесса: `viewKey("panel-layout")` → `mindwave-panel-layout` у MindWave. */
+export function viewKey(aRest: string): string {
+  return `${viewKeyPrefix()}${aRest}`
 }
 
 /** Журнальный след сервера хоста `aHostId` (по умолчанию — хоста процесса). */

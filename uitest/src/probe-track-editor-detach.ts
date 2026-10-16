@@ -16,6 +16,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -47,16 +48,16 @@ const browser = await chromium.launch({ headless: true })
 const errors: string[] = []
 try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
       "track-editor": { x: 20, y: 200, w: 820, h: 760 },
       "track-history": { x: 870, y: 200, w: 420, h: 420 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
   const watch = (aPage: Page, aTag: string): void => {
     aPage.on("pageerror", (aError) => errors.push(`[${aTag}] pageerror: ${String(aError)}`))
     aPage.on("console", (aMessage) => {
@@ -253,10 +254,10 @@ try {
     `x ${Math.round(historyRectAfter?.x ?? -1)} > ${Math.round(editorRectAfter?.x ?? -1)}`,
   )
   // Раскладка ГЛАВНОГО окна от этого не поехала (TD-D9: у ребёнка свой ключ).
-  const mainLayoutKeys = await main.evaluate(() => ({
-    main: localStorage.getItem("mindwave-panel-layout"),
-    child: localStorage.getItem("mindwave-panel-layout@track-editor"),
-  }))
+  const mainLayoutKeys = await main.evaluate((aKeyPrefix: string) => ({
+    main: localStorage.getItem(`${aKeyPrefix}panel-layout`),
+    child: localStorage.getItem(`${aKeyPrefix}panel-layout@track-editor`),
+  }), viewKeyPrefix())
   check(
     "у дочернего окна СВОЙ ключ раскладки, главный не тронут",
     mainLayoutKeys.child !== null && (mainLayoutKeys.child ?? "").includes("track-history")

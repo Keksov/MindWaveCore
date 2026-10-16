@@ -47,7 +47,12 @@
 // Фикстуры по 600 с: «звук пропал» не может оказаться «доиграл».
 // Нужен ЖИВОЙ движок; его молчание — красная строка, а не пропуск.
 //
-// Запуск: node src/scenario-fsc36-foreign-start-veto.ts [--headed] [--only=control|tab|alpha|raw]
+// Запуск: node src/scenario-fsc36-foreign-start-veto.ts [--headed] [--only=control,tab,alpha,raw]
+//
+// GCY5.2 (gnauralcity, решение супервизора 6): `--only` — СПИСОК маршрутов через запятую. Маршрут `alpha` —
+// ЭЭГ-панель MindWave (`audio_alpha_relaxation_*` обслуживает только хост MindWave; Gnauralcity сообщение без
+// заявки отбрасывает), поэтому каталог гоняет замок двумя записями: на Gnauralcity — `control,tab,raw`, на
+// MindWave — `alpha`. Неизвестное имя маршрута — отказ, а не тихий пустой прогон.
 import { writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -65,7 +70,15 @@ const argOf = (aName: string, aDefault: string): string => {
 }
 const headed = process.argv.includes("--headed")
 const SERVER_PORT = Number(argOf("server-port", String(uitestPort(3401))))
-const ONLY = argOf("only", "")
+const ROUTES = ["control", "tab", "alpha", "raw"] as const
+const ONLY = new Set(argOf("only", "").split(",").map((aName) => aName.trim()).filter((aName) => aName !== ""))
+const unknownRoutes = [...ONLY].filter((aName) => !(ROUTES as readonly string[]).includes(aName))
+if (unknownRoutes.length > 0) {
+  console.error(`--only: неизвестные маршруты ${unknownRoutes.join(", ")} (есть: ${ROUTES.join(", ")})`)
+  process.exit(2)
+}
+/** Гоняется ли маршрут: без `--only` — все, с ним — перечисленные. */
+const runsRoute = (aRoute: (typeof ROUTES)[number]): boolean => ONLY.size === 0 || ONLY.has(aRoute)
 const SCHEDULE_SEC = 600
 /** Сколько ждём чужого «играет» и сколько наблюдаем, не прилетит ли вето. */
 const WAIT_MS = Number(argOf("wait", "30000"))
@@ -259,8 +272,8 @@ await writeFile(fixtureB, scheduleXml("FSC beta", ["FSC GOLOS RAZ-BBB", "FSC GOL
 // F-0092 (NP3.2, GnauralCore 3528f04): стартовый проект этой песочницы. Каждое новое окно при
 // старте само открывает его, если выбор пуст и движок не занят; лежит он в
 // `<userDataRoot>/documents/noname.gnaural` (NP-D1), а `userDataRoot` песочницы по умолчанию —
-// `<sandbox>/localappdata/KKSoundCore` (LOCALAPPDATA подменён в sandbox.ts).
-const startupNonamePath = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "documents", "noname.gnaural")
+// `<sandbox>/localappdata/<корень данных хоста>` (LOCALAPPDATA подменён в sandbox.ts).
+const startupNonamePath = join(sandbox.dataRootDir, "documents", "noname.gnaural")
 
 const browser: Browser = await chromium.launch({ headless: !headed })
 const pageErrors: string[] = []
@@ -390,7 +403,7 @@ try {
   // пропущена или не удалась) или ровно стартовый noname ЭТОЙ песочницы; всё прочее — красное.
   // Сперва ждём, пока стартовая попытка завершится (`startup-project.state` вышел из idle/opening):
   // иначе noname мог бы лечь в выбор уже ПОСЛЕ проверки — посреди контрольного чужого запуска.
-  if (ONLY === "" || ONLY === "control") {
+  if (runsRoute("control")) {
     const startup = await waitUntil(
       () => selectionView(observed.page),
       (aV) => aV.startupState === "opened" || aV.startupState === "skipped" || aV.startupState === "failed",
@@ -429,7 +442,7 @@ try {
     await waitUntil(() => laneTitles(observed.page), (aT) => same(aT, titlesB), WAIT_MS)
   }
 
-  if (ONLY === "" || ONLY === "tab") {
+  if (runsRoute("tab")) {
     await foreignStart(
       "МАРШРУТ 1 — вторая вкладка жмёт «Пуск»",
       armSelection,
@@ -440,7 +453,7 @@ try {
     )
   }
 
-  if (ONLY === "" || ONLY === "alpha") {
+  if (runsRoute("alpha")) {
     await foreignStart(
       "МАРШРУТ 2 — панель «Альфа-расслабление» (настоящее сообщение продукта)",
       armSelection,
@@ -452,7 +465,7 @@ try {
     )
   }
 
-  if (ONLY === "" || ONLY === "raw") {
+  if (runsRoute("raw")) {
     await foreignStart(
       "МАРШРУТ 3 — сырой audio_start чужого файла в ТО ЖЕ окно",
       armSelection,

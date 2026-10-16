@@ -106,6 +106,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail, startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
@@ -385,10 +386,10 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
   // Диалог открытия — ПЛАВАЮЩИЙ: тогда после выбора он закрывается сам (FileOpenDialog.vue:53), и
   // его список файлов не остаётся на экране. На путь выбора это не влияет — меняется только место
   // окна. Тот же приём в scenario-pcm-voice-file-ref.
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-fs-browser-win-mode", "floating")
-    localStorage.setItem("mindwave-fs-browser-float", JSON.stringify({ x: 900, y: 60, w: 720, h: 820 }))
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-float`, JSON.stringify({ x: 900, y: 60, w: 720, h: 820 }))
+  }, viewKeyPrefix())
   const page = await context.newPage()
   page.on("pageerror", (aError) => pageErrors.push(`[${aCase}] ${String(aError)}`))
 

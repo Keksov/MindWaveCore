@@ -24,6 +24,8 @@ import { dragVertex, laneCanvases } from "./canvas-drag.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 import { checkScheduleInvariant } from "./schedule-invariant.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
+import { projectsRootOf } from "./project-dir.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
@@ -44,7 +46,8 @@ const fixture = sandbox.fixturePaths[0]!
 // FR3.2: корень проектов — от РЕАЛЬНОЙ песочницы (sandbox.sandboxDir), а не от своей константы:
 // в корпусном режиме HK_SANDBOX_DIR побеждает переданный sandboxDir (FR-D8), и чтение тени из
 // собственного (пустого) каталога давало «0 идентификаторов из 0».
-const projectsRoot = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
+// GCY5.2: корень данных — хоста песочницы (project-dir.ts), не литерал MindWave.
+const projectsRoot = projectsRootOf(sandbox.sandboxDir)
 
 interface Shadow {
   sourceHash: string
@@ -86,10 +89,10 @@ const journalRows = (aPage: Page): Locator => aPage.locator(".undo-journal-panel
 const pageErrors: string[] = []
 const openApp = async (): Promise<Page> => {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "floating")
-    localStorage.setItem("mindwave-panel-undo-journal-float", JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-float`, JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
+  }, viewKeyPrefix())
   const page = await context.newPage()
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })

@@ -31,6 +31,8 @@ import { join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { corpusGnauralPath } from "./corpus-seed.ts"
+import { dataRootOf } from "./project-dir.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 
@@ -52,12 +54,12 @@ const stamp = (): string => new Date().toISOString().slice(11, 23)
 const bigDir = join(tmpdir(), "mindwave-uitest", `spectrum-restart-${Date.now()}-${process.pid}`)
 await mkdir(join(bigDir, "files"), { recursive: true })
 await copyFile(
-  join(import.meta.dirname, "..", "corpus", "forest", "files", "ForestMeditation", "ForestMeditation.gnaural"),
+  await corpusGnauralPath(),
   join(bigDir, "files", "ForestMeditation.gnaural"),
 )
 let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir: bigDir, copyFixtures: false })
 const fixture = sandbox.fixturePaths[0]!
-const tileDir = join(bigDir, "localappdata", "KKSoundCore", "cache", "spectrogram-overview")
+const tileDir = join(dataRootOf(bigDir), "cache", "spectrogram-overview")
 
 const tiles = async (): Promise<Set<string>> => new Set(await readdir(tileDir).catch(() => []))
 

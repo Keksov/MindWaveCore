@@ -14,6 +14,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKey } from "./hosts.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -37,8 +38,8 @@ const pollUntil = async <T>(
 
 // Флаг лейна из сохранённого снапшота (localStorage — синхронное зеркало проектной секции).
 const storedAutoFlag = async (aPage: Page): Promise<string> =>
-  await aPage.evaluate(() => {
-    const raw = localStorage.getItem("mindwave-gtrack-lanes")
+  await aPage.evaluate((aKey) => {
+    const raw = localStorage.getItem(aKey)
     if (raw === null) return "no-store"
     const all = JSON.parse(raw) as Record<string, Array<Record<string, unknown>>>
     const key = Object.keys(all).find((k) => (all[k] ?? []).length > 0)
@@ -46,7 +47,7 @@ const storedAutoFlag = async (aPage: Page): Promise<string> =>
     const lane = (all[key] ?? [])[0]
     if (lane === undefined) return "no-lane"
     return "spectrumAutoRange" in lane ? String(lane["spectrumAutoRange"]) : "absent"
-  })
+  }, viewKey("gtrack-lanes"))
 
 const sandbox = await startSandboxServer({})
 const browser = await chromium.launch({ headless: true })
@@ -98,13 +99,13 @@ try {
 
   // SA3.1 (SA-D7 «только вверх»): голоса фикстуры высокие — их минимальная частота укладывается в
   // >=N бинов уже при глобальном окне, так что включение спектра НЕ должно посеять авто-окно.
-  const windowSeedStore = await main.evaluate(() => {
-    const raw = localStorage.getItem("mindwave-gtrack-lane-spectrum-window")
+  const windowSeedStore = await main.evaluate((aKey) => {
+    const raw = localStorage.getItem(aKey)
     if (raw === null) return "absent"
     const all = JSON.parse(raw) as Record<string, Record<string, unknown>>
     const nonEmpty = Object.values(all).filter((m) => Object.keys(m ?? {}).length > 0)
     return nonEmpty.length === 0 ? "empty" : JSON.stringify(nonEmpty)
-  })
+  }, viewKey("gtrack-lane-spectrum-window"))
   check(
     "высокое расписание не сеет авто-окно (SA3.1: слот laneSpectrumWindow пуст)",
     windowSeedStore === "absent" || windowSeedStore === "empty",
@@ -190,7 +191,7 @@ try {
   const overallToggles = await overallPanel.locator('.q-toggle:has-text("Авто-диапазон Y")').count()
   check("в настройках ОБЩЕГО стека тумблер «Авто-диапазон Y» появился (SA4.1)", overallToggles === 1, `найдено: ${overallToggles}`)
   const overallFlag = async (): Promise<string> =>
-    await main.evaluate(() => localStorage.getItem("mindwave-overall-spectrum-auto-range") ?? "absent")
+    await main.evaluate((aKey) => localStorage.getItem(aKey) ?? "absent", viewKey("overall-spectrum-auto-range"))
   check("до жеста глобальная настройка не записана (дефолт ON)", (await overallFlag()) === "absent")
   await overallToggle.click()
   const offOverall = await pollUntil(main, overallFlag, (v) => v === "false")

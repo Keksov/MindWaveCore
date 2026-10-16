@@ -46,6 +46,7 @@ import { join } from "node:path"
 import { chromium, type Page, type Route } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { corpusGnauralPath } from "./corpus-seed.ts"
 import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { readHostEnv, sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
@@ -73,7 +74,7 @@ if (sandboxDirFromEnv() === undefined) {
   freshDir = join(tmpdir(), "mindwave-uitest", `f0024-lag-${Date.now()}-${process.pid}`)
   await mkdir(join(freshDir, "files"), { recursive: true })
   await copyFile(
-    join(import.meta.dirname, "..", "corpus", "forest", "files", "ForestMeditation", "ForestMeditation.gnaural"),
+    await corpusGnauralPath(),
     join(freshDir, "files", "ForestMeditation.gnaural"),
   )
 }

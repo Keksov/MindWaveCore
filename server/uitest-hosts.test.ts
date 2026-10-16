@@ -6,7 +6,8 @@
 // собственном `server/var` (GCY-D26), а не в MindWave; (2) хост процесса — `HK_UITEST_HOST`, без него —
 // mindwave, с неизвестным — отказ, называющий переменную; (3) путь корпуса MindWave прежний
 // (`uitest/corpus/forest` — настоящий корпус владельца с накопленным журналом не переезжает), хост без
-// объявленного корпуса — громкий отказ.
+// объявленного корпуса — громкий отказ; (4) GCY5.2: префикс ключей вида — из реестра по хосту процесса, а
+// маршрут каждого хоста — `/#/audio`, на который опираются литералы сценариев (GCY-D21).
 //
 // Почему здесь. По `MindWaveCore/uitest` не проходит ни одна команда verify (F-0012) — тот же приём, что у
 // uitest-ui-diag-trail.test.ts и uitest-project-dir.test.ts: модуль uitest импортируется и гоняется
@@ -26,6 +27,8 @@ import {
   processHostId,
   uiDiagTrailFor,
   uitestHost,
+  viewKey,
+  viewKeyPrefix,
 } from "../uitest/src/hosts.ts"
 import { UITEST_HOST_ENV } from "../uitest/src/uitest-env.ts"
 
@@ -38,6 +41,7 @@ interface RegistryEntry {
   serverDir: string
   dataRootName: string
   route: string
+  viewKeyPrefix: string
 }
 const registry = (JSON.parse(readFileSync(join(WORKSPACE, "hosts.json"), "utf8")) as { hosts: RegistryEntry[] }).hosts
 
@@ -70,7 +74,29 @@ describe("хост песочницы uitest — из реестра хосто�
       expect(uiDiagTrailFor(entry.id).path).toBe(host.uiDiagPath)
       expect(host.dataRootName).toBe(entry.dataRootName)
       expect(host.route).toBe(entry.route)
+      expect(host.viewKeyPrefix).toBe(entry.viewKeyPrefix)
     }
+  })
+
+  // GCY5.2 (GCY-D21): сценарии uitest адресуют страницу хоста литералом `/#/audio` (≈150 мест) — D21
+  // обещает его каждому хосту. Хост с другим маршрутом обязан сначала перевести сценарии на `sandbox.route`;
+  // до того этот страж красный, а не сценарии — молча на чужой странице.
+  test("маршрут КАЖДОГО хоста — /#/audio (GCY-D21: на него опираются литералы сценариев)", () => {
+    for (const id of hostIds()) expect(uitestHost(id).route).toBe("/#/audio")
+  })
+
+  // GCY5.2 (GCY-D22): ключи вида сценарии сеют и читают через префикс хоста процесса из реестра; что он
+  // равен префиксу boot-файла хоста, сверяет validate-qa.js. Здесь — что MindWave остался `mindwave-`
+  // (сохранённый вид владельца), а префикс хоста процесса меняется вместе с HK_UITEST_HOST.
+  test("префикс ключей вида — из реестра, по хосту процесса", () => {
+    expect(uitestHost("mindwave").viewKeyPrefix).toBe("mindwave-")
+    expect(uitestHost("gnauralcity").viewKeyPrefix).toBe("gnauralcity-")
+    delete process.env[UITEST_HOST_ENV]
+    expect(viewKeyPrefix()).toBe("mindwave-")
+    expect(viewKey("panel-layout")).toBe("mindwave-panel-layout")
+    process.env[UITEST_HOST_ENV] = "gnauralcity"
+    expect(viewKeyPrefix()).toBe("gnauralcity-")
+    expect(viewKey("panel-layout")).toBe("gnauralcity-panel-layout")
   })
 
   test("MindWave — прежние места: MindWaveCore/server, его след, KKSoundCore; Gnauralcity — свои", () => {

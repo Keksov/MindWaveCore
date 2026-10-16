@@ -9,15 +9,22 @@
 // По этой же причине полосу НЕЛЬЗЯ гонять параллельно с чем бы то ни было: она пересобирает общий
 // бандл под ногами у соседей.
 //
+// GCY5.2 (gnauralcity): собирается UI ХОСТА ПРОЦЕССА (`HK_UITEST_HOST`, hosts.ts), и его же сборку читают
+// сценарии полосы — они наследуют хост. Warn-сборку (`vueWarnBuild` с меткой) пока умеет только MindWave:
+// у хоста без неё полоса падает на проверке метки ниже, громко. Поэтому T-66 записан на mindwave.
+//
 // Запуск: node src/warn-lane.ts   (раннер node, не bun)
 import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { processHost } from "./hosts.ts"
+
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const uiDir = resolve(uitestDir, "..", "ui")
-const indexHtmlPath = resolve(uitestDir, "..", "server", "public", "index.html")
+const laneHost = processHost()
+const uiDir = laneHost.uiDir
+const indexHtmlPath = laneHost.publicIndexHtml
 
 /** Сценарии полосы. Порядок значения не имеет, каждый — отдельный процесс со своими воротами.
  *  scenario-file-open-dialog.ts добавлен 2026-08-29: владелец увидел глазами предупреждение от
@@ -47,7 +54,7 @@ let failures = 0
 const startedAt = Date.now()
 
 try {
-  say("собираю warn-сборку (MW_VUE_WARN=1)…")
+  say(`собираю warn-сборку хоста ${laneHost.id} (MW_VUE_WARN=1, ${laneHost.uiDirRel})…`)
   if (await buildUi(true) !== 0) {
     throw new Error("сборка warn-сборки не удалась")
   }
@@ -71,7 +78,7 @@ try {
   const restored = await buildUi(false)
   if (restored !== 0 || servedIsWarnBuild()) {
     // Худший исход: в общем server/public остался дев-бандл. Кричим и падаем.
-    say("ПРОД-СБОРКА НЕ ВОССТАНОВЛЕНА — в server/public остался дев-бандл, соберите вручную: cd MindWaveCore/ui && bun run build")
+    say(`ПРОД-СБОРКА НЕ ВОССТАНОВЛЕНА — в server/public остался дев-бандл, соберите вручную: cd ${laneHost.uiDirRel} && bun run build`)
     failures += 1
   } else {
     say("прод-сборка восстановлена и проверена")

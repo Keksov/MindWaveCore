@@ -26,9 +26,12 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKey } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
+/** Высоты общих каналов в localStorage — ключ вида хоста (GCY5.2). */
+const WAVE_HEIGHTS_KEY = viewKey("tracks-waveform-track-heights")
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -103,7 +106,7 @@ try {
   await openMenu(page)
   const wasSchedule = await scheduleOn(page)
   const wasWaveChip = await chipOn(page, "Волна")
-  const heights0 = await page.evaluate(() => localStorage.getItem("mindwave-tracks-waveform-track-heights"))
+  const heights0 = await page.evaluate((aKey) => localStorage.getItem(aKey), WAVE_HEIGHTS_KEY)
   info(`исходно: «Gnaural расписание»=${wasSchedule}, чип «Волна»=${wasWaveChip}, высоты=${String(heights0)}`)
   if (!(await chipOn(page, "Волна"))) {
     await chip(page, "Волна").click()
@@ -150,7 +153,7 @@ try {
     `высоты: ${heightsBefore.join(" / ")}`,
   )
   const storedHeights = (): Promise<string | null> =>
-    page.evaluate(() => localStorage.getItem("mindwave-tracks-waveform-track-heights"))
+    page.evaluate((aKey) => localStorage.getItem(aKey), WAVE_HEIGHTS_KEY)
   info(`до перезагрузки: кривых ${curvesHidden}, высоты ${heightsBefore.join(" / ")}`)
   const storedBefore = await storedHeights()
   info(`до перезагрузки: в localStorage высоты = ${String(storedBefore)}`)
@@ -210,10 +213,10 @@ try {
   const restoredSchedule = await scheduleOn(page)
   const restoredChip = await chipOn(page, "Волна")
   await closeMenu(page)
-  await page.evaluate((aStored) => {
-    if (aStored === null) localStorage.removeItem("mindwave-tracks-waveform-track-heights")
-    else localStorage.setItem("mindwave-tracks-waveform-track-heights", aStored)
-  }, heights0)
+  await page.evaluate(({ aKey, aStored }) => {
+    if (aStored === null) localStorage.removeItem(aKey)
+    else localStorage.setItem(aKey, aStored)
+  }, { aKey: WAVE_HEIGHTS_KEY, aStored: heights0 })
   // Секции проекта пишутся с дебаунсом — уходим не раньше, чем уборка успеет доехать до сервера.
   await page.waitForTimeout(2500)
   check(

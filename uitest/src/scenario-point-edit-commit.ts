@@ -19,6 +19,7 @@ import { chromium, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const SETTLE_MS = 1500
@@ -36,7 +37,7 @@ const browser = await chromium.launch({ headless: !headed })
 try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   // Плавающие панели иначе перехватывают клики по тулбару (UF4.1).
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
       "track-editor": { x: 20, y: 240, w: 800, h: 700 },
       "undo-journal": { x: 840, y: 240, w: 400, h: 480 },
@@ -44,10 +45,10 @@ try {
       "track-list": { x: 840, y: 730, w: 400, h: 210 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
   const page: Page = await context.newPage()
   const pageErrors: string[] = []
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))

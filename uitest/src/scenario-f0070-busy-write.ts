@@ -213,11 +213,14 @@ try {
   check("пока файл занят, в нём прежнее значение", baseFreqOf(await readFile(fixture, "utf8").catch(() => null)) === v0)
 
   // ── 2. Другая страница приложения: повторы идут и там, и плашка там видна (замечание критика 7) ──
+  // GCY5.2: `#/log` — у MindWave страница логов, у Gnauralcity маршрута нет вовсе (пустой экран, GCY-D21);
+  // в обоих случаях страница Аудио размонтирована — это и есть предпосылка шага, она проверяется.
   await page.evaluate(() => { location.hash = "#/log" })
   await page.waitForFunction(() => location.hash.startsWith("#/log"), undefined, { timeout: 10_000 })
   await sleep(1_500)
+  check("предусловие: на чужом маршруте страница Аудио размонтирована", (await page.locator(".audio-page").count()) === 0)
   const answersOnLog = saveAnswers.length
-  check("на странице журнала логов плашка ВИДНА (повторы идут и там)", (await notice.count()) === 1, `элементов: ${await notice.count()}`)
+  check("на чужом маршруте (#/log) плашка ВИДНА (повторы идут и там)", (await notice.count()) === 1, `элементов: ${await notice.count()}`)
 
   // ── 3. Освобождение — там же, на чужой странице: правка ложится сама, плашка уходит ─────────────
   const releasedAt = Date.now()
@@ -233,7 +236,7 @@ try {
   }
   // Привязано к показу: на коде без плашки «ушла» было бы истинно само собой (замечание критика 8).
   check("после успеха плашка ушла (а до того — была)", noticeAt !== null && gone)
-  check("записал повтор, шедший со страницы журнала логов (редактор не смонтирован)",
+  check("записал повтор, шедший с чужого маршрута (редактор не смонтирован)",
     saveAnswers.slice(answersOnLog).some((aAnswer) => aAnswer.status === 200),
     saveAnswers.slice(answersOnLog).map((aAnswer) => aAnswer.status).join(", "))
   check("после повтора диалога «Файл изменён снаружи» нет", (await conflictDialogs()) === 0)

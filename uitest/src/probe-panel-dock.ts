@@ -21,6 +21,7 @@ import { preloadFixture } from "./app-driver.ts"
 // пробу зелёной на её собственной копии.
 import { type Rect, clickMinimapZone, openDockMenu, readLayoutKey, rectOf } from "./panel-gestures.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKey, viewKeyPrefix } from "./hosts.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -35,18 +36,18 @@ try {
 
   // Первый заход: чистый localStorage → сидируем ТОЛЬКО legacy-ключи плоской схемы, чтобы пройти
   // путь миграции PL-D4. Гард — чтобы reload в шаге 6 не пересидировал и не стёр новое дерево.
-  await page.addInitScript(() => {
+  await page.addInitScript((aKeyPrefix: string) => {
     if (localStorage.getItem("mw-probe-seeded") === null) {
       localStorage.setItem("mw-probe-seeded", "1")
-      localStorage.removeItem("mindwave-panel-layout")
-      localStorage.setItem("mindwave-panel-undo-journal-mode", "left")
-      localStorage.setItem("mindwave-panel-undo-journal-dock-size", "300")
-      localStorage.setItem("mindwave-panel-undo-journal-open", "1")
-      localStorage.setItem("mindwave-fs-browser-win-mode", "right")
-      localStorage.setItem("mindwave-fs-browser-dock-size", "380")
-      localStorage.setItem("mindwave-fs-browser-open", "1")
+      localStorage.removeItem(`${aKeyPrefix}panel-layout`)
+      localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "left")
+      localStorage.setItem(`${aKeyPrefix}panel-undo-journal-dock-size`, "300")
+      localStorage.setItem(`${aKeyPrefix}panel-undo-journal-open`, "1")
+      localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "right")
+      localStorage.setItem(`${aKeyPrefix}fs-browser-dock-size`, "380")
+      localStorage.setItem(`${aKeyPrefix}fs-browser-open`, "1")
     }
-  })
+  }, viewKeyPrefix())
 
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   const tracksCell = page.locator(".panel-dock__cell--tracks")
@@ -89,7 +90,7 @@ try {
 
   const migrated = await readLayoutKey(page)
   check(
-    "mindwave-panel-layout записан и содержит все ячейки",
+    `${viewKey("panel-layout")} записан и содержит все ячейки`,
     migrated.raw !== null && ["undo-journal", "tracks", "file-open"].every((id) => migrated.ids.includes(id)),
     `ids=[${migrated.ids.join(", ")}]`,
   )
@@ -355,8 +356,8 @@ try {
 
   // --- F-0090: per-file раскладка стартового noname (NP3.2) для страниц с ЗАСЕЯННОЙ раскладкой --
   // Стартовый проект песочницы: `<userDataRoot>/documents/noname.gnaural` (NP-D1), `userDataRoot`
-  // песочницы по умолчанию — `<sandbox>/localappdata/KKSoundCore` (LOCALAPPDATA подменён в sandbox.ts).
-  const startupNonamePath = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "documents", "noname.gnaural")
+  // песочницы по умолчанию — `<sandbox>/localappdata/<корень данных хоста>` (LOCALAPPDATA подменён в sandbox.ts).
+  const startupNonamePath = join(sandbox.dataRootDir, "documents", "noname.gnaural")
   const samePath = (aLeft: string | null, aRight: string): boolean =>
     aLeft !== null && aLeft.replace(/\\/g, "/").toLowerCase() === aRight.replace(/\\/g, "/").toLowerCase()
   /** Кладёт раскладку в секцию `panelLayout` проекта стартового noname той же ручкой, что клиент,
@@ -451,13 +452,13 @@ try {
   }
   const nonameId12 = await seedStartupProjectLayout("шаг 12", step12Layout)
   const page2 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
-  await page2.addInitScript((aLayoutJson: string) => {
-    localStorage.setItem("mindwave-panel-layout", aLayoutJson)
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
-    localStorage.setItem("mindwave-panel-undo-journal-open", "1")
-    localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
-    localStorage.setItem("mindwave-fs-browser-open", "1")
-  }, JSON.stringify(step12Layout))
+  await page2.addInitScript(({ aLayoutJson, aKeyPrefix }: { aLayoutJson: string; aKeyPrefix: string }) => {
+    localStorage.setItem(`${aKeyPrefix}panel-layout`, aLayoutJson)
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-open`, "1")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-open`, "1")
+  }, { aLayoutJson: JSON.stringify(step12Layout), aKeyPrefix: viewKeyPrefix() })
   const layoutRead2 = waitStartupLayoutRead(page2, nonameId12)
   await page2.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await confirmStartupLayout("шаг 12", layoutRead2, step12Layout)
@@ -601,13 +602,13 @@ try {
   }
   const nonameId13 = await seedStartupProjectLayout("шаг 13", step13Layout)
   const page3 = await browser.newPage({ viewport: { width: 1500, height: 900 } })
-  await page3.addInitScript((aLayoutJson: string) => {
-    localStorage.setItem("mindwave-panel-layout", aLayoutJson)
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
-    localStorage.setItem("mindwave-panel-undo-journal-open", "1")
-    localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
-    localStorage.setItem("mindwave-fs-browser-open", "1")
-  }, JSON.stringify(step13Layout))
+  await page3.addInitScript(({ aLayoutJson, aKeyPrefix }: { aLayoutJson: string; aKeyPrefix: string }) => {
+    localStorage.setItem(`${aKeyPrefix}panel-layout`, aLayoutJson)
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-open`, "1")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-open`, "1")
+  }, { aLayoutJson: JSON.stringify(step13Layout), aKeyPrefix: viewKeyPrefix() })
   const layoutRead3 = waitStartupLayoutRead(page3, nonameId13)
   await page3.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await confirmStartupLayout("шаг 13", layoutRead3, step13Layout)

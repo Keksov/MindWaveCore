@@ -27,6 +27,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { clickMinimapZone, rectOf } from "./panel-gestures.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
@@ -64,11 +65,11 @@ try {
   // в дереве ячейки нет, пока её туда не поместили, и панель просто не появится в доке.
   // Гард «сидировано один раз»: initScript выполняется при КАЖДОЙ навигации, и без него
   // перезагрузка возвращала бы стартовое дерево вместо накопленного.
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     if (localStorage.getItem("mw-scenario-seeded") !== null) return
     localStorage.setItem("mw-scenario-seeded", "1")
     localStorage.setItem(
-      "mindwave-panel-layout",
+      `${aKeyPrefix}panel-layout`,
       JSON.stringify({
         v: 1,
         root: {
@@ -82,9 +83,9 @@ try {
         },
       }),
     )
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "docked")
-    localStorage.setItem("mindwave-panel-undo-journal-open", "1")
-  })
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-open`, "1")
+  }, viewKeyPrefix())
   const page = await context.newPage()
   page.on("pageerror", (aError) => errors.push(String(aError)))
 

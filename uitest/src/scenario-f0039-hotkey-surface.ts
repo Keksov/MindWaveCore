@@ -31,6 +31,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 
@@ -65,10 +66,10 @@ const editorClosed = async (aPage: Page, aMs = 5000): Promise<boolean> => {
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
   // Редактор — плавающим окном (образец T-34): задоченный делит ширину с дорожками.
-  await page.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-track-editor-mode", "floating")
-    localStorage.setItem("mindwave-panel-track-editor-float", JSON.stringify({ x: 20, y: 200, w: 820, h: 700 }))
-  })
+  await page.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-track-editor-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-track-editor-float`, JSON.stringify({ x: 20, y: 200, w: 820, h: 700 }))
+  }, viewKeyPrefix())
   page.on("pageerror", (aError) => pageErrors.push(`pageerror: ${String(aError)}`))
   page.on("console", (aMessage) => {
     if (aMessage.type() === "error" && !aMessage.text().startsWith("Failed to load resource")) {

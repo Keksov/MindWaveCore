@@ -49,6 +49,7 @@ import { chromium, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 // 3377–3392 заняты соседними прогонами; этот сценарий живёт выше.
@@ -290,7 +291,7 @@ try {
   // localStorage, и вторая половина утверждения («не наследуется от прошлой работы») проверяема
   // только в окне, которое эту запись уже накопило.
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     // Редактор дорожки — плавающим в известном месте: доковые ячейки зависят от раскладки владельца
     // (приём scenario-np33/np34), а стопка графиков — предмет измерения, и её ширину двигать нельзя.
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
@@ -298,10 +299,10 @@ try {
       "project-new": { x: 900, y: 700, w: 560, h: 320 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
 
   const page = await context.newPage()
   page.on("pageerror", (aError) => errors.push(`pageerror: ${String(aError)}`))

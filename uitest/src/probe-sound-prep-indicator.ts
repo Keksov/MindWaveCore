@@ -19,6 +19,7 @@ import { join } from "node:path"
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 
@@ -36,7 +37,7 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
 const bigDir = join(tmpdir(), "mindwave-uitest", `sound-prep-${Date.now()}-${process.pid}`)
 await mkdir(join(bigDir, "files"), { recursive: true })
 await copyFile(
-  join(import.meta.dirname, "..", "corpus", "forest", "files", "ForestMeditation", "ForestMeditation.gnaural"),
+  await corpusGnauralPath(),
   join(bigDir, "files", "ForestMeditation.gnaural"),
 )
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir: bigDir, copyFixtures: false })

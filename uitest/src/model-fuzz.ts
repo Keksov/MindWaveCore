@@ -15,6 +15,7 @@ import { chromium, type Browser, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -286,7 +287,7 @@ try {
       // Плавающие панели по умолчанию открываются ПОВЕРХ тулбара TracksPanel (rect 140,90,900x600) —
       // перекрытый тумблер не кликается (и пользователем тоже: он бы передвинул окно). Рассаживаем
       // окна persisted-прямоугольниками по непересекающимся зонам ниже тулбара до загрузки страницы.
-      await context.addInitScript(() => {
+      await context.addInitScript((aKeyPrefix: string) => {
         const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
           "track-editor": { x: 20, y: 190, w: 760, h: 660 },
           "undo-journal": { x: 800, y: 190, w: 380, h: 460 },
@@ -294,10 +295,10 @@ try {
           "track-list": { x: 800, y: 660, w: 380, h: 200 },
         }
         for (const [panelId, rect] of Object.entries(floats)) {
-          localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-          localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+          localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+          localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
         }
-      })
+      }, viewKeyPrefix())
       const page = await context.newPage()
       const real: Real = { page, errors: [], targetRow: "", selftest: args.selftest }
       page.on("pageerror", (aError) => real.errors.push(`pageerror: ${String(aError)}`))

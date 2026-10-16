@@ -106,6 +106,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail, startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
@@ -425,10 +426,10 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aTitlesA: strin
   say(`════ СЛУЧАЙ «${aCase}» ════`)
 
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-fs-browser-win-mode", "floating")
-    localStorage.setItem("mindwave-fs-browser-float", JSON.stringify({ x: 900, y: 60, w: 720, h: 820 }))
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-float`, JSON.stringify({ x: 900, y: 60, w: 720, h: 820 }))
+  }, viewKeyPrefix())
   await context.addInitScript(TRACE_INIT)
   const page = await context.newPage()
   const consoleLines: ConsoleLine[] = []

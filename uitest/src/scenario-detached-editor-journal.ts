@@ -27,6 +27,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { waitFileContent } from "./file-wait.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
@@ -106,13 +107,13 @@ try {
   // (TD-D2), а журнал не отбирает ширину у дока.
   // Журнал стартует ЗАКРЫТЫМ и встаёт в нижний правый угол: плавающая панель поверх бара дорожки
   // перехватывает клик по иконке редактора (первый заход этого сценария так и упал).
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-track-editor-mode", "floating")
-    localStorage.setItem("mindwave-panel-track-editor-float", JSON.stringify({ x: 20, y: 180, w: 820, h: 700 }))
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "floating")
-    localStorage.setItem("mindwave-panel-undo-journal-float", JSON.stringify({ x: 1000, y: 520, w: 560, h: 440 }))
-    localStorage.setItem("mindwave-panel-undo-journal-open", "1")
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-track-editor-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-track-editor-float`, JSON.stringify({ x: 20, y: 180, w: 820, h: 700 }))
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-float`, JSON.stringify({ x: 1000, y: 520, w: 560, h: 440 }))
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-open`, "1")
+  }, viewKeyPrefix())
   const watch = (aPage: Page, aTag: string): void => {
     aPage.on("pageerror", (aError) => errors.push(`[${aTag}] pageerror: ${String(aError)}`))
     aPage.on("console", (aMessage) => {

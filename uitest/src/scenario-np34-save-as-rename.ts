@@ -78,6 +78,7 @@ import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 import { sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
+import { viewKey, viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
@@ -555,13 +556,13 @@ const laneModesOf = (aLanes: unknown): unknown => {
 /** Per-path записи дорожек в localStorage, чей ключ — ЭТОТ путь (сверка как у путей: разделитель и
  *  регистр буквы диска). Несколько ключей на один документ — уже находка: первая краска взяла бы один. */
 async function storedLaneModesFor(aPage: Page, aPath: string): Promise<{ key: string; modes: unknown }[]> {
-  const all = await aPage.evaluate(() => {
+  const all = await aPage.evaluate((aKey) => {
     try {
-      return JSON.parse(localStorage.getItem("mindwave-gtrack-lanes") ?? "{}") as Record<string, unknown>
+      return JSON.parse(localStorage.getItem(aKey) ?? "{}") as Record<string, unknown>
     } catch {
       return {}
     }
-  })
+  }, viewKey("gtrack-lanes"))
   return Object.entries(all)
     .filter(([aKey]) => samePath(aKey, aPath))
     .map(([aKey, aLanes]) => ({ key: aKey, modes: laneModesOf(aLanes) }))
@@ -1073,7 +1074,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   // Формы и панели — плавающими в известных местах: доковые ячейки зависят от раскладки владельца,
   // а жест обязан быть воспроизводимым (тот же приём, что у scenario-restart-journal).
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     // NP7.3: форма имени — в правом верхнем углу, в стороне от остальных панелей: плашки отказов
     // (фаза 5) всплывают снизу, и у нижнего края они накрывали бы её кнопки.
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
@@ -1082,13 +1083,13 @@ try {
       "project-name": { x: 1250, y: 40, w: 440, h: 320 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
     // NP7.3: штатный обозреватель (у него legacy-ключи PW-D3) — плавающим, поверх редактора дорожки.
-    localStorage.setItem("mindwave-fs-browser-win-mode", "floating")
-    localStorage.setItem("mindwave-fs-browser-float", JSON.stringify({ x: 20, y: 20, w: 820, h: 560 }))
-  })
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-float`, JSON.stringify({ x: 20, y: 20, w: 820, h: 560 }))
+  }, viewKeyPrefix())
 
   const page = await context.newPage()
   activePage = page
@@ -1152,7 +1153,7 @@ try {
   // по выбору владельца в шестерёнке (`setTimeFormat`), которого здесь нет. Раскладку дорожек
   // засеивать было бы нельзя: её читают синхронно на открытии, и выдуманный снимок сдвинул бы
   // сами дорожки, по которым сценарий адресует точки.
-  const TIME_FORMAT_KEY = "mindwave-tracks-timeformat"
+  const TIME_FORMAT_KEY = viewKey("tracks-timeformat")
   await page.evaluate(
     ({ key, path }) => localStorage.setItem(key, JSON.stringify({ [path]: "hms" })),
     { key: TIME_FORMAT_KEY, path: fixture },
@@ -1650,17 +1651,17 @@ try {
     { kind: "cell", panelId: "track-history", sizePx: 386 },
   ] } })
   const ownerContext = await browser.newContext({ viewport: { width: 1536, height: 864 } })
-  await ownerContext.addInitScript(([aLayout, aLastDir]) => {
+  await ownerContext.addInitScript(([aLayout, aLastDir, aKeyPrefix]) => {
     if (localStorage.getItem("np34-owner-seeded") !== null) return
     localStorage.setItem("np34-owner-seeded", "1")
-    localStorage.setItem("mindwave-panel-layout", aLayout)
-    localStorage.setItem("mindwave-fs-browser-win-mode", "docked")
-    localStorage.setItem("mindwave-fs-browser-open", "1")
-    localStorage.setItem("mindwave-fs-browser-view", "list")
-    localStorage.setItem("mindwave-fs-browser-last-dir", aLastDir)
-    localStorage.setItem("mindwave-panel-project-name-mode", "docked")
-    localStorage.setItem("mindwave-panel-project-name-open", "1")
-  }, [OWNER_LAYOUT, join(userDataRoot, "documents")])
+    localStorage.setItem(`${aKeyPrefix}panel-layout`, aLayout)
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-open`, "1")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-view`, "list")
+    localStorage.setItem(`${aKeyPrefix}fs-browser-last-dir`, aLastDir)
+    localStorage.setItem(`${aKeyPrefix}panel-project-name-mode`, "docked")
+    localStorage.setItem(`${aKeyPrefix}panel-project-name-open`, "1")
+  }, [OWNER_LAYOUT, join(userDataRoot, "documents"), viewKeyPrefix()])
   const owner = await ownerContext.newPage()
   activePage = owner
   const ownerWatch = watchPage(owner, "окно-владельца")

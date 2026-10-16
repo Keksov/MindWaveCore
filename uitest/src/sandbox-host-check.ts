@@ -26,14 +26,14 @@ import { createUiDiagTrail, UI_DIAG_WIRING_MARK } from "./ui-diag-trail.ts"
 import { uitestPort } from "./uitest-env.ts"
 
 /**
- * Префикс ключей вида каждого хоста — из его boot-файла (`configureHostKeys({ keyPrefix })`):
- * MindWave — `MindWaveCore/ui/src/boot/panel-kit.ts`, Gnauralcity — `Gnauralcity/ui/src/boot/host.ts`.
- * Хоста без строки здесь дым не проверяет молча, а отказывает: префикс в реестр не входит.
+ * GCY5.2: префикс ключей вида каждого хоста — поле `viewKeyPrefix` реестра (до GCY5.2 — таблица-копия здесь).
+ * Что оно равно префиксу из boot-файла хоста (`configureHostKeys({ keyPrefix })`: MindWave —
+ * `MindWaveCore/ui/src/boot/panel-kit.ts`, Gnauralcity — `Gnauralcity/ui/src/boot/host.ts`), сверяет
+ * `validate-qa.js`; здесь его берут из реестра НАПРЯМУЮ (`uitestHost`), не через песочницу.
  */
-const VIEW_KEY_PREFIX: Readonly<Record<string, string>> = {
-  mindwave: "mindwave-",
-  gnauralcity: "gnauralcity-",
-}
+const VIEW_KEY_PREFIX: Readonly<Record<string, string>> = Object.fromEntries(
+  hostIds().map((aId) => [aId, uitestHost(aId).viewKeyPrefix]),
+)
 /** Единственный ключ с одним именем у всех хостов (GCY4.3, CLAUDE.md). */
 const SHARED_VIEW_KEYS: ReadonlySet<string> = new Set(["gnaural-track-editor-target"])
 
@@ -51,7 +51,7 @@ const host = uitestHost(processHostId())
 const others = hostIds().filter((aId) => aId !== host.id).map((aId) => uitestHost(aId))
 const ownPrefix = VIEW_KEY_PREFIX[host.id]
 if (ownPrefix === undefined) {
-  console.error(`sandbox-host-check: префикс ключей вида хоста «${host.id}» не записан в VIEW_KEY_PREFIX — допишите из его boot-файла`)
+  console.error(`sandbox-host-check: у хоста «${host.id}» в реестре нет префикса ключей вида (viewKeyPrefix в hosts.json)`)
   process.exit(1)
 }
 console.log(`[host-check] хост процесса: ${processHostId()} (${host.title}); сервер ${host.serverDir}`)

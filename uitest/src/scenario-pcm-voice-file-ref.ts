@@ -61,6 +61,7 @@ import { AUDIO_A, AUDIO_B, createPcmFixtureSandbox, wavBytes } from "./pcm-voice
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const PORT = uitestPort(3398)
 const headed = process.argv.includes("--headed")
@@ -170,21 +171,21 @@ try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   // Редактору трека нужна вся высота: два голоса раскрываются по очереди, поле имени должно быть
   // в кадре (жест адресует ВЬЮПОРТ — урок probe-drag-needs-scroll).
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-track-editor-mode", "floating")
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-track-editor-mode`, "floating")
     localStorage.setItem(
-      "mindwave-panel-track-editor-float",
+      `${aKeyPrefix}panel-track-editor-float`,
       JSON.stringify({ x: 20, y: 60, w: 820, h: 900 }),
     )
     // [G] жмёт кнопку выбора файла, и канонический диалог обязан открыться НЕ ПОД редактором:
     // плавающая панель поверх ряда файлов перехватывает клик (жест адресует вьюпорт). Ключи у
-    // этой панели легаси — `mindwave-fs-browser-*` (PW1.2 сохранил их без миграции).
-    localStorage.setItem("mindwave-fs-browser-win-mode", "floating")
+    // этой панели легаси — `<префикс хоста>fs-browser-*` (PW1.2 сохранил их без миграции).
+    localStorage.setItem(`${aKeyPrefix}fs-browser-win-mode`, "floating")
     localStorage.setItem(
-      "mindwave-fs-browser-float",
+      `${aKeyPrefix}fs-browser-float`,
       JSON.stringify({ x: 880, y: 60, w: 660, h: 820 }),
     )
-  })
+  }, viewKeyPrefix())
   const page = await context.newPage()
   wirePage(page)
 

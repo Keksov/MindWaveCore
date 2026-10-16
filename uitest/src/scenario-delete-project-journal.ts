@@ -17,6 +17,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn, countsOf } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { projectsRootOf } from "./project-dir.ts"
 
 const headed = process.argv.includes("--headed")
 /** Пауза между правкой и закрытием окна. 0 = «быстро закрываю программу» из отчёта владельца. */
@@ -60,7 +61,7 @@ const chainOf = async (aId: string): Promise<{ commits: number; deltas: number; 
 }
 /** Журнал ГЛАЗАМИ ВЛАДЕЛЬЦА: что реально лежит на диске, без единого запроса к серверу. */
 const diskJournal = async (): Promise<{ projects: number; deltas: number; quarantined: string[] }> => {
-  const root = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
+  const root = projectsRootOf(sandbox.sandboxDir)
   const dirs = await readdir(root).catch(() => [] as string[])
   let deltas = 0
   const quarantined: string[] = []

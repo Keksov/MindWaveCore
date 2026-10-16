@@ -22,6 +22,7 @@ import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -53,16 +54,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
   // Редактор — плавающим окном в свободной зоне под тулбаром дорожек: задоченный он делит ширину с
   // дорожками, а таблице точек и XML-люку нужно место. Спутник истории — рядом, не перекрывая.
-  await page.addInitScript(() => {
+  await page.addInitScript((aKeyPrefix: string) => {
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
       "track-editor": { x: 20, y: 200, w: 820, h: 780 },
       "track-history": { x: 870, y: 200, w: 400, h: 420 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
   page.on("pageerror", (aError) => pageErrors.push(`pageerror: ${String(aError)}`))
   page.on("console", (aMessage) => {
     if (aMessage.type() === "error" && !aMessage.text().startsWith("Failed to load resource")) {

@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url"
 import {
   corpusDir,
   corpusGnauralPath,
+  corpusProjectsDir,
   listCorpusProjects,
   persistSectionDiff,
   persistSeedDir,
@@ -88,7 +89,7 @@ const footprintBefore = await journalFootprint(forest.dir)
 // сценария — и проект от него в projects/. Оба обязаны исчезнуть после отката.
 const strayGnaural = join(corpusDir, "files", "stray-t102.gnaural")
 await writeFile(strayGnaural, "<gnaural><voicecount>0</voicecount></gnaural>\n")
-const strayProjectDir = join(corpusDir, "localappdata", "KKSoundCore", "projects", "stray-t102-deadbeef")
+const strayProjectDir = join(corpusProjectsDir, "stray-t102-deadbeef")
 await mkdir(strayProjectDir, { recursive: true })
 await writeFile(join(strayProjectDir, PROJECT_FILE_NAME), `${JSON.stringify({ schemaVersion: 1, kind: "SoundCoreProject", source: { path: strayGnaural }, createdAt: "2026-09-07T00:00:00.000Z", updatedAt: "2026-09-07T00:00:00.000Z", sections: {} }, null, 2)}\n`)
 check("литтер подброшен", existsSync(strayGnaural) && existsSync(join(strayProjectDir, PROJECT_FILE_NAME)), `${strayGnaural}; ${strayProjectDir}`)

@@ -29,6 +29,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3394)
@@ -104,10 +105,10 @@ const waitCond = async (aCond: () => Promise<boolean>, aMs = 15_000): Promise<bo
 const pageErrors: string[] = []
 const openEditor = async (): Promise<Page> => {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "floating")
-    localStorage.setItem("mindwave-panel-undo-journal-float", JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-float`, JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
+  }, viewKeyPrefix())
   const page = await context.newPage()
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })

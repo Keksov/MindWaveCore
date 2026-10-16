@@ -27,6 +27,7 @@ import { dragVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag
 import { startSandboxServer } from "./sandbox.ts"
 import { checkInvariantIn, countsOf } from "./schedule-invariant.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
@@ -71,10 +72,10 @@ const branchSteps = (aPage: Page): Locator => aPage.locator(".undo-journal-panel
 
 const openApp = async (): Promise<Page> => {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-undo-journal-mode", "floating")
-    localStorage.setItem("mindwave-panel-undo-journal-float", JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
-  })
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-mode`, "floating")
+    localStorage.setItem(`${aKeyPrefix}panel-undo-journal-float`, JSON.stringify({ x: 1120, y: 110, w: 460, h: 830 }))
+  }, viewKeyPrefix())
   const page = await context.newPage()
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await page.waitForTimeout(1000)

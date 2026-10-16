@@ -29,6 +29,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { AUDIO_A, AUDIO_B, AUDIO_OUTSIDE, createPcmFixtureSandbox } from "./pcm-voice-fixture.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const PORT = uitestPort(3399)
 const headed = process.argv.includes("--headed")
@@ -82,13 +83,13 @@ const browser = await chromium.launch({ headless: !headed })
 
 try {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
-  await context.addInitScript(() => {
-    localStorage.setItem("mindwave-panel-track-editor-mode", "floating")
+  await context.addInitScript((aKeyPrefix: string) => {
+    localStorage.setItem(`${aKeyPrefix}panel-track-editor-mode`, "floating")
     localStorage.setItem(
-      "mindwave-panel-track-editor-float",
+      `${aKeyPrefix}panel-track-editor-float`,
       JSON.stringify({ x: 40, y: 60, w: 900, h: 900 }),
     )
-  })
+  }, viewKeyPrefix())
   const page = await context.newPage()
   wirePage(page)
 

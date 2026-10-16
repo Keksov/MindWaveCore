@@ -28,6 +28,7 @@ import { findVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { projectsRootOf } from "./project-dir.ts"
 
 const headed = process.argv.includes("--headed")
 const SETTLE_MS = 1500
@@ -50,7 +51,7 @@ const sandboxDir = join(tmpdir(), "mindwave-uitest", `rebase-wrap-${Date.now()}-
 let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir })
 let browser: Browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
-const projectsRoot = join(sandboxDir, "localappdata", "KKSoundCore", "projects")
+const projectsRoot = projectsRootOf(sandboxDir)
 
 /** Первый голос файла — на нём и работаем; второй не трогаем вовсе. */
 const firstVoiceXml = (aXml: string): string => aXml.slice(aXml.indexOf("<voice>"), aXml.indexOf("</voice>"))

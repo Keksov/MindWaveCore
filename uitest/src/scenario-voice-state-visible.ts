@@ -41,6 +41,7 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { viewKey } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3396)
@@ -158,8 +159,8 @@ const openTrackEditor = async (aPage: Page): Promise<void> => {
 try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
   await context.addInitScript(`(() => {
-    localStorage.setItem('mindwave-panel-track-editor-mode', 'floating')
-    localStorage.setItem('mindwave-panel-track-editor-float', JSON.stringify({ x: 20, y: 180, w: 860, h: 780 }))
+    localStorage.setItem(${JSON.stringify(viewKey("panel-track-editor-mode"))}, 'floating')
+    localStorage.setItem(${JSON.stringify(viewKey("panel-track-editor-float"))}, JSON.stringify({ x: 20, y: 180, w: 860, h: 780 }))
   })()`)
 
   const page = await context.newPage()

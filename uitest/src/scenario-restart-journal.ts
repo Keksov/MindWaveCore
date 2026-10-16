@@ -21,6 +21,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { viewKeyPrefix } from "./hosts.ts"
 
 const headed = process.argv.includes("--headed")
 const SETTLE_MS = 1500
@@ -51,7 +52,7 @@ const voiceFreqs = async (aWhich: "first" | "second"): Promise<string[]> => {
 /** Свежий контекст = новый JS-realm: ни памяти вкладки, ни живых сторов от прошлой сессии. */
 const openApp = async (): Promise<Page> => {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  await context.addInitScript(() => {
+  await context.addInitScript((aKeyPrefix: string) => {
     const floats: Record<string, { x: number; y: number; w: number; h: number }> = {
       "track-editor": { x: 20, y: 240, w: 800, h: 700 },
       "undo-journal": { x: 840, y: 240, w: 400, h: 480 },
@@ -59,10 +60,10 @@ const openApp = async (): Promise<Page> => {
       "track-list": { x: 840, y: 730, w: 400, h: 210 },
     }
     for (const [panelId, rect] of Object.entries(floats)) {
-      localStorage.setItem(`mindwave-panel-${panelId}-mode`, "floating")
-      localStorage.setItem(`mindwave-panel-${panelId}-float`, JSON.stringify(rect))
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-mode`, "floating")
+      localStorage.setItem(`${aKeyPrefix}panel-${panelId}-float`, JSON.stringify(rect))
     }
-  })
+  }, viewKeyPrefix())
   const page = await context.newPage()
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await page.waitForTimeout(1000)
