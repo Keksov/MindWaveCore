@@ -1060,16 +1060,26 @@
       "id": "GCY5.3",
       "phase": "5. Тесты на минимальном хосте",
       "title": "Воркер спектра и бутстрап — по реестру хостов (GCY-D36, GCY-D37)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY5.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/bundle-worker.ps1 (по hosts.json)",
+        "HostKitCore/scripts/sync-appcore-launcher.ps1 (-MissingOnly)",
+        "win_x64-bootstrap.bat (хосты из реестра, uitest, AppCore, воркер)",
+        "Gnauralcity/server/vendor/spectrumcore/{.gitignore,win64/manifest.json}"
+      ],
       "verify": "клон с нуля поднимает оба хоста",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Воркер (GCY-D36): bundle-worker.ps1 без -DestDir читает ../hosts.json и кладёт воркер и manifest.json в <serverDir>/vendor/spectrumcore/<platform> каждого хоста (нет каталога — NOTE; битый реестр — отказ до копирования; отказ одного хоста не мешает остальным, итог — ошибка с именем); с -DestDir — как раньше; без hosts.json — прежний приёмник MindWave. build_fftw_worker_probe_x64.bat всегда вызывает бандл. 8 случаев в поддельных рабочих пространствах. Gnauralcity: свой server/vendor/spectrumcore (.gitignore по образцу MindWave, manifest.json в git — «грязнеет» после каждой пересборки воркера, как у MindWave).",
+        "Бутстрап (GCY-D37): init-host для каждого хоста hosts.json (порядок реестра; 6 вариантов реестра проверены отдельно); bun install в MindWaveCore\\uitest; браузер Playwright НЕ скачивается (установка вне рабочего пространства) — команда в сводке; AppCore синхронизируется для каждого хоста с -MissingOnly — найдено: build\\win_x64\\bin AppCore держит libwebview.dll от 13.07 (sha e02ce1c0), старше, чем у живых хостов (15.10, sha b0e61dd4 из webview\\build\\win_x64\\core) — обычная синхронизация понизила бы её; новый ключ копирует только недостающее; чистый клон получит старую dll — владелец 2026-10-17: «Обновлю AppCore сам». Воркер, если собран, — бандлом во все хосты. workspace-repos.txt, .gitignore, code-workspace.template уже содержали все 8 репо; README — реестр и шаги бутстрапа.",
+        "Verify «клон с нуля поднимает оба хоста» (исполнитель): git clone корня и 8 репо + незакоммиченные правки (sha сверены), заглушки FPC/SimpleBLE/SDK/NeuroSky, бинарники копиями (Gnaural.exe, SpectrumCore/build/win64, bun.exe только у MindWave — Gnauralcity взял у соседа, AppCore — копией в scratchpad), без junction; win_x64-bootstrap.bat --skip-build — exit 0 (uitest 109 пакетов, AppCore для обоих хостов, воркер в оба), повтор — exit 0; bun run build обоих UI; серверы на 3531/3532 с изолированными данными — /api/project-settings 200 у обоих (корни …\\KKSoundCore и …\\Gnauralcity), «spectrogram worker OK: …\\ws\\MindWaveCore\\server\\vendor\\…» и «…\\ws\\Gnauralcity\\server\\vendor\\…»; validate-qa, typecheck обоих UI и сервера в клоне — OK; клон удалён литеральным путём, %LOCALAPPDATA% владельца не тронут.",
+        "SpectrumCore-суиты (AGENTS.md п. 6, шаг трогает SpectrumCore/scripts): супервизор — unit 5/5, golden 56/56, ensure-range-locks green, kernel-locks OK (default + native-link); contract (пересобирает воркер и теперь бандлит во ВСЕ хосты) — по слову владельца 2026-10-17 «Запускай» при остановленных серверах: 41/41, воркер положен в vendor обоих хостов; manifest.json обоих хостов изменены датой сборки (не коммитятся — как после любой пересборки). validate-qa — OK. Коммиты: SpectrumCore 459806f, HostKitCore 99832ca, Gnauralcity 42a5d66, корень f679cd7. Список «ещё не работает» Gnauralcity: (8) воркер спектра — закрыт (свой vendor); остаётся (12) warn-полоса T-66 только у MindWave."
+      ]
     },
     {
       "id": "GCY6.1",
@@ -1297,6 +1307,11 @@
       "at": "2026-10-16",
       "step": "GCY5.2",
       "note": "Шаг сделан: аудио-сценарии на Gnauralcity со своим корпусом (посев от корпуса MindWave); каждый прогнан против Gnauralcity (66/69 + T-139 после починки; T-88, T-38 — старые F-0101/F-0100), MindWave-набор 6/6; ни один не выпал из профилей. Следующий — GCY5.3 (воркер спектра и бутстрап по реестру хостов)."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "GCY5.3",
+      "note": "Шаг сделан: воркер спектра и бутстрап — по реестру хостов; клон с нуля поднимает оба хоста, каждый с воркером в своём vendor; пять суит SpectrumCore зелёные. Фаза 5 закрыта. Следующий — GCY6.1 (правила, снятие запасных MW_*), перед ним baseline фазы 6."
     }
   ]
 }
