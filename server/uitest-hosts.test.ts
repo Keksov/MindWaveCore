@@ -145,6 +145,11 @@ describe("корпус — свой на хост", () => {
     expect(corpusDirFor("mindwave")).toBe(join(UITEST, "corpus", "forest"))
   })
 
+  test("корпус Gnauralcity (GCY5.2) — свой каталог uitest/corpus/gnauralcity-forest", () => {
+    expect(HOST_CORPORA["gnauralcity"]).toBe("corpus/gnauralcity-forest")
+    expect(corpusDirFor("gnauralcity")).toBe(join(UITEST, "corpus", "gnauralcity-forest"))
+  })
+
   test("хост реестра без объявленного корпуса — громкий отказ, называющий хост и HOST_CORPORA", () => {
     const without = hostIds().filter((aId) => !hasCorpus(aId))
     for (const id of [...without, "nosuch"]) {

@@ -59,6 +59,8 @@ export interface SandboxServer {
   readonly dataRootDir: string
   /** След этого сервера; проводка доказана до выдачи песочницы. */
   readonly uiDiagTrail: UiDiagTrail
+  /** GCY5.2: PID процесса сервера (корня дерева, которое гасит `stop()`) — для сверки по командной строке. */
+  readonly pid: number | undefined
   stop(): Promise<void>
 }
 
@@ -252,6 +254,7 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
     dataRootName: host.dataRootName,
     dataRootDir: join(localAppDataDir, host.dataRootName),
     uiDiagTrail,
+    pid: child.pid,
     stop,
   }
 }

@@ -37,6 +37,23 @@ export interface CorpusMeta {
    * Отсутствие блока — ошибка отката, а не «нечего восстанавливать» (CP-D5).
    */
   readonly persist?: CorpusPersistSeed
+  /**
+   * GCY5.2 (GCY-D31): корпус посеян КОПИЕЙ корпуса другого хоста (`corpus-seed.ts --from-host=<id>`), а не из
+   * папки владельца: тогда `source` — каталог проекта в корпусе-источнике, а здесь — чей он и с какой точки
+   * отсчёта (sha источника на момент посева; он же — `gnauralSha256` этого корпуса).
+   */
+  readonly seededFrom?: CorpusSeededFrom
+}
+
+export interface CorpusSeededFrom {
+  readonly host: string
+  /** Каталог корпуса-источника относительно `MindWaveCore/uitest` (`HOST_CORPORA`). */
+  readonly corpus: string
+  readonly gnauralSha256: string
+  /** Папка посеянного проекта источника, из чьего посева персиста взяты секции-предпосылки. */
+  readonly persistFolder: string
+  readonly persistSections: readonly string[]
+  readonly at: string
 }
 
 export interface CorpusPersistSeed {

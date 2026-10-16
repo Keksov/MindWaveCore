@@ -49,10 +49,12 @@ export const SERVER_ENTRY = "server.ts"
  * Корпус в git не лежит (`uitest/.gitignore`), поэтому объявление — здесь, а не «что нашлось на диске»:
  * его сверяет `validate-qa.js` (ключ — хост реестра; корпусный тест хоста без корпуса — красный), по нему
  * раннер отказывает до прогона. Путь MindWave прежний — настоящий корпус владельца с накопленным журналом
- * не переносится и не переименовывается. Корпус Gnauralcity объявит и посеет GCY5.2.
+ * не переносится и не переименовывается. Корпус Gnauralcity (GCY5.2) посеян копией посевного проекта корпуса
+ * MindWave (`HK_UITEST_HOST=gnauralcity node src/corpus-seed.ts --from-host=mindwave`): тот же трек, свой журнал.
  */
 export const HOST_CORPORA: Readonly<Record<string, string>> = {
   mindwave: "corpus/forest",
+  gnauralcity: "corpus/gnauralcity-forest",
 }
 
 /** Запись реестра — как в `hosts.json` (пути — от корня рабочего пространства, через «/»). */
