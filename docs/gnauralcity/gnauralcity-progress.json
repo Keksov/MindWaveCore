@@ -1035,16 +1035,26 @@
       "id": "GCY5.2",
       "phase": "5. Тесты на минимальном хосте",
       "title": "Аудио-сценарии → Gnauralcity со своим корпусом; на MindWave — дым, ЭЭГ, архив и replay, оболочка",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY5.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "uitest/corpus/gnauralcity-forest (не в git)",
+        "MindWaveCore/uitest/src (сценарии от хоста, corpus-seed --from-host)",
+        "hosts.json viewKeyPrefix",
+        "validate-qa.js (префикс хоста, хост юнитов, литералы uitest)"
+      ],
       "verify": "каждый аудио-сценарий прогнан против Gnauralcity; ни один не выпал из профилей",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Классификация (этап 1, исполнитель): 65 аудио-сценариев → gnauralcity (ручки и ws — только модуля GnauralCore; семья живости канала — тоже аудио: часы — ws оболочки, команды — компонента); остаются на mindwave: T-01 fuzz, T-02 model-fuzz, T-05 soak, T-06, T-07, T-82 (EEG), T-83 (ответ ws хоста, S7), T-85 (replay). Пограничные: T-116 — mindwave (кликает вкладки хоста), T-75 разрезан (gnauralcity --only=control,tab,raw; T-140 — alpha на mindwave), T-66 — mindwave (только MindWave собирается с MW_VUE_WARN; перенос — правкой продукта Gnauralcity), T-102 — gnauralcity; T-139 — двойник T-07 на gnauralcity. Решения супервизора 2026-10-16: viewKeyPrefix — поле hosts.json со сверкой с boot-файлом; юниты — host mindwave (правило validate-qa); /#/audio не трогать (D21) + страж; корпус corpus/gnauralcity-forest посевом --from-host продуктовым путём; T-42 — SERVER_IDLE_TIMEOUT_SEC в сервере Gnauralcity (HK_IDLE_TIMEOUT_SEC, D38); замок литералов uitest.",
+        "(a) MindWaveCore df0fde7, Gnauralcity b6e5225, корень 5467bf7: ключи вида в 30 аудио-сценариях и model-fuzz — префикс хоста (аргументом в функции браузера), KKSoundCore — корень данных хоста (8 мест), Forest — корпус хоста процесса (6 сценариев), T-75 --only списком, T-121 — «чужой маршрут» и предусловие; статическая сверка при mindwave — ключи побайтно прежние (47 из 48 файлов, T-35 вручную); живьём на MindWave T-33, T-118, T-36, T-61, T-14, T-75 + T-138 — 7/7; validate-qa: viewKeyPrefix = keyPrefix boot-файла, юниты — mindwave (red-before супервизора на копии docs/qa: «T-17: kind unit with host \"gnauralcity\"»), литералы uitest (120 до правки → 0). (b) MindWaveCore 974c3f9: corpus-seed --from-host (отказы до записи, побайтная копия со сверкой, seededFrom; персист — песочница Gnauralcity открывает проект, сервер останавливается по PID со сверкой командной строки, дописываются voiceState/mixExcluded); посев: откат корпуса MindWave (sha 4b9b5c72 = посев) → 32 файла → seed-persist → warmup → PRE-gnauralcity ok (365 с: свежий корпус без журнала, как у MindWave 2026-10-14) → proof 11/11, persistSectionDiff(посев MindWave, посев Gnauralcity) = []; настоящий %LOCALAPPDATA%\\Gnauralcity не тронут.",
+        "(c) tests.json (docs(qa) 8eaf9d2): host gnauralcity у 65 аудио-сценариев + T-75 + T-102, новые T-139 (fFn) и T-140 (Fn), nextId 141 — 69 записей gnauralcity / 71 mindwave, профили fast 61, full 85, soak 2, night 87 — ни одна не выпала. Verify «каждый аудио-сценарий прогнан против Gnauralcity»: супервизор, раннер тремя пачками строго по одному (R-2026-10-16-02, ~2 ч): 69 записей gnauralcity — 66 зелёных; T-139 упал на проверке «runtime var в песочнице» (держалась на базе журнала MindWave) — проверка исправлена (sandbox-check.ts 8a4f186: после PATCH корня в рантайме песочницы gnaural-settings.json с этим корнем, файл настроек настоящего server/var хоста не тронут), T-07 и T-139 — 21/21; T-88 (F-0101) и T-38 (F-0100) — дословно прежние красные, старше плана. MindWave-набор T-06, T-82, T-83, T-85, T-116, T-140 — 6/6. Полная цепочка со звуком после (a): HostKitCore 183/0, server 107/0, GnauralCore 2443/0, все rc=0.",
+        "(d) uitest/README.md (MindWaveCore 91d03af), AGENTS.md и CLAUDE.md (корень 017711f): хосты сценариев, корпус на хост, посев --from-host без junction, пре-ролл свежего корпуса ~6 мин, приёмка дока на Gnauralcity (правка раскладки оболочки MindWave — проба и на MindWave); qa-knowledge.md — корпус на хост, раннер, посев от хоста (QA-I63), хост песочницы. Риск, названный исполнителем: после переезда AudioPage MindWave с шапкой стерегут только fuzz и model-fuzz (следствие GCY-D31). Список «ещё не работает» Gnauralcity: остаётся (8) воркер спектра в vendor — GCY5.3; новый пункт (12) — сборка с предупреждениями Vue (warn-полоса T-66) только у MindWave."
+      ]
     },
     {
       "id": "GCY5.3",
@@ -1282,6 +1292,11 @@
       "at": "2026-10-16",
       "step": "GCY5.1",
       "note": "Шаг сделан: песочница uitest и корпус — от реестра хостов (HK_UITEST_HOST), host у каждого теста под замком; MindWave-сценарии зелёные без правки, дым Gnauralcity через раннер зелёный. Следующий — GCY5.2 (аудио-сценарии на Gnauralcity, свой корпус)."
+    },
+    {
+      "at": "2026-10-16",
+      "step": "GCY5.2",
+      "note": "Шаг сделан: аудио-сценарии на Gnauralcity со своим корпусом (посев от корпуса MindWave); каждый прогнан против Gnauralcity (66/69 + T-139 после починки; T-88, T-38 — старые F-0101/F-0100), MindWave-набор 6/6; ни один не выпал из профилей. Следующий — GCY5.3 (воркер спектра и бутстрап по реестру хостов)."
     }
   ]
 }
