@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-15",
+  "updatedAt": "2026-10-16",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -5007,6 +5007,40 @@
           "result": "pass",
           "detail": "после 7c",
           "artifacts": "uitest/artifacts/forest-2026-10-14-21-48-06/T-07.log"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-10-16-01",
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-16",
+      "profile": "targeted",
+      "build": "gnauralcity GCY5.1 (песочница uitest и корпус от реестра хостов: HK_UITEST_HOST, hosts.ts, корпус на хост; MindWave — uitest/corpus/forest без изменений): сборки server/public обоих хостов. `node src/night-run.ts --no-verify --only=T-07,T-12,T-83` (MindWave) и `HK_UITEST_HOST=gnauralcity node src/sandbox-host-check.ts`.",
+      "results": [
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "MindWave, 20 PASS",
+          "artifacts": "uitest/artifacts/forest-2026-10-16-17-06-26/T-07.log"
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "MindWave, корпус uitest/corpus/forest (host: mindwave), откат = посев",
+          "artifacts": "uitest/artifacts/forest-2026-10-16-17-06-26/T-12.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "MindWave",
+          "artifacts": "uitest/artifacts/forest-2026-10-16-17-06-26/T-83.log"
+        },
+        {
+          "test": "T-138",
+          "result": "pass",
+          "detail": "Gnauralcity 15/15 (и MindWave 15/15)",
+          "artifacts": "вывод сценария (исполнитель GCY5.1)"
         }
       ],
       "findings": []
