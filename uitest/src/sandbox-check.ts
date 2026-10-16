@@ -1,7 +1,8 @@
-// UF1.2 verify: песочница реально изолирует. Проверяем: (1) var/ создаётся в песочнице;
-// (2) запись .gnaural ВНЕ fence отклоняется 403 и файл не тронут; (3) запись внутри fence работает;
-// (4) QF3: copy / rename / mkdir и смена корня данных вне fence — 403, внутри — проходят.
-import { existsSync } from "node:fs"
+// UF1.2 verify: песочница реально изолирует. Проверяем: (1) состояние рантайма сервера пишется в
+// рантайм песочницы (HK_RUNTIME_DIR), а не в server/var хоста — проверка стоит в (4), после смены корня
+// данных, см. там; (2) запись .gnaural ВНЕ fence отклоняется 403 и файл не тронут; (3) запись внутри
+// fence работает; (4) QF3: copy / rename / mkdir и смена корня данных вне fence — 403, внутри — проходят.
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -18,9 +19,6 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
 
 const sandbox = await startSandboxServer()
 try {
-  // (1) runtime var в песочнице
-  check("runtime var в песочнице", existsSync(join(sandbox.runtimeDir, "var")), sandbox.runtimeDir)
-
   // (2) файл вне fence: сервер должен ответить 403 и не трогать файл
   const outsideDir = join(tmpdir(), "mindwave-uitest", "outside-fence")
   await mkdir(outsideDir, { recursive: true })
@@ -108,6 +106,31 @@ try {
   // по умолчанию, он в песочнице) — можно. Возвращаем умолчание, чтобы проверка ничего не оставила.
   const effectiveRoot = async (): Promise<string | undefined> =>
     ((await (await fetch(`${sandbox.baseUrl}/api/project-settings`)).json()) as { effectiveUserDataRoot?: string }).effectiveUserDataRoot
+  //
+  // (1) Состояние рантайма — в песочнице. Проверка стоит ЗДЕСЬ, а не сразу после старта (GCY5.2, хосты):
+  // до GCY5.2 она смотрела, есть ли `<runtime>/var` после старта, — но этот каталог на старте создаёт
+  // только MindWave (база журнала и перенос настроек, gnaural-settings-migration.ts); у Gnauralcity базы
+  // нет, и `var/` появляется лишь при первой записи настроек компонента. Поэтому проверяется не каталог, а
+  // ЗАПИСЬ, которую делают оба хоста: PATCH корня данных ниже пишет `<runtime>/var/gnaural-settings.json`
+  // (GnauralCore/server/gnaural-settings.ts, GCY-D24; у MindWave — стор, перенесённый хостом и отданный
+  // модулю, у Gnauralcity — собственный стор модуля). Файл с ИМЕННО этим корнем внутри забора — доказательство, что запись этого сервера ушла в
+  // песочницу (одно существование у MindWave было бы истинно и до записи — его создаёт перенос на старте).
+  // Обратная сторона — настоящий `<server хоста>/var/gnaural-settings.json` (рантайм хоста по умолчанию —
+  // его каталог сервера) за эти записи не появился и не переписан: сверяем mtime до и после, сам файл не
+  // читаем. Окно — только записи настроек этого сценария, не весь прогон: живое приложение владельца на
+  // каждой загрузке страницы шлёт PUT /api/new-project-defaults и переписывает свой файл теми же значениями.
+  const sandboxSettingsPath = join(sandbox.runtimeDir, "var", "gnaural-settings.json")
+  const hostSettingsPath = join(sandbox.host.serverDir, "var", "gnaural-settings.json")
+  const fileStamp = (aPath: string): string =>
+    statSync(aPath, { bigint: true, throwIfNoEntry: false })?.mtimeNs.toString() ?? "absent"
+  const writtenUserDataRoot = (aPath: string): unknown => {
+    try {
+      return (JSON.parse(readFileSync(aPath, "utf8")) as { userDataRoot?: unknown }).userDataRoot
+    } catch (error) {
+      return `unreadable: ${error instanceof Error ? error.message : String(error)}`
+    }
+  }
+  const hostSettingsBefore = fileStamp(hostSettingsPath)
   const rootBefore = await effectiveRoot()
   const rootRefused = await postJson("/api/project-settings", { userDataRoot: fenceOut, migrate: true }, "PATCH")
   check("корень данных вне fence отклонён (403)", rootRefused.status === 403, `status=${rootRefused.status}`)
@@ -117,9 +140,15 @@ try {
   await mkdir(rootInside, { recursive: true })
   const rootAllowed = await postJson("/api/project-settings", { userDataRoot: rootInside }, "PATCH")
   check("корень данных внутри fence (200)", rootAllowed.status === 200, `status=${rootAllowed.status}`)
+  const sandboxRoot = writtenUserDataRoot(sandboxSettingsPath)
+  check("настройки сервера записаны в рантайм песочницы (<runtime>/var/gnaural-settings.json, корень внутри fence)",
+    sandboxRoot === rootInside, `${sandboxSettingsPath}: userDataRoot=${JSON.stringify(sandboxRoot)}`)
   const rootReset = await postJson("/api/project-settings", { userDataRoot: "" }, "PATCH")
   check("корень данных по умолчанию (пустая строка) (200)", rootReset.status === 200 && (await effectiveRoot()) === rootBefore,
     `status=${rootReset.status}`)
+  const hostSettingsAfter = fileStamp(hostSettingsPath)
+  check("настройки хоста в его server/var не тронуты записями песочницы", hostSettingsAfter === hostSettingsBefore,
+    `${hostSettingsPath}: mtimeNs ${hostSettingsBefore} → ${hostSettingsAfter}`)
 } finally {
   await sandbox.stop()
 }
