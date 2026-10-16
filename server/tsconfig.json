@@ -25,7 +25,18 @@
     "paths": {
       // GCY3.1 (GCY-D23): the shared protocol's alias (and its types-only map protocol-alias.d.ts, QF14)
       // is gone — the GnauralCore/ui modules this server imports name their protocol by relative path.
-      "fast-xml-parser": ["./node_modules/fast-xml-parser"]
+      "fast-xml-parser": ["./node_modules/fast-xml-parser"],
+      // GCY4.1 (GCY-D14): GnauralCore BY NAME, only through its declared entries — the `exports` of
+      // GnauralCore/server/package.json (`.`, `./testing` — tests only) and the protocol entry of
+      // GnauralCore/ui/package.json. Exact keys, no `*`: an undeclared path by name resolves nowhere.
+      // Bun reads THESE paths at runtime too (the tsconfig nearest to the importing file; measured on
+      // Bun 1.3.13), and the dev watcher follows them (HostKitCore/server/import-graph.ts). That every
+      // name a host's server uses resolves to the declared file is checked by validate-qa.js.
+      // In THIS program they also serve Gnauralcity/server (included below): tsc applies a program's
+      // `paths` to every file it holds; at runtime Gnauralcity reads its own tsconfig.json (same key).
+      "@gnauralcore/server": ["../../GnauralCore/server/index.ts"],
+      "@gnauralcore/server/testing": ["../../GnauralCore/server/testing.ts"],
+      "@gnauralcore/ui/protocol": ["../../GnauralCore/ui/protocol/index.ts"]
     },
     "types": ["bun"]
   },

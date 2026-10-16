@@ -27,16 +27,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { isGnauralSettingsError, type GnauralSettingsStore } from "../../GnauralCore/server"
-import { openGnauralSettings } from "./gnaural-settings-migration"
-import { createLogArchiveStore } from "./log-db"
-import { checkNewProjectDefaults, type NewProjectDefaults } from "../../GnauralCore/server/noname-template"
+import { checkNewProjectDefaults, type GnauralSettingsStore, type NewProjectDefaults } from "@gnauralcore/server"
 import {
   fallbackDurationArgs,
   fallbackDurationDiscriminator,
-} from "../../GnauralCore/server/gnaural-fallback-duration"
-import { gnauralExeLocksEnabled } from "../../GnauralCore/server/gnaural-exe-locks"
-import { resolveGnauralExecutablePath } from "../../GnauralCore/server/gnaural-path"
+  gnauralExeLocksEnabled,
+  isGnauralSettingsError,
+  resolveGnauralExecutablePath,
+} from "@gnauralcore/server/testing"
+import { openGnauralSettings } from "./gnaural-settings-migration"
+import { createLogArchiveStore } from "./log-db"
 
 const { gnauralExePath, gnauralCwd } = resolveGnauralExecutablePath()
 // GCY3.3 (GCY-D34): нет собранного exe — файл красный; громкий пропуск только по GNAURAL_EXE_LOCKS=skip

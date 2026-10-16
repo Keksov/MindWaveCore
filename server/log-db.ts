@@ -5,8 +5,9 @@ import { buildArchivedLogChartData } from "./log-chart"
 // new-project NP2.5 (NP-D20): форма умолчаний нового проекта и её проверка. Ровно та же, которой
 // проверяется тело `create-default` (NP2.1) — у «умолчаний нового проекта» на сервере одно
 // определение, иначе хранимое и присланное разошлись бы молча.
-// GCY3.5 (GCY-D4): правило — у компонента (GnauralCore/server); глубокий путь временный (GCY4.1, GCY-D14).
-import { checkNewProjectDefaults, type NewProjectDefaults } from "../../GnauralCore/server/noname-template"
+// GCY3.5 (GCY-D4): правило — у компонента (GnauralCore/server); с GCY4.1 — из его точки входа по имени
+// пакета (GCY-D14).
+import { checkNewProjectDefaults, type NewProjectDefaults } from "@gnauralcore/server"
 import type { ProcessStateSnapshot } from "./process-manager"
 import type {
   ArchivedLogChartData,
@@ -20,7 +21,7 @@ import type {
   LogSettings,
   ReplayServerEvent,
 } from "./protocol"
-import type { GnauralScheduleData, ProjectSettings } from "../../GnauralCore/server/protocol"
+import type { GnauralScheduleData, ProjectSettings } from "@gnauralcore/ui/protocol"
 import type {
   BodyMonitorBrowserMessage,
   BodyMonitorDeviceEvent,

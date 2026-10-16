@@ -15,8 +15,8 @@
 
 import { XMLParser, XMLBuilder } from "fast-xml-parser"
 
-import type { GnauralServerApi } from "../../GnauralCore/server"
-import type { AudioScheduleLoadedEvent, GnauralScheduleData } from "../../GnauralCore/server/protocol"
+import type { GnauralServerApi } from "@gnauralcore/server"
+import type { AudioScheduleLoadedEvent, GnauralScheduleData } from "@gnauralcore/ui/protocol"
 import type { LogArchiveStore } from "./log-db"
 
 export const rewriteGnauralXml = (xmlContent: string, schedule: GnauralScheduleData): string => {

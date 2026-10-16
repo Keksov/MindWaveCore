@@ -16,10 +16,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { GNAURAL_SETTINGS_FILE_NAME, isGnauralSettingsError } from "../../GnauralCore/server"
+import type { NewProjectDefaults } from "@gnauralcore/server"
+import { GNAURAL_SETTINGS_FILE_NAME, isGnauralSettingsError } from "@gnauralcore/server/testing"
 import { createLogArchiveStore, type LogArchiveStore } from "./log-db"
 import { openGnauralSettings, type GnauralSettingsMigrationSource } from "./gnaural-settings-migration"
-import type { NewProjectDefaults } from "../../GnauralCore/server/noname-template"
 
 /** Умолчания «как из Настроек» владельца — не те 60 секунд клиентских умолчаний, чтобы совпадение с
  *  чужой константой не могло объяснить зелёное. */

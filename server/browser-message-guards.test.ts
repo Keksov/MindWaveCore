@@ -37,10 +37,11 @@ import { isValidBodyMonitorAudioModeMessage, isValidBodyMonitorBrowserMessage } 
 import {
   isSpectrogramClientMessage,
   isValidAudioBrowserMessage,
-} from "../../GnauralCore/server/protocol"
+} from "@gnauralcore/ui/protocol"
 import { isUiEchoRequest, uiEchoAckFor } from "../../HostKitCore/server/ui-echo"
-// GCY3.7 (L-W2): заявка ws-части модуля GnauralCore (тестовый глубокий импорт до замка контракта GCY4.2).
-import { isGnauralWsMessage } from "../../GnauralCore/server/server-ws"
+// GCY3.7 (L-W2): заявка ws-части модуля GnauralCore — с GCY4.1 из тестового входа компонента по имени
+// пакета (`@gnauralcore/server/testing`, GCY-D14).
+import { isGnauralWsMessage } from "@gnauralcore/server/testing"
 import { decodeGuardValue } from "./browser-message-guards.codec"
 import { isBrowserMessage, isValidReplayBrowserMessage } from "./protocol"
 

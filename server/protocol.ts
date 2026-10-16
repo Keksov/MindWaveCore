@@ -1,7 +1,8 @@
 // gnauralcity GCY3.1 (GCY-D23): ПРОТОКОЛ ХОСТА MindWave. До GCY3.1 этот файл реэкспортировал общий
 // `SharedPasCore/ts/protocol.ts`; разрез по владельцам развёл его содержимое:
 //   * аудио, расписание, редактор, проекты, журнал правок, файловый браузер, спектрограмма —
-//     GnauralCore (`GnauralCore/ui/protocol/`, для сервера — `GnauralCore/server/protocol.ts`);
+//     GnauralCore (`GnauralCore/ui/protocol/`; с GCY4.1 и браузер, и сервер берут его по имени
+//     пакета — `@gnauralcore/ui/protocol`, GCY-D14);
 //   * BodyMonitor — BodyMonitorCore (`BodyMonitorCore/ui/protocol.ts`, `…/server/protocol.ts`);
 //   * эхо живости канала `ui_echo`/`ui_echo_ack` — оболочка, HostKitCore (`HostKitCore/server/ui-echo.ts`);
 //   * события датчиков, форма графика, разбор JSON-строк — общее, `SharedPasCore/ts/`.
@@ -19,7 +20,7 @@ import {
   type AudioBrowserMessage,
   type AudioServerEvent,
   type GnauralScheduleData,
-} from "../../GnauralCore/server/protocol"
+} from "@gnauralcore/ui/protocol"
 import {
   isValidBodyMonitorBrowserMessage,
   type BodyMonitorBrowserMessage,

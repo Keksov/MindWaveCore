@@ -8,10 +8,10 @@ import type { ReplayAudioControl } from "./replay-audio-control"
 import type { AppSession } from "../../BodyMonitorCore/server"
 // GCY3.7 (GCY-D25): звук — только публичный API серверного модуля GnauralCore (точка входа); аудио-ветки и
 // спектрограмма — его ws-часть (`GnauralCore/server/server-ws.ts`), глубоких путей в компонент здесь нет.
-import type { GnauralServerApi } from "../../GnauralCore/server"
-// Протокол компонента — точка входа протокола (`GnauralCore/server/protocol.ts`), как и у сборки хоста
+import type { GnauralServerApi } from "@gnauralcore/server"
+// Протокол компонента — точка входа протокола (`@gnauralcore/ui/protocol`, GCY4.1), как и у сборки хоста
 // (`./protocol.ts`): гард нужен только для сужения типа ниже.
-import { isValidAudioBrowserMessage } from "../../GnauralCore/server/protocol"
+import { isValidAudioBrowserMessage } from "@gnauralcore/ui/protocol"
 import { isValidBodyMonitorAudioModeMessage } from "../../BodyMonitorCore/server/protocol"
 import type { HostSocketData } from "../../HostKitCore/server/start"
 

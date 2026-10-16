@@ -23,7 +23,7 @@ import { readdir, rm, stat, unlink } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
 import { dirname, join } from "node:path"
 
-import type { GnauralServerApi } from "../../GnauralCore/server"
+import type { GnauralServerApi } from "@gnauralcore/server"
 
 /**
  * GCY3.7 (GCY-D25): то, чем реплей управляет звуком, — часть публичного API серверного модуля GnauralCore

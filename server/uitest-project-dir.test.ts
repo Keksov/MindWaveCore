@@ -46,7 +46,7 @@ import {
   projectIdentityKey as serverIdentityKey,
   resolveProjectDir,
   writeProjectFile,
-} from "../../GnauralCore/server/project-store"
+} from "@gnauralcore/server/testing"
 
 import {
   projectDirFor,

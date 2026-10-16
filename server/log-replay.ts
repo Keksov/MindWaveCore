@@ -1,7 +1,7 @@
 import type { AppSession } from "./app-session"
 import type { LogArchiveStore } from "./log-db"
 import { getRuntimeEventTimestampMs } from "../../SharedPasCore/ts/sensor-events"
-import type { GnauralScheduleData } from "../../GnauralCore/server/protocol"
+import type { GnauralScheduleData } from "@gnauralcore/ui/protocol"
 import {
   toJson,
   type ArchivedLogEventRecord,

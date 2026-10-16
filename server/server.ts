@@ -5,9 +5,10 @@ import { createSession, type AppSession } from "../../BodyMonitorCore/server"
 // GCY3.6 (gnauralcity, GCY-D25, GCY-D14): аудио-часть сервера — настройки компонента и корень данных,
 // стор проектов и журнал версий, рендер и кэш звука, сессия движка и её события, вотчер расписания,
 // файловый браузер, журнальный след и все аудио-ручки — это серверный модуль GnauralCore. MindWave берёт
-// его из точки входа компонента (GnauralCore/server, index.ts) и монтирует в каркас рядом со своим
-// модулем — см. createGnauralServerModule и startHostServer ниже. Глубоких импортов компонента здесь нет.
-import { createGnauralServerModule } from "../../GnauralCore/server"
+// его из точки входа компонента по имени пакета (`@gnauralcore/server` — GnauralCore/server/index.ts,
+// `paths` в tsconfig.json рядом; GCY4.1, GCY-D14) и монтирует в каркас рядом со своим модулем — см.
+// createGnauralServerModule и startHostServer ниже. Глубоких импортов компонента здесь нет.
+import { createGnauralServerModule } from "@gnauralcore/server"
 import { createLogArchiveStore } from "./log-db"
 import { openGnauralSettings } from "./gnaural-settings-migration"
 import { subscribeArchiveToScheduleLoads } from "./archive-audio-schedule"

@@ -22,15 +22,17 @@ import {
   type ReplayAudioControl,
 } from "./replay-audio-control"
 import { handleUiMessage, type UiWsContext } from "./ui-ws-handler"
+// GCY3.7 (план gnauralcity, GCY-D25): ветки audio_start/audio_stop — ws-часть модуля GnauralCore, реплей
+// отпускает файл по её командам транспорта. Стенд — настоящий каркас с обоими обработчиками, как в server.ts.
+// С GCY4.1 поддельный движок и ws-часть — из тестового входа компонента по имени пакета
+// (`@gnauralcore/server/testing`, GCY-D14), а не глубоким путём.
 import {
+  createGnauralWsHandler,
+  createTransportCommandHub,
   makeHarness,
   restoreInstalledEngine,
   type Harness,
-} from "../../GnauralCore/server/gnaural-fake-engine"
-// GCY3.7 (план gnauralcity, GCY-D25): ветки audio_start/audio_stop — ws-часть модуля GnauralCore, реплей
-// отпускает файл по её командам транспорта. Стенд — настоящий каркас с обоими обработчиками, как в server.ts
-// (тестовый глубокий импорт ws-части до замка контракта GCY4.2).
-import { createGnauralWsHandler, createTransportCommandHub } from "../../GnauralCore/server/server-ws"
+} from "@gnauralcore/server/testing"
 import { createHostWebSocket } from "../../HostKitCore/server/start"
 import { subscribeReplayToTransportCommands } from "./replay-audio-control"
 

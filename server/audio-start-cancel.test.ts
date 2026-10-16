@@ -34,10 +34,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 
 import { handleUiMessage, type UiWsContext } from "./ui-ws-handler"
 import { createReplayAudioControl, subscribeReplayToTransportCommands } from "./replay-audio-control"
-import { createGnauralSession, type GnauralSession } from "../../GnauralCore/server"
-// GCY3.7: ws-часть модуля собирается здесь отдельно (тестовый глубокий импорт до замка контракта GCY4.2):
-// поднимать весь модуль в наборе хоста значило бы трогать общий каталог диагностики и файловый браузер.
-import { createGnauralWsHandler, createTransportCommandHub } from "../../GnauralCore/server/server-ws"
+// GCY3.7: ws-часть модуля собирается здесь отдельно — поднимать весь модуль в наборе хоста значило бы
+// трогать общий каталог диагностики и файловый браузер. С GCY4.1 сессия и ws-часть — из тестового входа
+// компонента по имени пакета (`@gnauralcore/server/testing`, GCY-D14), а не глубоким путём.
+import {
+  createGnauralSession,
+  createGnauralWsHandler,
+  createTransportCommandHub,
+  type GnauralSession,
+} from "@gnauralcore/server/testing"
 import { createHostWebSocket } from "../../HostKitCore/server/start"
 
 const ALPHA_BASE_SCHEDULE = resolve(

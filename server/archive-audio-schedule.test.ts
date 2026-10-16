@@ -19,7 +19,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import type { AudioScheduleLoadedEvent, GnauralScheduleData } from "../../GnauralCore/server/protocol"
+import type { AudioScheduleLoadedEvent, GnauralScheduleData } from "@gnauralcore/ui/protocol"
 import { noteLoadedScheduleInArchive, rewriteGnauralXml, subscribeArchiveToScheduleLoads, type ArchiveScheduleSink } from "./archive-audio-schedule"
 
 const dir = mkdtempSync(join(tmpdir(), "gcy36-archive-"))

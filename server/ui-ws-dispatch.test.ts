@@ -18,9 +18,9 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { handleUiMessage, handleUiOpen, handleUiOpenReplaySnapshots, type UiWsContext } from "./ui-ws-handler"
-// Тестовый глубокий импорт ws-части модуля GnauralCore — до замка контракта GCY4.2.
-import { createGnauralWsHandler } from "../../GnauralCore/server/server-ws"
-import type { GnauralSession } from "../../GnauralCore/server"
+// ws-часть модуля GnauralCore и тип сессии — из тестового входа компонента по имени пакета
+// (`@gnauralcore/server/testing`, GCY4.1, GCY-D14).
+import { createGnauralWsHandler, type GnauralSession } from "@gnauralcore/server/testing"
 import { createHostWebSocket, type HostServerModule, type HostSocket } from "../../HostKitCore/server/start"
 
 interface Stand {

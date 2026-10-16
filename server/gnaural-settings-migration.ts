@@ -23,12 +23,12 @@
 // которые были в базе на момент первого переноса.
 
 import {
+  checkNewProjectDefaults,
   createGnauralSettingsStore,
   type GnauralSettings,
   type GnauralSettingsStore,
-} from "../../GnauralCore/server"
+} from "@gnauralcore/server"
 import type { LogArchiveStore } from "./log-db"
-import { checkNewProjectDefaults } from "../../GnauralCore/server/noname-template"
 
 /** Откуда переносить: две старые ручки чтения базы журнала. */
 export type GnauralSettingsMigrationSource = Pick<LogArchiveStore, "getProjectSettings" | "getNewProjectDefaults">
