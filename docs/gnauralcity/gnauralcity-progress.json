@@ -1011,16 +1011,25 @@
       "id": "GCY5.1",
       "phase": "5. Тесты на минимальном хосте",
       "title": "Песочница uitest и корпус — от реестра хостов; поле host в tests.json под замком validate-qa.js (GCY-D31)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY4.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/hosts.ts, corpus-host.ts, sandbox-host-check.ts",
+        "MindWaveCore/server/uitest-hosts.test.ts",
+        "validate-qa.js (host у теста, корпус хоста)"
+      ],
       "verify": "старые сценарии на MindWave зелёные без правки",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Baseline фазы 5 на чистом HEAD (по одному, со звуком): qa-validate, MindWave typecheck:app/tests, server typecheck, build, HostKitCore 183/0, server 91/0, GnauralCore 2443/0, Gnauralcity typecheck:app/tests и build — все rc=0.",
+        "Механизм (GCY-D31, D32): uitest/src/hosts.ts читает hosts.json — каталог сервера, bun.exe, server.ts, public/index.html, след <serverDir>/var/ui-diag.log, имя корня данных, маршрут; хост процесса — HK_UITEST_HOST (по умолчанию mindwave): один процесс — один хост (след, serverDir, корпус — значения модуля), поэтому 100+ сценариев не менялись; SandboxServer отдаёт host/route/appUrl/dataRootName/dataRootDir/uiDiagTrail для GCY5.2. Литерал ui-diag.log — только в hosts.ts, proveWired — до выдачи песочницы. Корпус на хост — corpus-host.ts, HOST_CORPORA = { mindwave: \"corpus/forest\" } (путь MindWave прежний, корпус не тронут); хост без корпуса — громкий отказ. corpus-runner берёт хост теста из tests.json, проверяет план до старта (неизвестный хост, корпусный тест на хосте без корпуса, непосеянный корпус — отказ), пре-ролл по хосту, детям ставит HK_UITEST_HOST. Неверный факт задания: песочница MW_UI_ONLY не ставит — сервер MindWave поднимает BodyMonitor.exe сам, stop() убивает дерево.",
+        "tests.json: поле host обязательно у каждой записи (решение: молчаливое умолчание после GCY5.2 отправило бы аудио-замок не на тот хост) — проставлено скриптом mindwave всем 137; T-138 — дым sandbox-host-check.ts на gnauralcity (fast/full/night); nextId 136 → 139 (T-136/T-137 заведены в GCY3.7 без сдвига счётчика — оплошность супервизора). Замок validate-qa.js: host — id реестра, корпусный тест — на хосте с корпусом, корпуса не перекрываются; red-before на 10 вариантах (неизвестный хост, корпусный T-12 на gnauralcity, пропуск поля, нечисловое, чужой ключ HOST_CORPORA, перекрытие, плохой путь, без mindwave — 26 красных). Замки сервера uitest-hosts.test.ts и uitest-ui-diag-trail.test.ts — red-before на 6 мутациях.",
+        "Verify «старые сценарии на MindWave зелёные без правки»: исполнитель — T-07, T-12 (корпус uitest/corpus/forest, host: mindwave, откат = посев), T-83 — 3/3 OK; дым Gnauralcity 15/15 (страница — побайтно своя, след — Gnauralcity/server/var/ui-diag.log, корень <sandbox>/localappdata/Gnauralcity, ключи только gnauralcity-…), на MindWave тоже 15/15; red-before дыма — песочница, игнорирующая HK_UITEST_HOST, 11 FAIL; tsc по uitest/src — 18 ошибок до и после, набор тот же. Супервизор: раннер — T-138 (хост gnauralcity, своя песочница) и T-07 — 2/2 OK; полная цепочка со звуком — HostKitCore 183/0, server 101/0, GnauralCore 2443/0, все шаги rc=0. Список «ещё не работает» Gnauralcity: пункт (10) песочница uitest — закрыт; остаётся (8) воркер спектра в vendor — GCY5.3. Коммиты: MindWaveCore ef6b489 (код) и 1417aa2 (docs/qa), корень 99afe6e."
+      ]
     },
     {
       "id": "GCY5.2",
@@ -1268,6 +1277,11 @@
       "at": "2026-10-16",
       "step": "GCY4.4",
       "note": "Шаг сделан: нейтральные имена окружения HK_* (запасные MW_* до фазы 6), песочница на новых именах; контракт компонента описан, секции хоста — по решению владельца (префикс хоста + вход), реестр секций под замком. Фаза 4 закрыта. Следующий — GCY5.1 (песочница uitest от реестра хостов), перед ним baseline фазы 5."
+    },
+    {
+      "at": "2026-10-16",
+      "step": "GCY5.1",
+      "note": "Шаг сделан: песочница uitest и корпус — от реестра хостов (HK_UITEST_HOST), host у каждого теста под замком; MindWave-сценарии зелёные без правки, дым Gnauralcity через раннер зелёный. Следующий — GCY5.2 (аудио-сценарии на Gnauralcity, свой корпус)."
     }
   ]
 }
