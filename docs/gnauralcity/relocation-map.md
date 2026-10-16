@@ -327,3 +327,18 @@ Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
 | `CLAUDE.md`: «MindWave imports only the entry point — no deep paths in `server.ts`»; фабрика без пакетов модулей; граф dev-watch только по относительным путям | входы `@gnauralcore/ui` и `@gnauralcore/server` (`testing` — только тесты), правило «только объявленные входы по имени», исключение `uitest`; `hostUi.modulePackages` и перегенерация `tsconfig.hostkit.json` хостов при новом входе; граф следует именам через `paths`; `Gnauralcity/server/tsconfig.json` |
 | `AGENTS.md`, раздел про подсказки: алиас `@tooltip` «set in `MindWaveCore/ui`: `quasar.config.ts`, `tsconfig.json`» (неверно с `GCY1.6`) | порождается фабрикой из `SHELL_ALIASES` (`HostKitCore/ui/factory/host-ui.ts`) — алиасы Vite хостов и их `tsconfig.hostkit.json` |
 | `GnauralCore/README.md`: только UI-вход, без имён пакетов | раздел «Public entry points»: `@gnauralcore/ui`, `@gnauralcore/server` (`.`, `./testing`), правило входов |
+
+## GCY4.2–GCY6.1 — имена, ключи, хосты uitest (файлы не переезжали)
+
+Шаги без переноса файлов; здесь — то, что сменило имя или место в ДАННЫХ и в окружении, чтобы прозу
+старых планов и находок можно было прочесть.
+
+| Было | Стало | Шаг, коммиты |
+|---|---|---|
+| переменные окружения `MW_RUNTIME_DIR`, `MW_WRITE_FENCE`, `MW_DEV`, `MW_IDLE_TIMEOUT_SEC`; uitest — `MW_UITEST_PORT`, `MW_SANDBOX_DIR`; `init-host.bat` — `MW_DRY_RUN` | `HK_RUNTIME_DIR`, `HK_WRITE_FENCE`, `HK_DEV`, `HK_IDLE_TIMEOUT_SEC`; `HK_UITEST_PORT`, `HK_SANDBOX_DIR`; `HK_DRY_RUN` (`readHostEnv`, `HostKitCore/server/host-env.ts`). Старые имена с `GCY4.4` читались запасными, с `GCY6.1` не читаются — заданное старое имя печатает строку `[host-env] … больше не читается`; `MW_UI_ONLY` остаётся (BodyMonitor) | GCY4.4: HostKitCore `7446f7f`, MindWaveCore `69454f5`; GCY6.1: HostKitCore `d58871e`, MindWaveCore `0e01e37`, Gnauralcity `60ca031` |
+| литералы ключей вида `mindwave-…` в коде GnauralCore/ui | `GnauralCore/ui/view-keys.ts` (`viewKey`, имя строит функция хоста `hostKey`); у MindWave ключи побайтно прежние, у Gnauralcity — `gnauralcity-…` | GCY4.3: GnauralCore `7ed3046` |
+| хост песочницы uitest — всегда MindWave (`serverDir = MindWaveCore/server`, след `MindWaveCore/server/var/ui-diag.log`) | хост процесса — `HK_UITEST_HOST` из `hosts.json` (`uitest/src/hosts.ts`); у записи `tests.json` — поле `host`; след — `<serverDir хоста>/var/ui-diag.log` | GCY5.1: MindWaveCore `ef6b489`, корень `99afe6e` |
+| один корпус `uitest/corpus/forest` для всех корпусных сценариев | корпус на хост (`HOST_CORPORA`): MindWave — `uitest/corpus/forest` (fuzz, model-fuzz, soak), Gnauralcity — `uitest/corpus/gnauralcity-forest` (аудио-сценарии; посев `corpus-seed.ts --from-host=mindwave` 2026-10-16) | GCY5.2: MindWaveCore `974c3f9`, `df0fde7` |
+| аудио-сценарии uitest — против MindWave | 69 записей `host: "gnauralcity"`; на MindWave — дым, ЭЭГ, архив/replay, оболочка; T-75 разрезан (ЭЭГ-маршрут — T-140), T-139 — двойник T-07 | GCY5.2: docs(qa) `8eaf9d2` |
+| воркер спектра бандлился только в `MindWaveCore/server/vendor/spectrumcore/<platform>` | `bundle-worker.ps1` — в `<serverDir>/vendor/spectrumcore/<platform>` каждого хоста `hosts.json` | GCY5.3: SpectrumCore `459806f`, Gnauralcity `42a5d66` |
+| `CLAUDE.md` — абзацы «Since GCYx.y …» | текущее состояние (раскладка, verify); история — этот файл и план | GCY6.1: корень `fceff84` |

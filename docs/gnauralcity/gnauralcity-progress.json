@@ -1085,16 +1085,26 @@
       "id": "GCY6.1",
       "phase": "6. Приёмка",
       "title": "Правила: AGENTS.md, CLAUDE.md (раскладка, verify), project-store-api.md, ссылка на карту переезда; запасные имена MW_* сняты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY5.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "CLAUDE.md, AGENTS.md (текущее состояние)",
+        "MindWaveCore/docs/project-store/project-store-api.md",
+        "MindWaveCore/docs/gnauralcity/relocation-map.md (раздел GCY4.2–GCY6.1)",
+        "HostKitCore/server/host-env.ts (без fallback, noticeRetiredHostEnv)"
+      ],
       "verify": "validate-qa.js OK; полная цепочка всех наборов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Baseline фазы 6 на чистом HEAD (по одному, со звуком): qa-validate, MindWave typecheck:app/tests, server typecheck, build, HostKitCore 183/0, server 108/0, GnauralCore 2443/0, Gnauralcity typecheck:app/tests и build — все rc=0.",
+        "Запасные имена сняты (GCY-D38): app.cfg и AppCore.ini обоих хостов MW_* не содержат (стоп-условие не сработало). readHostEnv без fallback (передать — ошибка); noticeRetiredHostEnv — одна строка, если задано старое имя, которое больше не читается (список старых имён даёт хост). MindWave server.ts и uitest (uitest-env.ts, corpus-runner, sandbox) — только HK_*; найдено сверх замера — init-host.bat читал MW_DRY_RUN запасным: снято, а init-dev.bat MindWave при MW_DRY_RUN без HK_DRY_RUN останавливается с кодом 2 и подсказкой (иначе просьба о сухом прогоне стала бы установкой). MW_UI_ONLY, MW_VUE_WARN и переменные отдельных проб не тронуты. Замок T-42 узнаёт только форму readHostEnv без опций; red-before: старый разбор против нового замка — 1 fail, новый разбор против server.ts с fallback — 5 fail. Живьём T-07 через раннер — 1/1 на HK_*; с MW_UITEST_PORT=3391 MW_DEV=1 — 1/1, первая строка лога «[host-env] MW_UITEST_PORT задана, но больше не читается…», сервер на порту по умолчанию 3377.",
+        "Правила: CLAUDE.md переписан как текущее состояние (репо → компонент GnauralCore → HostKitCore → хосты → правила коммита; verify — с HostKitCore отдельным пунктом, повторы AGENTS.md — ссылками), история — ссылкой на план и relocation-map.md, правило контракта — только в AGENTS.md; 262 → 247 строк (−11% символов). AGENTS.md — хроника шагов снята в Per-file data, Component contract, QA п. 4, 6, 6a, 6b, Perf, журнальный след, подсказки (483 строки). Сверка каждого прежнего утверждения (56 о раскладке, 7 о verify, правки AGENTS.md) — scratchpad gcy6.1/reconciliation.md; устарели по существу: запасные MW_* до фазы 6, «остальные части приедут своими шагами», история bridge/мёртвого кода/junction. project-store-api.md сверен с кодом: undo-log/ и tmp/ папки проекта, кэш в <userDataRoot>/cache, клиентский API (writeProjectSectionNowFor/updateProjectSectionNowFor вместо read/writeProjectUndoJournalFor), серверный — по интерфейсу ProjectStore, корень — параметр хоста, ключи gtrack-* с префиксом хоста. relocation-map.md — раздел GCY4.2–GCY6.1 (окружение HK_*, ключи вида, хост и корпус uitest, бандл воркера, CLAUDE.md). Попутно: probe-lc31a-ui-echo.ts — эхо отвечает каркас; ссылки на boot/i18n.ts → installHostI18n (6 мест); путь project-store в тесте.",
+        "Verify супервизора: validate-qa OK; полная цепочка всех наборов со звуком по одному — MindWave typecheck:app/tests, server typecheck, build, HostKitCore 186/0, server 108/0, GnauralCore 2443/0, Gnauralcity typecheck:app/tests, build — все rc=0. Коммиты: HostKitCore d58871e, MindWaveCore 0e01e37, GnauralCore fa35ace, Gnauralcity 60ca031, корень fceff84. Мелочь на будущее: подпись шага server-typecheck в uitest/src/verify-steps.ts:75 говорит «три репо», в программе их пять."
+      ]
     },
     {
       "id": "GCY6.2",
@@ -1312,6 +1322,11 @@
       "at": "2026-10-17",
       "step": "GCY5.3",
       "note": "Шаг сделан: воркер спектра и бутстрап — по реестру хостов; клон с нуля поднимает оба хоста, каждый с воркером в своём vendor; пять суит SpectrumCore зелёные. Фаза 5 закрыта. Следующий — GCY6.1 (правила, снятие запасных MW_*), перед ним baseline фазы 6."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "GCY6.1",
+      "note": "Шаг сделан: запасные MW_* сняты (старое имя — строка предупреждения), правила — текущее состояние вместо хроники, руководство по хранилищу сверено с кодом, карта переезда дополнена. Полная цепочка зелёная. Следующий — GCY6.2 (одновременный запуск продуктов)."
     }
   ]
 }
