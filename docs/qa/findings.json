@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-16",
-  "nextId": 104,
+  "updatedAt": "2026-10-17",
+  "nextId": 105,
   "findings": [
     {
       "id": "F-0017",
@@ -3863,6 +3863,29 @@
       "ownerVerdict": null,
       "notes": [],
       "updatedAt": "2026-10-16"
+    },
+    {
+      "id": "F-0104",
+      "title": "В %TEMP% копятся каталоги ir82-patch-* (864 шт. на 2026-10-17) — не убираются после заплаток спектрограммы",
+      "area": "GnauralCore/server/spectrogram-session.ts (~:834, создание каталога ir82-patch-*); возможно, тесты набора GnauralCore",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-10-17",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Замечено исполнителем шага GCY6.2 плана gnauralcity при уборке после изолированного прогона: в %TEMP% 864 каталога ir82-patch-*, последний от 2026-10-16 22:31; создаются кодом spectrogram-session.ts:834 (заплатки IR8.2). Шаг GCY6.2 их не создавал. Не воспроизведено отдельно: неизвестно, оставляет ли их продуктовый путь (живое приложение) или прогоны тестов GnauralCore."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-17"
     }
   ]
 }
