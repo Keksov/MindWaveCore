@@ -13,30 +13,39 @@ Every opened file (wav/flac/gnaural) gets a folder under the user-data root
 ```
 <userDataRoot>/projects/<slug>-<hash8>/
   project.scp.json   — schemaVersion, kind, source fingerprint, sections{}
-  undo.json          — the undo journal (separate: large, written often)
+  undo-log/          — the undo journal: the project's append-only version log (VL-D3,
+                       GnauralCore/server/version-log-store.ts; separate: large, written often)
+  tmp/               — working copies of the schedule (PTF-D1)
 ```
+
+(A legacy `undo.json` is dead; the store only sweeps it from old folders.)
 
 - Identity: sha1 of the case-folded absolute source path; renames are handled via re-link.
 - Sections are **opaque, subsystem-owned JSON**; the core preserves unknown sections and unknown
   top-level fields on rewrite, so old builds never destroy new data.
 - Writes are atomic (tmp+rename); corrupt files are moved aside as `*.broken-<ts>`, never lost.
 - The project folder is **text-only**. Binary/cache data goes to the central cache
-  (`MindWaveCore/server/tmp/` + manifest, PR-D9), never into the project folder.
+  (`<userDataRoot>/cache/` + `audio-cache-manifest.json`, PR-D9, WC-D6 — it follows the data root),
+  never into the project folder.
 
 ## Client API (GnauralCore/ui)
 
-`composables/use-project.ts` — everything is debounced (~500 ms per section) and flushed on file
+`composables/use-project.ts` — section writes are debounced (500 ms per section) and flushed on file
 switch and page unload (keepalive); failures never break file opening:
 
 ```ts
-openProjectForFile(path)                    // called by the audio store on selection — already wired
-getProjectForPath(path)                     // race-safe project resolve for subsystems
-readProjectSectionFor<T>(path, name)        // null = no section (=> use editor defaults)
-writeProjectSectionFor(path, name, value)   // null value deletes the section
-readProjectUndoJournalFor(path)             // undo transport (byte-budget it client-side)
-writeProjectUndoJournalFor(path, journal)   // 1.5 s debounce; null clears
-useProject()                                // currentProject / projectOpenError refs
+openProjectForFile(path)                        // called by the audio store on selection — already wired
+getProjectForPath(path)                         // race-safe project resolve for subsystems
+readProjectSectionFor<T>(path, name)            // null = no section (=> use editor defaults)
+writeProjectSectionFor(path, name, value)       // debounced; null value deletes the section
+writeProjectSectionNowFor(path, name, value)    // resolves after the first attempt — when a server
+                                                //   render reads the section right after (voice mute)
+updateProjectSectionNowFor(path, name, update)  // the same, as an update of the stored value
+useProject()                                    // currentProject / projectOpenError refs
 ```
+
+The undo journal is not a section: it goes through the version-log functions of the same file
+(`queueProjectUndoLogCommitsFor`, `readProjectUndoLogChainFor`, `readProjectUndoLogBranchesFor`, …).
 
 `composables/use-project-view-state.ts` — `bindProjectViewState({sectionName, filePath, view,
 freqView})` wires a viewport pair to a section (register it AFTER your reset-on-file-change watch).
@@ -44,11 +53,13 @@ freqView})` wires a viewport pair to a section (register it AFTER your reset-on-
 ## Server API (GnauralCore/server)
 
 The `projectStore` instance of the server module — one per process, created by
-`createGnauralServerModule` in `GnauralCore/server/server-module.ts` since GCY3.6 (before it, a singleton
-in `MindWaveCore/server/server.ts`; interface `ProjectStore` in `GnauralCore/server/project-store.ts`):
-open/list/get, get/putSection, undo transport, delete, relink, export/import. REST mirror under
-`/api/projects*` (routes in `GnauralCore/server/server-routes.ts`, types in
-`GnauralCore/ui/protocol/projects.ts`). Server subsystems inside the module call it directly; renders that
+`createGnauralServerModule` in `GnauralCore/server/server-module.ts` (interface `ProjectStore` in
+`GnauralCore/server/project-store.ts`): open/list/get, get/putSection, delete, relink, export/import,
+the default project, copy, rename; the journal is the module's version-log store
+(`GnauralCore/server/version-log-store.ts`). REST mirror under `/api/projects*` (routes — the undo log
+included — in `GnauralCore/server/server-routes.ts`, types in `GnauralCore/ui/protocol/projects.ts`). The
+user-data root is the host's parameter (its name, GCY-D27, above). Server subsystems inside the module
+call it directly; a host has no access to it (see «Host sections» below); renders that
 must honour project state fold it into their **cache key** (see `voiceMuteFingerprint` in
 `GnauralCore/server/audio-render.ts` — a changed override must never serve a stale render).
 
@@ -77,13 +88,14 @@ a row too many or missing is red). This table is the COMPONENT's sections only; 
 | `graphLayout`  | drag-bar orders of blocks, channels and lane graphs (`use-graph-layout.ts`) | `{v: 1, blocks?, channels?: {waveform?, spectrogram?}, laneGraphs?}` | GD1.2 |
 | `overallGraphs` | overall wave/spectrum folded and hidden (`use-overall-graphs.ts`) | `{wave, spectrum, waveHidden, spectrumHidden}` (booleans) | NP5.4 |
 
-(`undo.json` is not a section — use the undo transport.)
+(The undo journal, `undo-log/`, is not a section — use the version-log functions.)
 
 `journalAt` (QF-D7, F-0068): the cid of the journal position of the DISPLAYED state at the time of the
 write (`undoLogPositions[cursor]`; `null` — position not synced). On open, the steps between the stamp and
 the cursor are replayed into this section by `applyLifecycleStep` — in both directions. If the stamp is not
 in the journal window, the section is taken as is. The per-path localStorage copies
-(`mindwave-gtrack-lanes`, `mindwave-gtrack-mix-excluded`) stay bare arrays. `voiceState` carries no stamp:
+(`<host key prefix>gtrack-lanes`, `<host key prefix>gtrack-mix-excluded` — MindWave's `mindwave-gtrack-lanes`,
+`mindwave-gtrack-mix-excluded`; `GnauralCore/ui/view-keys.ts`) stay bare arrays. `voiceState` carries no stamp:
 the server reads its shape.
 
 Naming: a component section is lowerCamelCase **without `-`** (`COMPONENT_SECTION_NAME` in

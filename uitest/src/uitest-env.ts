@@ -1,29 +1,29 @@
-// GCY4.4 (план gnauralcity, GCY-D38): ОКРУЖЕНИЕ ПЕСОЧНИЦЫ uitest — ПОД НЕЙТРАЛЬНЫМИ ИМЕНАМИ И В ОДНОМ МЕСТЕ.
+// План gnauralcity, GCY-D38: ОКРУЖЕНИЕ ПЕСОЧНИЦЫ uitest — ПОД НЕЙТРАЛЬНЫМИ ИМЕНАМИ И В ОДНОМ МЕСТЕ.
 //
-// Порт сервера песочницы — `HK_UITEST_PORT`, готовая песочница (корпус) — `HK_SANDBOX_DIR`. До GCY4.4 это
-// были `MW_UITEST_PORT` (65 мест — каждый сценарий читал его сам) и `MW_SANDBOX_DIR`; на время переезда
-// старые имена читаются запасными той же функцией, что и окружение серверов хостов
-// (`HostKitCore/server/host-env.ts`: новое имя первым, старое со строкой о нём; пустое — как
-// отсутствие), и снимаются в фазе 6 — правкой этого файла, а не 65 сценариев. С GCY5.1 здесь же хост
-// песочницы — `HK_UITEST_HOST` (GCY-D31; что он значит — hosts.ts).
+// Порт сервера песочницы — `HK_UITEST_PORT`, готовая песочница (корпус) — `HK_SANDBOX_DIR`, хост песочницы —
+// `HK_UITEST_HOST` (GCY-D31; что он значит — hosts.ts). Читаются той же функцией, что и окружение серверов
+// хостов (`HostKitCore/server/host-env.ts`; пустое — как отсутствие). До GCY4.4 первые два звались
+// `MW_UITEST_PORT` (65 мест — каждый сценарий читал его сам) и `MW_SANDBOX_DIR`; с GCY4.4 они читались
+// запасными, в GCY6.1 сняты: не читаются, а заданное старое имя даёт одну строку `[host-env] …` — порт и
+// корпус по нему больше не выбираются, и человек с привычкой должен это увидеть, а не получить умолчание молча.
 //
-// Модуль без побочных действий (sandbox.ts при импорте ставит ворота консоли — здесь их нет): его
+// Модуль без побочных действий при импорте (sandbox.ts при импорте ставит ворота консоли — здесь их нет): его
 // импортируют и сценарии, и пробы, и раннер.
 
-import { readHostEnv } from "../../../HostKitCore/server/host-env.ts"
+import { noticeRetiredHostEnv, readHostEnv } from "../../../HostKitCore/server/host-env.ts"
 
 export { readHostEnv }
 
-/** Новое и старое имя каталога готовой песочницы; раннер ставит новое, снимает оба. */
+/** Имя каталога готовой песочницы; раннер ставит его тесту на корпусе и снимает с остальных. */
 export const SANDBOX_DIR_ENV = "HK_SANDBOX_DIR"
-export const LEGACY_SANDBOX_DIR_ENV = "MW_SANDBOX_DIR"
 
 /**
- * Порт сервера песочницы: `HK_UITEST_PORT` (запасное — `MW_UITEST_PORT`), иначе свой порт сценария
- * `aDefaultPort` (F-0001: у соседей разные). Не порт — отказ, а не сервер на `NaN`.
+ * Порт сервера песочницы: `HK_UITEST_PORT`, иначе свой порт сценария `aDefaultPort` (F-0001: у соседей
+ * разные). Не порт — отказ, а не сервер на `NaN`.
  */
 export function uitestPort(aDefaultPort: number): number {
-  const raw = readHostEnv("HK_UITEST_PORT", { fallback: "MW_UITEST_PORT" })
+  noticeRetiredHostEnv({ MW_UITEST_PORT: "HK_UITEST_PORT" })
+  const raw = readHostEnv("HK_UITEST_PORT")
   if (raw === undefined) {
     return aDefaultPort
   }
@@ -35,11 +35,12 @@ export function uitestPort(aDefaultPort: number): number {
 }
 
 /**
- * Каталог ГОТОВОЙ песочницы (персистентный корпус, FR1.2): `HK_SANDBOX_DIR` (запасное —
- * `MW_SANDBOX_DIR`); `undefined` — песочница своя, одноразовая.
+ * Каталог ГОТОВОЙ песочницы (персистентный корпус, FR1.2): `HK_SANDBOX_DIR`; `undefined` — песочница своя,
+ * одноразовая.
  */
 export function sandboxDirFromEnv(): string | undefined {
-  return readHostEnv(SANDBOX_DIR_ENV, { fallback: LEGACY_SANDBOX_DIR_ENV })
+  noticeRetiredHostEnv({ MW_SANDBOX_DIR: SANDBOX_DIR_ENV })
+  return readHostEnv(SANDBOX_DIR_ENV)
 }
 
 /**
@@ -55,12 +56,11 @@ export function uitestHostIdFromEnv(): string | undefined {
 }
 
 /**
- * Снимает с процесса ОБА имени каталога готовой песочницы — сценарию, которому корпус давать нельзя.
- * Снять одно новое мало: запасное старое отдало бы корпус снова. `true` — хоть одно стояло.
+ * Снимает с процесса каталог готовой песочницы — сценарию, которому корпус давать нельзя. `true` — он стоял.
+ * Прежнее `MW_SANDBOX_DIR` не трогается: с GCY6.1 его не читает никто, и «стоял» о нём было бы неправдой.
  */
 export function withdrawSandboxDirEnv(): boolean {
-  const wasSet = process.env[SANDBOX_DIR_ENV] !== undefined || process.env[LEGACY_SANDBOX_DIR_ENV] !== undefined
+  const wasSet = process.env[SANDBOX_DIR_ENV] !== undefined
   delete process.env[SANDBOX_DIR_ENV]
-  delete process.env[LEGACY_SANDBOX_DIR_ENV]
   return wasSet
 }

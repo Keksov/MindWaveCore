@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url"
 import { corpusOf, persistSectionDiff, PROJECT_FILE_NAME, type HostCorpus, type ProjectPersistFile } from "./corpus-host.ts"
 import { DEFAULT_HOST_ID, hasCorpus, uiDiagTrailFor, uitestHost } from "./hosts.ts"
 import type { UiDiagTrail } from "./ui-diag-trail.ts"
-import { LEGACY_SANDBOX_DIR_ENV, SANDBOX_DIR_ENV, UITEST_HOST_ENV } from "./uitest-env.ts"
+import { SANDBOX_DIR_ENV, UITEST_HOST_ENV } from "./uitest-env.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const testsJsonPath = resolve(uitestDir, "..", "docs", "qa", "tests.json")
@@ -136,12 +136,12 @@ const corpusHosts = [...new Set(plan.filter(isCorpusMode).map(hostOf))]
 
 /**
  * Окружение дочернего процесса: хост — всегда этого теста (унаследованный не просачивается); каталог готовой
- * песочницы снимается под обоими именами (GCY4.4: запасное старое отдало бы унаследованный каталог тесту,
- * которому корпус давать нельзя) и ставится, только если он дан.
+ * песочницы снимается (унаследованный не достаётся тесту, которому корпус давать нельзя) и ставится, только
+ * если он дан. Прежнее `MW_SANDBOX_DIR` с GCY6.1 не читает никто — снимать его незачем; заданное, оно даёт в
+ * логе теста строку `[host-env]` о снятом имени (uitest-env.ts).
  */
 const childEnv = (aHostId: string, aSandboxDir?: string): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = { ...process.env, [UITEST_HOST_ENV]: aHostId }
-  delete env[LEGACY_SANDBOX_DIR_ENV]
   delete env[SANDBOX_DIR_ENV]
   if (aSandboxDir !== undefined) env[SANDBOX_DIR_ENV] = aSandboxDir
   return env

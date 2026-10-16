@@ -15,8 +15,8 @@ cd MindWaveCore\uitest
 
 Прогоны идут против **отдельного** экземпляра сервера в песочнице (PORT=3377 или свой порт
 сценария, `HK_UITEST_PORT` его переопределяет; `HK_RUNTIME_DIR`/`HK_WRITE_FENCE`/`LOCALAPPDATA` →
-временный каталог; готовая песочница — `HK_SANDBOX_DIR`. Имена — GCY-D38; прежние `MW_*` читаются
-запасными до фазы 6 плана gnauralcity, `src/uitest-env.ts`) — дев-серверы
+временный каталог; готовая песочница — `HK_SANDBOX_DIR`. Имена — GCY-D38, `src/uitest-env.ts`; прежние
+`MW_*` с GCY6.1 не читаются — заданное старое имя даёт строку `[host-env] … больше не читается`) — дев-серверы
 на 9000/3300 и 9010/3310 не трогаются, реальные данные недоступны для записи. Сервер отдаёт
 `server/public` СВОЕГО хоста, поэтому UI хоста должен быть собран (`cd MindWaveCore/ui && bun run build`,
 для Gnauralcity — `cd Gnauralcity/ui && bun run build`).

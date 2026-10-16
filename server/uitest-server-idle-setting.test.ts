@@ -10,6 +10,8 @@
 // GCY4.4 (GCY-D38): так и случилось — server.ts читает `HK_IDLE_TIMEOUT_SEC` функцией HostKitCore с
 // запасным `MW_IDLE_TIMEOUT_SEC`; прежний разбор на ней краснел здесь (red-before GCY4.4), разбор
 // научен новой форме и считает значение той же функцией.
+// GCY6.1: запасные имена сняты — server.ts обоих хостов читает `readHostEnv("HK_IDLE_TIMEOUT_SEC")` без
+// опций, старое имя не действует, а форма с `fallback` (такой опции у функции больше нет) — отказ.
 //
 // Здесь, а не в uitest, по той же причине, что uitest-project-dir.test.ts: по uitest не проходит ни
 // одна команда verify (F-0012).
@@ -35,9 +37,7 @@ const HOST_ENV_IMPORT = 'import { readHostEnv } from "../../HostKitCore/server/h
 
 describe("T-42: idleTimeout песочницы читается из server.ts так, как его читает сервер", () => {
   test("настоящий server.ts узнан: без переменных — умолчание 0", () => {
-    expect(outcome(SERVER_SOURCE, {})).toBe(
-      "0 (HK_IDLE_TIMEOUT_SEC и запасная MW_IDLE_TIMEOUT_SEC не заданы — умолчание 0)",
-    )
+    expect(outcome(SERVER_SOURCE, {})).toBe("0 (HK_IDLE_TIMEOUT_SEC не задана — умолчание 0)")
   })
 
   // Окружение песочницы — process.env сценария целиком (sandbox.ts): поднятый там таймаут обязан
@@ -45,17 +45,16 @@ describe("T-42: idleTimeout песочницы читается из server.ts �
   test("настоящий server.ts: переменная окружения побеждает умолчание", () => {
     expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "200" })).toBe("200 (HK_IDLE_TIMEOUT_SEC=200 в окружении)")
     // Пустое значение — отсутствие (readHostEnv), как и прежде: сервер берёт умолчание.
-    expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "" })).toBe(
-      "0 (HK_IDLE_TIMEOUT_SEC и запасная MW_IDLE_TIMEOUT_SEC не заданы — умолчание 0)",
-    )
+    expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "" })).toBe("0 (HK_IDLE_TIMEOUT_SEC не задана — умолчание 0)")
   })
 
-  // GCY-D38: до фазы 6 старое имя — запасное. Его поднятый таймаут тоже обязан дойти до паузы.
-  test("настоящий server.ts: запасное MW_IDLE_TIMEOUT_SEC — когда нового нет; новое побеждает", () => {
-    expect(outcome(SERVER_SOURCE, { MW_IDLE_TIMEOUT_SEC: "200" })).toBe(
-      "200 (MW_IDLE_TIMEOUT_SEC=200 в окружении (запасное имя HK_IDLE_TIMEOUT_SEC, GCY-D38))",
+  // GCY6.1 (GCY-D38): старое имя снято — сервер его не читает, и пауза не обязана его видеть. Прочти его
+  // разбор, а сервер нет, — пауза разошлась бы с настоящим таймаутом.
+  test("настоящий server.ts: снятое MW_IDLE_TIMEOUT_SEC не действует, ни одно, ни рядом с новым", () => {
+    expect(outcome(SERVER_SOURCE, { MW_IDLE_TIMEOUT_SEC: "200" })).toBe("0 (HK_IDLE_TIMEOUT_SEC не задана — умолчание 0)")
+    expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "", MW_IDLE_TIMEOUT_SEC: "200" })).toBe(
+      "0 (HK_IDLE_TIMEOUT_SEC не задана — умолчание 0)",
     )
-    expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "", MW_IDLE_TIMEOUT_SEC: "200" })).toStartWith("200 (MW_IDLE_TIMEOUT_SEC=200")
     expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "150", MW_IDLE_TIMEOUT_SEC: "200" })).toBe(
       "150 (HK_IDLE_TIMEOUT_SEC=150 в окружении)",
     )
@@ -63,7 +62,6 @@ describe("T-42: idleTimeout песочницы читается из server.ts �
 
   test("не число в окружении — отказ, а не пауза наугад", () => {
     expect(outcome(SERVER_SOURCE, { HK_IDLE_TIMEOUT_SEC: "долго" })).toContain("отказ: HK_IDLE_TIMEOUT_SEC=\"долго\"")
-    expect(outcome(SERVER_SOURCE, { MW_IDLE_TIMEOUT_SEC: "долго" })).toContain("отказ: MW_IDLE_TIMEOUT_SEC=\"долго\"")
   })
 
   test("прежние формы — литерал и Number(Bun.env.<ИМЯ> ?? <число>) — по-прежнему узнаются", () => {
@@ -81,12 +79,15 @@ describe("T-42: idleTimeout песочницы читается из server.ts �
     expect(outcome(source, { HK_IDLE_TIMEOUT_SEC: "30" })).toBe("30 (HK_IDLE_TIMEOUT_SEC=30 в окружении)")
   })
 
-  // Сама находка GCY3.3: неузнанная форма раньше давала «историческую паузу» молча.
+  // Сама находка GCY3.3: неузнанная форма раньше давала «историческую паузу» молча. С GCY6.1 сюда же —
+  // форма GCY4.4 с запасным именем: опции `fallback` у readHostEnv больше нет, и узнать эту форму значило бы
+  // посчитать паузу по правилу, которого у сервера нет.
   test("неузнанная форма — отказ с объяснением", () => {
     for (const source of [
       "const SERVER_IDLE_TIMEOUT_SEC = readIdleTimeout()\n",
       "const SERVER_IDLE_TIMEOUT_SEC = Number(Bun.env.HK_IDLE_TIMEOUT_SEC ?? Bun.env.MW_IDLE_TIMEOUT_SEC ?? 0)\n",
-      `${HOST_ENV_IMPORT}const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC", env: process.env }) ?? 0)\n`,
+      `${HOST_ENV_IMPORT}const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC" }) ?? 0)\n`,
+      `${HOST_ENV_IMPORT}const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC", { env: process.env }) ?? 0)\n`,
       "const IDLE_TIMEOUT_SEC = 0\n",
     ]) {
       expect(outcome(source, {})).toContain("отказ: SERVER_IDLE_TIMEOUT_SEC в server.ts не узнан")
@@ -95,7 +96,7 @@ describe("T-42: idleTimeout песочницы читается из server.ts �
 
   // Форма та же, но функция чужая: её правил разбор не знает — считать её значение своими было бы ложью.
   test("readHostEnv не из HostKitCore — отказ", () => {
-    const line = 'const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC" }) ?? 0)\n'
+    const line = 'const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC") ?? 0)\n'
     expect(outcome(line, {})).toContain("отказ: SERVER_IDLE_TIMEOUT_SEC в server.ts читается через readHostEnv, но не через функцию HostKitCore")
     expect(outcome(`import { readHostEnv } from "./my-env"\n${line}`, {})).toContain("не через функцию HostKitCore")
   })

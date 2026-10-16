@@ -35,7 +35,7 @@
 // Запуск: node src/probe-f0024-journal-lag.ts [--cycles=8] [--pause=5] [--window=30]
 //         [--mute-append] [--no-load] [--headed]
 // Порт: HK_UITEST_PORT (по умолчанию 3393 — свой, F-0001). Раннер — node (память: bun виснет на
-// chromium.launch). Археология JLR-D9: HK_IDLE_TIMEOUT_SEC=120 (до GCY4.4 — MW_IDLE_TIMEOUT_SEC, запасное)
+// chromium.launch). Археология JLR-D9: HK_IDLE_TIMEOUT_SEC=120 (до GCY4.4 — MW_IDLE_TIMEOUT_SEC, снято в GCY6.1)
 // наследуется сервером песочницы.
 import { createHash } from "node:crypto"
 import { createWriteStream } from "node:fs"
@@ -89,7 +89,7 @@ const browser = await chromium.launch({ headless: !headed })
 console.log(`фикстура: ${fixture}`)
 console.log(`режим: cycles=${CYCLES} pause=${PAUSE_SEC}s window=${WINDOW_SEC}s` +
   `${muteAppend ? " MUTE-APPEND (самопроверка JLR-D5)" : ""}${noLoad ? " без нагрузки" : ""}` +
-  ` idle=${readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC" }) ?? "0 (боевой)"}`)
+  ` idle=${readHostEnv("HK_IDLE_TIMEOUT_SEC") ?? "0 (боевой)"}`)
 console.log(`артефакты: ${runDir}`)
 
 // ---------- дисковая правда: refs.json, сегменты журнала, тень -----------------------------------

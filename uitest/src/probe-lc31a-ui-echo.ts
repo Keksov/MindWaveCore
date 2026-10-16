@@ -441,7 +441,10 @@ try {
   const echoLogLines = countIn(logMid, "[ui:ws] ui_echo")
   info(`строк в логе: было ${logBefore.length} → стало ${logMid.length} (прибавилось ${logMid.length - logBefore.length})`)
   info(`invalid-message: было ${invalidBefore} → стало ${invalidMid} (НОВЫХ: ${invalidMid - invalidBefore})`)
-  info(`строк «[ui:ws] ui_echo» (ветка стоит ДО console.log — обязан быть 0): ${echoLogLines}`)
+  // До GCY2.2 эхо отвечал диспетчер хоста веткой ДО своего console.log; теперь его отвечает каркас
+  // HostKitCore (createHostWebSocket, server/start.ts) и модулям не отдаёт, а строку `[ui:ws]` печатают
+  // только модули — значит строки о годном эхе быть не может.
+  info(`строк «[ui:ws] ui_echo» (эхо отвечает каркас и модулям не отдаёт — обязан быть 0): ${echoLogLines}`)
   const addedLines = logMid.slice(logBefore.length).filter((aLine) => aLine.trim() !== "")
   info(`что именно прибавилось (${addedLines.length} непустых): ${addedLines.length === 0 ? "ничего" : [...new Set(addedLines.map((aLine) => aLine.slice(0, 70)))].slice(0, 12).join(" | ")}`)
   verdicts.push(invalidMid - invalidBefore === 0 && echoLogLines === 0 ? "S6 OK" : "S6 ПРОВАЛ")

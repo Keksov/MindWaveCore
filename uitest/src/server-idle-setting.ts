@@ -12,11 +12,13 @@
 // Теперь форма разбирается целиком, значение считается так же, как его считает сервер, а
 // неузнанная форма — отказ с объяснением: читатель обязан поменяться вместе с тем, что читает.
 //
-// GCY4.4 (GCY-D38): сервер читает `HK_IDLE_TIMEOUT_SEC` функцией окружения хоста HostKitCore —
-// `Number(readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC" }) ?? 0)`: новое имя
-// первым, старое запасным, пустое — как отсутствие. Эту форму разбор узнаёт, только если `readHostEnv`
-// в исходнике импортирована из `HostKitCore/server/host-env`, и значение считает ТОЙ ЖЕ функцией (не
-// своей копией правил): своя копия разошлась бы с сервером молча.
+// GCY-D38: сервер каждого хоста читает `HK_IDLE_TIMEOUT_SEC` функцией окружения хоста HostKitCore —
+// `Number(readHostEnv("HK_IDLE_TIMEOUT_SEC") ?? 0)`; пустое значение — как отсутствие. Эту форму разбор
+// узнаёт, только если `readHostEnv` в исходнике импортирована из `HostKitCore/server/host-env`, и значение
+// считает ТОЙ ЖЕ функцией (не своей копией правил): своя копия разошлась бы с сервером молча.
+// С GCY4.4 до GCY6.1 MindWave читал ещё запасное `MW_IDLE_TIMEOUT_SEC` (`{ fallback: "…" }`); запасные
+// сняты, `readHostEnv` такой опции больше не исполняет — и форма с ней здесь не узнаётся: отказ, а не
+// значение, посчитанное по правилам, которых у сервера уже нет.
 //
 // Модуль ЧИСТЫЙ: его зовёт сценарий (раннер node, strip-types — без enum и parameter properties) и
 // юнит `MindWaveCore/server/uitest-server-idle-setting.test.ts` (bun, на настоящем server.ts).
@@ -32,8 +34,7 @@ export interface ServerIdleSetting {
 
 const LITERAL_FORM = /\bconst SERVER_IDLE_TIMEOUT_SEC\s*=\s*(\d+)\s*(?:;|\/\/|$)/mu
 const ENV_FORM = /\bconst SERVER_IDLE_TIMEOUT_SEC\s*=\s*Number\(\s*(?:Bun\.env|process\.env)\.(\w+)\s*\?\?\s*(\d+)\s*\)/u
-const HOST_ENV_FORM =
-  /\bconst SERVER_IDLE_TIMEOUT_SEC\s*=\s*Number\(\s*readHostEnv\(\s*"(\w+)"\s*(?:,\s*\{\s*fallback:\s*"(\w+)"\s*\}\s*)?\)\s*\?\?\s*(\d+)\s*\)/u
+const HOST_ENV_FORM = /\bconst SERVER_IDLE_TIMEOUT_SEC\s*=\s*Number\(\s*readHostEnv\(\s*"(\w+)"\s*\)\s*\?\?\s*(\d+)\s*\)/u
 const HOST_ENV_IMPORT = /^import\s*\{[^}]*\breadHostEnv\b[^}]*\}\s*from\s*"[^"]*\/HostKitCore\/server\/host-env(?:\.ts)?"/mu
 
 const notSeconds = (aName: string, aRaw: string | undefined): Error =>
@@ -45,8 +46,8 @@ const notSeconds = (aName: string, aRaw: string | undefined): Error =>
 /**
  * Действующий idleTimeout сервера по исходнику его точки входа (aServerSource) и окружению, которое
  * получит процесс сервера (aEnv; песочница передаёт process.env целиком). Узнаются три формы —
- * число, `Number(Bun.env.<ИМЯ> ?? <число>)` и `Number(readHostEnv("<HK_ИМЯ>"[, { fallback: "<ИМЯ>" }]) ??
- * <число>)` с `readHostEnv` из HostKitCore; любая другая — отказ.
+ * число, `Number(Bun.env.<ИМЯ> ?? <число>)` и `Number(readHostEnv("<HK_ИМЯ>") ?? <число>)` с `readHostEnv`
+ * из HostKitCore; любая другая — отказ.
  */
 export function serverIdleTimeoutSec(
   aServerSource: string,
@@ -80,37 +81,21 @@ export function serverIdleTimeoutSec(
       )
     }
     const name = fromHostEnv[1]!
-    const fallback = fromHostEnv[2]
-    const defaultSec = fromHostEnv[3]!
-    let usedFallback = false
-    // Та же функция, что у сервера; строку о запасном имени не печатаем — она уходит в `source`.
-    const raw = readHostEnv(name, {
-      ...(fallback === undefined ? {} : { fallback }),
-      env: aEnv,
-      warn: () => {
-        usedFallback = true
-      },
-    })
+    const defaultSec = fromHostEnv[2]!
+    // Та же функция, что у сервера.
+    const raw = readHostEnv(name, { env: aEnv })
     const sec = Number(raw ?? defaultSec)
-    const usedName = usedFallback && fallback !== undefined ? fallback : name
     if (!Number.isFinite(sec) || sec < 0) {
-      throw notSeconds(usedName, raw)
+      throw notSeconds(name, raw)
     }
-    let source: string
-    if (raw === undefined) {
-      source = fallback === undefined
-        ? `${name} не задана — умолчание ${defaultSec}`
-        : `${name} и запасная ${fallback} не заданы — умолчание ${defaultSec}`
-    } else {
-      source = usedFallback
-        ? `${usedName}=${raw} в окружении (запасное имя ${name}, GCY-D38)`
-        : `${name}=${raw} в окружении`
+    return {
+      sec,
+      source: raw === undefined ? `${name} не задана — умолчание ${defaultSec}` : `${name}=${raw} в окружении`,
     }
-    return { sec, source }
   }
   throw new Error(
     "SERVER_IDLE_TIMEOUT_SEC в server.ts не узнан: ни `= <число>`, ни `= Number(Bun.env.<ИМЯ> ?? <число>)`, " +
-      "ни `= Number(readHostEnv(\"<HK_ИМЯ>\", { fallback: \"<ИМЯ>\" }) ?? <число>)`. " +
+      "ни `= Number(readHostEnv(\"<HK_ИМЯ>\") ?? <число>)`. " +
       "Пауза замка выводится из этой настройки; без неё замок мерил бы наугад — это отказ, а не " +
       "«историческая пауза» (GCY-D34). Поправь разбор вместе с настройкой.",
   )
