@@ -1,4 +1,5 @@
 import { boot } from 'quasar/wrappers'
+import { hostKey } from '@hostkit/app/host-keys'
 import { wsService } from '@hostkit/ws/ws'
 import { createBodyMonitorPlugin, type BodyMonitorReplayAdapter } from '../../../../BodyMonitorCore/ui/plugin'
 import { createGnauralPlugin } from '@gnauralcore/ui/plugin'
@@ -21,7 +22,9 @@ export default boot(({ app }) => {
   // установщики уведомлений от порядка не зависят. Повторная регистрация ничего не меняет: каждый
   // обработчик — одна функция на модуль, транспорт хранит их множеством (это заменило флаг прежнего
   // `ensureDefaultWsHandlersRegistered`).
-  app.use(createGnauralPlugin({ ws: wsService }))
+  // GCY4.3 (GCY-D22): `hostKey` — функция имён оболочки; ключи вида компонента идут под тем же
+  // префиксом, что задан в boot/panel-kit.ts ('mindwave-'), — сохранённый вид владельца на месте.
+  app.use(createGnauralPlugin({ ws: wsService, hostKey }))
 
   wsService.registerHandler(handleReplayWsEvent)
   wsService.registerHandler(routeEventToActiveReplay)
