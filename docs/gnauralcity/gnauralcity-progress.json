@@ -937,16 +937,25 @@
       "id": "GCY4.2",
       "phase": "4. Контракт и точки расширения",
       "title": "Замок контракта: импорт-граф, циклы модулей, нет копий файлов компонента и HostKitCore в хостах",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY4.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "validate-qa.js (замок контракта: CONTRACT, LAYERS, MODULE_DEPENDENCIES, COPY_SOURCE_TEMPLATES)",
+        "AGENTS.md (Component contract)",
+        "CLAUDE.md"
+      ],
       "verify": "замок красит подложенный глубокий импорт и подложенную копию",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Замок контракта в validate-qa.js (корень) — разбор деревом TypeScript всех .ts/.tsx/.js/.mjs/.cjs/.vue (script) рабочего пространства (node_modules/dist/public/.quasar мимо): import, import type, export from, import x = require, import(), typeof import(), require(), new URL(…, import.meta.url); разрешение путём, именем пакета (exports), алиасами paths программ хостов. Правила: (a) в GnauralCore снаружи — только имя пакета и объявленный вход; путь, алиас внутрь, необъявленный вход, строка-путь с сегментом GnauralCore — красное; исключения — таблица CONTRACT (8 uitest по слову владельца + 2 самого validate-qa.js) по паре «файл + цель», исключение без соответствия — тоже красное; (b) вход `testing` — только из тестовых файлов (матчер bun); (c) слои: модули/HostKitCore/SharedPasCore не импортируют хосты, HostKitCore — модули, SharedPasCore — ничего из рабочего пространства, хост — другой хост, модуль — модуль только по MODULE_DEPENDENCIES {BodyMonitorCore: [GnauralCore]}; (d) циклы репо → репо (Tarjan) с местами рёбер; (e) ни один файл ui/ и server/ хостов не совпадает по sha256 (CRLF→LF) с файлом модулей/HostKitCore/SharedPasCore (кроме HostKitCore/templates), плюс одноимённый код-файл, более чем наполовину взятый из файла компонента, — отредактированная копия (ближайший законный случай log-chart.ts — 37 из 114 строк).",
+        "На текущем коде зелёно: 45 ссылок в компонент держат контракт, 11 рёбер репо → репо без цикла, ни одной копии среди 1152 файлов модулей/HostKitCore/SharedPasCore; мёртвых реэкспортов GnauralCore/HostKitCore в MindWaveCore/ui/src нет (GCY-D35). Вне шага (не красится, строка NOTE): хосты импортируют BodyMonitorCore 24 относительными путями (MindWaveCore/server 9, MindWaveCore/ui 15) и HostKitCore/server — 14 (MindWaveCore/server 11, Gnauralcity/server 3); входы у них не объявлены. Наблюдения без решения: тесты GnauralCore читают файлы хоста как данные (key-references, uitest-labels); пустые MindWaveCore/ui/src/{components,composables} (.gitkeep) с алиасом components/*.",
+        "Red-before (исполнитель; харнесс со state-файлом, побайтный возврат, git status всех репо неизменен): глубокий относительный импорт из хоста; необъявленный вход в UI хоста; /testing в продакшене сервера хоста; модуль импортирует хост путём и алиасом (+ цикл BodyMonitorCore → GnauralCore → MindWaveCore → BodyMonitorCore); GnauralCore → BodyMonitorCore (+ цикл); копия файла GnauralCore в MindWave и HostKitCore в Gnauralcity; отредактированная копия (112 из 114 строк); исчезнувший импорт из CONTRACT; алиас внутрь компонента; относительный путь BodyMonitorCore → GnauralCore; необъявленное имя в сервере хоста (ловит проверка GCY4.1); строка-путь join(…'GnauralCore'…) — каждая краснеет своей ошибкой. Супервизор независимо: подложенный Gnauralcity/ui/src/boot/zz-supervisor-plant.ts с импортом ../../../../GnauralCore/ui/composables/time-format — rc=1 с ошибкой правила (a), после удаления — rc=0. Валидатор ~3–5 с (был ~1 с).",
+        "Правила: AGENTS.md — секция «Component contract: imports across repos are under a lock» (новая нужда — новый вход; readProjectSectionFor/writeProjectSectionFor из use-project.ts — только внутри GnauralCore, хосту/модулю — через вход, заводимый при первой нужде); CLAUDE.md — замок и таблица CONTRACT. Коммит: корень 3f73a55."
+      ]
     },
     {
       "id": "GCY4.3",
@@ -1224,6 +1233,11 @@
       "at": "2026-10-16",
       "step": "GCY4.1",
       "note": "Шаг сделан: GnauralCore — пакеты @gnauralcore/ui и @gnauralcore/server с объявленными входами; хосты, BodyMonitor и их тесты берут компонент только по имени (глубоких импортов 0, кроме списка исключений uitest); dev-watch следует именам; замок validate-qa.js. F-0103 (случайные таймауты набора GnauralCore) — на /qa. Следующий — GCY4.2 (замок контракта)."
+    },
+    {
+      "at": "2026-10-16",
+      "step": "GCY4.2",
+      "note": "Шаг сделан: контракт компонента под замком validate-qa.js — входы по имени, testing только в тестах, слои, циклы, копии; зелёно на текущем коде, каждая подложенная поломка краснеет. Следующий — GCY4.3 (ключи вида через префикс хоста)."
     }
   ]
 }
