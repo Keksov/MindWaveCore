@@ -4,7 +4,8 @@
 // были `MW_UITEST_PORT` (65 мест — каждый сценарий читал его сам) и `MW_SANDBOX_DIR`; на время переезда
 // старые имена читаются запасными той же функцией, что и окружение серверов хостов
 // (`HostKitCore/server/host-env.ts`: новое имя первым, старое со строкой о нём; пустое — как
-// отсутствие), и снимаются в фазе 6 — правкой этого файла, а не 65 сценариев.
+// отсутствие), и снимаются в фазе 6 — правкой этого файла, а не 65 сценариев. С GCY5.1 здесь же хост
+// песочницы — `HK_UITEST_HOST` (GCY-D31; что он значит — hosts.ts).
 //
 // Модуль без побочных действий (sandbox.ts при импорте ставит ворота консоли — здесь их нет): его
 // импортируют и сценарии, и пробы, и раннер.
@@ -39,6 +40,18 @@ export function uitestPort(aDefaultPort: number): number {
  */
 export function sandboxDirFromEnv(): string | undefined {
   return readHostEnv(SANDBOX_DIR_ENV, { fallback: LEGACY_SANDBOX_DIR_ENV })
+}
+
+/**
+ * GCY5.1 (GCY-D31): хост песочницы — id из реестра хостов (`hosts.json`). Раннер ставит его КАЖДОМУ тесту
+ * из поля `host` его записи в tests.json; руками — `HK_UITEST_HOST=gnauralcity node src/<сценарий>.ts`.
+ * Старого имени у него нет: переменная родилась под нейтральным.
+ */
+export const UITEST_HOST_ENV = "HK_UITEST_HOST"
+
+/** Хост песочницы из окружения; `undefined` — не задан (тогда хост по умолчанию, hosts.ts). */
+export function uitestHostIdFromEnv(): string | undefined {
+  return readHostEnv(UITEST_HOST_ENV)
 }
 
 /**

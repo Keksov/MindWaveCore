@@ -131,15 +131,17 @@ describe("след ui-diag.log: песочница доказывает, что 
 
 // Страховочный слой формы (как слой 3 в uitest-project-dir.test.ts): путь к следу строится в одном
 // месте, и песочница действительно зовёт проверку проводки. Смысл держат тесты выше.
+// GCY5.1 (GCY-D31): путь строится от хоста — в hosts.ts (`uiDiagPath` реестрового хоста); что он верен для
+// КАЖДОГО хоста реестра, держит uitest-hosts.test.ts. sandbox.ts берёт след своего хоста оттуда.
 describe("след ui-diag.log: одно место пути, проверка на старте песочницы", () => {
   const sources = readdirSync(UITEST_SRC)
     .filter((aName) => aName.endsWith(".ts"))
     .map((aName) => ({ name: aName, text: readFileSync(join(UITEST_SRC, aName), "utf8") }))
 
-  test("литерал \"ui-diag.log\" в коде uitest — только в sandbox.ts", () => {
+  test("литерал \"ui-diag.log\" в коде uitest — только в hosts.ts", () => {
     expect(sources.length).toBeGreaterThan(50)
     const builders = sources.filter(({ text }) => text.includes('"ui-diag.log"')).map(({ name }) => name)
-    expect(builders).toEqual(["sandbox.ts"])
+    expect(builders).toEqual(["hosts.ts"])
   })
 
   // GCY3.3, решение владельца 2026-10-13: след общий с живой сессией владельца, и `reset: true` в
@@ -154,10 +156,13 @@ describe("след ui-diag.log: одно место пути, проверка �
 
   test("startSandboxServer доказывает проводку до того, как отдать песочницу", () => {
     const sandbox = sources.find(({ name }) => name === "sandbox.ts")?.text ?? ""
-    const built = sandbox.includes('createUiDiagTrail(join(serverDir, "var", "ui-diag.log"))')
+    const hosts = sources.find(({ name }) => name === "hosts.ts")?.text ?? ""
+    const built =
+      hosts.includes('uiDiagPath: join(serverDir, "var", "ui-diag.log")') &&
+      sandbox.includes("export const uiDiagTrail: UiDiagTrail = uiDiagTrailFor(sandboxHost.id)")
     const proved = sandbox.indexOf("await uiDiagTrail.proveWired(baseUrl)")
-    const handedOut = sandbox.indexOf("return { baseUrl, port, sandboxDir")
-    expect(`путь собран в sandbox.ts: ${built}`).toBe("путь собран в sandbox.ts: true")
+    const handedOut = sandbox.indexOf("baseUrl, port, sandboxDir, filesDir, runtimeDir, fixturePaths, serverLogPath,")
+    expect(`путь собран от хоста песочницы: ${built}`).toBe("путь собран от хоста песочницы: true")
     expect(`проводка доказана: ${proved > 0}`).toBe("проводка доказана: true")
     expect(`доказана до выдачи песочницы: ${handedOut > proved}`).toBe("доказана до выдачи песочницы: true")
   })

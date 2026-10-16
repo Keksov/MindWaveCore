@@ -23,6 +23,9 @@
 // ошибка, а метрика `persistDrift` (сценарии законно меняют раскладку); ошибка — отсутствие посева
 // (CP-D5): без него откат вернул бы только расписание и журнал и молча оставил дыру.
 //
+// GCY5.1 (GCY-D31): откатывается корпус хоста ПРОЦЕССА (`HK_UITEST_HOST`, по умолчанию mindwave — corpus/forest);
+// раннер ставит хост откату так же, как тесту. Корень данных и маршрут — его (hosts.json), не MindWave.
+//
 // Запуск: node src/corpus-rollback.ts [--label=T-xx] [--headed]
 import { createHash } from "node:crypto"
 import { appendFile, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
@@ -37,6 +40,7 @@ import {
   listCorpusProjects,
   persistSectionDiff,
   persistSeedDir,
+  processCorpus,
   PROJECT_FILE_NAME,
   readCorpusMeta,
   type ProjectPersistFile,
@@ -51,7 +55,7 @@ const sha256 = (aBuf: Uint8Array): string => createHash("sha256").update(aBuf).d
 
 const meta = await readCorpusMeta()
 const gnauralPath = await corpusGnauralPath()
-const projectsDir = join(corpusDir, "localappdata", "KKSoundCore", "projects")
+const projectsDir = processCorpus.projectsDir
 
 // CP-D5: посев персиста обязателен. Проверка до отмотки — не тратить полминуты, чтобы потом
 // сообщить, что сверять не с чем.
@@ -186,7 +190,7 @@ async function sweepJunk(): Promise<number> {
  */
 const RENDER_CACHE_BUDGET = 2 * 1024 * 1024 * 1024
 async function pruneRenderCache(): Promise<number> {
-  const dir = join(corpusDir, "localappdata", "KKSoundCore", "cache", "audio-render")
+  const dir = join(processCorpus.dataRootDir, "cache", "audio-render")
   const entries: { path: string; size: number; mtime: number }[] = []
   for (const name of await readdir(dir).catch(() => [] as string[])) {
     const s = await stat(join(dir, name)).catch(() => null)
@@ -255,7 +259,7 @@ let headAfter: string | null = null
 
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
     page.on("pageerror", (aError) => console.log(`[rollback][pageerror] ${String(aError)}`))
-    await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+    await page.goto(sandbox.appUrl, { waitUntil: "load" })
     await page.waitForTimeout(1000)
     await preloadFixture(page, gnauralPath)
     await page.waitForTimeout(1500)

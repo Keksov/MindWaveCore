@@ -114,7 +114,7 @@ async function waitForQuiet(aFilePath: string): Promise<{ ms: number; sections: 
       }
       const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
       page.on("pageerror", (aError) => console.log(`[seed-persist][pageerror] ${String(aError)}`))
-      await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+      await page.goto(sandbox.appUrl, { waitUntil: "load" })
       await page.waitForTimeout(1000)
       await preloadFixture(page, sourcePath)
       const quiet = await waitForQuiet(project.filePath)

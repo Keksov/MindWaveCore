@@ -23,14 +23,17 @@
 // об этом вслух. Иначе зелёный прогон читался бы как «предупреждений нет», хотя означал бы лишь
 // «их неоткуда было взять».
 import { readFileSync } from "node:fs"
-import { dirname, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
 
 import { chromium, type Browser, type BrowserContext, type ConsoleMessage, type Page } from "playwright"
 
+import { processHost } from "./hosts.ts"
+
 /** Метку кладёт ui/quasar.config.ts тем же флагом MW_VUE_WARN, что включает предупреждения. */
 const WARN_BUILD_MARKER = "__MW_WARN_BUILD__"
-const indexHtmlPath = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "server", "public", "index.html")
+// GCY5.1 (GCY-D31): сборка, которую отдаёт сервер песочницы, — сборка хоста процесса (у MindWave — прежний
+// MindWaveCore/server/public). Метку кладёт только сборка MindWave; у другого хоста ворота честно говорят,
+// что не стерегут.
+const indexHtmlPath = processHost().publicIndexHtml
 
 interface Violation {
   count: number

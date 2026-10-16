@@ -17,7 +17,7 @@ const sandbox = await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: 
 const browser = await chromium.launch({ headless: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1700, height: 1000 } })
-  await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
+  await page.goto(sandbox.appUrl, { waitUntil: "load" })
   await page.waitForTimeout(1000)
   await preloadFixture(page, await corpusGnauralPath())
   await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 60_000 })

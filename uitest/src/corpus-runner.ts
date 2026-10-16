@@ -17,26 +17,24 @@
 // отпечаток входа (sha расписания, секции персиста против посева) — F-0058 была входом, которого
 // не видел никто.
 //
+// GCY5.1 (план gnauralcity, GCY-D31): хост — у каждого теста свой, из поля `host` его записи. Раннер
+// ставит его тесту (и откату) в `HK_UITEST_HOST`, корпус берёт ЭТОГО хоста, след — сервера ЭТОГО хоста.
+// Хост раннеру ни о чём не говорит сам: значения хоста процесса (sandbox.ts, corpus-seed.ts) он не
+// импортирует — всё по id. До первого теста план сверяется целиком: хост не из реестра или корпусный
+// тест хоста без корпуса (или с непосеянным) — отказ, прогон не начат.
+//
 // Запуск: node src/corpus-runner.ts [--only=T-03,T-04] [--skip=T-15]
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
-import { createWriteStream } from "node:fs"
+import { createWriteStream, existsSync } from "node:fs"
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import {
-  corpusDir,
-  corpusGnauralPath,
-  listCorpusProjects,
-  persistSectionDiff,
-  persistSeedDir,
-  PROJECT_FILE_NAME,
-  readCorpusMeta,
-  type ProjectPersistFile,
-} from "./corpus-seed.ts"
-import { uiDiagTrail } from "./sandbox.ts"
-import { LEGACY_SANDBOX_DIR_ENV, SANDBOX_DIR_ENV } from "./uitest-env.ts"
+import { corpusOf, persistSectionDiff, PROJECT_FILE_NAME, type HostCorpus, type ProjectPersistFile } from "./corpus-host.ts"
+import { DEFAULT_HOST_ID, hasCorpus, uiDiagTrailFor, uitestHost } from "./hosts.ts"
+import type { UiDiagTrail } from "./ui-diag-trail.ts"
+import { LEGACY_SANDBOX_DIR_ENV, SANDBOX_DIR_ENV, UITEST_HOST_ENV } from "./uitest-env.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const testsJsonPath = resolve(uitestDir, "..", "docs", "qa", "tests.json")
@@ -65,6 +63,12 @@ interface TestEntry {
    */
   readonly corpusSafe?: boolean
   readonly corpusUnsafeReason?: string
+  /**
+   * GCY5.1 (GCY-D31): id хоста из `hosts.json`, против которого идёт тест, — его сервер поднимает
+   * песочница, его корпус получает корпусный тест. `validate-qa.js` требует поле у каждой записи; раннер
+   * без него берёт MindWave (D31: «по умолчанию — MindWave») и говорит об этом строкой.
+   */
+  readonly host?: string
 }
 interface TestsJson {
   readonly profiles: Record<string, readonly string[]>
@@ -93,6 +97,55 @@ const plan = profileIds
   // SpectrumCore — в шагах spectrum-* night-run. Эта строка молча роняла пять замков в никуда,
   // пока вторая половина не существовала (F-0059); теперь их исполненность сверяет validate-qa.js.
   .filter((aT) => aT.kind !== "unit")
+
+// GCY5.1 (GCY-D31): хост и корпус каждого теста — сверка ДО прогона. Корпусный тест хоста без корпуса на
+// чужом корпусе — прогон не того, что заявлено; на пустой песочнице — зелёный ни о чём. Поэтому отказ.
+const hostOf = (aTest: TestEntry): string => aTest.host ?? DEFAULT_HOST_ID
+const isCorpusMode = (aTest: TestEntry): boolean => aTest.corpusSafe !== false
+const planProblems: string[] = []
+for (const test of plan) {
+  if (test.host === undefined) {
+    console.log(`[runner] ${test.id}: поле host в tests.json не записано — хост ${DEFAULT_HOST_ID} (GCY-D31; validate-qa.js этого не пропустит)`)
+  }
+  const host = hostOf(test)
+  try {
+    uitestHost(host)
+  } catch (error) {
+    planProblems.push(`${test.id}: ${error instanceof Error ? error.message : String(error)}`)
+    continue
+  }
+  if (!isCorpusMode(test)) continue
+  if (!hasCorpus(host)) {
+    planProblems.push(
+      `${test.id}: корпусный тест (corpusSafe не false) на хосте «${host}», у которого нет корпуса uitest — ` +
+        `объявите его в HOST_CORPORA (uitest/src/hosts.ts) и посейте, либо запишите тесту corpusSafe:false с причиной (GCY-D31)`,
+    )
+  } else if (!existsSync(corpusOf(host).metaPath)) {
+    planProblems.push(
+      `${test.id}: корпус хоста «${host}» объявлен, но не посеян (нет ${corpusOf(host).metaPath}) — ` +
+        `${UITEST_HOST_ENV}=${host} node src/corpus-seed.ts (GCY-D31)`,
+    )
+  }
+}
+if (planProblems.length > 0) {
+  console.error(`[runner] ПЛАН НЕ ИСПОЛНИМ — прогон не начат:\n${planProblems.map((aP) => `  - ${aP}`).join("\n")}`)
+  process.exit(1)
+}
+/** Хосты корпусных тестов плана, в порядке первого появления. */
+const corpusHosts = [...new Set(plan.filter(isCorpusMode).map(hostOf))]
+
+/**
+ * Окружение дочернего процесса: хост — всегда этого теста (унаследованный не просачивается); каталог готовой
+ * песочницы снимается под обоими именами (GCY4.4: запасное старое отдало бы унаследованный каталог тесту,
+ * которому корпус давать нельзя) и ставится, только если он дан.
+ */
+const childEnv = (aHostId: string, aSandboxDir?: string): NodeJS.ProcessEnv => {
+  const env: NodeJS.ProcessEnv = { ...process.env, [UITEST_HOST_ENV]: aHostId }
+  delete env[LEGACY_SANDBOX_DIR_ENV]
+  delete env[SANDBOX_DIR_ENV]
+  if (aSandboxDir !== undefined) env[SANDBOX_DIR_ENV] = aSandboxDir
+  return env
+}
 
 const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)
 const runDir = join(uitestDir, "artifacts", `forest-${stamp}`)
@@ -132,13 +185,19 @@ function run(aCmd: string, aLogPath: string, aEnv: NodeJS.ProcessEnv): Promise<n
  * ни до, ни после — тест песочницы не поднимал: её старт доказывает проводку следа и тем самым
  * создаёт файл, — срезать нечего, это говорится вслух. Возвращает причину отказа или null.
  */
-async function sliceUiDiag(aFromOffset: number, aExistedBefore: boolean, aTestId: string, aTargetPath: string): Promise<string | null> {
-  if (!(await uiDiagTrail.exists())) {
-    if (aExistedBefore) return `ui-diag.log исчез за время теста — трассы нет: ${uiDiagTrail.path}`
+async function sliceUiDiag(
+  aTrail: UiDiagTrail,
+  aFromOffset: number,
+  aExistedBefore: boolean,
+  aTestId: string,
+  aTargetPath: string,
+): Promise<string | null> {
+  if (!(await aTrail.exists())) {
+    if (aExistedBefore) return `ui-diag.log исчез за время теста — трассы нет: ${aTrail.path}`
     console.log(`[runner] ${aTestId}: ui-diag.log нет ни до, ни после теста — песочницы он не поднимал, среза нет`)
     return null
   }
-  const slice = await uiDiagTrail.since(aFromOffset)
+  const slice = await aTrail.since(aFromOffset)
   if (slice.byteLength > 0) {
     await writeFile(aTargetPath, slice)
   }
@@ -156,16 +215,18 @@ interface Row {
 const rows: Row[] = []
 
 console.log(`[runner] профиль: ${plan.map((aT) => aT.id).join(", ")}`)
-console.log(`[runner] корпус: ${corpusDir}`)
+for (const host of [...new Set(plan.map(hostOf))]) {
+  console.log(`[runner] хост ${host}: ${hasCorpus(host) ? `корпус ${corpusOf(host).dir}` : "корпуса нет (корпусных тестов на нём в плане нет)"}`)
+}
 console.log(`[runner] артефакты: ${runDir}`)
 
 /** Отпечаток входа корпуса против посева: одна строка в лог перед тестом (CP-D6). Только чтение. */
-async function describeCorpusInput(): Promise<string> {
-  const meta = await readCorpusMeta()
-  const sha = createHash("sha256").update(await readFile(await corpusGnauralPath())).digest("hex")
+async function describeCorpusInput(aCorpus: HostCorpus): Promise<string> {
+  const meta = await aCorpus.readMeta()
+  const sha = createHash("sha256").update(await readFile(await aCorpus.gnauralPath())).digest("hex")
   const parts = [`расписание ${sha.slice(0, 12)} ${sha === meta.gnauralSha256 ? "= посев" : `≠ ПОСЕВ ${meta.gnauralSha256.slice(0, 12)}`}`]
   // F-0061: корневой .gnaural в files/ перехватывает fixturePaths[0] — вход обязан это показывать.
-  const rootGnaural = (await readdir(join(corpusDir, "files"), { withFileTypes: true }).catch(() => []))
+  const rootGnaural = (await readdir(join(aCorpus.dir, "files"), { withFileTypes: true }).catch(() => []))
     .filter((aE) => aE.isFile() && aE.name.toLowerCase().endsWith(".gnaural"))
     .map((aE) => aE.name)
   parts.push(rootGnaural.length === 0 ? "корень files/ чист" : `КОРЕНЬ files/ ПЕРЕХВАЧЕН [${rootGnaural.join(", ")}]`)
@@ -173,54 +234,58 @@ async function describeCorpusInput(): Promise<string> {
     parts.push("персист: ПОСЕВА НЕТ")
     return parts.join("; ")
   }
-  for (const project of await listCorpusProjects()) {
+  for (const project of await aCorpus.listProjects()) {
     if (meta.persist.projects[project.folder] === undefined) {
       parts.push(`персист ${project.folder}: вне посева`)
       continue
     }
-    const seed = JSON.parse(await readFile(join(persistSeedDir, project.folder, PROJECT_FILE_NAME), "utf8")) as ProjectPersistFile
+    const seed = JSON.parse(await readFile(join(aCorpus.persistSeedDir, project.folder, PROJECT_FILE_NAME), "utf8")) as ProjectPersistFile
     const diff = persistSectionDiff(seed.sections, project.data.sections)
     parts.push(`персист ${project.folder}: ${diff.length === 0 ? `= посев (${Object.keys(project.data.sections).length} секций)` : `≠ ПОСЕВ [${diff.join(", ")}]`}`)
   }
   return parts.join("; ")
 }
 
-// Пре-ролл (CP2.2): серия на корпусе начинается с посева, а не с того, что оставили до неё.
-if (plan.some((aT) => aT.corpusSafe !== false)) {
-  console.log(`\n[runner] пре-ролл: откат корпуса к посеву перед серией`)
-  const preExit = await run(`node src/corpus-rollback.ts --label=PRE`, join(runDir, "PRE.rollback.log"), { ...process.env })
+// Пре-ролл (CP2.2): серия на корпусе начинается с посева, а не с того, что оставили до неё. GCY5.1: по
+// одному на каждый хост с корпусными тестами в плане (метка MindWave — прежняя, PRE).
+for (const host of corpusHosts) {
+  const label = host === DEFAULT_HOST_ID ? "PRE" : `PRE-${host}`
+  console.log(`\n[runner] пре-ролл: откат корпуса хоста ${host} к посеву перед серией`)
+  const preExit = await run(`node src/corpus-rollback.ts --label=${label}`, join(runDir, `${label}.rollback.log`), childEnv(host))
   if (preExit !== 0) {
-    console.error(`[runner] ПРЕ-РОЛЛ НЕ СОШЁЛСЯ (exit=${preExit}) — вход серии не посевной, прогон не начат: ${join(runDir, "PRE.rollback.log")}`)
+    console.error(`[runner] ПРЕ-РОЛЛ НЕ СОШЁЛСЯ (хост ${host}, exit=${preExit}) — вход серии не посевной, прогон не начат: ${join(runDir, `${label}.rollback.log`)}`)
     process.exit(1)
   }
 }
 
 for (const test of plan) {
-  const corpusMode = test.corpusSafe !== false
-  console.log(`\n[runner] ${test.id} (${test.kind}${corpusMode ? ", корпус" : ", своя песочница"}): ${test.cmd}`)
+  const corpusMode = isCorpusMode(test)
+  const host = hostOf(test)
+  // Корпус хоста — и для пути server.log ниже (как до GCY5.1: копия берётся из корпуса и у теста со своей песочницей).
+  const corpus = hasCorpus(host) ? corpusOf(host) : null
+  // Корпус, который получает тест: у корпусного — его хоста (план сверен выше; corpusOf и так отказал бы громко).
+  const sandboxCorpus = corpusMode ? corpusOf(host) : null
+  const uiDiagTrail = uiDiagTrailFor(host)
+  console.log(`\n[runner] ${test.id} (${test.kind}, хост ${host}${corpusMode ? ", корпус" : ", своя песочница"}): ${test.cmd}`)
   if (!corpusMode) console.log(`[runner] корпус этому тесту не даётся: ${test.corpusUnsafeReason ?? "причина не записана"}`)
-  if (corpusMode) console.log(`[runner] вход ${test.id}: ${await describeCorpusInput()}`)
+  if (sandboxCorpus !== null) console.log(`[runner] вход ${test.id}: ${await describeCorpusInput(sandboxCorpus)}`)
   const t0 = Date.now()
   const uiDiagExisted = await uiDiagTrail.exists()
   const uiDiagOffset = await uiDiagTrail.size()
-  const env: NodeJS.ProcessEnv = { ...process.env }
-  // GCY4.4 (GCY-D38): корпус — под новым именем; старое снимается всегда: без этого его запасное чтение
-  // (uitest-env.ts) отдало бы унаследованный каталог тесту, которому корпус давать нельзя.
-  delete env[LEGACY_SANDBOX_DIR_ENV]
-  if (corpusMode) env[SANDBOX_DIR_ENV] = corpusDir
-  else delete env[SANDBOX_DIR_ENV]
+  // GCY4.4 (GCY-D38): корпус — под новым именем; старое снимается всегда (childEnv). GCY5.1: хост — этого теста.
+  const env = childEnv(host, sandboxCorpus?.dir)
 
   const exit = await run(test.cmd, join(runDir, `${test.id}.log`), env)
-  const trailProblem = await sliceUiDiag(uiDiagOffset, uiDiagExisted, test.id, join(runDir, `${test.id}.ui-diag.log`))
+  const trailProblem = await sliceUiDiag(uiDiagTrail, uiDiagOffset, uiDiagExisted, test.id, join(runDir, `${test.id}.ui-diag.log`))
   if (trailProblem !== null) console.error(`[runner] ${test.id}: ${trailProblem}`)
-  await copyFile(join(corpusDir, "server.log"), join(runDir, `${test.id}.server.log`)).catch(() => undefined)
+  if (corpus !== null) await copyFile(join(corpus.dir, "server.log"), join(runDir, `${test.id}.server.log`)).catch(() => undefined)
 
   let rollbackExit = 0
   if (corpusMode) {
     rollbackExit = await run(
       `node src/corpus-rollback.ts --label=${test.id}`,
       join(runDir, `${test.id}.rollback.log`),
-      { ...process.env },
+      childEnv(host),
     )
   }
   const seconds = Math.round((Date.now() - t0) / 1000)

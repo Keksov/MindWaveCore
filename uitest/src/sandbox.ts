@@ -3,6 +3,10 @@
 // временный каталог; HK_WRITE_FENCE не даёт переписать реальные .gnaural (write-through JF-D2).
 // GCY4.4 (GCY-D38): серверу — нейтральные имена HK_RUNTIME_DIR/HK_WRITE_FENCE (до GCY4.4 — MW_*; сервер
 // MindWave читает их запасными до фазы 6); порт и готовая песочница — функциями uitest-env.ts.
+// GCY5.1 (GCY-D31): сервер песочницы — сервер ХОСТА ПРОЦЕССА (`HK_UITEST_HOST`, по умолчанию mindwave):
+// каталог, bun.exe, собранный UI, след, корень данных и маршрут — из реестра хостов (hosts.ts). Окружение
+// сервера у всех хостов одно (PORT, HK_RUNTIME_DIR, HK_WRITE_FENCE, LOCALAPPDATA, NO_PROXY); BodyMonitor.exe
+// сервер MindWave поднимает сам и в песочнице (останов — деревом процессов), у Gnauralcity его нет.
 import { spawn, type ChildProcess } from "node:child_process"
 import { createWriteStream, existsSync } from "node:fs"
 import { copyFile, mkdir, readdir } from "node:fs/promises"
@@ -15,19 +19,23 @@ import { fileURLToPath } from "node:url"
 // поэтому ворота достаются всем сценариям разом, а новый не может забыть их подключить. Подробности
 // и правило падения — в самом console-gate.ts.
 import "./console-gate.ts"
-import { createUiDiagTrail } from "./ui-diag-trail.ts"
+import { processHost, uiDiagTrailFor, type UitestHost } from "./hosts.ts"
+import type { UiDiagTrail } from "./ui-diag-trail.ts"
 import { sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-export const serverDir = resolve(uitestDir, "..", "server")
+/** Хост процесса — тот, чей сервер поднимает песочница. Неизвестный `HK_UITEST_HOST` — отказ при импорте. */
+export const sandboxHost: UitestHost = processHost()
+/** Каталог сервера хоста процесса (у MindWave — `MindWaveCore/server`, как до GCY5.1). */
+export const serverDir = sandboxHost.serverDir
 /**
- * GCY3.3 (GCY-D34): журнальный след сервера — ЕДИНСТВЕННОЕ место, где uitest знает его путь.
- * Читатели берут его отсюда; каждый старт песочницы доказывает, что её сервер пишет именно сюда
- * (ui-diag-trail.ts). Переезд лога правит эту строку — и только её. GCY3.5 путь не сдвинул: писатель
- * уехал в GnauralCore/server, а каталог диагностики стал параметром хоста — MindWave передаёт свой
- * server/var (server.ts, GCY-D26).
+ * GCY3.3 (GCY-D34): журнальный след сервера. Читатели берут его отсюда; каждый старт песочницы доказывает,
+ * что её сервер пишет именно сюда (ui-diag-trail.ts). GCY3.5 путь не сдвинул: каталог диагностики —
+ * параметр хоста, MindWave передаёт свой server/var (server.ts, GCY-D26). GCY5.1 (GCY-D31): это след
+ * хоста ПРОЦЕССА; путь строится в одном месте — `uitestHost().uiDiagPath` (hosts.ts), раннер берёт след
+ * каждого теста по его хосту (`uiDiagTrailFor`).
  */
-export const uiDiagTrail = createUiDiagTrail(join(serverDir, "var", "ui-diag.log"))
+export const uiDiagTrail: UiDiagTrail = uiDiagTrailFor(sandboxHost.id)
 const examplesDir = resolve(uitestDir, "..", "..", "GnauralCore", "examples")
 const localFixturesDir = join(uitestDir, "fixtures")
 
@@ -40,6 +48,17 @@ export interface SandboxServer {
   readonly runtimeDir: string
   readonly fixturePaths: readonly string[]
   readonly serverLogPath: string
+  /** GCY5.1 (GCY-D31): хост, чей сервер поднят (реестр хостов). */
+  readonly host: UitestHost
+  /** Маршрут страницы хоста (`/#/audio`) и полный адрес страницы — для сценариев, переходящих на хост. */
+  readonly route: string
+  readonly appUrl: string
+  /** LOCALAPPDATA сервера песочницы и корень данных хоста в нём: `<sandbox>/localappdata/<dataRootName>`. */
+  readonly localAppDataDir: string
+  readonly dataRootName: string
+  readonly dataRootDir: string
+  /** След этого сервера; проводка доказана до выдачи песочницы. */
+  readonly uiDiagTrail: UiDiagTrail
   stop(): Promise<void>
 }
 
@@ -124,9 +143,13 @@ async function copyFixtures(aFilesDir: string): Promise<string[]> {
 export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise<SandboxServer> {
   const log = aOptions.log ?? ((aLine: string) => console.log(aLine))
   const port = aOptions.port ?? uitestPort(3377)
+  const host = sandboxHost
 
-  if (!existsSync(join(serverDir, "public", "index.html"))) {
-    throw new Error(`server/public/index.html отсутствует — соберите UI: cd MindWaveCore/ui && bun run build`)
+  if (!existsSync(host.publicIndexHtml)) {
+    throw new Error(`${host.publicIndexHtml} отсутствует — соберите UI хоста ${host.id}: cd ${host.uiDirRel} && bun run build`)
+  }
+  if (!existsSync(host.bunExe)) {
+    throw new Error(`${host.bunExe} отсутствует — установите хост ${host.id}: HostKitCore/scripts/init-host.bat ${host.serverDir}`)
   }
   if (!(await portIsFree(port))) {
     throw new Error(`порт ${port} уже занят — останови процесс или задай HK_UITEST_PORT`)
@@ -159,8 +182,8 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
 
   const serverLogPath = join(sandboxDir, "server.log")
   const serverLog = createWriteStream(serverLogPath)
-  const child: ChildProcess = spawn(join(serverDir, "bun.exe"), ["run", "server.ts"], {
-    cwd: serverDir,
+  const child: ChildProcess = spawn(host.bunExe, ["run", host.serverEntry], {
+    cwd: host.serverDir,
     env: {
       ...process.env,
       PORT: String(port),
@@ -211,6 +234,7 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
 
   // GCY3.3 (GCY-D34): след, который читают сценарии, пишется ЭТИМ сервером в ЭТОТ файл — иначе
   // песочница не выдаётся. Дальше файл обязан существовать, и читатели читают его строго.
+  // GCY5.1: след — хоста песочницы; это тот же объект, что `uiDiagTrail` модуля (хост один на процесс).
   try {
     await uiDiagTrail.proveWired(baseUrl)
   } catch (error) {
@@ -218,6 +242,16 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
     throw error
   }
 
-  log(`[sandbox] server up: ${baseUrl} (sandbox: ${sandboxDir})`)
-  return { baseUrl, port, sandboxDir, filesDir, runtimeDir, fixturePaths, serverLogPath, stop }
+  log(`[sandbox] server up: ${baseUrl} (host: ${host.id}, sandbox: ${sandboxDir})`)
+  return {
+    baseUrl, port, sandboxDir, filesDir, runtimeDir, fixturePaths, serverLogPath,
+    host,
+    route: host.route,
+    appUrl: `${baseUrl}${host.route}`,
+    localAppDataDir,
+    dataRootName: host.dataRootName,
+    dataRootDir: join(localAppDataDir, host.dataRootName),
+    uiDiagTrail,
+    stop,
+  }
 }

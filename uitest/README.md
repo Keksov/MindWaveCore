@@ -20,6 +20,17 @@ cd MindWaveCore\uitest
 на 9000/3300 не трогаются, реальные данные недоступны для записи. Сервер отдаёт
 `server/public`, поэтому UI должен быть собран (`cd ui && bun run build`).
 
+**Хост** (GCY5.1, GCY-D31): песочница поднимает сервер хоста из реестра `hosts.json` — по умолчанию
+MindWave, другой — переменной `HK_UITEST_HOST=<id>` (каталог сервера, `bun.exe`, собранный UI, след
+`server/var/ui-diag.log`, корень данных и маршрут — его; `src/hosts.ts`). Раннер ставит её каждому тесту
+из поля `host` его записи в `tests.json`. Корпус — свой на хост: `HOST_CORPORA` в `src/hosts.ts`
+(MindWave — `corpus/forest`); корпусный тест хоста без корпуса раннер не запускает.
+
+```bat
+set HK_UITEST_HOST=gnauralcity
+node src\sandbox-host-check.ts           # дым: песочница, след, данные и ключи вида — этого хоста
+```
+
 ```bat
 node src\smoke.ts                        # проверка Playwright
 node src\sandbox-check.ts                # проверка изоляции песочницы (fence)

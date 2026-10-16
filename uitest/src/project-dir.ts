@@ -33,9 +33,14 @@
 import { readdir, readFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
-/** Как песочница раскладывает данные пользователя (LOCALAPPDATA подменён в sandbox.ts). */
+import { processHost } from "./hosts.ts"
+
+/**
+ * Как песочница раскладывает данные пользователя (LOCALAPPDATA подменён в sandbox.ts). GCY5.1 (GCY-D31):
+ * корень данных — хоста процесса (`dataRootName` реестра; у MindWave — `KKSoundCore`, как прежде).
+ */
 export const projectsRootOf = (aSandboxDir: string): string =>
-  join(aSandboxDir, "localappdata", "KKSoundCore", "projects")
+  join(aSandboxDir, "localappdata", processHost().dataRootName, "projects")
 
 /** Имя файла проекта — то же, что `PROJECT_FILE_NAME` в server/project-store.ts. */
 export const PROJECT_FILE_NAME = "project.scp.json"
