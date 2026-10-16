@@ -985,16 +985,27 @@
       "id": "GCY4.4",
       "phase": "4. Контракт и точки расширения",
       "title": "Нейтральные имена окружения (GCY-D38); формы расширений и пространство имён секций хоста — в контракте компонента (README GnauralCore, project-store-api.md)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY4.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/server/host-env.ts (readHostEnv) + test",
+        "MindWaveCore/uitest/src/uitest-env.ts (uitestPort, каталог песочницы)",
+        "GnauralCore/ui/project-sections.ts (реестр секций) + server/project-sections.test.ts",
+        "GnauralCore/README.md (расширение компонента хостом), MindWaveCore/docs/project-store/project-store-api.md (секции хоста)"
+      ],
       "verify": "полная цепочка verify MindWave (AGENTS.md п. 6); песочница на новых именах",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Нейтральные имена (GCY-D38): HostKitCore/server/host-env.ts readHostEnv — HK_<имя> первым, запасное старое имя только при отсутствии нового и с одной строкой [host-env] в консоль, пустое = отсутствие (7 тестов). MindWave server.ts: HK_RUNTIME_DIR, HK_WRITE_FENCE, HK_DEV, HK_IDLE_TIMEOUT_SEC с запасными MW_*; bun run dev ставит HK_DEV=1; Gnauralcity — та же функция без запасных; MW_UI_ONLY остаётся (BodyMonitor); MW_VUE_WARN и переменные отдельных проб — вне шага. Компонент без MW_* (тексты отказа забора — HK_WRITE_FENCE; клиент разбирает 403 по коду). uitest: uitest-env.ts (uitestPort — HK_UITEST_PORT/запасное MW_UITEST_PORT; каталог песочницы HK_SANDBOX_DIR), правка скриптом 81 файла — 65 мест порта и 34 места каталога, порты по умолчанию побайтно прежние (verify-ports.mjs: 65 файлов, 0 расхождений); песочница ставит серверу HK_RUNTIME_DIR/HK_WRITE_FENCE. T-42: разбор SERVER_IDLE_TIMEOUT_SEC узнаёт readHostEnv из HostKitCore (red-before: старый разбор на новой форме — 3 fail), тест 8 pass.",
+        "Песочница на новых именах (исполнитель): T-07 и T-83 через раннер — OK, рантайм песочницы в своём каталоге (HK_RUNTIME_DIR), отказ забора с HK_WRITE_FENCE, строк [host-env] нет; контроль — MW_UITEST_PORT/MW_DEV дают строки [host-env]. Супервизор: корпусные T-12, T-36 через раннер — 2/2 OK.",
+        "Контракт компонента (вторая половина строки шага): GnauralCore/README.md — «Расширение компонента хостом» (опции плагина ws/hostKey/menuItems, module и widgets, поля GnauralServerHost вкл. settings, API и подписки, ручки хоста, секции хоста, чего хост не может). Секции проекта: в реестре руководства не хватало 5 секций компонента (graphLayout, lintIgnores, laneSpectrumRange, laneSpectrumWindow, overallGraphs) — добавлены. Решение владельца 2026-10-16 («Префикс хоста + вход»): имя секции хоста = префикс ключей хоста (mindwave-…, gnauralcity-…), доступ — через новый вход компонента, который сам ставит префикс, заводится при первой секции хоста (сейчас не заводился); имена компонента — lowerCamelCase без дефиса. Реестр в коде GnauralCore/ui/project-sections.ts (13 имён); замок server/project-sections.test.ts — каждое имя из 15 функций API секций есть в реестре, мёртвое имя/дефис/нераспознанная форма/обход API — красное, стор принимает и хостовые имена (red-before на коде и реестре); validate-qa.js сверяет таблицу руководства с реестром (red-before: лишняя, пропущенная, повторная строка). AGENTS.md — правило секций хоста.",
+        "docs/qa (D33): tests.json T-07, T-126, T-37, T-102, T-116, T-117, T-118, T-120 и qa-knowledge (запуск на корпусе, дев-признак, область инварианта забора) — на HK_*; история не тронута.",
+        "Verify супервизора: полная цепочка со звуком по одному набору — qa-validate OK; MindWave typecheck:app/tests, server typecheck, build; HostKitCore 183/0; server 91/0; GnauralCore 2436/0; Gnauralcity typecheck:app/tests, build — rc=0 (до доделки секций); после неё — новый замок 7/0, validate-qa OK («the guide's 13 project section(s) are the component's registry»); исполнитель — GnauralCore без звука 2434 pass / 9 skip / 0 fail, typecheck трёх программ rc=0. Коммиты: HostKitCore 7446f7f, MindWaveCore 69454f5 (+ docs(qa) 9c2d19f, руководство d610210), GnauralCore 1dda3bc и c3a0d4b, Gnauralcity e102fb4, корень 02b0826 и dfdaf52."
+      ]
     },
     {
       "id": "GCY5.1",
@@ -1252,6 +1263,11 @@
       "at": "2026-10-16",
       "step": "GCY4.3",
       "note": "Шаг сделан: ключи вида компонента — через функцию имён хоста (один префикс на хост); ключи MindWave побайтно прежние (замок и живая проверка), Gnauralcity пишет только gnauralcity-…; пункт (6) списка «ещё не работает» закрыт. Следующий — GCY4.4 (нейтральные имена окружения)."
+    },
+    {
+      "at": "2026-10-16",
+      "step": "GCY4.4",
+      "note": "Шаг сделан: нейтральные имена окружения HK_* (запасные MW_* до фазы 6), песочница на новых именах; контракт компонента описан, секции хоста — по решению владельца (префикс хоста + вход), реестр секций под замком. Фаза 4 закрыта. Следующий — GCY5.1 (песочница uitest от реестра хостов), перед ним baseline фазы 5."
     }
   ]
 }
