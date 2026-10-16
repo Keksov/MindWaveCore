@@ -233,3 +233,97 @@ Gnauralcity `35de4c7`, MindWaveCore `edd9c12`, корень `821f5a6`.
 | `CLAUDE.md`: временный `bridge`, два модуля MindWave, раздача ws всем модулям | заявки ws каркаса, `ws` и `onTransportCommand` модуля GnauralCore, три модуля MindWave (третий — только `open`), ЭЭГ-команды в протоколе BodyMonitorCore |
 | `AGENTS.md` п. 6: замки хоста без разреза ws | плюс `ui-ws-dispatch.test.ts`; ws-часть модуля — в наборе `GnauralCore`, заявки — в `HostKitCore` |
 | комментарий SLS-D2 в `GnauralCore/ui/stores/audio.ts`: `audio_status` на открытии шлёт `handleUiOpen` хоста | шлёт `open` ws-части модуля (`GnauralCore/server/server-ws.ts`) |
+
+## GCY4.1 — входы компонента по имени пакета
+
+Хосты и другие модули берут GnauralCore **по имени пакета и только через объявленные входы** — `exports`
+его `package.json` (`GCY-D14`, `GCY-D20`); внутри самого компонента пути остаются относительными. Файлы
+не переезжали — менялись спецификаторы. Ниже — по классам, а не по каждому файлу; файлы класса — в
+скобках. Замер: относительных импортов в GnauralCore из `MindWaveCore` (без `uitest`), `Gnauralcity`,
+`BodyMonitorCore` и `HostKitCore` до шага — 43 (`MindWaveCore/server` 29, `MindWaveCore/ui` 5,
+`BodyMonitorCore/ui` 5, `Gnauralcity` 4), после — 0; оставшиеся относительные — перечисленные исключения
+в конце раздела.
+
+### a — граф наблюдателя dev-watch понимает имена
+
+Коммиты: HostKitCore `77ac711`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `HostKitCore/server/import-graph.ts`: в граф входят только относительные и абсолютные спецификаторы; голое имя — «пакет, не код хоста» | там же: голое имя сверяется с `paths` ближайшего к импортирующему файлу `tsconfig.json` (правило Bun: `extends` без дописывания `.json`, цели — от `baseUrl` своего конфига), tsconfig читается заново на каждый разбор и входит в граф листом, попавшее в `node_modules` отбрасывается; замок — `HostKitCore/server/import-graph.test.ts` |
+
+### b — входы пакетов GnauralCore
+
+Коммиты: GnauralCore `8f6e43a`.
+
+| Старый путь | Новый путь |
+|---|---|
+| имена пакетов `@kkmindwave/gnaural-core`, `@kkmindwave/gnaural-ui`, `@kkmindwave/gnaural-server` (`GnauralCore/package.json`, `GnauralCore/ui/package.json`, `GnauralCore/server/package.json`) | `@gnauralcore/core`, `@gnauralcore/ui`, `@gnauralcore/server` (слово владельца) |
+| `exports` `GnauralCore/ui/package.json`: `.`, `./module`, `./plugin`, `./protocol`, `./i18n` | плюс `./widgets` → `GnauralCore/ui/widgets.ts`: `useAudioStore`, `useAudioTransport`, загрузчики `loadGnauralScheduleView`/`loadGnauralTransportControls` (потребитель оборачивает в `defineAsyncComponent`) |
+| `GnauralCore/server/package.json` без `exports` | `.` → `GnauralCore/server/index.ts`; `./testing` → `GnauralCore/server/testing.ts` (только тесты хостов) |
+| тип `MenuNode` — только `GnauralCore/ui/components/app-menu/menu-node.ts` | реэкспорт типом из `GnauralCore/ui/plugin.ts` (часть контракта плагина) |
+
+### c — фабрика хоста: пакеты модулей
+
+Коммиты: HostKitCore `53c85ae`, MindWaveCore `15683fe`, Gnauralcity `08bfbd2`.
+
+| Старый путь | Новый путь |
+|---|---|
+| — | `HostUiConfig.modulePackages` (`HostKitCore/ui/factory/host-ui.ts`) — каталоги пакетов модулей; `HostKitCore/ui/factory/module-packages.ts` читает `name` + `exports` и одной таблицей даёт якорные алиасы Vite (`quasar-config.ts`) и точные ключи `paths` (`host-tsconfig.ts`), без префиксов и `*`; замок — `HostKitCore/ui/factory/factory.test.ts` |
+| `MindWaveCore/ui/quasar.config.ts`, `Gnauralcity/ui/quasar.config.ts` без пакетов модулей | `modulePackages: [GnauralCore/ui]`; `tsconfig.hostkit.json` обоих хостов перегенерирован — ключи `@gnauralcore/ui`, `/module`, `/plugin`, `/widgets`, `/protocol`, `/i18n` |
+
+### d — UI хостов и BodyMonitorCore на именах
+
+Коммиты: MindWaveCore `4c18e1a`, Gnauralcity `2fae5d2`, BodyMonitorCore `72e7c5a`.
+
+| Старый спецификатор | Новый спецификатор |
+|---|---|
+| `'../../../../GnauralCore/ui/plugin'` (`MindWaveCore/ui/src/boot/module-plugins.ts`, `Gnauralcity/ui/src/boot/host.ts`) | `'@gnauralcore/ui/plugin'` |
+| `'../../../../GnauralCore/ui/components/app-menu/menu-node'` (тип `MenuNode`, `Gnauralcity/ui/src/boot/host.ts`) | `type MenuNode` из `'@gnauralcore/ui/plugin'` |
+| `'../../../../GnauralCore/ui/module'` (`MindWaveCore/ui/src/modules/index.ts`, `Gnauralcity/ui/src/modules/index.ts`) | `'@gnauralcore/ui/module'` |
+| `'../../../GnauralCore/ui/protocol'`, `'../../GnauralCore/ui/protocol'` (`MindWaveCore/ui/stores/replay.ts`, `BodyMonitorCore/ui/plugin.ts`) | `'@gnauralcore/ui/protocol'` |
+| `'../../../GnauralCore/ui/stores/audio'`, `'../../../GnauralCore/ui/composables/use-audio-transport'` (`BodyMonitorCore/ui/pages/MonitoringPage.vue`) | `useAudioStore`, `useAudioTransport` из `'@gnauralcore/ui/widgets'` |
+| `defineAsyncComponent(() => import('../../../GnauralCore/ui/components/GnauralScheduleView.vue'))` (`MindWaveCore/ui/components/ArchiveReplayView.vue`, `MonitoringPage.vue`), то же с `GnauralTransportControls.vue` (`MonitoringPage.vue`) | `defineAsyncComponent(loadGnauralScheduleView)` / `defineAsyncComponent(loadGnauralTransportControls)`, загрузчики из `'@gnauralcore/ui/widgets'`; ленивость и отдельный чанк прежние |
+| `'../../../../GnauralCore/ui/composables/perf-log'` и `app.config.performance = PERF_LOG_ENABLED` в `MindWaveCore/ui/src/boot/module-plugins.ts` | → удалены из хоста; ставит сам `createGnauralPlugin` (`GnauralCore/ui/plugin.ts`, коммит `8f6e43a`) |
+
+### e — серверный вход — явный список; серверы хостов на именах
+
+Коммиты: GnauralCore `e45e528`, MindWaveCore `64a2d4a`, Gnauralcity `48dcbb3`, корень `1d5b785`.
+
+| Старый спецификатор | Новый спецификатор |
+|---|---|
+| `GnauralCore/server/index.ts`: `export *` десяти файлов (`audio-file-utils`, `diagnostics-dir`, `gnaural-editor-store`, `gnaural-path`, `gnaural-settings`, `gnaural-session`, `server-module`, `spectrogram-bridge`, `spectrogram-audio-source`, `spectrogram-session`) | явный список — что берёт продакшен хостов: `createGnauralServerModule` и типы `GnauralServerApi`, `GnauralServerHost`, `GnauralServerModule`, `GnauralTransportCommand`; `createGnauralSettingsStore`, `GnauralSettings`, `GnauralSettingsStore`; `checkNewProjectDefaults`, `NewProjectDefaults` |
+| `"../../GnauralCore/server"` (продакшен `MindWaveCore/server`: `server.ts`, `archive-audio-schedule.ts`, `gnaural-settings-migration.ts`, `replay-audio-control.ts`, `ui-ws-handler.ts`; `Gnauralcity/server/server.ts`) | `"@gnauralcore/server"` |
+| `"../../GnauralCore/server/noname-template"` (`checkNewProjectDefaults`, `NewProjectDefaults`: `MindWaveCore/server/log-db.ts`, `gnaural-settings-migration.ts`, тесты `gnaural-settings-migration.test.ts`, `new-project-defaults.test.ts`) | `"@gnauralcore/server"` |
+| `"../../GnauralCore/server/protocol"` (`MindWaveCore/server`: `protocol.ts`, `log-db.ts`, `log-replay.ts`, `archive-audio-schedule.ts`, `ui-ws-handler.ts`, тесты) | `"@gnauralcore/ui/protocol"`; `GnauralCore/server/protocol.ts` остался коротким путём самого компонента |
+| в тестах `MindWaveCore/server`: `"../../GnauralCore/server/{server-ws,gnaural-fake-engine,gnaural-path,gnaural-exe-locks,gnaural-fallback-duration,project-store}"` и имена индекса, которых нет в явном списке (`createGnauralSession`, `GnauralSession`, `GNAURAL_SETTINGS_FILE_NAME`, `isGnauralSettingsError`) | `"@gnauralcore/server/testing"` (`GnauralCore/server/testing.ts`) |
+| — (сервер разрешал только относительные пути) | `paths` в `MindWaveCore/server/tsconfig.json` (`@gnauralcore/server`, `@gnauralcore/server/testing`, `@gnauralcore/ui/protocol`) и новый `Gnauralcity/server/tsconfig.json` (только `@gnauralcore/server`); Bun читает их в рантайме, наблюдатель dev-watch — по правилу подэтапа a |
+| — | замок в `validate-qa.js` (корень), для каждого хоста `hosts.json`: граф dev-watch от `<serverDir>/server.ts` доходит до `GnauralCore/server/server-module.ts`; каждое имя пакета модуля в коде `<serverDir>` (и `import type`) — объявленный вход, разрешается ровно в объявленный файл; ключи `paths` модулей — без шаблонов |
+
+### Исключения — относительные пути остаются
+
+`MindWaveCore/uitest` идёт под node (Playwright `chromium.launch()` под Bun 1.3.13 виснет — запасной путь
+`UF-D2`), а node `paths` не разрешает; поэтому его импорты и чтения файлов GnauralCore — относительными
+путями, ЯВНЫМ списком (строки — на коммите шага; запирает список `GCY4.2`):
+
+| Файл | Что берёт из GnauralCore |
+|---|---|
+| `MindWaveCore/uitest/src/probe-free-hand.ts:103`, `probe-graph-dragbars.ts:32`, `probe-seek-any-graph.ts:39` | импорт `parseTime` из `GnauralCore/ui/composables/time-format.ts` |
+| `MindWaveCore/uitest/src/probe-free-hand.ts:254` | `new URL` на каталог `GnauralCore/ui/i18n/` |
+| `MindWaveCore/uitest/src/probe-schedule-refs-render.ts:17`, `:20` | импорт `absolutizeScheduleRefs` из `GnauralCore/server/gnaural-schedule-refs.ts`; путь к `Gnaural.exe` (`GnauralCore/cli/build/x64`) |
+| `MindWaveCore/uitest/src/editor-commands-registry.ts:32` | читает `GnauralCore/ui/composables/editor-commands.ts` |
+| `MindWaveCore/uitest/src/sandbox.ts:28` | каталог `GnauralCore/examples` |
+| `validate-qa.js` (корень) | динамический импорт `GnauralCore/server/gnaural-audio-locks.ts`; путь к `GnauralCore/server/server-module.ts` — цель замка подэтапа e |
+
+Вне шага: MindWave берёт `BodyMonitorCore` и `HostKitCore/server` по-прежнему относительными путями —
+их входы не объявлялись.
+
+### f — документы
+
+Коммиты: корень `08f716a`, GnauralCore `4bb93a2`.
+
+| Старый путь | Новый путь |
+|---|---|
+| `CLAUDE.md`: «MindWave imports only the entry point — no deep paths in `server.ts`»; фабрика без пакетов модулей; граф dev-watch только по относительным путям | входы `@gnauralcore/ui` и `@gnauralcore/server` (`testing` — только тесты), правило «только объявленные входы по имени», исключение `uitest`; `hostUi.modulePackages` и перегенерация `tsconfig.hostkit.json` хостов при новом входе; граф следует именам через `paths`; `Gnauralcity/server/tsconfig.json` |
+| `AGENTS.md`, раздел про подсказки: алиас `@tooltip` «set in `MindWaveCore/ui`: `quasar.config.ts`, `tsconfig.json`» (неверно с `GCY1.6`) | порождается фабрикой из `SHELL_ALIASES` (`HostKitCore/ui/factory/host-ui.ts`) — алиасы Vite хостов и их `tsconfig.hostkit.json` |
+| `GnauralCore/README.md`: только UI-вход, без имён пакетов | раздел «Public entry points»: `@gnauralcore/ui`, `@gnauralcore/server` (`.`, `./testing`), правило входов |

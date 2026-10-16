@@ -909,16 +909,29 @@
       "id": "GCY4.1",
       "phase": "4. Контракт и точки расширения",
       "title": "Публичные входы компонента (module, plugin, widgets, i18n, protocol, серверный); хосты, BodyMonitor и uitest переходят на них по имени пакета (GCY-D14, GCY-D20)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY3.9"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/package.json, server/package.json (exports; @gnauralcore/ui, @gnauralcore/server)",
+        "GnauralCore/ui/widgets.ts, GnauralCore/server/testing.ts",
+        "HostKitCore/ui/factory/module-packages.ts; HostKitCore/server/import-graph.ts (paths)",
+        "Gnauralcity/server/tsconfig.json; validate-qa.js (замок имён модулей и графа dev-watch)"
+      ],
       "verify": "глубоких импортов 0 по замеру; полная цепочка verify MindWave (AGENTS.md п. 6)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-15",
+      "finishedAt": "2026-10-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Baseline фазы 4 на чистом HEAD (по одному набору, со звуком): qa-validate, MindWave typecheck:app/tests, server typecheck, build, HostKitCore 167/0, server 88/0, GnauralCore 2430/0, Gnauralcity typecheck:app/tests и build — все rc=0.",
+        "Этап 1 (исполнитель, без правок): замер деревом TypeScript — 48 ссылок в GnauralCore извне (24 в существующие входы относительным путём, 24 глубоких; HostKitCore — 0, циклов нет); пробы: Vite дедуплицирует алиас и относительный путь, Bun берёт `paths` ближайшего к импортирующему файлу tsconfig, node имя пакета без node_modules не разрешает. Решения владельца 2026-10-15: имена пакетов `@gnauralcore/*` (не `@kkmindwave/gnaural-*`); uitest остаётся на node (на вопрос «откуда node, у нас везде bun» — запасной путь его решения UF-D2: Playwright `chromium.launch()` под Bun 1.3.13 виснет, перепроверено 2026-10-15 — 60 с таймаут против 159 мс под node), импорты uitest из GnauralCore — явным списком исключений. Решения супервизора: вход `testing` для тестов хостов, явный список индекса сервера, виджеты — загрузчики, PERF-флаг — в плагин, границы — только контракт GnauralCore (D14).",
+        "(a) HostKitCore 77ac711: граф dev-watch понимает голые имена через `paths` ближайшего tsconfig — своё сопоставление по правилу Bun (Bun.resolveSync кэширует tsconfig на жизнь процесса — замерено), tsconfig — лист графа, node_modules отброшены; 5 тестов, сверка с Bun.resolveSync на 14 случаях, red-before на 7 мутациях. (b) GnauralCore 8f6e43a: пакеты @gnauralcore/ui (exports ., module, plugin, widgets, protocol, i18n; widgets.ts — сторы звука, транспорт, загрузчики двух компонентов), @gnauralcore/server (., ./testing), @gnauralcore/core; плагин экспортирует MenuNode и ставит app.config.performance. (c) HostKitCore 53c85ae, MindWaveCore 15683fe, Gnauralcity 08bfbd2: фабрика modulePackages порождает якорные алиасы Vite и точные ключи paths одной таблицей; 4 теста, red-before на 7 мутациях; validate-qa краснеет на устаревшем tsconfig.hostkit.json.",
+        "(d) MindWaveCore 4c18e1a, Gnauralcity 2fae5d2, BodyMonitorCore 72e7c5a: UI хостов и MonitoringPage на именах (виджеты через @gnauralcore/ui/widgets, разметка прежняя). (e) GnauralCore e45e528, MindWaveCore 64a2d4a, Gnauralcity 48dcbb3, корень 1d5b785: server/index.ts — явный список; серверы и тесты хостов на @gnauralcore/server, /testing, @gnauralcore/ui/protocol; paths в MindWaveCore/server/tsconfig.json и новый Gnauralcity/server/tsconfig.json (tsc --traceResolution: 9 → index.ts, 7 → testing.ts, 7 → ui/protocol/index.ts); замок validate-qa.js — граф dev-watch каждого хоста доходит до server-module.ts, каждое имя модуля — объявленный вход и разрешается в объявленный файл, ключи paths без шаблонов; red-before — import-graph.ts до 77ac711 (граф 28/10 файлов не доходит), подложенные необъявленный/чужой/неразрешимый/ведущий не туда спецификаторы и шаблонный ключ — 11 ошибок. Замер после: глубоких относительных импортов GnauralCore из хостов, BodyMonitorCore и тестов — 0 (по счёту (f): 43 → 0); исключения — uitest (5 импортов, 3 читателя) и validate-qa.js.",
+        "Живые проверки (e), изолированно (LOCALAPPDATA и каталоги рантайма во временном каталоге, порты 3391–3394): оба сервера стартуют, /api/project-settings 200; dev-watch MindWave перезапустил сервер на смене mtime GnauralCore/server/server-routes.ts (содержимое не менялось); вид расписания архива открыт (4 прогона пробы, Playwright под node); MonitoringPage открыта без ошибок, но её панель расписания рисуется только при живых ЭЭГ-данных — виджет транспорта доказан сборкой, не живьём.",
+        "Verify супервизора: цепочки после (b)+(c) и (d) со звуком — всё rc=0 (HostKitCore 176/0, server 88/0, GnauralCore 2430/0). После (e): все наборы rc=0, кроме GnauralCore со звуком — три прогона подряд 2427/3, 2425/5, 2429/1, каждый раз РАЗНЫЕ тесты таймаутом 5 с (audio-cache-manifest, version-log-gc, NP7.6, полоса ESC1.1), каждый отдельно зелёный (8/0 за 1,15 с; 11/0 за 0,21 с); весь набор 283–331 с против 241 с утром. Правки (e) в GnauralCore — index.ts и testing.ts (не импортирует ни один тест GnauralCore) и комментарий — на этот набор повлиять не могут; заведена F-0103 (new) на /qa.",
+        "(f) корень 08f716a, GnauralCore 4bb93a2: CLAUDE.md (пакеты, входы, правило, фабрика modulePackages, dev-watch по paths, исключение uitest), AGENTS.md (алиас @tooltip — из фабрики с GCY1.6), GnauralCore/README.md (публичные входы), relocation-map.md — раздел GCY4.1. Отмечено исполнителем на GCY4.2: AGENTS.md советует новым секциям проекта readProjectSectionFor/writeProjectSectionFor из GnauralCore/ui/composables/use-project.ts — для чужого модуля это был бы глубокий импорт."
+      ]
     },
     {
       "id": "GCY4.2",
@@ -1206,6 +1219,11 @@
       "at": "2026-10-15",
       "step": "GCY3.9",
       "note": "PAUSE пройден: владелец подтвердил звук в обоих продуктах и принял толкование списка «ещё не работает». Фаза 3 закрыта. Следующий — GCY4.1, перед ним baseline фазы 4."
+    },
+    {
+      "at": "2026-10-16",
+      "step": "GCY4.1",
+      "note": "Шаг сделан: GnauralCore — пакеты @gnauralcore/ui и @gnauralcore/server с объявленными входами; хосты, BodyMonitor и их тесты берут компонент только по имени (глубоких импортов 0, кроме списка исключений uitest); dev-watch следует именам; замок validate-qa.js. F-0103 (случайные таймауты набора GnauralCore) — на /qa. Следующий — GCY4.2 (замок контракта)."
     }
   ]
 }
