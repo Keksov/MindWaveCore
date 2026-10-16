@@ -1110,28 +1110,32 @@
       "id": "GCY6.2",
       "phase": "6. Приёмка",
       "title": "Одновременный запуск продуктов",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY6.1"
       ],
       "artifacts": [],
       "verify": "оба работают; данные Gnauralcity не попадают в KKSoundCore; вид и корень данных владельца в MindWave на месте",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Изолированный одновременный прогон (исполнитель; два полных: 54/54 и 59/59 PASS, разбор деревьев 14/14, корень данных 4/4): один временный LOCALAPPDATA на оба сервера, свой HK_RUNTIME_DIR у каждого, MindWave :3471 (MW_UI_ONLY=1) и Gnauralcity :3472 одновременно, заборы HK_WRITE_FENCE = корень данных каждого хоста (забор — единственный корень доступа к аудио, server-module.ts:247), Playwright — свой контекст на хост, все фазы Promise.all. Каждый хост: стартовый noname (свой <root>\\documents\\noname.gnaural), открытие своих circle и points, игра ОБОИХ одновременно (свой Gnaural.exe --server у каждого — ребёнок своего bun; Стоп в одном не останавливает другой — позиция другого идёт, PID его движка тот же, в обе стороны), правка точки и Ctrl+Z со сверкой по файлу (MindWave 140→141→140, Gnauralcity 140→143→140, чужие значения в файле ни разу), спектр — воркер каждого из своего server/vendor (строки лога и процессы-дети своих bun), по 81 кадру spectrogram:tile, ошибок 0.",
+        "Разделение данных: в LOCALAPPDATA только KKSoundCore и Gnauralcity, проекты и кэш у каждого свои, source.path проектов — только свой корень, папок проектов чужого корня нет; gnaural-settings.json — в своём рантайме, /api/project-settings — свой корень; ui-diag.log — только дописывание, метка каждого POST /api/ui-diag только в своём файле, клиентская сессия только своя; localStorage — MindWave 8 mindwave-… + 8 mw_* (BodyMonitorCore) + gnaural-track-editor-target, Gnauralcity 8 gnauralcity-… + gnaural-track-editor-target, чужих префиксов нет; серверы файлового браузера на разных эфемерных портах.",
+        "Живые данные владельца — только чтение до/после: %LOCALAPPDATA%\\KKSoundCore (29 проектов) и %LOCALAPPDATA%\\Gnauralcity — список и mtime совпадают; gnaural-settings.json обоих хостов — те же sha (MindWave userDataRoot \"\" — корень по умолчанию KKSoundCore); изменились только ui-diag.log (дописаны серверами шага); localStorage WebView2 владельца не тронут; после — ни слушателей, ни bun/Gnaural/воркеров/браузеров. Инструкция владельцу для PAUSE GCY6.3 подготовлена (порты 3300/3310/9000 свободны до запуска — AppCore переезжает на свободный порт и меняет origin; MindWave app.cfg Mode=dev — :9000, Gnauralcity Mode=prod — :3310; общая папка WebView2, ключи разделены origin). Дефектов изоляции нет. Попутно — F-0104 (new): 864 каталога ir82-patch-* в %TEMP% от spectrogram-session.ts. Код не менялся — полная цепочка шага = цепочка GCY6.1 (все rc=0)."
+      ]
     },
     {
       "id": "GCY6.3",
       "phase": "6. Приёмка",
       "title": "PAUSE — приёмка владельцем",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "GCY6.2"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-17",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -1327,6 +1331,11 @@
       "at": "2026-10-17",
       "step": "GCY6.1",
       "note": "Шаг сделан: запасные MW_* сняты (старое имя — строка предупреждения), правила — текущее состояние вместо хроники, руководство по хранилищу сверено с кодом, карта переезда дополнена. Полная цепочка зелёная. Следующий — GCY6.2 (одновременный запуск продуктов)."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "GCY6.2",
+      "note": "Шаг сделан: оба продукта работают одновременно и изолированно (данные, настройки, след, ключи вида, движки, воркеры); живые данные владельца не тронуты. Открыт PAUSE GCY6.3 — приёмка владельцем."
     }
   ]
 }
