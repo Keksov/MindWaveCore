@@ -54,7 +54,12 @@ must honour project state fold it into their **cache key** (see `voiceMuteFinger
 
 ## Section registry
 
-One subsystem = one section. **Add a row here in the same commit that first writes the section.**
+One subsystem = one section. **Add a row here in the same commit that first writes the section** — and
+the name to the component's registry in code, `GnauralCore/ui/project-sections.ts` (one line of purpose
+per name). The two are one list: `GnauralCore/server/project-sections.test.ts` holds the code against the
+registry, `validate-qa.js` holds this table against it (first column — one `name` in backquotes per row;
+a row too many or missing is red). This table is the COMPONENT's sections only; a host's are listed under
+«Host sections» below.
 
 | Section        | Owner (writer)                                   | Shape                                                          | Since |
 |----------------|--------------------------------------------------|----------------------------------------------------------------|-------|
@@ -81,30 +86,42 @@ in the journal window, the section is taken as is. The per-path localStorage cop
 (`mindwave-gtrack-lanes`, `mindwave-gtrack-mix-excluded`) stay bare arrays. `voiceState` carries no stamp:
 the server reads its shape.
 
-Naming: lowerCamelCase, `/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/`, named after the owning subsystem.
+Naming: a component section is lowerCamelCase **without `-`** (`COMPONENT_SECTION_NAME` in
+`GnauralCore/ui/project-sections.ts`; the hyphen is the host prefix's, see below), named after the owning
+subsystem. The store itself accepts any `/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/` (`SECTION_NAME_PATTERN`,
+`GnauralCore/server/project-store.ts`). A name is never renamed: it is the owner's data in every saved
+`project.scp.json`.
 
 (The last five rows were added at GCY4.4: the component had been writing these sections since the steps
 named, but they never reached the table — measured by the section names in `GnauralCore/ui` code.)
 
-## Host sections — the namespace (GCY-D18, GCY-D19)
+## Host sections — the namespace (GCY-D18, GCY-D19; owner's decision 2026-10-16)
 
-The plan puts a host's own per-file sections (and those of a module other than GnauralCore) **in their own
-namespace in this registry**, so that no host and no component update can ever write over the other's
-section. What the code holds today (measured at GCY4.4):
+A host's own per-file sections (and those of a module other than GnauralCore) live in their own namespace,
+so that no host and no component update can ever write over the other's section. The owner's decision of
+2026-10-16 («Префикс хоста + вход») fixes its form:
 
-- The store enforces only the name pattern above (`SECTION_NAME_PATTERN` in
-  `GnauralCore/server/project-store.ts`) — no namespace, nothing reserved. `/api/projects/section`
-  accepts any name that matches it.
-- Every section written today is the component's (`GnauralCore/ui`) — all the rows above, all
-  lowerCamelCase without `-`. The hosts (MindWave, Gnauralcity) and BodyMonitorCore write none.
-- No declared entry of `@gnauralcore/ui` exports the client API (`use-project.ts`), and the server's
-  `projectStore` lives inside the server module: a host has no way in yet but a deep path, which the
-  contract lock refuses (`AGENTS.md`, «Component contract»).
+- **A host's section is named `<host key prefix><name>`** — the same prefix as the host's view keys
+  (HostKitCore `configureHostKeys({ keyPrefix })` / `hostKey`, GCY4.3): MindWave `mindwave-…`,
+  Gnauralcity `gnauralcity-…`. The prefix ends in `-`.
+- **No component section contains `-`** (above), so the two namespaces never meet; the store's pattern
+  admits both (64 characters in all, the prefix included).
+- **A host reads and writes its sections through a new entry of the component that puts the prefix on by
+  itself** (on the client the component already holds the host's naming function,
+  `createGnauralPlugin({ hostKey })`, GCY4.3); the host never spells the prefix in a section name, and never picks a name inside the component's
+  namespace. The entry is added in the step that adds the first host section — not before. Today none
+  exists: no declared entry of `@gnauralcore/ui` exports the section API (`use-project.ts`), the server's
+  `projectStore` lives inside the server module, a deep path is refused by the contract lock (`AGENTS.md`,
+  «Component contract»), and the hosts (MindWave, Gnauralcity) and BodyMonitorCore write no section
+  (measured at GCY4.4).
+- A host's sections, once there are any, are listed under this heading in a table of their own — not in
+  the component's registry above.
 
-So **the names of this table are the component's**, and the form of a host's namespace (a prefix, and
-whether the store or an entry enforces it) is an **open decision**: it is taken with the first host
-section, in the same step that adds the entry exporting the section API — not before, and not by a host
-picking a name on its own. Until then a host writes no section.
+What holds it: `GnauralCore/server/project-sections.test.ts` (GnauralCore's `bun run test`) — every section
+name the component's code (`ui/` and `server/`) reads or writes is registered, every registered name is
+read or written (a dead name is red), a call whose name cannot be read is red outside the section API
+itself, no registered name has a `-`, and the real store accepts the registered names and the
+host-prefixed ones; `validate-qa.js` — the table above is exactly the registry.
 
 ## The three canonical patterns (copy the real code)
 
