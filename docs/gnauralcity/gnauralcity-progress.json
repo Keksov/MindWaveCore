@@ -961,16 +961,25 @@
       "id": "GCY4.3",
       "phase": "4. Контракт и точки расширения",
       "title": "Ключи вида через префикс хоста (GCY-D22)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "GCY4.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/view-keys.ts (+ view-keys.test.ts)",
+        "GnauralCore/ui/plugin.ts (опция hostKey)"
+      ],
       "verify": "сохранённый вид владельца в MindWave на месте; Gnauralcity пишет под своим префиксом",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-16",
+      "finishedAt": "2026-10-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Инвентаризация (исполнитель, разбор TypeScript кода GnauralCore/ui на 4bb93a2): 46 постоянных ключей localStorage — 44 «mindwave-…» (13 через шаблоны fs-browser/file-open-panel), 1 без префикса (gnaural-track-editor-target), 1 мёртвый (mindwave-point-table-clipboard-source — за void с TE3.4, не читался и не писался; удалён); 3 семейства времени исполнения (mindwave-audio-${scope}-${key}; mindwave-undo-journal-sort[-<id>], …-branches-inline[-<id>]); все были константами модуля, три модуля читали хранилище при импорте. Не ключи и не тронуты: теги формата .gnaural mindwave_color/mindwave_cyclic/mindwave_hidden, CSS-переменные, Symbol. sessionStorage/BroadcastChannel/IndexedDB в GnauralCore нет. Вне шага: BodyMonitorCore mindwave-eeg-${scope}-${key} (модуль монтирует только MindWave).",
+        "view-keys.ts: реестр 42 имён, viewKey(name) только по реестру, scheduleViewKey/undoJournalViewKey для семейств — через одну функцию; источник префикса один — configureHostKeys хоста: хост передаёт функцию имён оболочки hostKey опцией createGnauralPlugin({ ws, hostKey }) (уточнение GCY-D22: «префикс из опций плагина» — опцией идёт функция с тем же префиксом, что у каркаса панелей и языка, а не строка; прямой импорт @hostkit в компонент невозможен — bun test GnauralCore не разрешает алиасы хоста). Без настройки имя не строится (исключение). Модули, читавшие хранилище при импорте, — ленивые синглтоны (Quasar вычисляет графы всех boot-модулей до первой boot-функции). gnaural-track-editor-target оставлен без префикса в обоих хостах (сохранённая цель редактора владельца).",
+        "Замок GnauralCore/ui/view-keys.test.ts (6 тестов, gnaural-tests): под mindwave- полный список — 45 литералов 4bb93a2; семейства на образцах — дословно шаблоны 4bb93a2; под gnauralcity- — те же с другим префиксом, ни одного mindwave*; без функции хоста имя не строится; скан кода (Bun.Transpiler без комментариев) — нет литерала mindwave-, литеральных ключей у хранилища, файлов, трогающих хранилище мимо view-keys; отдельный процесс грузит все 154 .ts модуля с заглушками хранилища — ничего не спрошено при импорте. Red-before: двойной дефис — 3 fail; удалённое имя — 1; литерал в коде — 1; чтение при импорте — сначала зелёный (в bun нет localStorage, аргумент не вычислялся), замок исправлен заглушками — красный.",
+        "Живьём (исполнитель, только headless-браузер пробы, профиль WebView2 владельца не тронут): MindWave в песочнице uitest (порт 3391, изолированные данные) — посеяны 8 ключей со старыми именами и нестандартными значениями, все прочитаны под теми же именами, вид применён (миникарта скрыта, общий спектр — режим waveform), клик записал mindwave-tracks-minimap-hidden=false; компонент прочитал 32 и записал 6 ключей — все с именами 4bb93a2, ошибок консоли 0. Gnauralcity (порт 3392, HK_RUNTIME_DIR/HK_WRITE_FENCE/LOCALAPPDATA во временном каталоге): в localStorage 7 ключей, все gnauralcity-…, mindwave* — 0 (плюс исключение gnaural-track-editor-target). Список «ещё не работает» Gnauralcity: закрыты (6) ключи вида — здесь и (11) относительные импорты GnauralCore — в GCY4.1; остаются (8) воркер спектра в vendor — GCY5.3 и (10) песочница uitest — GCY5.1.",
+        "Verify супервизора (по одному набору, со звуком): qa-validate OK; MindWave typecheck:app/tests, server typecheck, build; HostKitCore 176/0; server 88/0; GnauralCore `bun run test` с GNAURAL_AUDIO_TESTS=1 2436/0 (таймаутов F-0103 в этом прогоне нет); Gnauralcity typecheck:app/tests, build — все rc=0. Коммиты: GnauralCore 7ed3046, MindWaveCore 1043a84, Gnauralcity 3ce267f, корень 6dccb91."
+      ]
     },
     {
       "id": "GCY4.4",
@@ -1238,6 +1247,11 @@
       "at": "2026-10-16",
       "step": "GCY4.2",
       "note": "Шаг сделан: контракт компонента под замком validate-qa.js — входы по имени, testing только в тестах, слои, циклы, копии; зелёно на текущем коде, каждая подложенная поломка краснеет. Следующий — GCY4.3 (ключи вида через префикс хоста)."
+    },
+    {
+      "at": "2026-10-16",
+      "step": "GCY4.3",
+      "note": "Шаг сделан: ключи вида компонента — через функцию имён хоста (один префикс на хост); ключи MindWave побайтно прежние (замок и живая проверка), Gnauralcity пишет только gnauralcity-…; пункт (6) списка «ещё не работает» закрыт. Следующий — GCY4.4 (нейтральные имена окружения)."
     }
   ]
 }
