@@ -24,9 +24,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3382)
+const PORT = uitestPort(3382)
 const CANVAS = "canvas.spectrogram-view__canvas"
 
 let failures = 0

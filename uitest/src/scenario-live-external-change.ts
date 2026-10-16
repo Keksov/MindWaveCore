@@ -20,12 +20,13 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 // Как именно владелец «перезаписал файл из бекапа», мы не знаем: копированием поверх или заменой
 // (переименованием). Для fs.watch это РАЗНЫЕ события, поэтому пробник умеет оба.
 const mode = process.argv.includes("--rename") ? "rename" : "copy"
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3385)
+const PORT = uitestPort(3385)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -37,9 +38,8 @@ const info = (aLine: string): void => console.log(`  · ${aLine}`)
 // Сценарий ПЕРЕЗАПИСЫВАЕТ .gnaural снаружи — на корпусе это правка файла посева, а рядом остаётся
 // backup.gnaural (2026-08-12 он и обнаружился в корне корпуса). Основную защиту держит раннер
 // (`corpusSafe: false` в tests.json), здесь — вторая, на случай запуска руками.
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: сценарий перезаписывает файл снаружи, корпус ему давать нельзя")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: сценарий перезаписывает файл снаружи, корпус ему давать нельзя")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `live-external-${Date.now()}-${process.pid}`)

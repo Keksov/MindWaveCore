@@ -19,9 +19,10 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 // Улика лежит в evidence/, а НЕ в fixtures/ — всё, что в fixtures, песочница копирует в каждый
 // прогон, и повреждённый файл стал бы мишенью для чужих сценариев и фазза.
 const EVIDENCE = join(import.meta.dirname, "..", "evidence", "f0003-ForestMeditation-corrupt.gnaural")

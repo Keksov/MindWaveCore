@@ -19,8 +19,9 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3386)
+const PORT = uitestPort(3386)
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 
 let failures = 0

@@ -40,9 +40,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3396)
+const PORT = uitestPort(3396)
 
 // Расхождение с файлом по полям без живого жеста: в points.gnaural тегов mindwave_hidden и
 // mindwave_color нет вовсе, парсер даёт hidden=false и color=null.
@@ -72,9 +73,8 @@ const fmt = (aFields: VoiceFields): string =>
 // тумблер выключен» на корпусе может не выполниться просто потому, что голос уже замьючен прошлым
 // прогоном, и красный будет не по делу. Основную защиту держит раннер (`corpusSafe: false` в
 // tests.json), здесь — вторая, на случай запуска руками.
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: замок мьютит и перекрашивает голос, корпус ему давать нельзя")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: замок мьютит и перекрашивает голос, корпус ему давать нельзя")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `voice-state-visible-${Date.now()}-${process.pid}`)

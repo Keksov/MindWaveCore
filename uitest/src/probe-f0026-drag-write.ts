@@ -14,7 +14,7 @@
 // То есть дело не в драге как таковом и не в перемотанном курсоре по отдельности, а в состоянии
 // корпусного проекта (17 дорожек, журнал, принятый с диска) плюс драг ПЕРВЫМ жестом.
 //
-// Запуск (корпус): MW_SANDBOX_DIR=<...>/uitest/corpus/forest node src/probe-f0026-drag-write.ts
+// Запуск (корпус): HK_SANDBOX_DIR=<...>/uitest/corpus/forest node src/probe-f0026-drag-write.ts
 // Ключи: --fresh (чистая песочница с копией корпусного файла), --table, --then-drag, --rewind.
 import { createHash } from "node:crypto"
 import { copyFile, mkdir, readFile, stat } from "node:fs/promises"
@@ -26,13 +26,14 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, laneCanvases } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3392)
+const PORT = uitestPort(3392)
 // --fresh: тот же ФАЙЛ корпуса, но в чистой песочнице — без журнала и без перемотанной головы.
 const fresh = process.argv.includes("--fresh")
 let freshDir: string | undefined
 if (fresh) {
-  delete process.env["MW_SANDBOX_DIR"]
+  withdrawSandboxDirEnv()
   freshDir = join(tmpdir(), "mindwave-uitest", `drag-fresh-${Date.now()}-${process.pid}`)
   await mkdir(join(freshDir, "files"), { recursive: true })
   await copyFile(

@@ -25,6 +25,7 @@ import { join } from "node:path"
 import { chromium, type Browser, type Page } from "playwright"
 
 import { startSandboxServer } from "./sandbox.ts"
+import { withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
@@ -167,7 +168,7 @@ const waitReply = async (aPage: Page, aSince: number, aMatch: (aMessage: Traced)
   }
 }
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) delete process.env["MW_SANDBOX_DIR"]
+withdrawSandboxDirEnv()
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `lc14b-${Date.now()}-${process.pid}`)
 const sandbox = await startSandboxServer({ port: SERVER_PORT, sandboxDir })

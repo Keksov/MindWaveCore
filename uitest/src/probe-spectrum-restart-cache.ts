@@ -15,7 +15,7 @@
 // (LOCALAPPDATA внутри песочницы) переживает его ровно так же, как при выходе из программы.
 //
 // Запуск: node src/probe-spectrum-restart-cache.ts [--headed]
-//   MW_SANDBOX_DIR=<...>/uitest/corpus/forest node src/probe-spectrum-restart-cache.ts   (на корпусе)
+//   HK_SANDBOX_DIR=<...>/uitest/corpus/forest node src/probe-spectrum-restart-cache.ts   (на корпусе)
 import { readdir, stat } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -23,9 +23,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3381)
+const PORT = uitestPort(3381)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {

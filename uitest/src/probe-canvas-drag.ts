@@ -14,9 +14,10 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, findVertex, laneCanvases } from "./canvas-drag.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 const GEOMETRY = { durationSec: 60 }
 
 let failures = 0

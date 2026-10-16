@@ -18,7 +18,7 @@
 //
 // Файл читается только после смены его stat (NP6.4: чтение поверх rename само ломает запись).
 //
-// Запуск: node src/scenario-f0070-busy-write.ts [--headed]   (MW_UITEST_PORT — порт песочницы)
+// Запуск: node src/scenario-f0070-busy-write.ts [--headed]   (HK_UITEST_PORT — порт песочницы)
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
 import { readFile, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -28,9 +28,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3395)
+const PORT = uitestPort(3395)
 
 /** Порог плашки «занят» в продакшене (write-retry.ts, WRITE_BUSY_NOTICE_AFTER_MS). Нижняя граница
  *  проверяется с запасом на доставку ответа до раннера: отказ виден раннеру чуть позже, чем клиенту. */

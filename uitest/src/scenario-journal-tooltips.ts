@@ -19,13 +19,14 @@
 // отстаёт от модели (память track-history-panel-lags-model), поэтому строки ждутся появлением.
 //
 // Запуск: node src/scenario-journal-tooltips.ts [--headed]   (раннер node, не bun)
-// Порт: MW_UITEST_PORT (по умолчанию 3397 — свой, F-0001; 3393…3396 заняты T-52/T-53/T-54/T-55).
+// Порт: HK_UITEST_PORT (по умолчанию 3397 — свой, F-0001; 3393…3396 заняты T-52/T-53/T-54/T-55).
 import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3397)
+const PORT = uitestPort(3397)
 const headed = process.argv.includes("--headed")
 
 let failures = 0

@@ -27,15 +27,16 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3390)
+const PORT = uitestPort(3390)
 const SOURCE_DIR = process.env.MW_FOREST_DIR ?? "d:\\bin\\Presets\\Mindstates\\ForestMeditation"
 
 const line = (aText: string): void => console.log(aText)
 const info = (aText: string): void => console.log(`  · ${aText}`)
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) delete process.env["MW_SANDBOX_DIR"]
+withdrawSandboxDirEnv()
 if (!existsSync(SOURCE_DIR)) throw new Error(`нет папки ${SOURCE_DIR} — задай MW_FOREST_DIR`)
 
 interface VoiceRow {

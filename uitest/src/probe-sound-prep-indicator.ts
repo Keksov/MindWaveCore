@@ -20,9 +20,10 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3387)
+const PORT = uitestPort(3387)
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
 const stamp = (): string => new Date().toISOString().slice(11, 23)
 

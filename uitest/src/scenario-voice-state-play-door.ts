@@ -24,9 +24,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3395)
+const PORT = uitestPort(3395)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -38,9 +39,8 @@ const info = (aLine: string): void => console.log(`  · ${aLine}`)
 // Сценарий мьютит голос в проекте — над корпусом это замьюченный голос навсегда, и правки соседних
 // прогонов становятся неслышимыми (урок корпуса Forest). Основную защиту держит раннер
 // (`corpusSafe: false`), здесь — вторая, на случай запуска руками.
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: сценарий мьютит голос, корпус ему давать нельзя")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: сценарий мьютит голос, корпус ему давать нельзя")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `voice-state-play-door-${Date.now()}-${process.pid}`)

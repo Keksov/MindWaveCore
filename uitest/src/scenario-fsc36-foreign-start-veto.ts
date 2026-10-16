@@ -57,13 +57,14 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail } from "./ws-break-stand.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
   return found === undefined ? aDefault : found.slice(aName.length + 3)
 }
 const headed = process.argv.includes("--headed")
-const SERVER_PORT = Number(argOf("server-port", process.env.MW_UITEST_PORT ?? "3401"))
+const SERVER_PORT = Number(argOf("server-port", String(uitestPort(3401))))
 const ONLY = argOf("only", "")
 const SCHEDULE_SEC = 600
 /** Сколько ждём чужого «играет» и сколько наблюдаем, не прилетит ли вето. */
@@ -245,9 +246,8 @@ async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
   await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
 }
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  say("[сценарий] снимаю MW_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `fsc36-veto-${Date.now()}-${process.pid}`)

@@ -16,6 +16,7 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn, countsOf } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 /** Пауза между правкой и закрытием окна. 0 = «быстро закрываю программу» из отчёта владельца. */
@@ -33,10 +34,9 @@ const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeo
 // дистанцию и оставляет файл вне посева, а откат корпуса, отматывающий файл по журналу, после этого
 // не сходится ни у него, ни у всех следующих тестов — так и случилось 2026-08-12. Основную защиту
 // держит раннер (`corpusSafe: false` в tests.json), здесь — вторая: запуск руками с выставленной
-// MW_SANDBOX_DIR не должен обходить её.
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: сценарий удаляет проект, корпус ему давать нельзя")
-  delete process.env["MW_SANDBOX_DIR"]
+// HK_SANDBOX_DIR не должен обходить её.
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: сценарий удаляет проект, корпус ему давать нельзя")
 }
 
 const sandbox = await startSandboxServer()

@@ -30,7 +30,7 @@
 //      панель из-под него; следующий Esc — уже панели. Регресс к guard 'always' виден только этим.
 //
 // Запуск: node src/scenario-schedule-props-commit.ts [--headed]   (раннер node, не bun)
-// Порт: MW_UITEST_PORT (по умолчанию 3396 — свой, F-0001; 3393/3394/3395 заняты T-52/пробником/T-54).
+// Порт: HK_UITEST_PORT (по умолчанию 3396 — свой, F-0001; 3393/3394/3395 заняты T-52/пробником/T-54).
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -40,8 +40,9 @@ import { preloadFixture } from "./app-driver.ts"
 import { projectDirFor } from "./project-dir.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3396)
+const PORT = uitestPort(3396)
 const headed = process.argv.includes("--headed")
 /** Пауза между буквами: случай владельца — «если печатать с небольшой задержкой». */
 const TYPE_DELAY_MS = 120

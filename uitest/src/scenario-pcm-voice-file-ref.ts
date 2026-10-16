@@ -50,7 +50,7 @@
 //      ни сборка этого бы не показали.
 //
 // Запуск: node src/scenario-pcm-voice-file-ref.ts [--headed]   (раннер node, не bun)
-// Порт: MW_UITEST_PORT (по умолчанию 3398 — свой, F-0001; 3393-3397 заняты соседями).
+// Порт: HK_UITEST_PORT (по умолчанию 3398 — свой, F-0001; 3393-3397 заняты соседями).
 import { readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
@@ -60,8 +60,9 @@ import { preloadFixture } from "./app-driver.ts"
 import { AUDIO_A, AUDIO_B, createPcmFixtureSandbox, wavBytes } from "./pcm-voice-fixture.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3398)
+const PORT = uitestPort(3398)
 const headed = process.argv.includes("--headed")
 
 let failures = 0

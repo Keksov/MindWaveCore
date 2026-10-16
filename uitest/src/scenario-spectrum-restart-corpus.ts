@@ -32,10 +32,11 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 const keepPanel = process.argv.includes("--keep-panel")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3386)
+const PORT = uitestPort(3386)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {

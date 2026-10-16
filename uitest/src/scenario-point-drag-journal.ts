@@ -26,9 +26,10 @@ import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { checkInvariantIn, countsOf } from "./schedule-invariant.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 const SETTLE_MS = 1600
 
 let failures = 0

@@ -1,13 +1,13 @@
 // FR2.2 (forest-run): серийный раннер профиля full на персистентном корпусе Forest.
 //
-// Для каждого теста: офсет ui-diag.log → запуск команды теста с MW_SANDBOX_DIR=corpus и ПОЛНЫМ
+// Для каждого теста: офсет ui-diag.log → запуск команды теста с HK_SANDBOX_DIR=corpus и ПОЛНЫМ
 // логом в артефакты (правило T-15: вывод целиком в файл, обрезанный хвост уже стоил неопознанного
 // падения) → срез ui-diag по офсету → копия server.log корпуса → откат корпуса к начальной точке
 // (corpus-rollback, FR-D3). Падение теста серию НЕ прерывает — сводка в конце, exit 1 при любом
 // красном.
 //
 // Серийность обязательна (FR-D5): общий корпус и общий порт. Тест с `corpusSafe: false` в tests.json
-// корпуса НЕ получает (без MW_SANDBOX_DIR, без отката) — смоки харнеса и всё, что сносит журнал или
+// корпуса НЕ получает (без HK_SANDBOX_DIR, без отката) — смоки харнеса и всё, что сносит журнал или
 // подменяет файл посева; причина каждого записана там же, рядом с тестом.
 //
 // CP2.2 (corpus-persist-seed, F-0058): вход каждого теста — не то, что оставил предыдущий, а посев.
@@ -36,6 +36,7 @@ import {
   type ProjectPersistFile,
 } from "./corpus-seed.ts"
 import { uiDiagTrail } from "./sandbox.ts"
+import { LEGACY_SANDBOX_DIR_ENV, SANDBOX_DIR_ENV } from "./uitest-env.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const testsJsonPath = resolve(uitestDir, "..", "docs", "qa", "tests.json")
@@ -53,7 +54,7 @@ interface TestEntry {
   readonly costSec: number
   /**
    * `false` — тесту НЕЛЬЗЯ давать корпус: он ломает то, на чём стоит откат (сносит журнал, подменяет
-   * файл посева) или пишет мимо журнала. Такой тест раннер запускает БЕЗ `MW_SANDBOX_DIR` — сценарий
+   * файл посева) или пишет мимо журнала. Такой тест раннер запускает БЕЗ `HK_SANDBOX_DIR` — сценарий
    * поднимает свою одноразовую песочницу — и не откатывает после него корпус: откатывать нечего.
    *
    * Признак живёт в tests.json, а не в коде раннера, потому что цену обратного мы уже заплатили
@@ -203,8 +204,11 @@ for (const test of plan) {
   const uiDiagExisted = await uiDiagTrail.exists()
   const uiDiagOffset = await uiDiagTrail.size()
   const env: NodeJS.ProcessEnv = { ...process.env }
-  if (corpusMode) env["MW_SANDBOX_DIR"] = corpusDir
-  else delete env["MW_SANDBOX_DIR"]
+  // GCY4.4 (GCY-D38): корпус — под новым именем; старое снимается всегда: без этого его запасное чтение
+  // (uitest-env.ts) отдало бы унаследованный каталог тесту, которому корпус давать нельзя.
+  delete env[LEGACY_SANDBOX_DIR_ENV]
+  if (corpusMode) env[SANDBOX_DIR_ENV] = corpusDir
+  else delete env[SANDBOX_DIR_ENV]
 
   const exit = await run(test.cmd, join(runDir, `${test.id}.log`), env)
   const trailProblem = await sliceUiDiag(uiDiagOffset, uiDiagExisted, test.id, join(runDir, `${test.id}.ui-diag.log`))

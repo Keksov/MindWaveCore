@@ -20,10 +20,11 @@ import { chromium, type Browser, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 const SETTLE_MS = 1500
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {

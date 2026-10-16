@@ -105,13 +105,14 @@ import { chromium, type Browser, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail, startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
   return found === undefined ? aDefault : found.slice(aName.length + 3)
 }
 const headed = process.argv.includes("--headed")
-const SERVER_PORT = Number(argOf("server-port", process.env.MW_UITEST_PORT ?? "3385"))
+const SERVER_PORT = Number(argOf("server-port", String(uitestPort(3385))))
 const PROXY_PORT = Number(argOf("proxy-port", "3386"))
 
 /**
@@ -350,9 +351,8 @@ async function openViaDialog(aPage: Page, aPath: string, aFilesDir: string): Pro
 
 // ── прогон ────────────────────────────────────────────────────────────────────────────────────
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  say("[сценарий] снимаю MW_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `f0043-broken-link-${Date.now()}-${process.pid}`)

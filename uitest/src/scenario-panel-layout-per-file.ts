@@ -26,9 +26,10 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { clickMinimapZone, rectOf } from "./panel-gestures.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -39,9 +40,8 @@ const info = (aLine: string): void => console.log(`  · ${aLine}`)
 
 // Корпус этому сценарию не даётся (в нём один файл) — но если переменную выставили руками, снимаем
 // её сами: вторая защита поверх corpusSafe, как в scenario-live-external-change.
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: нужны два разных .gnaural, в корпусе файл один")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: нужны два разных .gnaural, в корпусе файл один")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `panel-layout-${Date.now()}-${process.pid}`)

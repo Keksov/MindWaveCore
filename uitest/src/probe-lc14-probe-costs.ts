@@ -29,6 +29,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { logSize, logTail } from "./ws-break-stand.ts"
+import { withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
@@ -229,9 +230,8 @@ async function probeOnce(
   }
 }
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  say("[проба] снимаю MW_SANDBOX_DIR: проба пишет свою фикстуру и запускает движок")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  say("[проба] снимаю HK_SANDBOX_DIR: проба пишет свою фикстуру и запускает движок")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `lc14-costs-${Date.now()}-${process.pid}`)

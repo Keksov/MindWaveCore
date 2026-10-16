@@ -66,6 +66,11 @@ One subsystem = one section. **Add a row here in the same commit that first writ
 | `viewTracks`   | Tracks tab spectrogram viewport                  | same as `viewAudio`                                            | PR2.3 |
 | `voiceState`   | voice colour/hidden/muted (`use-voice-state.ts`) | `Record<voiceId, {color?, hidden?, muted?}>`                   | PR2.4 |
 | `panelLayout`  | panel dock layout tree (`use-project-panel-layout.ts` → `@panel/use-panel-layout`) | `{v: 1, root: LayoutNode}` (см. `@panel/layout-model.ts`) | PL6.1 |
+| `lintIgnores`  | hidden lint diagnostics (`use-gtrack-lanes`)     | `{voiceId, rule}[]`                                            | LP3.2 |
+| `laneSpectrumRange` | per-lane manual spectrum bounds (`use-gtrack-lanes`) | `Record<laneId, {startHz?, stopHz?}>` (only set fields) | SA2.1 |
+| `laneSpectrumWindow` | per-lane auto-window seed (`use-gtrack-lanes`) | `Record<laneId, number>`                                    | SA3.1 |
+| `graphLayout`  | drag-bar orders of blocks, channels and lane graphs (`use-graph-layout.ts`) | `{v: 1, blocks?, channels?: {waveform?, spectrogram?}, laneGraphs?}` | GD1.2 |
+| `overallGraphs` | overall wave/spectrum folded and hidden (`use-overall-graphs.ts`) | `{wave, spectrum, waveHidden, spectrumHidden}` (booleans) | NP5.4 |
 
 (`undo.json` is not a section — use the undo transport.)
 
@@ -77,6 +82,29 @@ in the journal window, the section is taken as is. The per-path localStorage cop
 the server reads its shape.
 
 Naming: lowerCamelCase, `/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/`, named after the owning subsystem.
+
+(The last five rows were added at GCY4.4: the component had been writing these sections since the steps
+named, but they never reached the table — measured by the section names in `GnauralCore/ui` code.)
+
+## Host sections — the namespace (GCY-D18, GCY-D19)
+
+The plan puts a host's own per-file sections (and those of a module other than GnauralCore) **in their own
+namespace in this registry**, so that no host and no component update can ever write over the other's
+section. What the code holds today (measured at GCY4.4):
+
+- The store enforces only the name pattern above (`SECTION_NAME_PATTERN` in
+  `GnauralCore/server/project-store.ts`) — no namespace, nothing reserved. `/api/projects/section`
+  accepts any name that matches it.
+- Every section written today is the component's (`GnauralCore/ui`) — all the rows above, all
+  lowerCamelCase without `-`. The hosts (MindWave, Gnauralcity) and BodyMonitorCore write none.
+- No declared entry of `@gnauralcore/ui` exports the client API (`use-project.ts`), and the server's
+  `projectStore` lives inside the server module: a host has no way in yet but a deep path, which the
+  contract lock refuses (`AGENTS.md`, «Component contract»).
+
+So **the names of this table are the component's**, and the form of a host's namespace (a prefix, and
+whether the store or an entry enforces it) is an **open decision**: it is taken with the first host
+section, in the same step that adds the entry exporting the section API — not before, and not by a host
+picking a name on its own. Until then a host writes no section.
 
 ## The three canonical patterns (copy the real code)
 

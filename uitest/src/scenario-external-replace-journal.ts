@@ -22,10 +22,11 @@ import { chromium, type Browser, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 const SETTLE_MS = 1500
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3381)
+const PORT = uitestPort(3381)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -37,11 +38,10 @@ const info = (aLine: string): void => console.log(`  · ${aLine}`)
 // FR-D8 (изъятие, 2026-08-12): этот сценарий РАЗРУШИТЕЛЕН — он сносит журнал проекта и/или
 // перезаписывает исходный файл, чтобы воспроизвести условие находки. На корпусе это уничтожило бы
 // накопленную дистанцию, которую владелец решил копить (решение от 2026-08-11), поэтому
-// MW_SANDBOX_DIR здесь снимается СОЗНАТЕЛЬНО: сценарий всегда работает в своей одноразовой песочнице,
+// HK_SANDBOX_DIR здесь снимается СОЗНАТЕЛЬНО: сценарий всегда работает в своей одноразовой песочнице,
 // даже когда его запускает корпусный раннер.
-if (process.env.MW_SANDBOX_DIR !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: нужна одноразовая песочница, корпус трогать нельзя")
-  delete process.env.MW_SANDBOX_DIR
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: нужна одноразовая песочница, корпус трогать нельзя")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `external-replace-${Date.now()}-${process.pid}`)

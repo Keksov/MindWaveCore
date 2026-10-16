@@ -27,6 +27,9 @@ import { ensureLoopbackNoProxy } from "../../HostKitCore/server/loopback"
 import { resolveServerPort } from "../../HostKitCore/server/port"
 import { startHostServer, type HostServerModule } from "../../HostKitCore/server/start"
 import type { AdminBunActionExtension, AdminBunActionResponse } from "../../HostKitCore/server/admin"
+// GCY4.4 (GCY-D38): окружение хоста — под нейтральными именами HK_*; прежние MW_* читаются запасными (со
+// строкой «[host-env] … запасное имя …» в консоли) до фазы 6 плана gnauralcity.
+import { readHostEnv } from "../../HostKitCore/server/host-env"
 
 // Never route same-machine loopback fetches through a local HTTP proxy (owner: "bun must not use a
 // proxy in dev"). Must run before anything issues a loopback fetch.
@@ -38,14 +41,16 @@ const hostDir = import.meta.dir
 const workspaceRoot = resolve(import.meta.dir, "..", "..", "..")
 // ui-fuzz UF1.2 (UF-D4a): the fuzz harness runs a second server instance whose var/ (settings DB,
 // journals, session state) must not collide with the owner's; unset in normal operation.
-const runtimeDir = Bun.env.MW_RUNTIME_DIR?.trim() || hostDir
-// Дев-режим (владелец 2026-08-20): `bun run dev` выставляет MW_DEV=1 ПЕРЕД стартом процесса
+// GCY4.4 (GCY-D38): HK_RUNTIME_DIR, the legacy MW_RUNTIME_DIR as its fallback until phase 6.
+const runtimeDir = readHostEnv("HK_RUNTIME_DIR", { fallback: "MW_RUNTIME_DIR" }) ?? hostDir
+// Дев-режим (владелец 2026-08-20): `bun run dev` выставляет HK_DEV=1 (до GCY4.4 — MW_DEV=1, теперь
+// запасное имя) ПЕРЕД стартом процесса
 // (server/package.json — тем же приёмом, каким `bun run test` выставляет NO_PROXY, F-0012). Прод
 // его не несёт: AppCore и песочница uitest запускают `bun run server.ts` напрямую. Признак нужен
 // диагностическим следам — правило «в DEV след включён всегда, что бы ни стояло в ручном
 // выключателе» (см. JOURNAL_SRV_DIAG_ENABLED — с GCY3.6 в GnauralCore/server/server-module.ts, признак
 // уходит туда параметром `dev` — и AGENTS.md).
-const IS_DEV = Bun.env.MW_DEV === "1"
+const IS_DEV = readHostEnv("HK_DEV", { fallback: "MW_DEV" }) === "1"
 const publicDir = join(hostDir, "public")
 const uiDir = resolve(hostDir, "..", "ui")
 const processManager: AppSession = createSession("bodymonitor", workspaceRoot)
@@ -63,7 +68,8 @@ const USER_DATA_ROOT_NAME = "KKSoundCore"
 
 // ui-fuzz UF1.2 (UF-D4d), QF3 (F-0071): заборчик записи песочницы — что именно он огораживает, описано
 // у его потребителей в модуле GnauralCore (server-module.ts) и в write-fence.ts; unset in normal operation.
-const writeFenceRoot = Bun.env.MW_WRITE_FENCE?.trim() ?? ""
+// GCY4.4 (GCY-D38): HK_WRITE_FENCE, запасное — MW_WRITE_FENCE до фазы 6.
+const writeFenceRoot = readHostEnv("HK_WRITE_FENCE", { fallback: "MW_WRITE_FENCE" }) ?? ""
 
 // GCY3.6: Bun-сервер каркаса — объявлен ДО модуля GnauralCore, потому что функция публикации модуля
 // (ниже) замыкается на него; присваивается вызовом startHostServer внизу, а публикует модуль только
@@ -104,9 +110,10 @@ const RETENTION_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 // Возврат конечного значения — только через повторение опыта: браузер + ws + пауза + netstat, см.
 // uitest/src/probe-f0026-drag-write.ts --fresh --idle=140 --table и замок T-42.
 // JLR2.3 (JLR-D9, docs/journal-lag-repro): env-ручка ТОЛЬКО для песочницы стенда F-0024 — вернуть
-// конфигурацию 12 августа (MW_IDLE_TIMEOUT_SEC=120), при которой зомби-сокеты воспроизводимы по
-// построению. Боевой запуск не меняется ни на байт: переменной нет — 0, как и было.
-const SERVER_IDLE_TIMEOUT_SEC = Number(Bun.env.MW_IDLE_TIMEOUT_SEC ?? 0)
+// конфигурацию 12 августа (HK_IDLE_TIMEOUT_SEC=120; до GCY4.4 — MW_IDLE_TIMEOUT_SEC, теперь запасное), при
+// которой зомби-сокеты воспроизводимы по построению. Боевой запуск не меняется ни на байт: переменной нет —
+// 0, как и было. Форму этой строки разбирает по исходнику замок T-42 (uitest/src/server-idle-setting.ts).
+const SERVER_IDLE_TIMEOUT_SEC = Number(readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC" }) ?? 0)
 const isUiOnlyMode = Bun.argv.includes("--ui-only") || Bun.env.MW_UI_ONLY === "1" || Bun.env.MW_UI_ONLY?.toLowerCase() === "true"
 
 let restartAttempt = 0

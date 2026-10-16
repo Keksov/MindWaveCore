@@ -61,7 +61,7 @@
 //
 // ПОЧЕМУ КОРЕНЬ ПОЛЬЗОВАТЕЛЬСКИХ ДАННЫХ ПЕРЕНОСИТСЯ В ПЕСОЧНИЦУ ЯВНО — та же причина, что у
 // scenario-np32-startup-noname: noname лежит в `<userDataRoot>/documents/`, а доступ сервера к
-// аудиофайлам ограничен заборчиком MW_WRITE_FENCE = `<sandbox>/files`. Без переноса noname
+// аудиофайлам ограничен заборчиком HK_WRITE_FENCE = `<sandbox>/files`. Без переноса noname
 // создался бы, но его расписание не загрузилось бы (403), и сценарий мерил бы не то.
 //
 // Запуск: node src/scenario-np34-save-as-rename.ts [--headed]
@@ -77,9 +77,10 @@ import { preloadFixture } from "./app-driver.ts"
 import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 
 /** Подъём страницы + сетевой круг + разбор расписания (та же страховка, что у NP3.2). */
 const OPEN_WAIT_MS = 60_000
@@ -1023,8 +1024,8 @@ try {
   check("предусловие: сервер песочницы поднялся", false, String(aError))
   artifactsDir = join(import.meta.dirname, "..", "artifacts", `np34-${runStamp}-${process.pid}`)
   await mkdir(artifactsDir, { recursive: true })
-  // sandbox.ts берёт MW_SANDBOX_DIR раньше явного sandboxDir (FR-D8) — server.log лежит там же.
-  await keepServerLog(join(process.env.MW_SANDBOX_DIR ?? sandboxDir, "server.log"))
+  // sandbox.ts берёт HK_SANDBOX_DIR раньше явного sandboxDir (FR-D8) — server.log лежит там же.
+  await keepServerLog(join(sandboxDirFromEnv() ?? sandboxDir, "server.log"))
   console.log(`scenario-np34-save-as-rename: 1 FAILURES (ПРЕРВАН: сервер песочницы не поднялся)`)
   process.exit(1)
 }
@@ -1379,7 +1380,7 @@ try {
 
   // ── ФАЗА 3. NP7.3: ПАПКА ВЫБРАНА КНОПКОЙ В ШТАТНОМ ОБОЗРЕВАТЕЛЕ (NP-D26) ─────────────────────
   console.log("\n[3] «Сохранить как»: папка — кнопкой формы, в штатном обозревателе")
-  // Папка вне documents/, но внутри заборчика MW_WRITE_FENCE: иначе копия создалась бы, а её
+  // Папка вне documents/, но внутри заборчика HK_WRITE_FENCE: иначе копия создалась бы, а её
   // расписание не открылось бы (403), и фаза мерила бы не то.
   const pickedDir = join(sandbox.filesDir, "np73-picked")
   await mkdir(pickedDir, { recursive: true })
@@ -1456,7 +1457,7 @@ try {
 
   // ── ФАЗА 3б. NP7.16 (NP-D47): «СОЗДАТЬ ПАПКУ» В ВЫБОРЕ ПАПКИ → КОПИЯ ЛЕГЛА В НОВУЮ ПАПКУ ──────
   console.log("\n[3б] «Сохранить как»: «Создать папку» в штатном обозревателе, «Назад» из новой папки")
-  // Внутри заборчика MW_WRITE_FENCE (files/ песочницы) — по той же причине, что np73-picked.
+  // Внутри заборчика HK_WRITE_FENCE (files/ песочницы) — по той же причине, что np73-picked.
   const createdDir = join(sandbox.filesDir, CREATED_DIR)
   const createdPath = join(createdDir, `${CREATED_TO}.gnaural`)
   // Предпосылка «папка появилась ОТ ЖЕСТА» (память «Assertions that pass by themselves»): до него её нет.
@@ -1580,7 +1581,7 @@ try {
 
   // (б) Путь ВНЕ ЗАБОРА песочницы — на диск, которого нет. До QF3 здесь проходила серверная ветка
   // «mkdir на нет-диск → EPERM → 409 held by another process (EPERM)»; с QF3 (F-0071) цель вне
-  // MW_WRITE_FENCE отвергается раньше mkdir — 403 «outside the sandbox write fence (EACCES)», — и
+  // HK_WRITE_FENCE отвергается раньше mkdir — 403 «outside the sandbox write fence (EACCES)», — и
   // подпись та же: «нет доступа на запись…». Ветка «нет диска» без забора заперта теперь серверным
   // юнитом (project-store.test.ts, «нет диска» БЕЗ забора). Здесь — что отказ забора дошёл до формы
   // словами интерфейса. Диск взят несуществующим нарочно: даже если забор пропадёт, сценарий ничего

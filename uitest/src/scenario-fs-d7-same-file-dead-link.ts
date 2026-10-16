@@ -57,13 +57,14 @@ import { chromium, type Browser, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail, startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
   return found === undefined ? aDefault : found.slice(aName.length + 3)
 }
 const headed = process.argv.includes("--headed")
-const SERVER_PORT = Number(argOf("server-port", process.env.MW_UITEST_PORT ?? "3398"))
+const SERVER_PORT = Number(argOf("server-port", String(uitestPort(3398))))
 const PROXY_PORT = Number(argOf("proxy-port", "3399"))
 
 const MUTATIONS = new Set(
@@ -193,9 +194,8 @@ async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
   await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
 }
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  say("[сценарий] снимаю MW_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `fsd7-same-file-${Date.now()}-${process.pid}`)

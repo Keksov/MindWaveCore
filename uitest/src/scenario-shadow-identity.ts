@@ -23,9 +23,10 @@ import { preloadFixture } from "./app-driver.ts"
 import { dragVertex, laneCanvases } from "./canvas-drag.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
 import { checkScheduleInvariant } from "./schedule-invariant.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 const GEOMETRY = { durationSec: 60 }
 const SETTLE_MS = 1800
 
@@ -41,7 +42,7 @@ let sandbox: SandboxServer = await startSandboxServer({ port: PORT, sandboxDir }
 const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
 // FR3.2: корень проектов — от РЕАЛЬНОЙ песочницы (sandbox.sandboxDir), а не от своей константы:
-// в корпусном режиме MW_SANDBOX_DIR побеждает переданный sandboxDir (FR-D8), и чтение тени из
+// в корпусном режиме HK_SANDBOX_DIR побеждает переданный sandboxDir (FR-D8), и чтение тени из
 // собственного (пустого) каталога давало «0 идентификаторов из 0».
 const projectsRoot = join(sandbox.sandboxDir, "localappdata", "KKSoundCore", "projects")
 

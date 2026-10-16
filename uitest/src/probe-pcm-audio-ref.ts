@@ -19,7 +19,7 @@
 // риска плана «цена проверки»: годится ли она на КАЖДУЮ фиксацию имени.
 //
 // Запуск: node src/probe-pcm-audio-ref.ts [--headed]   (раннер node, не bun)
-// Порт: MW_UITEST_PORT (по умолчанию 3399 — свой, F-0001).
+// Порт: HK_UITEST_PORT (по умолчанию 3399 — свой, F-0001).
 import { readFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
@@ -28,8 +28,9 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { AUDIO_A, AUDIO_B, AUDIO_OUTSIDE, createPcmFixtureSandbox } from "./pcm-voice-fixture.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3399)
+const PORT = uitestPort(3399)
 const headed = process.argv.includes("--headed")
 
 let failures = 0

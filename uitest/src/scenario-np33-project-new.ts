@@ -54,7 +54,7 @@
 // ПОЧЕМУ КОРЕНЬ ПОЛЬЗОВАТЕЛЬСКИХ ДАННЫХ ПЕРЕНОСИТСЯ В ПЕСОЧНИЦУ ЯВНО — та же причина, что у
 // scenario-np32-startup-noname и scenario-np34-save-as-rename: noname лежит в
 // `<userDataRoot>/documents/`, а доступ сервера к аудиофайлам ограничен заборчиком
-// MW_WRITE_FENCE = `<sandbox>/files`. Без переноса noname создался бы, но его расписание не
+// HK_WRITE_FENCE = `<sandbox>/files`. Без переноса noname создался бы, но его расписание не
 // загрузилось бы (403), и сценарий мерил бы не то.
 //
 // Запуск: node src/scenario-np33-project-new.ts [--headed]
@@ -68,10 +68,11 @@ import { chromium, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 // 3377/3378 заняты прогонами владельца (NP3.2/NP3.4) — этот сценарий живёт выше.
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3379)
+const PORT = uitestPort(3379)
 
 /** Подъём страницы + сетевой круг + разбор расписания (та же страховка, что у NP3.2/NP3.4). */
 const OPEN_WAIT_MS = 60_000

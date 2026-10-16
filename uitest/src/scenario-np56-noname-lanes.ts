@@ -37,7 +37,7 @@
 //
 // ПОЧЕМУ КОРЕНЬ ПОЛЬЗОВАТЕЛЬСКИХ ДАННЫХ ПЕРЕНОСИТСЯ В ПЕСОЧНИЦУ ЯВНО — та же причина, что у
 // scenario-np32/np33/np34: noname лежит в `<userDataRoot>/documents/`, а доступ сервера к
-// аудиофайлам ограничен заборчиком MW_WRITE_FENCE = `<sandbox>/files`.
+// аудиофайлам ограничен заборчиком HK_WRITE_FENCE = `<sandbox>/files`.
 //
 // Запуск: node src/scenario-np56-noname-lanes.ts [--headed]
 import { mkdir, readFile } from "node:fs/promises"
@@ -48,10 +48,11 @@ import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 // 3377–3392 заняты соседними прогонами; этот сценарий живёт выше.
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3395)
+const PORT = uitestPort(3395)
 
 /** Подъём страницы + сетевой круг + разбор расписания живым движком. */
 const OPEN_WAIT_MS = 60_000

@@ -125,8 +125,8 @@ const child: ChildProcess = spawn(join(serverDir, "bun.exe"), ["run", "server.ts
   env: {
     ...process.env,
     PORT: String(SERVER_PORT),
-    MW_RUNTIME_DIR: runtimeDir,
-    MW_WRITE_FENCE: filesDir,
+    HK_RUNTIME_DIR: runtimeDir,
+    HK_WRITE_FENCE: filesDir,
     LOCALAPPDATA: join(sandboxDir, "localappdata"),
     NO_PROXY: "localhost,127.0.0.1,::1",
   },

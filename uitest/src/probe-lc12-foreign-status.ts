@@ -35,6 +35,7 @@ import { chromium, type Browser, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
@@ -227,7 +228,7 @@ async function observeInA(
   return result
 }
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) delete process.env["MW_SANDBOX_DIR"]
+withdrawSandboxDirEnv()
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `lc12-foreign-${Date.now()}-${process.pid}`)
 const filesDir = join(sandboxDir, "files")

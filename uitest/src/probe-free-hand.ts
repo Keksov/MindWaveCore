@@ -62,7 +62,7 @@
 // последней» у него было невозможно физически. Фикстура держит ОБА случая: второй голос длится 24 с
 // при расписании 60 с (справа от него пустой график и без запаса — фаза 4), первый длится все 60 с
 // (правее него только запас режима — фаза 4б). Фикстура кладётся в песочницу (внутрь забора
-// MW_WRITE_FENCE), а не в `uitest/fixtures`: новый файл там сдвинул бы `fixturePaths[0]` у всех
+// HK_WRITE_FENCE), а не в `uitest/fixtures`: новый файл там сдвинул бы `fixturePaths[0]` у всех
 // соседних сценариев.
 //
 // ПОЧЕМУ У ПРАВОЙ ВЕТКИ ПРОВЕРЯЕТСЯ ВРЕМЯ, А НЕ ЗНАЧЕНИЕ. Тот же цикличный хвост: на коммите
@@ -104,9 +104,10 @@ import { parseTime } from "../../../GnauralCore/ui/composables/time-format.ts"
 import { preloadFixture } from "./app-driver.ts"
 import { laneCanvases, laneDurationSecFromFile, xToTime } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3395)
+const PORT = uitestPort(3395)
 
 /** Подъём страницы + сетевой круг + разбор расписания движком. */
 const OPEN_WAIT_MS = 60_000

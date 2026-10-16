@@ -16,12 +16,13 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 // Как именно владелец «перезаписал файл из бекапа», мы не знаем: копированием поверх или заменой
 // (переименованием). Для fs.watch это РАЗНЫЕ события, поэтому пробник умеет оба.
 const mode = process.argv.includes("--rename") ? "rename" : "copy"
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3383)
+const PORT = uitestPort(3383)
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `live-external-${Date.now()}-${process.pid}`)
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir })

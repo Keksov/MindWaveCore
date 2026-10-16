@@ -32,6 +32,7 @@ import { chromium, type Browser, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
+import { withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
   const found = process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))
@@ -133,9 +134,8 @@ const transportButton = (aPage: Page, aIcon: string) =>
 
 // ── прогон ────────────────────────────────────────────────────────────────────────────────────
 
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  say("[проба] снимаю MW_SANDBOX_DIR")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  say("[проба] снимаю HK_SANDBOX_DIR")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `lc32-deadline-${Date.now()}-${process.pid}`)

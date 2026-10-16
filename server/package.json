@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "MW_DEV=1 ./bun.exe run ../../HostKitCore/server/dev-watch.ts --entry server.ts --default-port 3300",
+    "dev": "HK_DEV=1 ./bun.exe run ../../HostKitCore/server/dev-watch.ts --entry server.ts --default-port 3300",
     "start": "./bun.exe run server.ts",
     "typecheck": "./bun.exe ../ui/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "test": "NO_PROXY=localhost,127.0.0.1,::1 ./bun.exe test"

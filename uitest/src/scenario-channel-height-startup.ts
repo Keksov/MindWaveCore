@@ -29,9 +29,10 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 
 const WAVE_KEY = "mindwave-tracks-waveform-track-heights"
 const SPEC_KEY = "mindwave-tracks-spectrogram-track-heights"

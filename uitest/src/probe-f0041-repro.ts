@@ -40,15 +40,16 @@
 // предусловиях и сбросах — про сам прогон (движок не поднялся, состояние не сбросилось), и итог
 // эти два случая НЕ путает.
 //
-// Запуск: MW_UITEST_PORT=3381 node src/probe-f0041-repro.ts [--headed]
+// Запуск: HK_UITEST_PORT=3381 node src/probe-f0041-repro.ts [--headed]
 // (нужна прод-сборка UI в MindWaveCore/server/public — проба её НЕ пересобирает)
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3381)
+const PORT = uitestPort(3381)
 
 /** Сколько ждём, пока редактор догонит выбранный файл. Оправдание срока — замер контроля (случай 1). */
 const SWITCH_WAIT_MS = 20_000

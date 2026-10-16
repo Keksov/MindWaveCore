@@ -14,7 +14,7 @@
 //
 // Красный до починки доказан на corpus-rollback.ts от 64e53c7 (до CP2.1): отрава остаётся, (3) падает.
 //
-// Запуск: node src/scenario-corpus-persist-rollback.ts   (корпус обязателен: MW_SANDBOX_DIR не нужен,
+// Запуск: node src/scenario-corpus-persist-rollback.ts   (корпус обязателен: HK_SANDBOX_DIR не нужен,
 // откат сам работает над corpus/forest)
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"

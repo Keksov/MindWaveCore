@@ -24,7 +24,7 @@
 // Правка меняет содержимое, кэш рендера промахивается, Gnaural.exe рендерит большой файл секунды —
 // сервер занят настоящей работой во время следующих правок, как в инциденте.
 //
-// Песочница: MW_SANDBOX_DIR (корпус, откатывает раннер) или своя одноразовая с КОПИЕЙ корпусного
+// Песочница: HK_SANDBOX_DIR (корпус, откатывает раннер) или своя одноразовая с КОПИЕЙ корпусного
 // ForestMeditation.gnaural (риск из плана: корпус персистентный; счёт external — дельтой к базе).
 // Финал: перезапуск КЛИЕНТА (сервер живёт весь прогон) — external не должен появиться (дельта 0).
 //
@@ -34,8 +34,9 @@
 //
 // Запуск: node src/probe-f0024-journal-lag.ts [--cycles=8] [--pause=5] [--window=30]
 //         [--mute-append] [--no-load] [--headed]
-// Порт: MW_UITEST_PORT (по умолчанию 3393 — свой, F-0001). Раннер — node (память: bun виснет на
-// chromium.launch). Археология JLR-D9: MW_IDLE_TIMEOUT_SEC=120 наследуется сервером песочницы.
+// Порт: HK_UITEST_PORT (по умолчанию 3393 — свой, F-0001). Раннер — node (память: bun виснет на
+// chromium.launch). Археология JLR-D9: HK_IDLE_TIMEOUT_SEC=120 (до GCY4.4 — MW_IDLE_TIMEOUT_SEC, запасное)
+// наследуется сервером песочницы.
 import { createHash } from "node:crypto"
 import { createWriteStream } from "node:fs"
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises"
@@ -47,8 +48,9 @@ import { chromium, type Page, type Route } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
+import { readHostEnv, sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3393)
+const PORT = uitestPort(3393)
 const argNum = (aName: string, aDefault: number): number => {
   const raw = process.argv.find((aA) => aA.startsWith(`--${aName}=`))?.split("=")[1]
   return raw === undefined ? aDefault : Number(raw)
@@ -67,7 +69,7 @@ await mkdir(runDir, { recursive: true })
 // Песочница: корпус, если его дал раннер; иначе — одноразовая с копией корпусного файла (как
 // probe-f0026 --fresh): большой файл = длинные рендеры, а откат не нужен — каталог одноразовый.
 let freshDir: string | undefined
-if (process.env.MW_SANDBOX_DIR === undefined) {
+if (sandboxDirFromEnv() === undefined) {
   freshDir = join(tmpdir(), "mindwave-uitest", `f0024-lag-${Date.now()}-${process.pid}`)
   await mkdir(join(freshDir, "files"), { recursive: true })
   await copyFile(
@@ -86,7 +88,7 @@ const browser = await chromium.launch({ headless: !headed })
 console.log(`фикстура: ${fixture}`)
 console.log(`режим: cycles=${CYCLES} pause=${PAUSE_SEC}s window=${WINDOW_SEC}s` +
   `${muteAppend ? " MUTE-APPEND (самопроверка JLR-D5)" : ""}${noLoad ? " без нагрузки" : ""}` +
-  ` idle=${process.env.MW_IDLE_TIMEOUT_SEC ?? "0 (боевой)"}`)
+  ` idle=${readHostEnv("HK_IDLE_TIMEOUT_SEC", { fallback: "MW_IDLE_TIMEOUT_SEC" }) ?? "0 (боевой)"}`)
 console.log(`артефакты: ${runDir}`)
 
 // ---------- дисковая правда: refs.json, сегменты журнала, тень -----------------------------------

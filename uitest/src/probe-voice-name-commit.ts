@@ -34,7 +34,7 @@
 //
 // Выходы: 0 — все режимы отработали, наблюдения в сводке (вердикт ОТКАТ/доехало — по режимам);
 // 2 — отказ харнеса. Запуск: node src/probe-voice-name-commit.ts [--modes=name] [--type-delay=35]
-// [--headed]. Порт: MW_UITEST_PORT (по умолчанию 3394 — свой, F-0001). Раннер — node, не bun.
+// [--headed]. Порт: HK_UITEST_PORT (по умолчанию 3394 — свой, F-0001). Раннер — node, не bun.
 import { createWriteStream } from "node:fs"
 import { copyFile, mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -43,8 +43,9 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3394)
+const PORT = uitestPort(3394)
 const argNum = (aName: string, aDefault: number): number => {
   const raw = process.argv.find((aA) => aA.startsWith(`--${aName}=`))?.split("=")[1]
   return raw === undefined ? aDefault : Number(raw)

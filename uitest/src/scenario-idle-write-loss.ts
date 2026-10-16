@@ -28,9 +28,10 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { serverDir, startSandboxServer } from "./sandbox.ts"
 import { serverIdleTimeoutSec } from "./server-idle-setting.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 /** Пауза заведомо короче любого порога: контрольная фаза обязана быть зелёной всегда. */
 const SHORT_IDLE_SEC = 10
 /** Пауза, на которой находка воспроизводилась исторически (при idleTimeout = 120). */

@@ -6,7 +6,7 @@
 // Сам сценарий с тех пор прибирает за собой, но состояние, накопленное ДО этого, надо вернуть
 // один раз руками — этим скриптом.
 //
-// Запуск: MW_SANDBOX_DIR=<...>/uitest/corpus/forest node src/corpus-lane-view-reset.ts
+// Запуск: HK_SANDBOX_DIR=<...>/uitest/corpus/forest node src/corpus-lane-view-reset.ts
 import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"

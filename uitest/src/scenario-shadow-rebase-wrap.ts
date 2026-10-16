@@ -27,10 +27,11 @@ import { preloadFixture } from "./app-driver.ts"
 import { findVertex, laneCanvases, laneDurationSecFromFile } from "./canvas-drag.ts"
 import { checkInvariantIn } from "./schedule-invariant.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 const SETTLE_MS = 1500
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3381)
+const PORT = uitestPort(3381)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -41,9 +42,8 @@ const info = (aLine: string): void => console.log(`  · ${aLine}`)
 
 // FR-D8, как в scenario-journal-root-identity: сценарий ПРАВИТ исходный файл (выключает обёртку),
 // поэтому на корпусе ему делать нечего — всегда своя одноразовая песочница.
-if (process.env.MW_SANDBOX_DIR !== undefined) {
-  console.log("[сценарий] снимаю MW_SANDBOX_DIR: фикстура правится, корпус трогать нельзя")
-  delete process.env.MW_SANDBOX_DIR
+if (withdrawSandboxDirEnv()) {
+  console.log("[сценарий] снимаю HK_SANDBOX_DIR: фикстура правится, корпус трогать нельзя")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `rebase-wrap-${Date.now()}-${process.pid}`)

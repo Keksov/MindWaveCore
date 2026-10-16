@@ -1,6 +1,8 @@
 // UF1.2 (UF-D3/UF-D4): запуск ОТДЕЛЬНОГО экземпляра бэкенда в песочнице для фазз-прогонов.
 // Дев-серверы владельца (9000/3300) не трогаются; var/ и пользовательские данные уходят во
-// временный каталог; MW_WRITE_FENCE не даёт переписать реальные .gnaural (write-through JF-D2).
+// временный каталог; HK_WRITE_FENCE не даёт переписать реальные .gnaural (write-through JF-D2).
+// GCY4.4 (GCY-D38): серверу — нейтральные имена HK_RUNTIME_DIR/HK_WRITE_FENCE (до GCY4.4 — MW_*; сервер
+// MindWave читает их запасными до фазы 6); порт и готовая песочница — функциями uitest-env.ts.
 import { spawn, type ChildProcess } from "node:child_process"
 import { createWriteStream, existsSync } from "node:fs"
 import { copyFile, mkdir, readdir } from "node:fs/promises"
@@ -14,6 +16,7 @@ import { fileURLToPath } from "node:url"
 // и правило падения — в самом console-gate.ts.
 import "./console-gate.ts"
 import { createUiDiagTrail } from "./ui-diag-trail.ts"
+import { sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 export const serverDir = resolve(uitestDir, "..", "server")
@@ -32,7 +35,7 @@ export interface SandboxServer {
   readonly baseUrl: string
   readonly port: number
   readonly sandboxDir: string
-  /** Единственный разрешённый для записи корень (MW_WRITE_FENCE); здесь лежат фикстуры. */
+  /** Единственный разрешённый для записи корень (HK_WRITE_FENCE); здесь лежат фикстуры. */
   readonly filesDir: string
   readonly runtimeDir: string
   readonly fixturePaths: readonly string[]
@@ -120,22 +123,22 @@ async function copyFixtures(aFilesDir: string): Promise<string[]> {
 
 export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise<SandboxServer> {
   const log = aOptions.log ?? ((aLine: string) => console.log(aLine))
-  const port = aOptions.port ?? Number(process.env.MW_UITEST_PORT ?? 3377)
+  const port = aOptions.port ?? uitestPort(3377)
 
   if (!existsSync(join(serverDir, "public", "index.html"))) {
     throw new Error(`server/public/index.html отсутствует — соберите UI: cd MindWaveCore/ui && bun run build`)
   }
   if (!(await portIsFree(port))) {
-    throw new Error(`порт ${port} уже занят — останови процесс или задай MW_UITEST_PORT`)
+    throw new Error(`порт ${port} уже занят — останови процесс или задай HK_UITEST_PORT`)
   }
 
-  // FR1.2 (forest-run): MW_SANDBOX_DIR указывает на ГОТОВУЮ песочницу (персистентный корпус) —
+  // FR1.2 (forest-run): HK_SANDBOX_DIR указывает на ГОТОВУЮ песочницу (персистентный корпус) —
   // фикстуры не перекладываются, журнал/тень/кэши в localappdata переживают прогоны. Окружение
   // побеждает ДАЖЕ явный sandboxDir сценария (FR-D8): свой каталог рестарт-сценариям нужен был
   // только как стабильное имя между фазами, а корпус стабилен по определению — так рестарты и
   // правки идут над корпусом (все тесты на реальных данных), фаза 2 с явным copyFixtures:false
   // ложится на тот же каталог без изменений.
-  const envSandboxDir = process.env.MW_SANDBOX_DIR
+  const envSandboxDir = sandboxDirFromEnv()
   const sandboxDir = envSandboxDir ?? aOptions.sandboxDir ??
     join(tmpdir(), "mindwave-uitest", `sbx-${Date.now()}-${process.pid}`)
   const runtimeDir = join(sandboxDir, "runtime")
@@ -161,8 +164,8 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
     env: {
       ...process.env,
       PORT: String(port),
-      MW_RUNTIME_DIR: runtimeDir,
-      MW_WRITE_FENCE: filesDir,
+      HK_RUNTIME_DIR: runtimeDir,
+      HK_WRITE_FENCE: filesDir,
       LOCALAPPDATA: localAppDataDir,
       NO_PROXY: "localhost,127.0.0.1,::1",
     },

@@ -38,7 +38,7 @@
 // ПОЧЕМУ ФИКСТУРА, А НЕ noname. Предмет шага — состав голосов открытого документа, и он ни в чём
 // не зависит от того, какой это документ. Локальная фикстура `points.gnaural` даёт литеральные
 // точки (без preparse-генератора), то есть правки честно персистятся в файл, и он лежит внутри
-// забора MW_WRITE_FENCE песочницы.
+// забора HK_WRITE_FENCE песочницы.
 //
 // Запуск: node src/scenario-np52-voice-add-remove.ts [--headed]
 import { tmpdir } from "node:os"
@@ -50,9 +50,10 @@ import { preloadFixture } from "./app-driver.ts"
 import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
 import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3392)
+const PORT = uitestPort(3392)
 
 /** Подъём страницы + сетевой круг + разбор расписания. */
 const OPEN_WAIT_MS = 60_000

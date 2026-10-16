@@ -38,7 +38,7 @@ export interface ReplayAudioControlOptions {
    * создавалась ПОЗЖЕ этой фабрики (до GCY3.6); замыкание читает значение в момент вызова.
    */
   readonly getSession: () => ReplayAudioSession
-  /** Корни, разрешённые движку к чтению (fs-browser roots или заборчик MW_WRITE_FENCE). */
+  /** Корни, разрешённые движку к чтению (fs-browser roots или заборчик HK_WRITE_FENCE). */
   readonly getAccessRoots: () => Promise<readonly string[]>
   /** Куда класть временный файл реплея; в проде — tmpdir(). */
   readonly tempDir: string

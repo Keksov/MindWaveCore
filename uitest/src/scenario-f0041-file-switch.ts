@@ -50,9 +50,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3382)
+const PORT = uitestPort(3382)
 
 /** Длительность обоих расписаний. Заведомо больше любого ожидания замка — см. шапку. */
 const SCHEDULE_SEC = 600
@@ -187,9 +188,8 @@ async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
 // Сценарий ЗАПУСКАЕТ движок и кладёт свои фикстуры рядом с фикстурами песочницы — корпус ему
 // давать нельзя (файлы остались бы в корпусе навсегда). Основную защиту держит раннер
 // (corpusSafe: false), здесь — вторая, на случай запуска руками.
-if (process.env["MW_SANDBOX_DIR"] !== undefined) {
-  say("[сценарий] снимаю MW_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
-  delete process.env["MW_SANDBOX_DIR"]
+if (withdrawSandboxDirEnv()) {
+  say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `f0041-file-switch-${Date.now()}-${process.pid}`)

@@ -24,7 +24,7 @@
 // ПОЧЕМУ КОРЕНЬ ПОЛЬЗОВАТЕЛЬСКИХ ДАННЫХ ПЕРЕНОСИТСЯ В ПЕСОЧНИЦУ ЯВНО. noname лежит по NP-D1 в
 // `<userDataRoot>/documents/`, а в песочнице `userDataRoot` по умолчанию — `<sandbox>/localappdata/
 // KKSoundCore` (LOCALAPPDATA подменён в sandbox.ts). При этом ДОСТУП К АУДИОФАЙЛАМ у сервера
-// ограничен заборчиком MW_WRITE_FENCE = `<sandbox>/files` (server.ts: getAudioAccessRoots), и
+// ограничен заборчиком HK_WRITE_FENCE = `<sandbox>/files` (server.ts: getAudioAccessRoots), и
 // `GET /api/audio/schedule?path=…` для файла вне заборчика отвечает 403 «outside the allowed roots».
 // То есть сам noname создался бы, а расписание его не загрузилось бы — и сценарий мерил бы не то.
 // Поэтому корень данных переставляется штатной ручкой `PATCH /api/project-settings` внутрь
@@ -39,9 +39,10 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3377)
+const PORT = uitestPort(3377)
 
 /** Сколько ждать появления noname в выборе: подъём страницы + сетевой круг + разбор расписания. */
 const NONAME_WAIT_MS = 60_000

@@ -28,9 +28,10 @@ import { chromium, type Page, type Route } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { projectDirFor } from "./project-dir.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
-const PORT = Number(process.env.MW_UITEST_PORT ?? 3394)
+const PORT = uitestPort(3394)
 
 let failures = 0
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
