@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-14",
-  "nextId": 103,
+  "updatedAt": "2026-10-16",
+  "nextId": 104,
   "findings": [
     {
       "id": "F-0017",
@@ -3840,6 +3840,29 @@
       "ownerVerdict": null,
       "notes": [],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "id": "F-0103",
+      "title": "Набор GnauralCore (bun run test, GNAURAL_AUDIO_TESTS=1) падает случайными таймаутами 5 с в разных файлах — каждый прогон в других",
+      "area": "GnauralCore: server/audio-cache-manifest.test.ts, server/version-log-gc.test.ts, ui/composables (NP7.6 отмена удаления голоса), server/gnaural-start-cancel.test.ts (ПОЛОСА, НАРУЖНАЯ СТОРОНА); таймаут bun test по умолчанию 5000 мс",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-16",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Verify шага GCY4.1 (e) плана gnauralcity, три полных прогона подряд на одном коде (GnauralCore e45e528 до коммита — правки (e) в GnauralCore: server/index.ts и testing.ts, которые не импортирует ни один тест GnauralCore, и комментарий ui/protocol/index.ts): 1) 2427/3 — три теста AudioCacheManifest «timed out after 5000ms» (5391–5891 мс) и «Unhandled error between tests» (totalBytes 100 вместо 350; ENOENT …\\outside.txt) — следствие таймаута; 2) 2425/5 — четыре теста GC (S8) version-log-gc таймаутом (5468–5688 мс) и ESC1.1 «ПОЛОСА, НАРУЖНАЯ СТОРОНА» (58172 мс); 3) 2429/1 — NP7.6 «удалить исключённый -> отменить -> повторить -> отменить» таймаутом (5171 мс). Отдельно каждый файл зелёный: audio-cache-manifest 8/0 за 1,15 с, version-log-gc 11/0 за 0,21 с. Весь набор шёл 283–331 с против 241 с утром того же дня (прогон GCY4.1 (d), 2430/0). Посторонних bun/node/Gnaural в момент проверки нет, загрузка ЦП 0; commit-память — 24,7 ГБ свободно из 59,1 ГБ (на GCY3.6 машина стояла у предела, F-0102). Логи: scratchpad сессии gnauralcity baseline/gcy41e/gnaural-tests.log, gnaural-tests-r2.log, gnaural-tests-r3.log."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-10-16"
     }
   ]
 }
