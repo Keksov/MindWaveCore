@@ -17,19 +17,64 @@ cd MindWaveCore\uitest
 сценария, `HK_UITEST_PORT` его переопределяет; `HK_RUNTIME_DIR`/`HK_WRITE_FENCE`/`LOCALAPPDATA` →
 временный каталог; готовая песочница — `HK_SANDBOX_DIR`. Имена — GCY-D38; прежние `MW_*` читаются
 запасными до фазы 6 плана gnauralcity, `src/uitest-env.ts`) — дев-серверы
-на 9000/3300 не трогаются, реальные данные недоступны для записи. Сервер отдаёт
-`server/public`, поэтому UI должен быть собран (`cd ui && bun run build`).
+на 9000/3300 и 9010/3310 не трогаются, реальные данные недоступны для записи. Сервер отдаёт
+`server/public` СВОЕГО хоста, поэтому UI хоста должен быть собран (`cd MindWaveCore/ui && bun run build`,
+для Gnauralcity — `cd Gnauralcity/ui && bun run build`).
 
-**Хост** (GCY5.1, GCY-D31): песочница поднимает сервер хоста из реестра `hosts.json` — по умолчанию
+**Хост** (GCY5.1–5.2, GCY-D31): песочница поднимает сервер хоста из реестра `hosts.json` — по умолчанию
 MindWave, другой — переменной `HK_UITEST_HOST=<id>` (каталог сервера, `bun.exe`, собранный UI, след
-`server/var/ui-diag.log`, корень данных и маршрут — его; `src/hosts.ts`). Раннер ставит её каждому тесту
-из поля `host` его записи в `tests.json`. Корпус — свой на хост: `HOST_CORPORA` в `src/hosts.ts`
-(MindWave — `corpus/forest`); корпусный тест хоста без корпуса раннер не запускает.
+`server/var/ui-diag.log`, корень данных, маршрут и префикс ключей вида — его; `src/hosts.ts`). Хост один на
+процесс. Раннер ставит переменную каждому тесту из поля `host` его записи в `tests.json` (обязательно у
+каждой записи; у юнитов — `mindwave`, там оно ничего не выбирает). С GCY5.2 **аудио-сценарии идут на
+`gnauralcity`**; на `mindwave` — дым, ЭЭГ-режимы, архив и replay, оболочка (`smoke`, `sandbox-check` — у него
+двойник T-139 на Gnauralcity, `fuzz`, `model-fuzz`, `soak`, warn-полоса, и сценарии, завязанные на вкладки или
+сообщения хоста MindWave). Руками сценарий гоняется на хосте своей записи:
 
 ```bat
 set HK_UITEST_HOST=gnauralcity
 node src\sandbox-host-check.ts           # дым: песочница, след, данные и ключи вида — этого хоста
+node src\probe-panel-dock.ts             # аудио-сценарий — на хосте своей записи (T-33: gnauralcity)
 ```
+
+**Код сценария хоста MindWave не называет** (замок в `validate-qa.js`, по коду каталожных тестов и их
+модулей; комментарии свободны): ни ключей `mindwave-…`, ни `KKSoundCore`, ни пути `corpus/forest`. Вместо
+них: ключ вида — `viewKey("panel-layout")` (в node) или префикс `viewKeyPrefix()` аргументом в
+`addInitScript`/`evaluate` (`${aKeyPrefix}panel-…` в коде страницы — модулей uitest она не видит); корень
+данных — `sandbox.dataRootDir`, `dataRootOf(dir)`, `projectsRootOf(dir)` (`src/project-dir.ts`); файл
+Forest — корпус хоста процесса (`corpusGnauralPath()`, `src/corpus-seed.ts`). Префикс берётся из
+`viewKeyPrefix` реестра, а `validate-qa.js` сверяет его с `configureHostKeys({ keyPrefix })` boot-файла
+хоста. Маршрут у всех хостов — `/#/audio` (GCY-D21; страж — `server/uitest-hosts.test.ts`), поэтому литерал
+`/#/audio` в сценариях законен.
+
+## Корпус — свой на хост
+
+Персистентная песочница на реальном ForestMeditation (`HK_SANDBOX_DIR`; раннер — `node src\corpus-runner.ts
+[--profile=full|--only=T-xx,…]`, после каждого корпусного теста откат к посеву). Каталог корпуса объявлен
+в `HOST_CORPORA` (`src/hosts.ts`): MindWave — `corpus/forest` (корпус fuzz/model-fuzz/soak), Gnauralcity —
+`corpus/gnauralcity-forest` (корпусные аудио-сценарии). Корпуса в git нет; корпусный тест хоста без
+объявленного или непосеянного корпуса раннер не запускает. Все скрипты корпуса работают с корпусом хоста
+процесса (`HK_UITEST_HOST`).
+
+Корпус нового хоста сеется **копией посева корпуса другого хоста**, не из папки владельца (её трек давно
+другой) и **никогда не junction-ом** (2026-10-14 junction стёр настоящий корпус сквозь себя). Строго по одному:
+
+```bat
+node src\corpus-rollback.ts --label=PRE-seed            # источник (mindwave) — сначала к посеву
+set HK_UITEST_HOST=gnauralcity
+node src\corpus-seed.ts --from-host=mindwave             # копия файлов + проект заводит сервер хоста
+node src\corpus-seed-persist.ts --yes --reason="..."     # снимок посева персиста
+node src\corpus-warmup.ts                                # прогрев кэшей
+node src\corpus-rollback.ts --label=PRE-gnauralcity      # пре-ролл: обязан сойтись (ok=true)
+```
+
+`--from-host` отказывает, ничего не трогая, если целевой корпус уже есть, если файл источника не на посеве
+(sha ≠ `gnauralSha256`), если в корне его `files/` чужой `.gnaural` или проект разошёлся со списком посева.
+Он копирует `files/<Проект>/` побайтно, сверяет копию, пишет в `initial-meta.json` блок `seededFrom`, а
+предпосылки персиста (`voiceState`, `mixExcluded`) переносит продуктовым путём: проект заводит настоящий
+сервер хоста (`POST /api/projects/open`), сервер гасится по своему PID со сверкой командной строки, секции
+дописываются при остановленном сервере. Журнал и кэши не копируются. Пока журнала у корпуса нет (свежий
+посев, восстановление), откат не находит его head и жмёт Ctrl+Z до потолка — **пре-ролл длится ~6 минут**
+(365 с на посеве Gnauralcity 2026-10-16) и сходится; с первой записью журнала откаты — секунды.
 
 ```bat
 node src\smoke.ts                        # проверка Playwright
