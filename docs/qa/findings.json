@@ -3755,7 +3755,7 @@
       "title": "Пути /api/audio/file/ и /api/audio/schedule/ со слэшем на конце обходят loopback-охранник ручек",
       "area": "GnauralCore/server/server-module.ts:593 (охранник сравнивает url.pathname точно) и server-routes.ts:208/920/987 (маршрут — split(\"/\").filter(Boolean)); каркас слушает только 127.0.0.1 (HostKitCore/server/start.ts:205)",
       "severity": "low",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-10-14",
       "source": {
         "layer": "analysis",
@@ -3773,7 +3773,7 @@
       "actual": "Лишний слэш (в конце, в середине, двойной в начале) обходит охранник: маршрут разбирается по непустым сегментам, а охранник сравнивает путь строкой.",
       "invariant": "QA-I80",
       "plan": "docs/loopback-guard-patch-temp",
-      "regressionTest": null,
+      "regressionTest": "T-142",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-10-17",
@@ -3783,7 +3783,8 @@
       "notes": [
         "2026-10-17 (/qa triage): воспроизведено детерминированно (4/4 вариантов пути) вызовом настоящего fetch модуля. Достижимость: сервер слушает только 127.0.0.1, поэтому обход сейчас нельзя получить из сети — это дыра защиты в глубину на случай, если хост когда-нибудь станет слушать не только loopback.",
         "2026-10-17 (вердикт владельца): «Баг» — охранник должен судить по тому же разбору пути, что и маршрутизатор; чинить по /qa plan вместе с регрессионным замком.",
-        "2026-10-17 (/qa plan F-0099 F-0104): план docs/loopback-guard-patch-temp (LGT1.1, замок — юнит server-module.test.ts, LGT-D8); исполнение — /fix loopback-guard-patch-temp в новой сессии."
+        "2026-10-17 (/qa plan F-0099 F-0104): план docs/loopback-guard-patch-temp (LGT1.1, замок — юнит server-module.test.ts, LGT-D8); исполнение — /fix loopback-guard-patch-temp в новой сессии.",
+        "2026-10-17 (/qa close, шаг LGT3.1 плана docs/loopback-guard-patch-temp): исправлено шагом LGT1.1 (GnauralCore ea09ff7) — разбор пути в сегменты одна функция requestPathSegments (server-routes.ts), её зовут и маршрутизатор, и охранники fetch модуля (/api/fs/info, /api/audio/file, /api/audio/schedule узнаются по сегментам, LGT-D2). Обход прочих охранников GnauralCore/HostKitCore на то же расхождение — чисто (охранник записи файлового браузера уже брал ручку из тех же сегментов; start.ts:99 — маршрут ws-апгрейда, не охранник). Замок — T-142 (юнит, red-before: 10 обходов). Наблюдение вне находки: GET /api/audio/editor?path= читает .gnaural без loopback-охранника — AC3.2 его в список не включал; недостижимо снаружи (bind 127.0.0.1), находкой не заведено."
       ],
       "updatedAt": "2026-10-17"
     },
@@ -3896,7 +3897,7 @@
       "title": "В %TEMP% копятся каталоги ir82-patch-* (864 шт. на 2026-10-17) — не убираются после заплаток спектрограммы",
       "area": "GnauralCore/server/spectrogram-session.ts: :834 (mkdtemp ir82-patch-*), :945 (evictChunkRenders — dirname пути из кэша кусков не совпадает с chunkDirs), :952/:1570 (каталоги убирает только dispose сессии); GnauralCore/server/server-ws.ts:190 (dispose — только по закрытию сокета); server-module.ts:495 (disposeAudioSession сессий спектрограммы не закрывает)",
       "severity": "medium",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-10-17",
       "source": {
         "layer": "analysis",
@@ -3915,7 +3916,7 @@
       "actual": "Временные каталоги живут до закрытия сокета, а при смерти процесса (перезапуск дев-наблюдателем, сбой, по коду — и штатный выход каркаса) остаются навсегда: на 2026-10-17 их 864 с 2026-07-28, 2,4 ГБ — 34 с WAV (34–265 МБ) и 830 пустых.",
       "invariant": "QA-I81",
       "plan": "docs/loopback-guard-patch-temp",
-      "regressionTest": null,
+      "regressionTest": "T-141",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-10-17",
@@ -3925,7 +3926,8 @@
       "notes": [
         "2026-10-17 (/qa triage): воспроизведено на продуктовом пути (сервер песочницы gnauralcity, uitest/artifacts/qa-triage-2026-10-17/f0104-observe.txt и f0104-kill2.txt); два оставленных пробой каталога удалены вручную по полному пути. Не проверено прогоном, известно чтением кода: (а) штатный выход каркаса (SIGINT / restart-bun → dispose модулей) сессии спектрограммы сокетов не закрывает — каталоги остаются так же; (б) вытеснение куска из LRU каталог не убирает: путь результата после записи в кэш лежит в каталоге кэша, его dirname не входит в chunkDirs. Происхождение 830 ПУСТЫХ каталогов не установлено (кандидаты: отказ/сбой рендера оставляет пустой каталог до dispose; удаление файла прошло, а каталога — нет).",
         "2026-10-17 (вердикт владельца): «Баг» — временный кусок удалять сразу после копирования в кэш, убирать при любом завершении, подбирать оставленное прошлыми процессами. Владелец разрешил убрать накопленное: 864 каталога ir82-patch-* (2,4 ГБ) удалены из %TEMP% 2026-10-17, процессов bun/Gnaural в этот момент не было.",
-        "2026-10-17 (/qa plan F-0099 F-0104): план docs/loopback-guard-patch-temp (LGT2.1–LGT2.2, замок — scenario-patch-temp-cleanup.ts, LGT-D8); исполнение — /fix loopback-guard-patch-temp в новой сессии."
+        "2026-10-17 (/qa plan F-0099 F-0104): план docs/loopback-guard-patch-temp (LGT2.1–LGT2.2, замок — scenario-patch-temp-cleanup.ts, LGT-D8); исполнение — /fix loopback-guard-patch-temp в новой сессии.",
+        "2026-10-17 (/qa close, шаг LGT3.1 плана docs/loopback-guard-patch-temp): исправлено шагами LGT2.1 (GnauralCore 0afe1f7: кусок синтезируется в <корень данных>/cache/spectrogram-chunk-temp/<pid>-<момент создания>, публикация в кэш — переименованием, опубликованный/отказ/сбой убирают каталог сразу) и LGT2.2 (GnauralCore 1f41113: dispose модуля закрывает сессии спектрограммы всех сокетов и убирает каталог процесса; старт подбирает каталоги мёртвых процессов по pid + FILETIME создания). Замок — T-141 (сценарий, красный на коде до LGT2.1: 4 из 9, убитый сервер оставил %TEMP%\\ir82-patch-* на 93 МБ; зелёный дважды); юниты — T-143. Наследие %TEMP%\\ir82-patch-* не подбирается (LGT-D7): убрано владельцем 2026-10-17."
       ],
       "updatedAt": "2026-10-17"
     }

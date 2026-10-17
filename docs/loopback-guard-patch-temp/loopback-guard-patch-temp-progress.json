@@ -149,16 +149,26 @@
       "id": "LGT3.1",
       "phase": "3. Замки",
       "title": "Регрессионный замок F-0104 — uitest/src/scenario-patch-temp-cleanup.ts: красный на коде до LGT2.1 (копией), зелёный дважды после; заведён в tests.json (guards QA-I81, профиль fast); юнит F-0099 заведён в tests.json (guards QA-I80); /qa close F-0099, /qa close F-0104",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LGT2.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-patch-temp-cleanup.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "новый сценарий зелёный дважды; T-48, T-51 зелёные; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сценарий uitest/src/scenario-patch-temp-cleanup.ts (порт 3384, хост gnauralcity, 9 проверок): [A] заплатка синтезировала кусок и он лежал в <корень данных>/cache/spectrogram-chunk-temp/<pid>-<stamp>/ir82-patch-* (страховка от холостого прогона); [B] звук ГОТОВ → кусков в каталоге процесса 0, опубликованный в кэше; [C] sandbox.stop() (taskkill /T /F, браузер открыт) → каталог убитого процесса остался (предпосылка) → старт на той же песочнице его убрал; [D] новых %TEMP%\\ir82-patch-* нет.",
+        "Зелёный дважды на текущем коде (Gnauralcity/ui собран в LGT2.1, UI с тех пор не менялся): прогон 1 — 9/9 (правка 0:26 233.3 → +17.5, «chunk render» 1, кусок застан в 38968-134366986226244291/ir82-patch-yDGdOD, mix=ГОТОВ, каталог убитого pid 38968 убран новым стартом); прогон 2 — 9/9. Красный на коде до LGT2.1 (spectrogram-session.ts, server-module.ts, server-ws.ts GnauralCore подменены версиями ea09ff7 копией, файл состояния в scratchpad, восстановлены со сверкой sha, git status GnauralCore чист): 4 FAIL из 9 — кусок не в каталоге хоста; каталогов процесса нет (предпосылка); подбора нет; убитый сервер оставил %TEMP%\\ir82-patch-lbJVxz на 93 МБ — удалён по полному пути после сверки со снимком до прогона.",
+        "Реестр (tests.json nextId 141 → 144): T-141 — сценарий, guards QA-I81, профили fast/full/night (как T-51); T-142 — юнит F-0099 (server-module.test.ts), guards QA-I80, без профиля по образцу T-86; T-143 — юниты LGT2.1/2.2 (три файла GnauralCore), guards QA-I81, без профиля. /qa close: F-0099 → fixed, regressionTest T-142; F-0104 → fixed, regressionTest T-141; qa-knowledge.md — «Стережёт» у QA-I80 (T-142) и QA-I81 (T-141, T-143). T-48 и T-51 зелёные в LGT2.1 (код после них менялся только в LGT2.2 — dispose/старт модуля; T-141 прогнан после LGT2.2 и ходит тем же путём заплатки).",
+        "validate-qa.js — OK: 143 теста, 104 находки (fixed 83, rejected 21), 206 тестовых файлов достижимы verify, 148 server .ts в программе typecheck; «0 finding(s) awaiting a fix»; заметка QA-D2 о QA-I80/QA-I81 без замка ушла."
+      ]
     },
     {
       "id": "LGT3.2",
@@ -196,6 +206,11 @@
       "at": "2026-10-17",
       "step": "LGT2.2",
       "note": "done: dispose модуля закрывает сессии спектрограммы всех сокетов и убирает каталог процесса; старт подбирает каталоги мёртвых процессов по pid + моменту создания (GnauralCore 1f41113); замки красные на HEAD и на мутации; наборы зелёные."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "LGT3.1",
+      "note": "done: сценарий T-141 (scenario-patch-temp-cleanup.ts) красный на коде до LGT2.1 (4/9, %TEMP%\\ir82-patch-* 93 МБ от убитого сервера), зелёный 9/9 дважды; T-142 (юнит F-0099), T-143 (юниты F-0104) в реестре; F-0099 и F-0104 закрыты (fixed). Дальше — PAUSE LGT3.2, приёмка владельцем."
     }
   ]
 }
