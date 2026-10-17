@@ -9,11 +9,10 @@
 //   2. кламп: «99» → последняя точка И переход (owner req 3.4); «99» на ПОСЛЕДНЕЙ точке → в поле N,
 //      не «99» (немедленный локальный пересев, PN-D3 — снапшот в этом случае не приходит);
 //      «0» → первая; ArrowDown на первой — стоит (min=1);
-//   3. PN-D11/PN-D12: удаление предпоследней точки опустошает голос ЭХОМ записи (одинокая точка
-//      не образует сегмента; GT10.33 замораживает цель) — строка идентификации скрывается целиком.
-//      Промежуточное «[1]/1» существует на время эха (200–500+мс), и в нём редактор НЕАКТИВЕН
-//      (disable при pointCount===1 — живая проверка, не мёртвая вилка). Обе формы дают владельца
-//      требование «шагать некуда»: либо редактора нет, либо он неактивен;
+//   3. PN-D11/PN-D12 (с NP-D21, F-0101): удаление предпоследней точки оставляет голосу ОДНУ точку — в файле
+//      одна запись duration="0", строка «[1]/1» видна, редактор неактивен (QA-I68). До NP1.1 одинокая
+//      точка не образовывала сегмента и голос пустел эхом записи — строка скрывалась целиком; теперь
+//      требование владельца «шагать некуда» держит неактивный редактор (disable при pointCount===1);
 //   4. ОТСОЕДИНЁННОЕ окно (линия TD3.3, прецедент scenario-detached-editor-journal): правка поля
 //      формы, следом сразу переход и «протухший» blur — значения СТАРОЙ точки не попадают в НОВУЮ
 //      (pristine-guard формы, PN-D9/PN1.0). Свидетель — файл на диске, не DOM.
@@ -212,34 +211,33 @@ try {
     (await editor.getAttribute("max")) === "2" && !(await editor.isDisabled()),
     `max=${await editor.getAttribute("max")}`)
   await deleteBtn.click()
-  // PN-D12: опустошение приходит ЭХОМ записи, не синхронно (замерено: 200–500+мс, зависит от
-  // машины и сборки — фиксированная пауза тут дала бы то мигающий FAIL, то эхо посреди следующей
-  // части). Короткое промежуточное «[1]/1» СУЩЕСТВУЕТ, и в нём редактор обязан быть НЕАКТИВЕН
-  // (min=max, шагать некуда) — исходная проверка PN1.4 жива именно здесь. Ждём эхо поллингом.
-  let sawIntermediate = false
-  let liveEditorOnSinglePoint = false
-  const emptyDeadline = Date.now() + 10_000
-  while (Date.now() < emptyDeadline) {
-    const cnt = await main.locator(".point-inspector-panel__identity").count()
-    if (cnt === 0) break
-    if ((await editor.getAttribute("max").catch(() => null)) === "1") {
-      sawIntermediate = true
-      if (!(await editor.isDisabled().catch(() => true))) liveEditorOnSinglePoint = true
-    }
+  // F-0101: предпосылка PN-D11 «одинокая точка не образует сегмента — голос пустеет» снята планом
+  // new-project (NP1.1/NP1.6, NP-D21; QA-I68 — «ноль, одну, много: порога „минимум две“ нет ни в
+  // одном слое»): одна точка — ровный тон на всё расписание, ОДНА запись duration="0". Голос B
+  // остаётся с одной точкой, и требование PN1.4 «шагать некуда» держит неактивный редактор «[1]/1».
+  // Ждём не затишья файла (оно истинно и до жеста — F-0097), а его конкретного состояния: у голоса B
+  // одна запись, и это duration="0".
+  const voiceBEntries = async (): Promise<string[]> => {
+    const xml = await readFile(fixture, "utf8")
+    const second = xml.indexOf("<voice>", xml.indexOf("</voice>"))
+    const block = second < 0 ? "" : xml.slice(second, xml.indexOf("</voice>", second))
+    return [...block.matchAll(/<entry\b[^>]*\bduration="([\d.]+)"/gu)].map((aMatch) => aMatch[1]!)
+  }
+  let entriesB = await voiceBEntries()
+  const singleDeadline = Date.now() + 20_000
+  while (!(entriesB.length === 1 && Number(entriesB[0]) === 0) && Date.now() < singleDeadline) {
     await main.waitForTimeout(150)
+    entriesB = await voiceBEntries()
   }
-  if (sawIntermediate) {
-    check("промежуточное «[1]/1» (окно эха записи): редактор в нём неактивен (pointCount===1 → disable)",
-      !liveEditorOnSinglePoint)
-  } else {
-    info("промежуточное «[1]/1» не поймано — эхо опередило поллинг (законно, окно бывает короче тика)")
-  }
-  check(
-    "PN-D11/PN-D12: голос опустел эхом записи — строка идентификации скрыта, редактора нет",
-    (await main.locator(".point-inspector-panel__identity").count()) === 0,
-    `identity=${await main.locator(".point-inspector-panel__identity").count()}`,
-  )
+  check("голос B с одной точкой дошёл до файла: одна запись duration=\"0\" (NP-D21, QA-I68)",
+    entriesB.length === 1 && Number(entriesB[0]) === 0, `записи голоса B: [${entriesB.join(", ")}]`)
   await waitFileSettled()
+  check(
+    "PN-D11/PN-D12 (после NP-D21): одна точка остаётся — строка «[1]/1» на месте, редактор неактивен",
+    (await main.locator(".point-inspector-panel__identity").count()) === 1 &&
+      (await editor.getAttribute("max")) === "1" && (await editor.isDisabled()),
+    `identity=${await main.locator(".point-inspector-panel__identity").count()} max=${await editor.getAttribute("max")}`,
+  )
 
   // --- 5. Отсоединённое окно: правка + сразу переход + протухший blur (TD3.3 / PN-D9) -----------
   // Перецеливаемся на точку №3 голоса A (basefreq 200) и уводим панель в отдельное окно.

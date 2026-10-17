@@ -275,10 +275,15 @@ try {
   check("чекбокс «Аудио-графики» на месте", (await graphsBox.count()) === 1)
   // LS6 (владелец): подформа = два визуально выделенных блока, «Gnaural расписание» первым, и в
   // каждом блоке его чекбокс — самый верхний контрол.
+  // NP5.2 (владелец п.11, «удаление — в заголовке дорожки и в меню»): у непустой дорожки за ними
+  // идёт ТРЕТИЙ блок, «Удалить голос» — без заголовка, одна красная кнопка (F-0100: замок LS6 считал
+  // его нарушением). Блоки отображения проверяются как прежде, блок голоса — отдельно: последний.
   const blocks = await page.evaluate(() => {
     const menu = document.querySelector<HTMLElement>(".lane-view__menu")
     if (!menu) return null
-    const list = [...menu.querySelectorAll<HTMLElement>(".lane-view__block")]
+    const all = [...menu.querySelectorAll<HTMLElement>(".lane-view__block")]
+    const list = all.filter((b) => !b.classList.contains("lane-view__block--voice"))
+    const voice = all.filter((b) => b.classList.contains("lane-view__block--voice"))
     const cs = (el: HTMLElement) => getComputedStyle(el)
     return {
       count: list.length,
@@ -289,12 +294,22 @@ try {
         const rest = [...b.querySelectorAll<HTMLElement>(".lane-view__mode-row, .lane-view__chip")]
         return head !== null && rest.every((r) => head.getBoundingClientRect().top <= r.getBoundingClientRect().top)
       }),
+      voiceBlocks: voice.length,
+      voiceLast: voice.length === 0 || all[all.length - 1] === voice[0],
+      voiceOnlyRemove: voice.every((b) =>
+        b.querySelector(".lane-view__block-head") === null &&
+        b.querySelectorAll(".q-btn").length === 1 && b.querySelector(".lane-view__remove-voice") !== null),
     }
   })
   check(
     "подформа = два обведённых блока, «Gnaural расписание» первым",
     blocks !== null && blocks.count === 2 && blocks.bordered && blocks.headFirst &&
       blocks.order[0] === "Gnaural расписание" && blocks.order[1] === "Аудио-графики",
+    JSON.stringify(blocks),
+  )
+  check(
+    "блок «Удалить голос» (NP5.2) — не больше одного, последним, только кнопка удаления",
+    blocks !== null && blocks.voiceBlocks <= 1 && blocks.voiceLast && blocks.voiceOnlyRemove,
     JSON.stringify(blocks),
   )
   const sublanesShown = await page.locator(".tracks-panel__sublane").count()

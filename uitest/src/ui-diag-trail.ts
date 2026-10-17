@@ -169,3 +169,37 @@ export function createUiDiagTrail(aPath: string): UiDiagTrail {
     proveWired,
   }
 }
+
+/** Опрос следа по ходу сценария: каждый `take()` — только строки, завершённые после прошлого. */
+export interface UiDiagCursor {
+  /**
+   * Завершённые строки, дописанные после прошлого вызова (первый вызов — все). Строка без `\n` на
+   * конце ещё дописывается — она придёт следующим вызовом целиком, а не обрезком (T-48). Файл стал
+   * короче отметки (его усекли или начали заново) — чтение с начала. Нет файла — отказ.
+   */
+  take(): Promise<string[]>
+}
+
+/**
+ * F-0102: курсор по БАЙТОВОЙ отметке. Прежний опрос (`readText()` + `split` + счёт строк) на каждом
+ * тике читал след целиком, а строки, которые сценарий оставлял себе, — срезы V8 — держали в памяти
+ * весь текст тика: на логе 22 МБ +44 МБ кучи на каждую удержанную строку, процесс сценария до 1,1 ГБ
+ * и падение 0xC0000409 у машины с исчерпанным commit. Здесь каждый тик читает только новые байты, и
+ * удержанная строка держит лишь их.
+ */
+export function createUiDiagCursor(aTrail: UiDiagTrail): UiDiagCursor {
+  let mark = 0
+  const NEWLINE = 0x0a
+  return {
+    take: async () => {
+      if ((await aTrail.size()) < mark) mark = 0
+      const fresh = await aTrail.since(mark)
+      const end = fresh.lastIndexOf(NEWLINE) + 1
+      if (end === 0) return []
+      mark += end
+      const lines = fresh.subarray(0, end).toString("utf8").split("\n")
+      lines.pop() // пустой хвост после завершающего \n
+      return lines
+    },
+  }
+}

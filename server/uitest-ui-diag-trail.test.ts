@@ -23,7 +23,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
-import { UI_DIAG_WIRING_MARK, createUiDiagTrail } from "../uitest/src/ui-diag-trail.ts"
+import { UI_DIAG_WIRING_MARK, createUiDiagCursor, createUiDiagTrail } from "../uitest/src/ui-diag-trail.ts"
 
 const UITEST_SRC = resolve(import.meta.dir, "..", "uitest", "src")
 
@@ -88,6 +88,48 @@ describe("след ui-diag.log: нет файла — отказ, а не пус
     await writeFile(path, "ок\n")
     expect(Buffer.byteLength("ок\n")).toBeLessThan(mark)
     expect((await trail.since(mark)).toString("utf8")).toBe("ок\n")
+  })
+})
+
+// F-0102 (и F-0098): опрос следа по ходу сценария читал файл ЦЕЛИКОМ на каждом тике, а строки, которые
+// сценарий оставлял себе, держали весь текст тика (срезы V8): на логе 22 МБ — +44 МБ кучи на строку,
+// процесс сценария до 1,1 ГБ и 0xC0000409 на машине с исчерпанным commit. Курсор читает только байты
+// после своей отметки и отдаёт только завершённые строки.
+describe("след ui-diag.log: курсор опроса — только новые завершённые строки", () => {
+  test("первый take — все строки; дальше только дописанное; хвост без \\n ждёт следующего take", async () => {
+    const path = join(await makeRoot(), "ui-diag.log")
+    await writeFile(path, "a\nb\n")
+    const cursor = createUiDiagCursor(createUiDiagTrail(path))
+    expect(await cursor.take()).toEqual(["a", "b"])
+    expect(await cursor.take()).toEqual([])
+
+    // Дозапись разрезала строку посреди многобайтной буквы: обрезок не отдаётся и не теряется.
+    const line = Buffer.from("chunk render Ж\n")
+    await appendFile(path, Buffer.concat([Buffer.from("c\n"), line.subarray(0, line.length - 2)]))
+    expect(await cursor.take()).toEqual(["c"])
+    await appendFile(path, line.subarray(line.length - 2))
+    expect(await cursor.take()).toEqual(["chunk render Ж"])
+  })
+
+  test("файл стал короче отметки — чтение с начала; файла нет — отказ", async () => {
+    const path = join(await makeRoot(), "ui-diag.log")
+    await writeFile(path, "старое длинное\n")
+    const cursor = createUiDiagCursor(createUiDiagTrail(path))
+    await cursor.take()
+    await writeFile(path, "ок\n")
+    expect(await cursor.take()).toEqual(["ок"])
+
+    await rm(path)
+    const outcome = await cursor.take().then(() => "прочитано", (aError: unknown) => String(aError))
+    expect(outcome).toContain("ui-diag.log не найден")
+  })
+
+  test("сценарии, опрашивающие след в цикле (T-48, T-51), читают его курсором, а не целиком", () => {
+    for (const name of ["scenario-sound-ready-after-edit.ts", "scenario-spectrum-restart-corpus.ts"]) {
+      const text = readFileSync(join(UITEST_SRC, name), "utf8")
+      expect(`${name}: курсор ${text.includes("createUiDiagCursor(uiDiagTrail)")}, readText ${text.includes("uiDiagTrail.readText(")}`)
+        .toBe(`${name}: курсор true, readText false`)
+    }
   })
 })
 

@@ -39,6 +39,7 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
+import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
@@ -68,18 +69,11 @@ const fixture = sandbox.fixturePaths[0]!
  * Строки следа, появившиеся после прошлой отметки (образец probe-spectrum-restart-cache), но
  * ТОЛЬКО ЗАВЕРШЁННЫЕ: чтение наперегонки с дозаписью отдаёт последнюю строку обрезанной, прежний
  * счёт помечал её прочитанной, и дописанный остаток терялся навсегда — так в этом замке пропадали
- * строки заплаток, приходящие пачкой в момент самой активной записи следа.
+ * строки заплаток, приходящие пачкой в момент самой активной записи следа. Чтение — курсором по
+ * байтам (F-0098/F-0102): полное чтение следа на каждом тике держало копии многомегабайтного лога.
  */
-let logMark = 0
-const takeTrail = async (): Promise<string[]> => {
-  const text = await uiDiagTrail.readText()
-  const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
-  lines.pop() // пустой хвост после завершающего \n
-  if (lines.length < logMark) logMark = 0 // след начали заново (uiDiagReset)
-  const fresh = lines.slice(logMark)
-  logMark = lines.length
-  return fresh
-}
+const trailCursor = createUiDiagCursor(uiDiagTrail)
+const takeTrail = async (): Promise<string[]> => await trailCursor.take()
 
 /** Ждать, пока след затихнет: рендеры открытия закончились. */
 const waitQuiet = async (aQuietMs = 8000, aMaxMs = 300_000): Promise<void> => {

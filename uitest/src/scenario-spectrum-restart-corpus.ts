@@ -34,6 +34,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { dataRootOf } from "./project-dir.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
+import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
@@ -63,17 +64,13 @@ const tileDir = join(dataRootOf(bigDir), "cache", "spectrogram-overview")
 
 const tiles = async (): Promise<Set<string>> => new Set(await readdir(tileDir).catch(() => []))
 
-/** Завершённые строки следа после прошлой отметки (обрезанный хвост теряется навсегда — T-48). */
-let logMark = 0
-const takeTrail = async (): Promise<string[]> => {
-  const text = await uiDiagTrail.readText()
-  const lines = text.slice(0, text.lastIndexOf("\n") + 1).split("\n")
-  lines.pop()
-  if (lines.length < logMark) logMark = 0
-  const fresh = lines.slice(logMark)
-  logMark = lines.length
-  return fresh
-}
+/**
+ * Завершённые строки следа после прошлой отметки (обрезанный хвост теряется навсегда — T-48).
+ * Курсором по байтам (F-0102): полное чтение на каждом тике, со строками, которые `settle` оставляет
+ * себе, держало по копии лога на строку — процесс сценария до 1,1 ГБ на логе 22 МБ.
+ */
+const trailCursor = createUiDiagCursor(uiDiagTrail)
+const takeTrail = async (): Promise<string[]> => await trailCursor.take()
 
 const INTERESTING = /source acquire|acquireMs|chunk (render|disk-hit|reuse)|patch solo|background render|tile warm|wav (взят|ОТРЕНДЕРЕН|дождался|СОБРАН)/u
 
