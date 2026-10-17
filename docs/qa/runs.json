@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-16",
+  "updatedAt": "2026-10-17",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -5519,6 +5519,40 @@
         "F-0100",
         "F-0101"
       ]
+    },
+    {
+      "id": "R-2026-10-17-01",
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
+      "profile": "targeted",
+      "build": "Триаж F-0098…F-0104. Хост gnauralcity: Gnauralcity/server/public собран 2026-10-17 07:02 (после последней правки GnauralCore/ui fa35ace); MindWaveCore a9153f0, GnauralCore fa35ace; uitest с починками F-0100/F-0101/F-0102 (рабочее дерево). node напрямую, по одному-два прогона одновременно. Набор GnauralCore (F-0103) — 4 полных прогона: Bun 1.3.13 и 1.3.11 по два.",
+      "results": [
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "до починки теста 43/44 — красный дословно как F-0100; после — 44/44",
+          "artifacts": "uitest/artifacts/qa-triage-2026-10-17/t38-run1.log, uitest/artifacts/qa-triage-2026-10-17/t38-run2.log"
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "до починки теста 1 FAIL — дословно как F-0101 (identity=1); после — все проверки зелёные",
+          "artifacts": "uitest/artifacts/qa-triage-2026-10-17/t88-run1.log, uitest/artifacts/qa-triage-2026-10-17/t88-run2.log"
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "до починки 3/3 зелёных (обычный, наблюдение %TEMP%, убийство сервера для F-0104 — сценарий всё равно OK), после перехода на курсор следа 1/1, хвост 3,1 с",
+          "artifacts": "uitest/artifacts/qa-triage-2026-10-17/t48-run1.log, uitest/artifacts/qa-triage-2026-10-17/t48-kill2.log, uitest/artifacts/qa-triage-2026-10-17/t48-cursor.log"
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "после перехода на курсор следа 1/1",
+          "artifacts": "uitest/artifacts/qa-triage-2026-10-17/t51-cursor.log"
+        }
+      ],
+      "findings": []
     }
   ]
 }

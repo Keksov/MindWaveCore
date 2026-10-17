@@ -3729,7 +3729,7 @@
       "title": "T-48 (scenario-sound-ready-after-edit): процесс сценария завершился с кодом 3221226505 (0xC0000409) без сообщения — один раз из пяти",
       "area": "MindWaveCore/uitest/src/scenario-sound-ready-after-edit.ts; процесс node сценария (опрос следа ui-diag.log после правки)",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-13",
       "source": {
         "layer": "scenario",
@@ -3738,23 +3738,24 @@
         "detail": "Серия T-48,T-12 после правок GCY3.3 (рабочее дерево: читатели следа через uiDiagTrail, проверка проводки песочницы). Последняя строка сценария — «правка зафиксирована (233.3 → +19)» (шаг 2, начало опроса следа), затем раннер: «T-48: exit=3221226505 rollback=0 за 37с»; стека и сообщения нет, в uitest/artifacts/forest-2026-10-13-20-47-09/T-48.log, T-48.server.log и T-48.ui-diag.log (4290 байт) ничего сверх этого. Сразу после — 4 зелёных из 4 (один прямой запуск и три через раннер, 7.6 с до ГОТОВ, хвост 2.4 с). Код 0xC0000409 в истории runs/findings/артефактов не встречался ни разу. Слушателей 3377/3385, headless-браузеров и Gnaural.exe после падения не осталось."
       },
       "repro": [],
-      "expected": "",
-      "actual": "",
+      "expected": "T-48 зелёный; процесс сценария не падает.",
+      "actual": "Процесс node сценария один раз из пяти умер с 0xC0000409 без стека — на машине с commit у предела (F-0102), во время опроса следа ui-diag.log 22 МБ.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
       "notes": [
-        "2026-10-14: вероятно то же, что F-0102: процесс сценария, опрашивающий след ui-diag.log (22 МБ) с удержанием строк-срезов, падает с 0xC0000409 при исчерпании commit машины (замер в F-0102). Не подтверждено на T-48 отдельно."
+        "2026-10-14: вероятно то же, что F-0102: процесс сценария, опрашивающий след ui-diag.log (22 МБ) с удержанием строк-срезов, падает с 0xC0000409 при исчерпании commit машины (замер в F-0102). Не подтверждено на T-48 отдельно.",
+        "2026-10-17 (/qa triage): ДЕФЕКТ ТЕСТА, тот же механизм, что F-0102 (там замерен). T-48 опрашивал след тем же приёмом: каждый тик takeTrail читал ui-diag.log целиком (readText + split), и всякая строка, которую сценарий оставлял себе, держала текст тика целиком (срез V8). Само падение 0xC0000409 не воспроизводится по желанию — нужна машина с исчерпанным commit; воспроизведён механизм (проба uitest/artifacts/qa-triage-2026-10-17/f0102-retain-probe.ts: +44 МБ кучи на удержанную строку). Починка теста в этом проходе: T-48 и T-51 читают след курсором по байтовой отметке createUiDiagCursor (uitest/src/ui-diag-trail.ts) — тик читает только новые байты; юнит-замки курсора и «эти два сценария не читают след целиком» — MindWaveCore/server/uitest-ui-diag-trail.test.ts. После починки T-48 на хосте gnauralcity 1/1 зелёный (хвост 3,1 с при пороге 5 с, uitest/artifacts/qa-triage-2026-10-17/t48-cursor.log). Сейчас предпосылка ослабла сама: с GCY5.2 T-48/T-51 идут на хосте gnauralcity, его след 1,2 МБ, — но он растёт с каждым прогоном."
       ],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "F-0099",
       "title": "Пути /api/audio/file/ и /api/audio/schedule/ со слэшем на конце обходят loopback-охранник ручек",
-      "area": "MindWaveCore/server/server.ts (охранник loopback для аудио-ручек; маршрутизация по сегментам) — при GCY3.6 переезжает в GnauralCore/server",
+      "area": "GnauralCore/server/server-module.ts:593 (охранник сравнивает url.pathname точно) и server-routes.ts:208/920/987 (маршрут — split(\"/\").filter(Boolean)); каркас слушает только 127.0.0.1 (HostKitCore/server/start.ts:205)",
       "severity": "low",
-      "status": "new",
+      "status": "triage",
       "discoveredAt": "2026-10-14",
       "source": {
         "layer": "analysis",
@@ -3762,22 +3763,29 @@
         "seed": null,
         "detail": "Найдено чтением кода при исследовании GCY3.6 (этап 1, MindWaveCore 027e3ee): охранник сравнивает путь точно, а маршрут разбирается по сегментам, поэтому вариант со слэшем на конце доходит до ручки, минуя проверку. Сервер слушает только 127.0.0.1, поэтому снаружи недостижимо. Не воспроизведено инструментально; в GCY3.6 переносится как есть (D12)."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "Проба uitest/artifacts/qa-triage-2026-10-17/f0099-probe.ts (bun, из GnauralCore/server): настоящий createGnauralServerModule во временном каталоге, в заборчике лежит WAV 52 байта, поддельный сервер отвечает requestIP = 192.168.1.20 (так делает server-module.test.ts)",
+        "GET /api/audio/file?path=<wav> → 403 «Audio file access is restricted to same-machine (loopback) callers» — охранник работает",
+        "GET /api/audio/file/?path=<wav>, /api//audio/file?…, //api/audio/file?… → 200, отдаются все 52 байта audio/wav",
+        "GET /api/audio/schedule/?path=… → доходит до ручки мимо охранника (404 «Audio file not found» вместо 403)"
+      ],
+      "expected": "Любой путь, который маршрутизатор разбирает в /api/audio/file или /api/audio/schedule, проходит через loopback-охранник: чужой адрес получает 403.",
+      "actual": "Лишний слэш (в конце, в середине, двойной в начале) обходит охранник: маршрут разбирается по непустым сегментам, а охранник сравнивает путь строкой.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-14"
+      "notes": [
+        "2026-10-17 (/qa triage): воспроизведено детерминированно (4/4 вариантов пути) вызовом настоящего fetch модуля. Достижимость: сервер слушает только 127.0.0.1, поэтому обход сейчас нельзя получить из сети — это дыра защиты в глубину на случай, если хост когда-нибудь станет слушать не только loopback."
+      ],
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "F-0100",
       "title": "T-38 (probe-lane-solo-eye) красный: подформа вида дорожки — три блока вместо ожидаемых двух",
       "area": "MindWaveCore/uitest/src/probe-lane-solo-eye.ts:296 (count === 2); GnauralCore/ui/components/LaneViewDropdown.vue:116 (блок «Удалить голос»)",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-14",
       "source": {
         "layer": "scenario",
@@ -3786,21 +3794,23 @@
         "detail": "«НЕ ПРОШЛО подформа = два обведённых блока, «Gnaural расписание» первым — {\"count\":3,\"order\":[\"Gnaural расписание\",\"Аудио-графики\",\"\"],\"bordered\":true,\"headFirst\":false}» (42/43) — в профиле fast GCY3.6 и в повторе (uitest/artifacts/forest-2026-10-13-23-39-55, uitest/artifacts/forest-2026-10-14-00-35-27). Красный дословно так же на коде до GCY3.6 (MindWaveCore dcd382c, GnauralCore c517815) и до плана gnauralcity (MindWaveCore bbfc2b5, GnauralCore 7ff986f) — scratchpad сессии gnauralcity: gcy36-bisect/ (копии ws — до GCY3.6, wsplan — до плана, ws36 — HEAD+6b; логи run*.log, mem-*.csv, пробы trail-retain-probe*.ts). Последний зелёный 2026-09-09. Кандидат по коду (бисекцией не подтверждён): третий блок lane-view__block--voice добавлен GnauralCore b81db5a (NP5.2, 2026-09-18)."
       },
       "repro": [],
-      "expected": "",
-      "actual": "",
+      "expected": "T-38 зелёный.",
+      "actual": "Замок LS6 ждал в подформе вида ровно два блока, а у непустой дорожки их три: третий — «Удалить голос» (без заголовка, одна красная кнопка), добавленный GnauralCore b81db5a (NP5.2) по требованию владельца п.11 «удаление — в заголовке дорожки и в меню».",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-14"
+      "notes": [
+        "2026-10-17 (/qa triage): ДЕФЕКТ ТЕСТА (замок отстал от решения владельца). Воспроизведено дословно прогоном на хосте gnauralcity: {\"count\":3,\"order\":[\"Gnaural расписание\",\"Аудио-графики\",\"\"],\"headFirst\":false}, 43/44 (uitest/artifacts/qa-triage-2026-10-17/t38-run1.log). Третий блок — lane-view__block--voice из NP5.2 (GnauralCore/ui/components/LaneViewDropdown.vue:116, b81db5a, 2026-09-18), это и есть кандидат из описания; последний зелёный 2026-09-09 — до NP5.2. Починка теста: блоки отображения проверяются как прежде (два, обведены, «Gnaural расписание» первым, чекбокс сверху), блок голоса — отдельной проверкой (не больше одного, последним, без заголовка, только кнопка удаления). После починки 44/44 (uitest/artifacts/qa-triage-2026-10-17/t38-run2.log)."
+      ],
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "F-0101",
       "title": "T-88 (scenario-point-number-nav) красный: «голос опустел эхом записи — строка идентификации скрыта, редактора нет»",
       "area": "MindWaveCore/uitest/src/scenario-point-number-nav.ts (PN-D11/PN-D12); голос с одной точкой (план new-project NP1.1/NP1.6)",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-14",
       "source": {
         "layer": "scenario",
@@ -3809,21 +3819,23 @@
         "detail": "«FAIL: PN-D11/PN-D12: голос опустел эхом записи — строка идентификации скрыта, редактора нет — identity=1», 366 с — в профиле fast GCY3.6 и в повторе (uitest/artifacts/forest-2026-10-13-23-39-55, uitest/artifacts/forest-2026-10-14-00-35-27). Красный дословно так же на коде до GCY3.6 и до плана gnauralcity (scratchpad сессии gnauralcity: gcy36-bisect/ (копии ws — до GCY3.6, wsplan — до плана, ws36 — HEAD+6b; логи run*.log, mem-*.csv, пробы trail-retain-probe*.ts)). Последний зелёный 2026-09-09. Кандидат по коду (бисекцией не подтверждён): предпосылка PN-D11 «одинокая точка не образует сегмента — голос пустеет» снята GnauralCore 4c7757b (NP1.1, 2026-09-15) и 9e19db5 (NP1.6, 2026-09-16)."
       },
       "repro": [],
-      "expected": "",
-      "actual": "",
+      "expected": "T-88 зелёный.",
+      "actual": "Замок PN-D11 ждал, что после удаления предпоследней точки голос опустеет эхом записи и строка идентификации исчезнет; по NP-D21 (QA-I68) одна точка — законный голос: строка «[1]/1» остаётся, редактор номера неактивен.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-14"
+      "notes": [
+        "2026-10-17 (/qa triage): ДЕФЕКТ ТЕСТА (предпосылка снята планом new-project). Воспроизведено дословно прогоном на хосте gnauralcity: «FAIL … identity=1», при этом соседняя проверка «промежуточное [1]/1: редактор неактивен» — PASS (uitest/artifacts/qa-triage-2026-10-17/t88-run1.log). Предпосылка PN-D11 «одинокая точка не образует сегмента — голос пустеет» снята NP1.1/NP1.6 (GnauralCore 4c7757b, 9e19db5): QA-I68 — «ноль, одну, много: порога „минимум две“ нет ни в одном слое», одна точка — ОДНА запись duration=\"0\". Требование PN1.4 «шагать некуда» живо — его держит disable редактора при pointCount===1 (PointInspectorView.vue:77). Починка теста: после третьего удаления ждём КОНКРЕТНОЕ состояние файла — у голоса B одна запись и она duration=\"0\" (до жеста было ложно: одна запись с duration>0), затем строка «[1]/1» на месте, max=1, редактор неактивен; T-88 стережёт теперь и QA-I68. После починки T-88 весь зелёный (uitest/artifacts/qa-triage-2026-10-17/t88-run2.log)."
+      ],
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "F-0102",
       "title": "T-51 (scenario-spectrum-restart-corpus): процесс сценария падает с 0xC0000409 / воркер спектра «Out of memory» — исчерпание памяти машины, читатель следа держит копии лога 22 МБ",
       "area": "MindWaveCore/uitest/src/scenario-spectrum-restart-corpus.ts (takeTrail/settle — срезы split() удерживают весь текст лога); машина владельца: commit у предела",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-14",
       "source": {
         "layer": "scenario",
@@ -3831,22 +3843,28 @@
         "seed": null,
         "detail": "Профиль fast GCY3.6 и повтор: «T-51: exit=3221226505» (uitest/artifacts/forest-2026-10-13-23-39-55, uitest/artifacts/forest-2026-10-14-00-35-27); прямой запуск — «tile warm … FAILED: get-tile (warm) failed: Out of memory». Расследование (scratchpad сессии gnauralcity: gcy36-bisect/ (копии ws — до GCY3.6, wsplan — до плана, ws36 — HEAD+6b; логи run*.log, mem-*.csv, пробы trail-retain-probe*.ts)): commit машины 56.5–57.8 ГБ при лимите 59.06 ГБ (nonpaged pool 11.9 ГБ, аптайм с 28.09); с копией лога 22 МБ процесс сценария держит 630–1124 МБ (куча до 882 МБ), с маленьким логом ≈140 МБ и зелёный; на коде до GCY3.6 с тем же логом 1 красный из 3 (OOM воркера и «посчитано заново 9»), на HEAD+6b — 0xC0000409. Механизм замером (проба с боевым createUiDiagTrail и --expose-gc): каждый тик takeTrail читает весь лог, отфильтрованные строки-срезы удерживают полную строку-родителя — heapUsed 53 → 351 МБ за 8 тиков; с читателем до GCY3.3 (readFile) те же цифры — не GCY3.3 и не GCY3.6. Отчёта node нет (--report-on-fatalerror не сработал — fail-fast мимо обработчика; WER выключен). Тот же шаблон чтения в T-48 — вероятно, это и F-0098."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "node --expose-gc uitest/artifacts/qa-triage-2026-10-17/f0102-retain-probe.ts old — настоящий createUiDiagTrail на копии MindWaveCore/server/var/ui-diag.log (22 МБ), takeTrail дословно из scenario-spectrum-restart-corpus.ts, 8 тиков, на каждом дописывается одна «интересная» строка и сценарий оставляет её себе, как settle()",
+        "heapUsed после gc: 54 → 98 → 142 → … → 364 МБ — +44 МБ на каждую удержанную строку, линейно",
+        "тот же прогон с курсором (аргумент cursor): heapUsed 9 МБ на всех 8 тиках"
+      ],
+      "expected": "Процесс сценария держит в памяти только то, что ему нужно; объём следа не влияет на его память.",
+      "actual": "Каждый тик опроса читал след целиком, и каждая удержанная строка-срез держала всю строку-родителя (UTF-16 копию лога): на логе 22 МБ процесс сценария до 1,1 ГБ; при commit машины у предела — 0xC0000409 процесса сценария или «Out of memory» воркера спектра.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-14"
+      "notes": [
+        "2026-10-17 (/qa triage): ДЕФЕКТ ТЕСТА (память процесса сценария), а не программы. Воспроизведено пробой (repro, вывод — uitest/artifacts/qa-triage-2026-10-17/f0102-retain-probe.txt). «Out of memory» воркера спектра и 0xC0000409 — следствия общей нехватки commit машины (на GCY3.6 56,5–57,8 из 59,06 ГБ при nonpaged pool 11,9 ГБ); процесс сценария на 0,6–1,1 ГБ был в ней самым лишним потребителем. Починка теста в этом проходе: курсор следа по байтовой отметке createUiDiagCursor (uitest/src/ui-diag-trail.ts), им читают T-51 и T-48 (F-0098); юнит-замки — MindWaveCore/server/uitest-ui-diag-trail.test.ts (12/0). После починки T-51 на хосте gnauralcity 1/1 зелёный (uitest/artifacts/qa-triage-2026-10-17/t51-cursor.log). Состояние машины на 2026-10-17: перезагрузка 2026-10-15, commit 47,5 из 59,1 ГБ, nonpaged pool уже 7,6 ГБ — растёт так же, как до перезагрузки; это не программа и не тест."
+      ],
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "F-0103",
       "title": "Набор GnauralCore (bun run test, GNAURAL_AUDIO_TESTS=1) падает случайными таймаутами 5 с в разных файлах — каждый прогон в других",
       "area": "GnauralCore: server/audio-cache-manifest.test.ts, server/version-log-gc.test.ts, ui/composables (NP7.6 отмена удаления голоса), server/gnaural-start-cancel.test.ts (ПОЛОСА, НАРУЖНАЯ СТОРОНА); таймаут bun test по умолчанию 5000 мс",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-16",
       "source": {
         "layer": "analysis",
@@ -3855,21 +3873,23 @@
         "detail": "Verify шага GCY4.1 (e) плана gnauralcity, три полных прогона подряд на одном коде (GnauralCore e45e528 до коммита — правки (e) в GnauralCore: server/index.ts и testing.ts, которые не импортирует ни один тест GnauralCore, и комментарий ui/protocol/index.ts): 1) 2427/3 — три теста AudioCacheManifest «timed out after 5000ms» (5391–5891 мс) и «Unhandled error between tests» (totalBytes 100 вместо 350; ENOENT …\\outside.txt) — следствие таймаута; 2) 2425/5 — четыре теста GC (S8) version-log-gc таймаутом (5468–5688 мс) и ESC1.1 «ПОЛОСА, НАРУЖНАЯ СТОРОНА» (58172 мс); 3) 2429/1 — NP7.6 «удалить исключённый -> отменить -> повторить -> отменить» таймаутом (5171 мс). Отдельно каждый файл зелёный: audio-cache-manifest 8/0 за 1,15 с, version-log-gc 11/0 за 0,21 с. Весь набор шёл 283–331 с против 241 с утром того же дня (прогон GCY4.1 (d), 2430/0). Посторонних bun/node/Gnaural в момент проверки нет, загрузка ЦП 0; commit-память — 24,7 ГБ свободно из 59,1 ГБ (на GCY3.6 машина стояла у предела, F-0102). Логи: scratchpad сессии gnauralcity baseline/gcy41e/gnaural-tests.log, gnaural-tests-r2.log, gnaural-tests-r3.log."
       },
       "repro": [],
-      "expected": "",
-      "actual": "",
+      "expected": "Набор GnauralCore (bun run test, GNAURAL_AUDIO_TESTS=1) зелёный.",
+      "actual": "Не воспроизвелось: 4 полных прогона подряд — 2443/0 каждый, 239–256 с.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-16"
+      "notes": [
+        "2026-10-17 (/qa triage): НЕ ВОСПРОИЗВЕЛОСЬ. Четыре полных прогона подряд на тихой машине, тот же состав (GnauralCore HEAD fa35ace, GNAURAL_AUDIO_TESTS=1, NO_PROXY скрипта): два на Bun рабочего пространства 1.3.13 (MindWaveCore/server/bun.exe) — 2443/0 за 256 и 248 с; два на глобальном Bun 1.3.11 из PATH (~/.bun/bin — им шли красные прогоны 2026-10-16, «bun test v1.3.11» в их логах) — 2443/0 за 252 и 240 с. Логи: uitest/artifacts/qa-triage-2026-10-17/gnaural-suite-*.log. Красные прогоны 2026-10-16 08:30–08:48 шли 283–331 с, то есть замедлен был ВЕСЬ набор на 15–37 %, а упали по сроку 5 с тесты, которым отдельно нужно 0,02–0,15 с (audio-cache-manifest 8 за 1,15 с, version-log-gc 11 за 0,21 с), — замедление в десятки раз, однородное по файлам: машина в те 18 минут была занята чем-то вне прогона (что именно — не записано; по сводке verify той сессии сборка и typecheck шли ПОСЛЕ набора, не одновременно). Дефекта ни программы, ни теста не выявлено. Если повторится: в момент падения снять список процессов с загрузкой ЦП/диска и очередь диска, иначе причину снова не установить. Попутно: verify шагов надо гонять Bun рабочего пространства (CLAUDE.md, GCY-D28: ../MindWaveCore/server/bun.exe run test), а не bun из PATH — версии разошлись (1.3.13 против 1.3.11)."
+      ],
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "F-0104",
       "title": "В %TEMP% копятся каталоги ir82-patch-* (864 шт. на 2026-10-17) — не убираются после заплаток спектрограммы",
-      "area": "GnauralCore/server/spectrogram-session.ts (~:834, создание каталога ir82-patch-*); возможно, тесты набора GnauralCore",
-      "severity": "low",
-      "status": "new",
+      "area": "GnauralCore/server/spectrogram-session.ts: :834 (mkdtemp ir82-patch-*), :945 (evictChunkRenders — dirname пути из кэша кусков не совпадает с chunkDirs), :952/:1570 (каталоги убирает только dispose сессии); GnauralCore/server/server-ws.ts:190 (dispose — только по закрытию сокета); server-module.ts:495 (disposeAudioSession сессий спектрограммы не закрывает)",
+      "severity": "medium",
+      "status": "triage",
       "discoveredAt": "2026-10-17",
       "source": {
         "layer": "analysis",
@@ -3877,14 +3897,22 @@
         "seed": null,
         "detail": "Замечено исполнителем шага GCY6.2 плана gnauralcity при уборке после изолированного прогона: в %TEMP% 864 каталога ir82-patch-*, последний от 2026-10-16 22:31; создаются кодом spectrogram-session.ts:834 (заплатки IR8.2). Шаг GCY6.2 их не создавал. Не воспроизведено отдельно: неизвестно, оставляет ли их продуктовый путь (живое приложение) или прогоны тестов GnauralCore."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "Наблюдатель uitest/artifacts/qa-triage-2026-10-17/f0104-watch.mjs следит за %TEMP%\\ir82-patch-* во время T-48 (HK_UITEST_HOST=gnauralcity node src/scenario-sound-ready-after-edit.ts: правка точки на копии корпусной дорожки → заплатки спектрограммы)",
+        "Во время сессии: появляются два каталога ir82-patch-*/chunk-0.wav по ~97 МБ (по одному на набор «соло»); тот же кусок тут же копируется в дисковый кэш кусков (IR9.4), а временный остаётся",
+        "Обычное завершение (браузер закрыт → ws close → SpectrogramSession.dispose): через ~12 с оба каталога удалены, новых в %TEMP% 0",
+        "Тот же прогон, но сервер песочницы убит по PID (taskkill /T /F — так перезапускает дев-наблюдатель bun run dev и так умирает процесс при сбое) при открытом браузере: оба каталога по 97 МБ остаются в %TEMP% навсегда",
+        "Наборы тестов GnauralCore spectrogram-session*.test.ts и spectrogram-audio-source.test.ts каталогов не оставляют (864 до и после)"
+      ],
+      "expected": "Временный WAV куска принадлежит процессу и не переживает его (как QA-I52 для файла воспроизведения): после копирования в кэш он не нужен; при любом завершении — убран; оставленное прошлыми процессами подбирается.",
+      "actual": "Временные каталоги живут до закрытия сокета, а при смерти процесса (перезапуск дев-наблюдателем, сбой, по коду — и штатный выход каркаса) остаются навсегда: на 2026-10-17 их 864 с 2026-07-28, 2,4 ГБ — 34 с WAV (34–265 МБ) и 830 пустых.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
+      "notes": [
+        "2026-10-17 (/qa triage): воспроизведено на продуктовом пути (сервер песочницы gnauralcity, uitest/artifacts/qa-triage-2026-10-17/f0104-observe.txt и f0104-kill2.txt); два оставленных пробой каталога удалены вручную по полному пути. Не проверено прогоном, известно чтением кода: (а) штатный выход каркаса (SIGINT / restart-bun → dispose модулей) сессии спектрограммы сокетов не закрывает — каталоги остаются так же; (б) вытеснение куска из LRU каталог не убирает: путь результата после записи в кэш лежит в каталоге кэша, его dirname не входит в chunkDirs. Происхождение 830 ПУСТЫХ каталогов не установлено (кандидаты: отказ/сбой рендера оставляет пустой каталог до dispose; удаление файла прошло, а каталога — нет)."
+      ],
       "updatedAt": "2026-10-17"
     }
   ]
