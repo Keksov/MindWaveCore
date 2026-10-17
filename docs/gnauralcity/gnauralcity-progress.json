@@ -3,9 +3,9 @@
   "plan": "gnauralcity",
   "planDoc": "docs/gnauralcity/gnauralcity-plan.md",
   "title": "Аудио-компонент для любого числа продуктов: Gnauralcity — минимальный продукт на нём, MindWave — продукт со своими добавками",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-10-06",
-  "updatedAt": "2026-10-13",
+  "updatedAt": "2026-10-17",
   "decisions": [
     {
       "id": "GCY-D13",
@@ -1129,16 +1129,18 @@
       "id": "GCY6.3",
       "phase": "6. Приёмка",
       "title": "PAUSE — приёмка владельцем",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "GCY6.2"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
       "startedAt": "2026-10-17",
-      "finishedAt": null,
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-10-17 на вопрос о приёмке (инструкция: оба приложения закрыты, MindWaveCore\\server\\AppMain.exe, затем Gnauralcity\\server\\AppMain.exe; вид MindWave на месте, корень KKSoundCore; звук в обоих; Стоп в одном не останавливает другой; данные Gnauralcity — в %LOCALAPPDATA%\\Gnauralcity): «Принимаю». Полная цепочка на коде приёмки — цепочка GCY6.1 (GCY6.2 код не менял), все rc=0. Открытые находки F-0098…F-0104 — для /qa в другой сессии (решение владельца)."
+      ]
     }
   ],
   "log": [
@@ -1336,6 +1338,11 @@
       "at": "2026-10-17",
       "step": "GCY6.2",
       "note": "Шаг сделан: оба продукта работают одновременно и изолированно (данные, настройки, след, ключи вида, движки, воркеры); живые данные владельца не тронуты. Открыт PAUSE GCY6.3 — приёмка владельцем."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "GCY6.3",
+      "note": "Владелец: «Принимаю». План gnauralcity закрыт."
     }
   ]
 }
