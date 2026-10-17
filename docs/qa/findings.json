@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-17",
-  "nextId": 105,
+  "nextId": 106,
   "findings": [
     {
       "id": "F-0017",
@@ -3928,6 +3928,31 @@
         "2026-10-17 (вердикт владельца): «Баг» — временный кусок удалять сразу после копирования в кэш, убирать при любом завершении, подбирать оставленное прошлыми процессами. Владелец разрешил убрать накопленное: 864 каталога ir82-patch-* (2,4 ГБ) удалены из %TEMP% 2026-10-17, процессов bun/Gnaural в этот момент не было.",
         "2026-10-17 (/qa plan F-0099 F-0104): план docs/loopback-guard-patch-temp (LGT2.1–LGT2.2, замок — scenario-patch-temp-cleanup.ts, LGT-D8); исполнение — /fix loopback-guard-patch-temp в новой сессии.",
         "2026-10-17 (/qa close, шаг LGT3.1 плана docs/loopback-guard-patch-temp): исправлено шагами LGT2.1 (GnauralCore 0afe1f7: кусок синтезируется в <корень данных>/cache/spectrogram-chunk-temp/<pid>-<момент создания>, публикация в кэш — переименованием, опубликованный/отказ/сбой убирают каталог сразу) и LGT2.2 (GnauralCore 1f41113: dispose модуля закрывает сессии спектрограммы всех сокетов и убирает каталог процесса; старт подбирает каталоги мёртвых процессов по pid + FILETIME создания). Замок — T-141 (сценарий, красный на коде до LGT2.1: 4 из 9, убитый сервер оставил %TEMP%\\ir82-patch-* на 93 МБ; зелёный дважды); юниты — T-143. Наследие %TEMP%\\ir82-patch-* не подбирается (LGT-D7): убрано владельцем 2026-10-17."
+      ],
+      "updatedAt": "2026-10-17"
+    },
+    {
+      "id": "F-0105",
+      "title": "Сервер на 127.0.0.1 не проверяет, с какой страницы пришёл запрос: Origin не сверяется ни на /ws/ui, ни на /api",
+      "area": "HostKitCore/server/start.ts (upgrade /ws/ui, createHostFetch), HostKitCore/server/http.ts (parseJsonBody не смотрит content-type); ручки модулей судят только по адресу сокета (isLoopbackAddress) — GnauralCore/server/server-module.ts, server-ws.ts:123",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-17",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "seed": null,
+        "detail": "Найдено чтением кода при разборе наблюдения из /fix loopback-guard-patch-temp (после LGT3.2): GET /api/audio/editor?path= читает .gnaural без loopback-охранника. По AR-D1 (bind 127.0.0.1) другие машины сервер не достают, а охранники по адресу на ручках — частичная защита в глубину, оставленная сознательно. Но адрес сокета не отличает ЧУЖУЮ веб-страницу, открытую в браузере на этой же машине: её запросы приходят с 127.0.0.1. В коде каркаса нет проверки заголовков Origin/Host — ни при upgrade /ws/ui, ни в createHostFetch; parseJsonBody разбирает тело без проверки content-type. Образец защиты в кодовой базе есть: запись файлового браузера сверяет Origin страницы (isLoopbackOrigin, NP7.16). Не воспроизведено инструментально."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-10-17: заведена по решению владельца после обсуждения наблюдения про /api/audio/editor — выбор «Завести и воспроизвести (Recommended)»: завести находку о доступе чужих страниц через /qa, воспроизвести приборно (страница с другого адреса открывает ws к песочнице и получает ответ); ручка editor — частный случай."
       ],
       "updatedAt": "2026-10-17"
     }
