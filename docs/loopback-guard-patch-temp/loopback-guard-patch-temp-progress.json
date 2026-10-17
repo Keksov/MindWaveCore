@@ -98,16 +98,27 @@
       "id": "LGT2.1",
       "phase": "2. Временные куски (F-0104)",
       "title": "Временный кусок не живёт дольше нужного (LGT-D4) и лежит в каталоге хоста, в подкаталоге процесса (LGT-D5); юниты: публикация убирает оригинал, отказ/сбой убирают каталог, вытеснение убирает каталог, без кэша файл живёт до вытеснения/dispose",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LGT1.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/process-identity.ts",
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/server/spectrogram-session-patch-temp.test.ts"
+      ],
       "verify": "bun run test в GnauralCore с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server bun run typecheck; uitest T-48 и T-51 зелёные (порог T-48 — 5 с)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 0afe1f7. LGT-D4 в renderChunkOnce: опубликованный в кэш кусок убирает свой временный каталог; отказ (window === null) и сбой рендера убирают каталог сразу; без кэша кусок живёт до вытеснения/dispose; вытеснение убирает каталог, только если он временный (chunkDirs.has — у опубликованного куска dirname = сам кэш); dispose посреди рендера — каталог убирает выход рендера (dropChunkDir безусловный), после dispose кусок не публикуется. LGT-D5: каталог — <корень данных>/cache/spectrogram-chunk-temp/<pid>-<FILETIME создания> (process-identity.ts, GetProcessTimes через bun:ffi; проба: своё время создания читается, у мёртвого — ненулевое время выхода, у несуществующего pid — нет дескриптора); публикация — rename (тот же том), копия через .part — запасной путь; опубликованный соседом кусок не перезаписывается. Поле ws-контекста spectrogramChunkTempDir необязательное (3 теста MindWaveCore/server строят контекст сами), модуль передаёт его всегда.",
+        "Замки: spectrogram-session-patch-temp.test.ts, 7 тестов на заглушке источника (renderChunkOnce — тот же вход, что у пути заплатки). Red-before копией (HEAD-версия spectrogram-session.ts подменой, своя — из scratchpad, sha сверена; TEMP перенаправлен в scratchpad): 6 fail / 1 pass (зелёный — «с кэшем вытеснение не трогает кэш», замок от регресса проверки has), и старый код оставил 6 каталогов ir82-patch-*. Первая редакция замков «отказ»/«сбой» проходила на HEAD сама собой (смотрела в пустой каталог хоста, а старый код писал в %TEMP%) — усилены: путь рендера обязан лежать в каталоге хоста, и именно его каталог обязан исчезнуть. После правки 7/7.",
+        "Verify: GnauralCore `GNAURAL_AUDIO_TESTS=1 bun run test` — 2451 pass, 0 skip, 0 fail, 176 файлов; %TEMP%\\ir82-patch-* после набора — 0. MindWaveCore/server `bun run typecheck` — exit 0 (первый прогон краснел на трёх тестах хоста без нового поля контекста — поле сделано необязательным). validate-qa.js — OK (146 server .ts в программе typecheck).",
+        "uitest на gnauralcity после пересборки Gnauralcity/ui (exit 0), по одному: T-48 — PASS 4/4, хвост 2,7 с (порог 5 с), наборов 2, правка заплаткой; T-51 — PASS, тайлов заново 0 из 35, WAV после перезапуска взят из кэша, «wav СОБРАН из прошлого WAV + куска» (SA2.2 с куском из кэша). %TEMP%\\ir82-patch-*: 0 до и 0 после обоих прогонов (в триаже T-48 оставлял два по ~97 МБ). В песочницах обоих прогонов каталог процесса spectrogram-chunk-temp/<pid>-<stamp> есть и ПУСТ — временных кусков в нём нет; пустой каталог процесса — предмет LGT2.2."
+      ]
     },
     {
       "id": "LGT2.2",
@@ -165,6 +176,11 @@
       "at": "2026-10-17",
       "step": "LGT1.1",
       "note": "done: охранник loopback судит по requestPathSegments, как маршрутизатор (GnauralCore ea09ff7); замок F-0099 красный до правки (10 обходов), зелёный после; наборы GnauralCore и MindWaveCore/server зелёные."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "LGT2.1",
+      "note": "done: временный кусок в каталоге процесса под корнем данных, публикация переименованием, отказ/сбой/публикация убирают каталог сразу (GnauralCore 0afe1f7); замки 6/7 красные до правки; набор со звуком, T-48 (хвост 2,7 с), T-51 зелёные; новых %TEMP%\\ir82-patch-* нет."
     }
   ]
 }
