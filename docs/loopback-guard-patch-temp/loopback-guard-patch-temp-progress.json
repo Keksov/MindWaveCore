@@ -76,14 +76,23 @@
       "id": "LGT1.1",
       "phase": "1. Охранник (F-0099)",
       "title": "Охранник loopback по разбору маршрутизатора: общий разбор пути для охранника и handleGnauralApiRequest; обход прочих охранников GnauralCore/HostKitCore; юнит-замок F-0099 в server-module.test.ts",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/server-routes.ts",
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/server/server-module.test.ts"
+      ],
       "verify": "bun run test в GnauralCore (новый юнит красный на коде до правки — копией, не git checkout); MindWaveCore/server: bun run test и bun run typecheck; HostKitCore bun test, если тронут; L2 server-module.test.ts зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore ea09ff7. Разбор пути в сегменты — одна функция requestPathSegments (server-routes.ts), её зовут handleGnauralApiRequest и охранники fetch модуля: /api/fs/info, /api/audio/file, /api/audio/schedule узнаются по сегментам (isRoute), а не сравнением url.pathname.",
+        "Замок F-0099: server-module.test.ts, тест «F-0099: лишние слэши не обходят охранник…» в describe L2 — шесть написаний (точное, «/» в конце, «//» в конце, «//» внутри маршрута, /api//…, //api/…) каждой из трёх ручек, от 192.168.1.20 и от loopback; файл — настоящий 52-байтный WAV в корне доступа. Red-before (тест написан до правки, код не тронут — откат не понадобился): 10 обходов — LAN /api/audio/file/, /api/audio/file//, /api/audio//file, /api//audio/file, //api/audio/file → 200 <52 bytes audio/wav>; те же пять для schedule → 404 «Audio file not found» (дошли до ручки); 10 написаний fs/info → null. После правки: LAN 403 на всех 12 файловых, available:false на fs/info; loopback — 200 <52 bytes> / 404 / available:true, как по точному пути.",
+        "Обход охранников (LGT-D2), git grep pathname ===/startsWith/endsWith по server-деревьям GnauralCore, HostKitCore, MindWaveCore, BodyMonitorCore, Gnauralcity: расхождения больше нет. fs-browser-server.ts:225 — только тишина лога clientlog; HostKitCore start.ts:99 — маршрут ws-апгрейда, не охранник (//ws/ui просто не апгрейдится); охранник записи файлового браузера (fs-browser-server.ts:110) берёт ручку из тех же сегментов, что и маршрут; admin.ts и спектрограмма по ws (server-ws.ts:123, по адресу сокета) пути строкой не сравнивают. Новой находки нет.",
+        "Verify: GnauralCore `bun run test` — 2435 pass, 9 skip, 0 fail, 175 файлов (L2 server-module.test.ts — 10 pass); MindWaveCore/server `bun run test` — 111 pass, 0 fail; `bun run typecheck` (tsc 5.7.3) — exit 0, без ошибок. HostKitCore не тронут."
+      ]
     },
     {
       "id": "LGT2.1",
@@ -151,6 +160,11 @@
       "at": "2026-10-17",
       "step": "LGT1.1",
       "note": "План написан по /qa plan F-0099 F-0104 (триаж 2026-10-17, обе — вердикт владельца «баг»). Исполнение — /fix loopback-guard-patch-temp в новой сессии."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "LGT1.1",
+      "note": "done: охранник loopback судит по requestPathSegments, как маршрутизатор (GnauralCore ea09ff7); замок F-0099 красный до правки (10 обходов), зелёный после; наборы GnauralCore и MindWaveCore/server зелёные."
     }
   ]
 }
