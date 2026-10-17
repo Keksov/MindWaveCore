@@ -124,16 +124,26 @@
       "id": "LGT2.2",
       "phase": "2. Временные куски (F-0104)",
       "title": "Любое завершение (LGT-D6) и подбор оставленного (LGT-D7): dispose модуля закрывает сессии спектрограммы всех сокетов; старт модуля удаляет подкаталоги мёртвых процессов; юниты (свой и живой чужой не трогаются; мёртвый и «pid жив, старт другой» — удаляются)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LGT2.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/process-identity.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/server/process-identity.test.ts",
+        "GnauralCore/server/server-module-patch-temp.test.ts"
+      ],
       "verify": "bun run test в GnauralCore; MindWaveCore/server bun run test + bun run typecheck; HostKitCore bun test, если тронут; сборка обоих хостов (GCY-D19), если тронут UI",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-17",
+      "finishedAt": "2026-10-17",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 1f41113. LGT-D6: GnauralWsHandler.disposeSpectrogramSessions — закрывает сессии спектрограммы всех открытых сокетов и ждёт их dispose; после него спектрограммные сообщения молча не обслуживаются (новая сессия пережила бы уборку). disposeAudioSession модуля зовёт его и затем rm каталога процесса spectrogram-chunk-temp/<pid>-<stamp>; идущий рендер куска выход не ждёт (риск «порядок уборки и выхода») — дописанное им уходит со следующим стартом. LGT-D7: reapDeadProcessDirs(spectrogramChunkTempRoot, currentProcessTag()) при создании модуля, без ожидания; лог «[spectrogram-temp] removed N dir(s) of dead processes: …»; неудачное удаление — warn, подберёт следующий старт.",
+        "Замки. process-identity.test.ts — 5 тестов на настоящих дочерних процессах (bun -e, живёт до закрытия stdin): своя метка pid-FILETIME жива и считается один раз; живой посторонний жив, тот же pid со stamp «1» — нет, завершившийся — нет; не-метки не разбираются; подбор удаляет ровно [мёртвый, «pid жив, старт другой»], оставляет свой, живого соседа (его кусок цел), «notes» и файл с именем-меткой; нет корня — {removed:[],failed:[]}. server-module-patch-temp.test.ts — настоящий createGnauralServerModule: каталог убитого процесса убран стартом; два сокета → две сессии (spectrogram:closed ×2); dispose → закрыто 2 сессии, свой каталог с куском удалён; поздний spectrogram:close после dispose — без ответа и без новой сессии. Red-before копией (HEAD-версии server-module/server-ws/process-identity подменой, sha восстановления сверена): FAIL на waitFor подбора (5016 мс). Мутация (из dispose убраны две строки уборки): FAIL «Expected: 2, Received: 0» — закрытых сессий 0 из 2.",
+        "Verify: GnauralCore `bun run test` — 2448 pass, 9 skip, 0 fail, 178 файлов; MindWaveCore/server `bun run test` — 111 pass, 0 fail; `bun run typecheck` — exit 0. %TEMP%\\ir82-patch-* после наборов — 0. HostKitCore и UI не тронуты — их проверки не требуются."
+      ]
     },
     {
       "id": "LGT3.1",
@@ -181,6 +191,11 @@
       "at": "2026-10-17",
       "step": "LGT2.1",
       "note": "done: временный кусок в каталоге процесса под корнем данных, публикация переименованием, отказ/сбой/публикация убирают каталог сразу (GnauralCore 0afe1f7); замки 6/7 красные до правки; набор со звуком, T-48 (хвост 2,7 с), T-51 зелёные; новых %TEMP%\\ir82-patch-* нет."
+    },
+    {
+      "at": "2026-10-17",
+      "step": "LGT2.2",
+      "note": "done: dispose модуля закрывает сессии спектрограммы всех сокетов и убирает каталог процесса; старт подбирает каталоги мёртвых процессов по pid + моменту создания (GnauralCore 1f41113); замки красные на HEAD и на мутации; наборы зелёные."
     }
   ]
 }
