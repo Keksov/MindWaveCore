@@ -95,7 +95,7 @@
       "id": "OG1.2",
       "phase": "1. Охранник",
       "title": "Сервер файлового браузера под тем же правилом (OG-D5): Host и Origin на чтениях и записи, отражённый свой Origin вместо *; юниты fs-browser-server.test.ts; обход прочих слушателей рабочего пространства",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "OG1.1"
       ],
@@ -104,10 +104,17 @@
         "GnauralCore/server/fs-browser-server.test.ts"
       ],
       "verify": "GnauralCore bun run test (чужой Origin на чтении → 403, свой → 200 с отражённым CORS; новые юниты красные до правки — копией); MindWaveCore/server bun run test + typecheck; uitest scenario-file-open-dialog.ts зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-19",
+      "finishedAt": "2026-10-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммит GnauralCore f8b434c: createFsBrowserHandler сначала зовёт foreignRequestRefusal (HostKitCore, OG1.1) на КАЖДОМ маршруте — /fs/roots, /fs/list, /fs/stat, /fs/mkdir, маяк /fs/clientlog и OPTIONS (preflight переехал из fetch сервера в обработчик); отказ — 403 {error, reason: \"not-loopback\"} без CORS-разрешения и строка `REFUSED <METHOD> <path>: <host|origin> \"…\" is not loopback` в fs-browser.log. CORS: access-control-allow-origin — отражённый Origin loopback-страницы + allow-methods/headers, `vary: origin` всегда; без Origin заголовка разрешения нет. Origin-половина гейта записи NP7.16 ушла в общий охранник, проверка адреса сокета (isLoopbackAddress) осталась (OG-D4).",
+        "Красный ДО правки: новые/изменённые юниты прогнаны на неизменённом fs-browser-server.ts — 14 pass, 6 fail (отражённый CORS ×2, чужая страница читает, её preflight, свой Origin на любом порту читает с отражением, чужой Host на чтениях и записи). После: fs-browser-server.test.ts 20 pass, 0 fail. Одно ожидание старого теста изменено осознанно: preflight без Origin больше не получает allow-methods — браузерный preflight всегда несёт Origin, тест шлёт его (http://localhost:9000).",
+        "Юниты OG1.2: чужие Origin (https://example.com, http://evil.test:3392, null, http://127.0.0.1.example.com) × 4 маршрута чтения — 403 «not-loopback», allow-origin нет; preflight чужой страницы — 403 без разрешения; loopback-Origin (localhost:9000, 127.0.0.1:3391, [::1]:3300) × 4 маршрута — 200 с отражённым Origin; Host evil.test:3391 и rebind.test × 4 маршрута и POST mkdir — 403, папка не создана; тот же обработчик со своим Host — 200.",
+        "GnauralCore `bun run test`: 2452 pass, 9 skip, 0 fail, 178 файлов (было 2448 — плюс 4 новых теста). MindWaveCore/server `bun run test`: 111 pass, 0 fail; `bun run typecheck` — без ошибок.",
+        "uitest scenario-file-open-dialog.ts (песочница :3378, сервер из рабочего дерева — новый код): PASS ×3, «scenario-file-open-dialog: OK», exit 0. Диалог действительно ходил к файловому браузеру с чужого для него origin (страница :3378 → браузер файлов на своём порту): в server/var/fs-browser.log в 08:20:21Z — GET /fs/roots и GET /fs/list path=\"C:\\\\Users\\\\1\" со status=200, строк REFUSED от этого прогона — 0.",
+        "Обход слушателей рабочего пространства (git grep по MindWaveCore, GnauralCore, HostKitCore, Gnauralcity, BodyMonitorCore, SharedPasCore, SpectrumCore, VendorsCore: Bun.serve, createServer, .listen, сокеты Pascal — ssockets/TInetServer/blcksock/WSAStartup и т. п.): продуктовых слушателей ровно два — HostKitCore/server/start.ts (охранник OG1.1) и GnauralCore/server/fs-browser-server.ts (OG1.2). BodyMonitor.exe — дочерний процесс на stdio (BodyMonitorCore/server/process-manager.ts), движок Gnaural (GnauralCore/cli) и SpectrumCore сокетов не открывают (в cli/vendor/uos — только пример http-КЛИЕНТА). Слушатели в uitest/src (ws-break-stand.ts, probe-fsc1-halfopen.ts, probe-fsc1-window.ts) — тестовые стенды на 127.0.0.1, не продукт. Новых находок обход не дал."
+      ]
     },
     {
       "id": "OG2.1",
@@ -156,6 +163,11 @@
       "at": "2026-10-19",
       "step": "OG1.1",
       "note": "OG1.1 done: охранник Host/Origin первым шагом createHostFetch (HostKitCore 395441e), isLoopbackOrigin в HostKitCore (GnauralCore c5e6ac3); попутно — устаревший перечень замка NP4.4 после LGT3.1 (MindWaveCore 8a89be5). Следующий — OG1.2 (файловый браузер)."
+    },
+    {
+      "at": "2026-10-19",
+      "step": "OG1.2",
+      "note": "OG1.2 done: файловый браузер под охранником Host/Origin на всех маршрутах, CORS — отражённый свой Origin (GnauralCore f8b434c); обход слушателей — других продуктовых нет. Следующий — OG2.1 (замок). Наблюдение для OG2.1: Chromium Playwright 1.62.1 сам блокирует запросы страницы, отданной route.fulfill, к 127.0.0.1 (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS) — и чужой, и контрольной; замок не должен от этого зависеть (риск плана «Браузер сам начинает защищать»)."
     }
   ]
 }
