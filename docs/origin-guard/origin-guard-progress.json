@@ -69,7 +69,7 @@
       "id": "OG1.1",
       "phase": "1. Охранник",
       "title": "Охранник Origin/Host в каркасе (OG-D2, OG-D3): функция HostKitCore, isLoopbackOrigin переезжает в HostKitCore (реэкспорт из fs-browser-server.ts), createHostFetch зовёт её первой; строка в выводе на отказ; юниты на createHostFetch",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "HostKitCore/server/start.ts",
@@ -77,10 +77,19 @@
         "GnauralCore/server/fs-browser-server.ts"
       ],
       "verify": "HostKitCore bun test (новые юниты красные на коде до правки — копией): чужой Origin на /api, админ-ручке, статике и /ws/ui (upgrade не вызван) → 403, чужой Host → 403, null и 127.0.0.1.example.com → 403, loopback-Origin на любом порту и запрос без Origin проходят; MindWaveCore/server bun run test + bun run typecheck; GnauralCore bun run test; сборка и typecheck обоих хостов (GCY-D19); проба режима разработки — quasar dev MindWave: страница :9000 открывает /ws/ui и /api через прокси",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-19",
+      "finishedAt": "2026-10-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 395441e (foreignRequestRefusal + isLoopbackOrigin в server/loopback.ts; createHostFetch зовёт охранник первой строкой, отказ — errorResponse(403) и строка `[origin-guard] refused <METHOD> <path>: <host|origin> \"…\" is not loopback` через HostFetchParts.log, по умолчанию console.warn; юниты в server/start.test.ts), GnauralCore c5e6ac3 (fs-browser-server.ts импортирует и реэкспортирует isLoopbackOrigin из HostKitCore, тело не менялось).",
+        "Host сверяется строкой целиком регэкспом `^(localhost|\\[::1\\]|127(\\.\\d{1,3}){3})(:\\d{1,5})?$` (регистр не важен), а не разбором URL: `evil@127.0.0.1:3391` разбор URL отдал бы как 127.0.0.1. Без заголовка Host (только Request, собранный в коде) судится host из URL.",
+        "Красный ДО правки: новые юниты прогнаны на неизменённом start.ts (правка кода — после) — HostKitCore server/start.test.ts: 18 pass, 3 fail (три теста отказов: чужой Origin, null/неразбираемый/127.0.0.1.example.com, чужой Host); тест «свои проходят» зелёный и до правки — он сторожит неполомку, не отказ.",
+        "После правки: HostKitCore `bun test` без пути — 190 pass, 0 fail, 17 файлов. Юниты: чужой Origin (http://evil.test, https://example.com:3391), null, «not a url», http://127.0.0.1.example.com:3391, http://localhost.evil.test, чужой Host (evil.test:3391, rebind.test, 127.0.0.1.nip.io:3391, evil@127.0.0.1:3391, MYPC:3300, и чужой Host при своём Origin) — на каждом из /api/audio/editor, /api/admin/bun-actions, /index.html, /ws/ui: 403 JSON {error}, ни админ, ни модуль, ни статика не вызваны, upgrade не вызван, ровно одна строка [origin-guard] с путём. Проходят на всех четырёх входах: без заголовков, Origin localhost:9000 / 127.0.0.1:3391 / [::1]:3300 / 127.0.0.2:1, Host localhost:9000 / 127.0.0.1 / [::1]:3300 / LOCALHOST:3300 — 200 или upgrade, ни одной строки.",
+        "MindWaveCore/server `bun run test`: 111 pass, 0 fail, 11 файлов. Первый прогон дал 110/1 — красный не от этой правки: замок NP4.4 (server/uitest-project-dir.test.ts) перечисляет импортёров uitest/src/project-dir.ts, а LGT3.1 (a8c4b9b) добавил scenario-patch-temp-cleanup.ts (берёт dataRootOf) и перечень не обновил; поправлено отдельным коммитом MindWaveCore 8a89be5. `bun run typecheck` (tsc 5.7.3, программа server/ всех репо) — без ошибок.",
+        "GnauralCore `bun run test` (ui + server): 2448 pass, 9 skip, 0 fail, 178 файлов.",
+        "Хосты (GCY-D19): MindWaveCore/ui `bun run typecheck` (app + tests) и `bun run build` — exit 0; Gnauralcity/ui `bun run typecheck` и `bun run build` — exit 0.",
+        "Проба режима разработки uitest/artifacts/origin-guard-og11/dev-proxy-probe.ts (не в git; вывод — dev-proxy-probe.out.txt рядом): сервер песочницы MindWave на НОВОМ коде (порт 3395) + `quasar dev --port 9077` MindWave с PORT=3395 (прокси quasar, без changeOrigin), настоящий Chromium. D1 страница http://localhost:9077 смонтировала приложение; D2 ws://localhost:9077/ws/ui — open, пришли bodymonitor_status и audio_status; D3 POST /api/__og11_nope из страницы (браузер шлёт Origin http://localhost:9077) — 404 «API route not found» каркаса, не 403; D4 GET /api/audio/editor — 400 (ручка, не охранник); S1 настоящий Bun.serve: node-запрос с Origin http://evil.test — 403, с Host evil.test:3395 — 403, без Origin — 400; L в выводе сервера ровно 2 строки [origin-guard] — оба наших отказа, законный трафик через прокси не отказан ни разу. PROBE GREEN (первый прогон того же сценария упал только на моём критерии D1 «непустой title» — title ставится позже; заменён на «#q-app смонтирован», суть D2–L была зелёной и тогда). Порты 3395/9077 после пробы свободны. Порт :9000 не брал: на машине работает MindWave владельца на :3300 (PID 3720, старый код) — его не трогал."
+      ]
     },
     {
       "id": "OG1.2",
@@ -142,6 +151,11 @@
       "at": "2026-10-19",
       "step": "OG1.1",
       "note": "План написан по /qa plan F-0105 (триаж 2026-10-19, вердикт владельца «баг»; правило «своей страницы» — выбор владельца «Любая с этой машины»). Исполнение — /fix origin-guard в новой сессии."
+    },
+    {
+      "at": "2026-10-19",
+      "step": "OG1.1",
+      "note": "OG1.1 done: охранник Host/Origin первым шагом createHostFetch (HostKitCore 395441e), isLoopbackOrigin в HostKitCore (GnauralCore c5e6ac3); попутно — устаревший перечень замка NP4.4 после LGT3.1 (MindWaveCore 8a89be5). Следующий — OG1.2 (файловый браузер)."
     }
   ]
 }
