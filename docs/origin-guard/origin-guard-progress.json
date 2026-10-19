@@ -120,7 +120,7 @@
       "id": "OG2.1",
       "phase": "2. Замок",
       "title": "Регрессионный замок F-0105 — uitest/src/scenario-foreign-origin.ts (OG-D7): красный на коде до OG1.1 (копией), зелёный дважды после; заведён в tests.json (guards QA-I82, профиль fast), юниты OG1.1/OG1.2 — тоже; /qa close F-0105",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "OG1.1",
         "OG1.2"
@@ -132,22 +132,30 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "новый сценарий зелёный дважды, красный на коде до OG1.1; контроль своего origin проходит в том же прогоне; T-48 и smoke зелёные; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-19",
+      "finishedAt": "2026-10-19",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сценарий MindWaveCore 82d6b60 uitest/src/scenario-foreign-origin.ts (OG-D7), порт 3402, 15 проверок: чужая страница http://evil.test/og-blank (context.route + route.fulfill, без сети) — [F1] ws /ws/ui не открыт, 0 сообщений, отказ сервера строкой `[origin-guard] refused GET /ws/ui: origin \"http://evil.test\"`, `[ui:ws] audio_start` нет; [F2] no-cors POST text/plain create-default — noname.gnaural не создан, строка `refused POST /api/projects/create-default`; [F3] /fs/list файлового браузера не читается, `REFUSED GET /fs/list: origin …` в fs-browser.log (с офсета начала прогона); [F4] Host evil.test:<порт> — 403 у сервера хоста и у файлового браузера. Контроль: та же страница на origin http://127.0.0.1:3402 — ws open + bodymonitor_status, audio_status; тот же POST создал noname.gnaural; список папок 200 (4 записи); Host localhost — 200.",
+        "Отклонение от буквы OG-D7, найденное прогоном: Chromium Playwright 1.62.1 (chromium 151.0.7922.34) сам блокирует запросы страницы, отданной route.fulfill, к 127.0.0.1 — net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS (ws) и «resource is in more-private address space loopback» (fetch), — и у чужой, и у КОНТРОЛЬНОЙ страницы. Первая редакция поэтому давала зелёные [F1]–[F3] без участия сервера (в выводе сервера — ни одной строки отказа по ним) и красный контроль. По риску плана «Браузер сам начинает защищать» замок от этого зависеть не должен: браузер сценария запускается с --disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults, и каждый отказ [F1]–[F3] доказывается строкой охранника НА СТОРОНЕ СЕРВЕРА, а не только тем, что страница ничего не получила.",
+        "Красный ДО OG1.1 — копией, не git checkout: HostKitCore/server/start.ts и loopback.ts редакции 395441e^, GnauralCore/server/fs-browser-server.ts редакции c5e6ac3^ подменены файлами (рабочие деревья перед этим чистые, текущие копии — в scratchpad), прогон, возврат копиями, `git diff --quiet` в обоих репо — чисто. Результат: exit 1, 8 FAILURES — чужая страница: ws open и 11 сообщений (bodymonitor_status, audio_status ×8, audio_schedule_loaded, audio_progress), `[ui:ws] audio_start` — 1 строка (звук включён), noname.gnaural создан, /fs/list прочитан (200, 4 записи), отказов сервера нет, Host evil.test — 200 у обоих серверов; контроль зелёный.",
+        "Зелёный дважды на текущем коде: прогон 1 и прогон 2 — exit 0, 15 PASS, «scenario-foreign-origin: OK»; в выводе сервера ровно 2 строки [origin-guard] (ws и POST чужой страницы) + отказ Host, в fs-browser.log — REFUSED GET /fs/list от evil.test.",
+        "T-48 (scenario-sound-ready-after-edit.ts): exit 0, OK, «звук всех наборов ГОТОВ не позже 5 с после последней заплатки — хвост 2.4 с»; в server.log его песочницы 0 строк [origin-guard], 3 строки [ui:ws] — законное приложение не отказано. smoke (T-06): «smoke: OK (chromium 151.0.7922.34)», exit 0.",
+        "/qa close F-0105 — MindWaveCore 0a15da7: F-0105 → fixed, regressionTest T-144, invariant QA-I82; tests.json: T-144 (сценарий, host mindwave, guards QA-I82, corpusSafe:false — контроль создаёт noname.gnaural, в корпусе он пережил бы прогон; профили fast, full, night), T-145 (юниты каркаса HostKitCore/server/start.test.ts), T-146 (юниты GnauralCore/server/fs-browser-server.test.ts); qa-knowledge.md QA-I82 «Стережёт: T-144, T-145, T-146». validate-qa.js: OK (82 инварианта, 146 тестов, 105 находок, 0 ждут исправления).",
+        "Сверх плана: замок NP4.4 (MindWaveCore/server/uitest-project-dir.test.ts) был красным до этой фичи — LGT3.1 не обновил перечень импортёров project-dir.ts; поправлен отдельным коммитом MindWaveCore 8a89be5 (см. OG1.1)."
+      ]
     },
     {
       "id": "OG2.2",
       "phase": "2. Замок",
       "title": "PAUSE — приёмка владельцем: MindWave и Gnauralcity через AppCore в рабочем режиме и в режиме разработки работают как прежде (звук, редактор, отсоединённые панели, файловый браузер); подтверждение OG-D5 и OG-D7",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "OG2.1"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-19",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -168,6 +176,11 @@
       "at": "2026-10-19",
       "step": "OG1.2",
       "note": "OG1.2 done: файловый браузер под охранником Host/Origin на всех маршрутах, CORS — отражённый свой Origin (GnauralCore f8b434c); обход слушателей — других продуктовых нет. Следующий — OG2.1 (замок). Наблюдение для OG2.1: Chromium Playwright 1.62.1 сам блокирует запросы страницы, отданной route.fulfill, к 127.0.0.1 (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS) — и чужой, и контрольной; замок не должен от этого зависеть (риск плана «Браузер сам начинает защищать»)."
+    },
+    {
+      "at": "2026-10-19",
+      "step": "OG2.1",
+      "note": "OG2.1 done: замок T-144 (MindWaveCore 82d6b60) красный до OG1.1 (8), зелёный дважды; F-0105 закрыта /qa close (0a15da7). Local Network Access Chromium в замке выключен — браузер блокировал и контроль. OG2.2 (PAUSE) — ждёт приёмки владельцем: MindWave и Gnauralcity через AppCore и в режиме разработки; подтверждение OG-D5 и OG-D7."
     }
   ]
 }
