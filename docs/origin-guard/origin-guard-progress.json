@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "plan": "origin-guard",
+  "planDoc": "docs/origin-guard/origin-guard-plan.md",
+  "title": "Сервер хоста слушается только страниц своего приложения: Origin и Host сверяются в каркасе и на сервере файлового браузера (исправление F-0105)",
+  "status": "active",
+  "createdAt": "2026-10-19",
+  "updatedAt": "2026-10-19",
+  "decisions": [
+    {
+      "id": "OG-D1",
+      "title": "F-0105 — дефект, исправляется",
+      "decidedAt": "2026-10-19",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов в триаже F-0105 2026-10-19: «Баг (Recommended)». Инвариант QA-I82."
+    },
+    {
+      "id": "OG-D2",
+      "title": "«Своя страница» — Origin с loopback-именем (localhost, [::1], 127.x.x.x) на любом порту, по правилу isLoopbackOrigin (NP7.16); null и неразбираемый Origin — чужие",
+      "decidedAt": "2026-10-19",
+      "by": "owner",
+      "rationale": "Выбор владельца в /qa plan F-0105: «Любая с этой машины (Recommended)» — покрывает рабочий режим (:3300 и сдвинутый AppCore порт), режим разработки (:9000/:9010) и песочницы тестов без настройки; остаётся доверие к другим локальным веб-серверам."
+    },
+    {
+      "id": "OG-D3",
+      "title": "Проверка — одна функция HostKitCore, первой строкой createHostFetch (до upgrade /ws/ui, админ-ручек, модулей и статики): Host не loopback-имя → 403; Origin есть и не свой → 403; Origin нет → пропуск; на каждый отказ — строка в выводе сервера; isLoopbackOrigin переезжает в HostKitCore",
+      "decidedAt": "2026-10-19",
+      "by": "owner",
+      "rationale": "Текст варианта владельца: «проверять Origin при подключении /ws/ui и на /api, принимать только имя хоста 127.0.0.1/localhost». Место и порядок — решение Claude: браузер шлёт Origin всегда при upgrade WebSocket и при любом кросс-доменном запросе (включая no-cors POST), поэтому запрос без Origin — не-браузерный клиент или навигация своего origin."
+    },
+    {
+      "id": "OG-D4",
+      "title": "Охранники модулей по адресу сокета остаются защитой в глубину; parseJsonBody content-type не проверяет",
+      "decidedAt": "2026-10-19",
+      "by": "claude",
+      "rationale": "Граница доверия — OG-D3; чужой text/plain POST отсекается по Origin раньше разбора тела, требование content-type сломало бы законных клиентов без выигрыша."
+    },
+    {
+      "id": "OG-D5",
+      "title": "То же правило на сервере файлового браузера: Host и Origin на чтениях и записи, отражённый свой Origin вместо access-control-allow-origin: *; обход прочих слушателей рабочего пространства",
+      "decidedAt": "2026-10-19",
+      "by": "claude",
+      "rationale": "Владелец: «сервер должен пускать только страницы своего приложения». По коду fs-browser-server.ts чтения не охраняются и читаются любым сайтом (CORS *) — второй слушатель того же процесса. Подтвердить на PAUSE OG2.2."
+    },
+    {
+      "id": "OG-D6",
+      "title": "Законные клиенты не ломаются: AppCore (localhost:3300), прокси quasar (localhost:9000/9010), песочницы uitest, отсоединённые окна панелей, файловый браузер",
+      "decidedAt": "2026-10-19",
+      "by": "claude",
+      "rationale": "Проверяется прогонами OG1.1/OG2.1 и живым запуском владельцем на OG2.2."
+    },
+    {
+      "id": "OG-D7",
+      "title": "Замок — uitest/src/scenario-foreign-origin.ts: чужая страница отдаётся page.route+route.fulfill (без сети к выдуманным именам), её ws/no-cors POST/чтение файлового браузера отсечены, Host evil.test → 403; контроль своего origin в том же прогоне; красный до OG1.1, зелёный дважды; tests.json guards QA-I82, профиль fast",
+      "decidedAt": "2026-10-19",
+      "by": "claude",
+      "rationale": "Правило контура: детерминированный сценарий, воспроизводящий находку. В триаже навигация на *.test через локальный прокси 127.0.0.1:2080 давала 502/ERR_CONNECTION_RESET вперемешку — замок не может от неё зависеть. Контроль — чтобы отказ не был истинным сам по себе. Подтвердить на PAUSE OG2.2."
+    },
+    {
+      "id": "OG-D8",
+      "title": "Исполнение — /fix origin-guard в новой сессии; после замка — /qa close F-0105",
+      "decidedAt": "2026-10-19",
+      "by": "claude",
+      "rationale": "Правило QA-контура: исправление — в отдельной сессии по методу Plan+Ledger."
+    }
+  ],
+  "steps": [
+    {
+      "id": "OG1.1",
+      "phase": "1. Охранник",
+      "title": "Охранник Origin/Host в каркасе (OG-D2, OG-D3): функция HostKitCore, isLoopbackOrigin переезжает в HostKitCore (реэкспорт из fs-browser-server.ts), createHostFetch зовёт её первой; строка в выводе на отказ; юниты на createHostFetch",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "HostKitCore/server/start.ts",
+        "HostKitCore/server/loopback.ts",
+        "GnauralCore/server/fs-browser-server.ts"
+      ],
+      "verify": "HostKitCore bun test (новые юниты красные на коде до правки — копией): чужой Origin на /api, админ-ручке, статике и /ws/ui (upgrade не вызван) → 403, чужой Host → 403, null и 127.0.0.1.example.com → 403, loopback-Origin на любом порту и запрос без Origin проходят; MindWaveCore/server bun run test + bun run typecheck; GnauralCore bun run test; сборка и typecheck обоих хостов (GCY-D19); проба режима разработки — quasar dev MindWave: страница :9000 открывает /ws/ui и /api через прокси",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "OG1.2",
+      "phase": "1. Охранник",
+      "title": "Сервер файлового браузера под тем же правилом (OG-D5): Host и Origin на чтениях и записи, отражённый свой Origin вместо *; юниты fs-browser-server.test.ts; обход прочих слушателей рабочего пространства",
+      "status": "pending",
+      "dependsOn": [
+        "OG1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/fs-browser-server.ts",
+        "GnauralCore/server/fs-browser-server.test.ts"
+      ],
+      "verify": "GnauralCore bun run test (чужой Origin на чтении → 403, свой → 200 с отражённым CORS; новые юниты красные до правки — копией); MindWaveCore/server bun run test + typecheck; uitest scenario-file-open-dialog.ts зелёный",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "OG2.1",
+      "phase": "2. Замок",
+      "title": "Регрессионный замок F-0105 — uitest/src/scenario-foreign-origin.ts (OG-D7): красный на коде до OG1.1 (копией), зелёный дважды после; заведён в tests.json (guards QA-I82, профиль fast), юниты OG1.1/OG1.2 — тоже; /qa close F-0105",
+      "status": "pending",
+      "dependsOn": [
+        "OG1.1",
+        "OG1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-foreign-origin.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "новый сценарий зелёный дважды, красный на коде до OG1.1; контроль своего origin проходит в том же прогоне; T-48 и smoke зелёные; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "OG2.2",
+      "phase": "2. Замок",
+      "title": "PAUSE — приёмка владельцем: MindWave и Gnauralcity через AppCore в рабочем режиме и в режиме разработки работают как прежде (звук, редактор, отсоединённые панели, файловый браузер); подтверждение OG-D5 и OG-D7",
+      "status": "pending",
+      "dependsOn": [
+        "OG2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-10-19",
+      "step": "OG1.1",
+      "note": "План написан по /qa plan F-0105 (триаж 2026-10-19, вердикт владельца «баг»; правило «своей страницы» — выбор владельца «Любая с этой машины»). Исполнение — /fix origin-guard в новой сессии."
+    }
+  ]
+}
