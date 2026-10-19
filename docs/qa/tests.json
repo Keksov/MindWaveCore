@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-17",
-  "nextId": 144,
+  "updatedAt": "2026-10-19",
+  "nextId": 147,
   "profiles": {
     "fast": [
       "T-85",
@@ -65,7 +65,8 @@
       "T-121",
       "T-138",
       "T-139",
-      "T-141"
+      "T-141",
+      "T-144"
     ],
     "full": [
       "T-85",
@@ -153,7 +154,8 @@
       "T-138",
       "T-139",
       "T-140",
-      "T-141"
+      "T-141",
+      "T-144"
     ],
     "soak": [
       "T-05",
@@ -247,7 +249,8 @@
       "T-138",
       "T-139",
       "T-140",
-      "T-141"
+      "T-141",
+      "T-144"
     ]
   },
   "tests": [
@@ -2845,6 +2848,59 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён шагом LGT3.1 плана docs/loopback-guard-patch-temp; юнитная половина QA-I81 рядом со сценарием T-141 (тот гоняют руками, эти — при каждом verify, урок F-0012). Три файла. spectrogram-session-patch-temp.test.ts (LGT2.1, 7 тестов, заглушка источника звука, вход renderChunkOnce — тот же, что у пути заплатки): публикация убирает оригинал, каталог — тот, что дал хост; опубликованный соседом кусок не перезаписывается; отказ и сбой убирают каталог (путь рендера обязан лежать в каталоге хоста — первая редакция этих двух проходила сама собой); без кэша — вытеснение убирает именно каталог куска, dispose — остальные; с кэшем вытеснение кэш не трогает; dispose посреди рендера. Red-before копией: 6 из 7 красные (зелёный — замок от регресса проверки has). process-identity.test.ts (LGT2.2, 5 тестов на настоящих дочерних процессах): метка pid-FILETIME; живой/завершившийся/«pid жив, старт другой»; не-метки; подбор удаляет ровно мёртвый и «pid жив, старт другой». server-module-patch-temp.test.ts (LGT2.2, настоящий модуль): старт убрал каталог убитого процесса; dispose закрыл 2 сессии двух сокетов и убрал каталог процесса; поздняя сессия не заводится — красный на HEAD до LGT2.2 и на мутации без уборки в dispose (0 из 2). Ни в одном профиле — по образцу T-86."
+    },
+    {
+      "id": "T-144",
+      "title": "Чужая страница (Origin http://evil.test) не получает от сервера хоста ни сокета /ws/ui, ни записи «простым» POST, ни списка папок файлового браузера, чужой Host — 403; та же страница на своём origin — всё получает (замок F-0105)",
+      "file": "uitest/src/scenario-foreign-origin.ts",
+      "cmd": "node src/scenario-foreign-origin.ts",
+      "kind": "scenario",
+      "host": "mindwave",
+      "guards": [
+        "QA-I82"
+      ],
+      "corpusSafe": false,
+      "corpusUnsafeReason": "контрольная половина создаёт noname.gnaural в корне данных песочницы (тот же POST create-default, что отвергнут чужой странице), а предпосылка сценария — что его ещё нет: в корпусе файл пережил бы прогон, и следующий прогон краснел бы на предпосылке",
+      "costSec": 20,
+      "state": "enabled",
+      "lastRun": "2026-10-19",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом OG2.1 плана docs/origin-guard (OG-D7). Порт 3402. 15 проверок. Чужая страница http://evil.test/og-blank отдаётся Playwright-ом (context.route + route.fulfill — без сети к выдуманному имени: на этой машине её перехватывает локальный прокси 127.0.0.1:2080, триаж); её запросы к 127.0.0.1 — настоящие соединения с настоящим Origin. [F1] ws /ws/ui не открыт, 0 сообщений, в выводе сервера `[origin-guard] refused GET /ws/ui: origin \"http://evil.test\"`, `[ui:ws] audio_start` нет; [F2] no-cors POST text/plain /api/projects/create-default — noname.gnaural не создан, отказ сервера в выводе; [F3] /fs/list файлового браузера (адрес — из /api/fs/info) не читается, `REFUSED GET /fs/list: origin …` в fs-browser.log (общий server/var хоста, читается с офсета начала прогона); [F4] node-запрос с Host evil.test:<порт> — 403 у сервера хоста и у файлового браузера. КОНТРОЛЬ: та же страница с тем же кодом в том же браузере на origin http://127.0.0.1:<порт> — ws открыт и пришёл audio_status, тот же POST создал noname.gnaural, список папок прочитан (200), Host localhost — 200. БРАУЗЕР В ЗАМКЕ НЕ ЗАЩИЩАЕТ: Chromium Playwright 1.62.1 (chromium 151) сам блокирует запросы страницы, отданной route.fulfill, к 127.0.0.1 (net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS) — и чужой, и контрольной; первая редакция поэтому проходила без исправления сервера. Флаг запуска --disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults, а каждый отказ доказывается строкой охранника на стороне сервера, не только молчанием страницы. ПРОВЕРЕН НА КРАСНОТУ копией (HostKitCore start.ts/loopback.ts и GnauralCore fs-browser-server.ts редакций до OG1.1 подменены файлами, затем возвращены): 8 провалов — чужая страница получила 11 сообщений по ws (в т. ч. audio_schedule_loaded), audio_start исполнен, noname.gnaural создан, список папок прочитан (200, 4 записи), Host evil.test — 200 у обоих серверов; контроль зелёный. Зелёный дважды на HostKitCore 395441e + GnauralCore c5e6ac3/f8b434c. Профиль fast."
+    },
+    {
+      "id": "T-145",
+      "title": "Охранник Host/Origin каркаса: чужой Origin (в т. ч. null, неразбираемый, 127.0.0.1.example.com) и чужой Host на /api, админ-ручке, статике и /ws/ui — 403 до всего остального, upgrade не вызван, одна строка в выводе; loopback-имя на любом порту и запрос без Origin проходят (юниты F-0105)",
+      "file": "../HostKitCore/server/start.test.ts",
+      "cmd": "cd HostKitCore && bun test",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I82"
+      ],
+      "costSec": 1,
+      "state": "enabled",
+      "lastRun": "2026-10-19",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом OG2.1 плана docs/origin-guard; юнитная половина QA-I82 для каркаса (OG1.1). describe «createHostFetch — охранник Origin/Host (F-0105)», 4 теста на createHostFetch с поддельным сервером (upgrade записывается). Red-before: написаны до правки — 3 из 4 красные (тест «свои проходят» зелёный и до правки: он стережёт неполомку). Зелёные после HostKitCore 395441e. Ни в одном профиле — по образцу T-86: едут со штатным `bun test` HostKitCore при каждом verify."
+    },
+    {
+      "id": "T-146",
+      "title": "Файловый браузер: чужая страница не читает (/fs/roots, /fs/list, /fs/stat, clientlog) и не получает preflight — 403 «not-loopback» без CORS-разрешения; чужой Host — 403 на чтениях и записи; своя страница на любом порту — 200 с отражённым Origin вместо * (юниты F-0105)",
+      "file": "../GnauralCore/server/fs-browser-server.test.ts",
+      "cmd": "bun test server/fs-browser-server.test.ts (в GnauralCore; входит в bun run test)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I82"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-19",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом OG2.1 плана docs/origin-guard; юнитная половина QA-I82 для второго слушателя процесса (OG1.2). Настоящий сервер файлового браузера на 127.0.0.1 (fetch с Origin) и тот же обработчик, что он вызывает (createFsBrowserHandler, для заголовка Host). Red-before: на коде до OG1.2 — 6 из 20 красные; зелёные после GnauralCore f8b434c. Ни в одном профиле — по образцу T-86."
     }
   ]
 }
