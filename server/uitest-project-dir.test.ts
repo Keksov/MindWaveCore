@@ -211,6 +211,8 @@ describe("NP4.4: страховочный слой — позиционного 
       "scenario-f0024-unlogged-attribution.ts",
       "scenario-journal-cursor.ts",
       "scenario-journal-root-identity.ts",
+      // LGT3.1 (loopback-guard-patch-temp, a8c4b9b): кэш спектрограммы — под корнем данных хоста (`dataRootOf`).
+      "scenario-patch-temp-cleanup.ts",
       "scenario-schedule-props-commit.ts",
       "scenario-shadow-identity.ts",
       "scenario-shadow-rebase-wrap.ts",
