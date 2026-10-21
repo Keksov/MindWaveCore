@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-17",
+  "updatedAt": "2026-10-21",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -5550,6 +5550,874 @@
           "result": "pass",
           "detail": "после перехода на курсор следа 1/1",
           "artifacts": "uitest/artifacts/qa-triage-2026-10-17/t51-cursor.log"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-10-21-01",
+      "startedAt": "2026-10-21",
+      "finishedAt": "2026-10-22",
+      "profile": "full",
+      "build": "Полный прогон после планов gnauralcity, loopback-guard-patch-temp и origin-guard: MindWaveCore f0f0f0e, GnauralCore f8b434c, HostKitCore 395441e, Gnauralcity 60ca031, SpectrumCore 459806f. `node src/night-run.ts --profile=full` (с verify-частью): 17 шагов из 17 OK — qa-validate, typecheck (app + tests) и quasar build обоих хостов (свежие server/public MindWave и Gnauralcity), HostKitCore bun test 190/0, server typecheck, MindWaveCore/server 111/0, GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1 2461 pass / 0 skip / 0 fail (239 с), SpectrumCore kernel, parity unit 5/5, golden 56/56, contract 41/41, ensure-range — зелёные; корпус-раннер 80/80 OK за 4255 с (пре-ролл обоих корпусов к посеву, все откаты 0). Все 87 тестов профиля full — pass (80 корпус-раннером, 7 — шагами verify: T-90/91/94/95/96 суиты SpectrumCore, T-92 gnaural-tests, T-103 qa-validate). Плюс 56 юнитов вне профиля, чьи файлы входят в зелёные шаги gnaural-tests (51), hostkit-tests (2), server-tests (3) — отмечены отдельно. Не запускались: T-05 (soak) и T-52 — вне профиля full. Строки FAILED в выводе gnaural-tests — юниты, проверяющие обработку ошибок, не падения. Артефакты: uitest/artifacts/night-2026-10-21-20-33-22 (логи шагов), uitest/artifacts/forest-2026-10-21-20-38-45 (корпус, 266 файлов).",
+      "results": [
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 104 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-01.log"
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 69 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-02.log"
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 15 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-03.log"
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 17 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-04.log"
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 29 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-10.log"
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 43 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-09.log"
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 39 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-08.log"
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-06.log"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-07.log"
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 64 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-11.log"
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 32 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-12.log"
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 454 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-13.log"
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 355 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-14.log"
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 35 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-15.log"
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 18 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-16.log"
+        },
+        {
+          "test": "T-17",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-18",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-19",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-20",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-21",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 25 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-22.log"
+        },
+        {
+          "test": "T-23",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-24",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-25",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-26",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-27",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 24 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-28.log"
+        },
+        {
+          "test": "T-29",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 26 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-30.log"
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 17 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-31.log"
+        },
+        {
+          "test": "T-32",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-33.log"
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 12 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-34.log"
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 29 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-35.log"
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 20 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-36.log"
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 23 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-37.log"
+        },
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 31 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-38.log"
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 128 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-39.log"
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 19 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-40.log"
+        },
+        {
+          "test": "T-41",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг hostkit-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/hostkit-tests.log"
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 181 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-42.log"
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 65 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-43.log"
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 53 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-44.log"
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 70 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-45.log"
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 136 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-46.log"
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 67 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-47.log"
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 47 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-48.log"
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 31 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-49.log"
+        },
+        {
+          "test": "T-50",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 61 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-51.log"
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 25 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-53.log"
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 6 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-54.log"
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 17 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-55.log"
+        },
+        {
+          "test": "T-56",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 4 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-57.log"
+        },
+        {
+          "test": "T-58",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 21 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-59.log"
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 12 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-60.log"
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 14 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-61.log"
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 6 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-62.log"
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 2 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-63.log"
+        },
+        {
+          "test": "T-64",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 125 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-65.log"
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 41 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-66.log"
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 9 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-67.log"
+        },
+        {
+          "test": "T-68",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-69",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг server-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/server-tests.log"
+        },
+        {
+          "test": "T-70",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-71.log"
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 21 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-72.log"
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 3 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-73.log"
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 14 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-74.log"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 19 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-75.log"
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-76.log"
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-77.log"
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 65 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-78.log"
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 34 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-79.log"
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-80.log"
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 10 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-81.log"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 8 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-82.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-83.log"
+        },
+        {
+          "test": "T-84",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 4 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-85.log"
+        },
+        {
+          "test": "T-86",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг server-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/server-tests.log"
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 15 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-87.log"
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 356 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-88.log"
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 478 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-89.log"
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-parity-unit night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/spectrum-parity-unit.log"
+        },
+        {
+          "test": "T-91",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-parity-golden night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/spectrum-parity-golden.log"
+        },
+        {
+          "test": "T-92",
+          "result": "pass",
+          "detail": "профиль full, шаг gnaural-tests night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-93",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 18 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-93.log"
+        },
+        {
+          "test": "T-94",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-parity-contract night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/spectrum-parity-contract.log"
+        },
+        {
+          "test": "T-95",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-ensure-range night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/spectrum-ensure-range.log"
+        },
+        {
+          "test": "T-96",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-kernel night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/spectrum-kernel.log"
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 23 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-97.log"
+        },
+        {
+          "test": "T-98",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-99",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-100",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-101",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-102",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 18 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-102.log"
+        },
+        {
+          "test": "T-103",
+          "result": "pass",
+          "detail": "профиль full, шаг qa-validate night-run",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/qa-validate.log"
+        },
+        {
+          "test": "T-105",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-106",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-107",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-108",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-109",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-110",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-111",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-112",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-113",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-114",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-115",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 49 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-115.log"
+        },
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 6 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-116.log"
+        },
+        {
+          "test": "T-117",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 162 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-117.log"
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 25 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-118.log"
+        },
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 27 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-119.log"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 7 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-120.log"
+        },
+        {
+          "test": "T-121",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 37 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-121.log"
+        },
+        {
+          "test": "T-122",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-123",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-124",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-125",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-126",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-127",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-128",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-129",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-130",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-131",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-132",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-133",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-134",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-135",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-136",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-137",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг server-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/server-tests.log"
+        },
+        {
+          "test": "T-138",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 2 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-138.log"
+        },
+        {
+          "test": "T-139",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-139.log"
+        },
+        {
+          "test": "T-140",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 8 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-140.log"
+        },
+        {
+          "test": "T-141",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 32 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-141.log"
+        },
+        {
+          "test": "T-142",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-143",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        },
+        {
+          "test": "T-144",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 5 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-21-20-38-45/T-144.log"
+        },
+        {
+          "test": "T-145",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг hostkit-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/hostkit-tests.log"
+        },
+        {
+          "test": "T-146",
+          "result": "pass",
+          "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
+          "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
         }
       ],
       "findings": []
