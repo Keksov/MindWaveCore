@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "plan": "file-switch-render",
+  "planDoc": "docs/file-switch-render/file-switch-render-plan.md",
+  "title": "Графики открытого файла не ждут брошенных рендеров: сигнал «рендер идёт» — у открытия показанного файла, ожидание WAV вне очереди сессии, брошенный рендер в idle с потолком два (исправление F-0106)",
+  "status": "active",
+  "createdAt": "2026-10-22",
+  "updatedAt": "2026-10-22",
+  "decisions": [
+    {
+      "id": "SWR-D1",
+      "title": "F-0106 — дефект, исправляется",
+      "decidedAt": "2026-10-22",
+      "by": "owner",
+      "rationale": "Сообщение владельца 2026-10-22 («Обнаружил проблему - если открыть файл и не дождавшиьс рендера волны и спектра быстро открыть второй файл…») и «Согласен.» на рекомендацию. Инвариант QA-I83."
+    },
+    {
+      "id": "SWR-D2",
+      "title": "Клиент: сигнал «рендер идёт» принадлежит открытию показанного файла; перекрытое после await close() открытие не отправляется",
+      "decidedAt": "2026-10-22",
+      "by": "owner",
+      "rationale": "Шаг 1 рекомендации, принятой владельцем («Согласен.»). Механика (номер вызова в openMetaAnalysis, проверка после await close() в openMetaAnalysis, WaveformView.openForFile, SpectrogramView.openForPath) — решение Claude."
+    },
+    {
+      "id": "SWR-D3",
+      "title": "Ожидание рендера WAV — вне очереди сессии: открытие в три части (решения по состоянию в очереди; acquire вне очереди; open-analysis и регистрация снова в очереди), открытия одного ключа ревизии целиком по порядку",
+      "decidedAt": "2026-10-22",
+      "by": "owner",
+      "rationale": "Вопрос владельца «А можно ли понижать приоритет текущего рендера до idle и запускать новый с обычным приоритетом?» и «Согласен.» на ответ: главное препятствие — очередь сессии, рендер выносится из неё. Деление на три части и порядок по revisionKey — решение Claude: иначе revisions/localizedEditWindows (IR4.1/IR8.2) сравнили бы правку не с той ревизией."
+    },
+    {
+      "id": "SWR-D4",
+      "title": "Брошенный рендер (без живого спроса) — приоритет idle и доходит до кэша; новый спрос возвращает обычный приоритет; учёт спроса в едином пропуске, общем для сокетов и проигрывателя",
+      "decidedAt": "2026-10-22",
+      "by": "owner",
+      "rationale": "Предложение владельца (п. 3 плана) и «Согласен.». Определение брошенного (открытие другого ПУТИ в той же сессии; сохранение того же пути не бросает; проигрыватель — тоже спрос) — решение Claude."
+    },
+    {
+      "id": "SWR-D5",
+      "title": "Не больше двух брошенных рендеров одновременно; третий брошенный обрывает старейший (дерево по PID, временный WAV удалён, кэш не тронут); рендеры с живым спросом не ограничены и не обрываются",
+      "decidedAt": "2026-10-22",
+      "by": "owner",
+      "rationale": "Выбор владельца из вариантов 2026-10-22: «Обрывать старейший (Recommended)». Причина вопроса: обещанное ранее «сверх потолка файлы ждут в idle-очереди» неисполнимо — рендер стартует при открытии, когда файл ещё нужен, и брошенным становится уже работающий процесс."
+    },
+    {
+      "id": "SWR-D6",
+      "title": "Понижение, возврат приоритета и обрыв — каждый строкой ui-diag.log (файл, PID, сколько рендер шёл)",
+      "decidedAt": "2026-10-22",
+      "by": "claude",
+      "rationale": "Без строки следа «у меня не рисуется» неотличимо от «рендер оборван/понижен»; замок SWR-D7 судит по этим строкам."
+    },
+    {
+      "id": "SWR-D7",
+      "title": "Замок — uitest/src/scenario-file-switch-render.ts на хосте gnauralcity: нет слепого окна; C нарисован раньше окончания рендера брошенных A2/A3; idle и обрыв A1 в следе и в классе процесса; возврат к A3 из кэша; контроль — одиночное открытие не понижено и не оборвано",
+      "decidedAt": "2026-10-22",
+      "by": "claude",
+      "rationale": "По правилу контура (регрессионный замок обязателен, аудио-сценарий — на gnauralcity, профиль full). Длинные и короткий рендеры разведены, чтобы сравнивать порядок событий, а не секунды. Подтвердить на PAUSE SWR2.2."
+    },
+    {
+      "id": "SWR-D8",
+      "title": "Исполнение — /fix file-switch-render в новой сессии; после замка — /qa close F-0106",
+      "decidedAt": "2026-10-22",
+      "by": "claude",
+      "rationale": "Ритуал /qa plan."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SWR1.1",
+      "phase": "1. Исправление",
+      "title": "Клиент (SWR-D2): metaRendering снимает только последний вызов openMetaAnalysis; перекрытое после await close() открытие не отправляется в openMetaAnalysis, WaveformView.openForFile, SpectrogramView.openForPath",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/WaveformView.vue",
+        "GnauralCore/ui/components/SpectrogramView.vue"
+      ],
+      "verify": "GnauralCore bun run test; typecheck и сборка MindWave и Gnauralcity (GCY-D19); проба probe-quick-file-switch-graphs.ts --chain: слепое окно 0 мс",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR1.2",
+      "phase": "1. Исправление",
+      "title": "Сервер (SWR-D3): открытие в три части, ожидание acquire вне очереди сессии, порядок по ключу ревизии; юниты spectrogram-session с поддельным источником",
+      "status": "pending",
+      "dependsOn": [
+        "SWR1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts"
+      ],
+      "verify": "Новые юниты красные на коде до правки (копией): открытие файла B отвечено при незавершённом рендере A; открытия одного ключа строго по порядку; тайлы и close открытого анализа не ждут чужого рендера. GnauralCore bun run test (юниты заплатки и ревизий — без новых красных); MindWaveCore/server bun run test + bun run typecheck; проба --chain: последний файл нарисован раньше окончания рендера первого",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR1.3",
+      "phase": "1. Исправление",
+      "title": "Сервер (SWR-D4, D5, D6): учёт спроса в едином пропуске, PID рендера, idle для брошенного, обычный при новом спросе, обрыв старейшего сверх двух брошенных, строки следа; юниты с подставленными setPriority/обрывом",
+      "status": "pending",
+      "dependsOn": [
+        "SWR1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/server/audio-render.ts",
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/spectrogram-session.ts"
+      ],
+      "verify": "Новые юниты красные до правки (копией): брошенный → idle, новый спрос → обычный, третий брошенный → обрыв старейшего (временный WAV удалён, кэш не тронут), спрос проигрывателя держит обычный приоритет, сохранение того же пути не бросает. GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; живая проверка пробой с четырьмя файлами: класс процессов (Get-CimInstance) и строки следа",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR2.1",
+      "phase": "2. Замок",
+      "title": "Регрессионный замок F-0106 — uitest/src/scenario-file-switch-render.ts (SWR-D7): красный на коде до SWR1.1 (копией), зелёный дважды после; в tests.json (guards QA-I83, профиль full), юниты SWR1.2/SWR1.3 — тоже; /qa close F-0106",
+      "status": "pending",
+      "dependsOn": [
+        "SWR1.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-file-switch-render.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "Новый сценарий зелёный дважды; T-45 и smoke зелёные; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR2.2",
+      "phase": "2. Замок",
+      "title": "PAUSE — приёмка владельцем в Gnauralcity и MindWave: быстрое листание тяжёлых файлов (графики показанного после его собственного рендера, пустого места без часов нет), возврат к доделанному брошенному файлу мгновенный, правка точки перерисовывает только изменённый кусок; подтверждение SWR-D3 и SWR-D7",
+      "status": "pending",
+      "dependsOn": [
+        "SWR2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-10-22",
+      "step": "SWR1.1",
+      "note": "План написан по /qa plan для F-0106 (сообщение владельца 2026-10-22, «Согласен.» на рекомендацию; потолок брошенных — выбор владельца «Обрывать старейший»). Исполнение — /fix file-switch-render в новой сессии."
+    }
+  ]
+}
