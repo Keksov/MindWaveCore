@@ -111,13 +111,13 @@ try {
   check("1: журнал на сервере наполнен (премиса)", (before?.deltas ?? 0) >= 2, JSON.stringify(before))
 
   // ---------- 2. Удаление проекта ЧЕРЕЗ UI — жест владельца ----------
-  console.log("\n[2] Меню → Настройки → «Кеш» → удалить проект")
+  console.log("\n[2] Меню → Настройки → «Проекты» → удалить проект")
   await page.locator('button[aria-expanded]:has(i:text-is("history"))').first().click().catch(() => undefined)
   await page.waitForTimeout(600)
   const journalRowsBefore = await page.locator(".undo-journal-panel__list .q-item").count()
   info(`строк в панели журнала до удаления: ${journalRowsBefore}`)
 
-  // Меню приложения → Настройки (пункт открывает диалог с подсистемами; «Кеш» — первая).
+  // Меню приложения → Настройки (пункт открывает диалог с подсистемами; «Проекты» — первая).
   await page.locator('button:has-text("Меню"), .q-btn:has-text("Меню")').first().click().catch(() => undefined)
   await page.waitForTimeout(500)
   await page.locator('.q-item:has-text("Настройки"), .q-menu :text("Настройки")').first().click().catch(() => undefined)
