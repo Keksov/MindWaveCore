@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-21",
+  "updatedAt": "2026-10-22",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -6418,6 +6418,28 @@
           "result": "pass",
           "detail": "вне профиля: юнит входит в шаг gnaural-tests night-run (зелёный)",
           "artifacts": "uitest/artifacts/night-2026-10-21-20-33-22/gnaural-tests.log"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "id": "R-2026-10-22-01",
+      "startedAt": "2026-10-22",
+      "finishedAt": "2026-10-22",
+      "profile": "targeted",
+      "build": "Замки инвариантов QA-I09 и QA-I14 (/qa по слову владельца «Да, заведи замки»). MindWaveCore 325e1a8 + правка uitest/src/probe-spectrum-stale-pixels.ts (две проверки QA-I09), GnauralCore f8b434c, Gnauralcity/server/public пересобран начисто после мутации JF8.3. node напрямую, HK_UITEST_HOST=gnauralcity, строго по одному. T-45 зелёный дважды; мутации копией с возвратом и `git diff --quiet`: JF8.4 (сброс плиток в патче) — T-45 красный (2 проверки) и юнит spectrogram-session-patch красный; JF8.3 (блюр по всему кэшу) — T-45 красный (расхождение с пересчётом); JF8.2 (entrycount в сравнении) — 4 юнита changed-range красные; на чистом коде 30/0. QA-I14: замков не писали — T-11 и T-15 стерегут его давно (guards в каталоге), устарела строка «Стережёт: нет замка» в qa-knowledge.md.",
+      "results": [
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "зелёный дважды на чистом коде; красный на мутациях JF8.4 и JF8.3",
+          "artifacts": ""
+        },
+        {
+          "test": "T-147",
+          "result": "pass",
+          "detail": "30/0 на чистом коде; красный на мутациях JF8.2 (4) и JF8.4 (1)",
+          "artifacts": ""
         }
       ],
       "findings": []
