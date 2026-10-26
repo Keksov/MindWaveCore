@@ -19,14 +19,14 @@
       "title": "Полоса вкладок вместо «Текущий файл»; «+» — недавние и «Открыть…»; закрытие дописывает записи и освобождает ресурсы; переименование и «Сохранить как» меняют путь вкладки",
       "decidedAt": "2026-10-26",
       "by": "owner",
-      "rationale": "П. 6. Перетаскивание порядка — решение Claude, подтвердить на PAUSE ET3.3."
+      "rationale": "П. 6. Перетаскивание порядка — решение Claude, подтвердить на PAUSE ET3.5."
     },
     {
       "id": "ET-D3",
       "title": "Звук не зависит от переключения: показан = активная, играет = файл движка; Play/Пробел в другой вкладке — стоп и старт одним жестом (F-0042 расширяется); клик в неиграющей — локальный плейхед",
       "decidedAt": "2026-10-26",
       "by": "owner",
-      "rationale": "Пп. 2, 13, 14. Решения Claude, подтвердить на PAUSE ET3.3: открытие файла звук не останавливает; Стоп из любой; закрытие играющей вкладки останавливает звук; MonitoringPage показывает играющий файл."
+      "rationale": "Пп. 2, 13, 14. Решения Claude, подтвердить на PAUSE ET3.5: открытие файла звук не останавливает; Стоп из любой; закрытие играющей вкладки останавливает звук; MonitoringPage показывает играющий файл."
     },
     {
       "id": "ET-D4",
@@ -58,7 +58,7 @@
     },
     {
       "id": "ET-D8",
-      "title": "F-0106: SWR1.1/SWR1.2 раньше; SWR1.3 здесь (ET4.1): фоновая вкладка рендерит в idle, закрытая/без спроса — брошенный, не больше двух, старейший обрывается",
+      "title": "F-0106: SWR1.1/SWR1.2 раньше; SWR1.3 здесь (ET4.3): фоновая вкладка рендерит в idle, закрытая/без спроса — брошенный, не больше двух, старейший обрывается",
       "decidedAt": "2026-10-26",
       "by": "owner",
       "rationale": "П. 5; правило потолка — выбор владельца 2026-10-22 «Обрывать старейший» (SWR-D5)."
@@ -72,7 +72,7 @@
     },
     {
       "id": "ET-D10",
-      "title": "Стратегия: фаза 2 — одна вкладка при прежнем поведении (замена единственной вкладки; закрытие играющей останавливает звук, поэтому F-0041/F-0045 зелёные в прежней редакции), гейт — full зелёный; вторая вкладка — фаза 3",
+      "title": "Стратегия: фаза 2 — одна вкладка при прежнем поведении (замена единственной вкладки; закрытие играющей останавливает звук, поэтому F-0041/F-0045 зелёные в прежней редакции), гейт ET2.7 — full зелёный; вторая вкладка — фаза 3",
       "decidedAt": "2026-10-26",
       "by": "owner",
       "rationale": "П. 10: «Сначала одна вкладка (Recommended)». Сохранение прежнего поведения как следствия ET-D3 — наблюдение Claude."
@@ -82,7 +82,7 @@
       "title": "Замки: вкладки и история, звук (с расширением F-0042), перезапуск, жизнь вкладки, режимы фона, F-0106 во вкладках, раскладка; DOM-запросы внутри активной панели; F-0041/F-0045 переписываются в фазе 3",
       "decidedAt": "2026-10-26",
       "by": "claude",
-      "rationale": "Правило контура; п. 15 даёт слово на переписывание замков. Подтвердить на PAUSE ET5.2."
+      "rationale": "Правило контура; п. 15 даёт слово на переписывание замков. Подтвердить на PAUSE ET5.3."
     },
     {
       "id": "ET-D12",
@@ -93,14 +93,14 @@
     },
     {
       "id": "ET-D13",
-      "title": "Порядок режимов: «Выгружать» (фаза 3, PAUSE ET3.3) → «Модель и картинка» (ET4.1) → «Держит всё» (ET4.2); деление сессии спектрограммы по файлам — в ET4.2, фазе 1 достаточно освобождения по пути и пути в sound-prep",
+      "title": "Порядок режимов: «Выгружать» (фаза 3, PAUSE ET3.5) → «Модель и картинка» (ET4.1) → «Держит всё» (ET4.4); деление сессии спектрограммы по файлам — в ET4.4, фазе 1 достаточно освобождения по пути и пути в sound-prep",
       "decidedAt": "2026-10-26",
       "by": "owner",
       "rationale": "П. 12: «Выгружать → умолчание → Держит всё (Recommended)»."
     },
     {
       "id": "ET-D14",
-      "title": "«Свежий выбор» и «долг остановки» снимаются в фазе 2; их замки живут в прежней редакции до ET3.2 и переписываются под вкладки",
+      "title": "«Свежий выбор» и «долг остановки» снимаются в фазе 2; их замки живут в прежней редакции до ET3.4 и переписываются под вкладки",
       "decidedAt": "2026-10-26",
       "by": "owner",
       "rationale": "П. 15: «Снять, замки переписать (Recommended)»."
@@ -132,14 +132,50 @@
       "decidedAt": "2026-10-26",
       "by": "claude",
       "rationale": "SK2.4: ничего не рисуют; validate-qa.js сверяет реестр секций."
+    },
+    {
+      "id": "ET-D19",
+      "title": "Исполнитель шага: Opus дирижирует из /fix, шаги с executor=sonnet пишет субагент Sonnet 5.5 High; diff, verify, коммит, леджер, замки и PAUSE — Opus",
+      "decidedAt": "2026-10-26",
+      "by": "owner",
+      "rationale": "Пп. 18–19: «Сделай ещё один прогон. Посмтри, какие задяни можно отправить в Sonet 5.5 High, а какие оставить себе для контроля»; «Opus дирижирует из /fix (Recommended)». Разметка шагов (контракт зафиксирован и проверяется без толкования → Sonnet; архитектура, семантика, ошибка проходит тесты → Opus) — решение Claude. Протокол — fix.md «Передача шага исполнителю»; validate-ledger.js сверяет поле executor."
+    },
+    {
+      "id": "ET-D20",
+      "title": "Старт при играющем пользовательском файле открывает и активирует его вкладку; различение по audio_status.startedBy (client | host), сгенерированные файлы вкладок не получают",
+      "decidedAt": "2026-10-26",
+      "by": "owner",
+      "rationale": "П. 20: «Открыть и активировать играющий (Recommended)». Поле startedBy — решение Claude."
+    },
+    {
+      "id": "ET-D21",
+      "title": "ЭЭГ-режим и replay: редактор остаётся на своей вкладке; сгенерированный файл — в мониторинге и архиве; изменение поведения уже в фазе 2, сверка в гейте ET2.7",
+      "decidedAt": "2026-10-26",
+      "by": "owner",
+      "rationale": "П. 21: «Редактор остаётся на своей вкладке (Recommended)»."
+    },
+    {
+      "id": "ET-D22",
+      "title": "«Очищать журнал при закрытии» — при закрытии вкладки или выходе; открытие, переключение и восстановление журнал не стирают; после аварийного выхода восстановленная вкладка стирает свой журнал при первом открытии",
+      "decidedAt": "2026-10-26",
+      "by": "owner",
+      "rationale": "П. 22: «Закрытие вкладки или выход (Recommended)». Аварийный выход — решение Claude, подтвердить на PAUSE ET3.5."
+    },
+    {
+      "id": "ET-D23",
+      "title": "Нарезка второго прохода: ET2.2 и ET4.1 прошлой редакции разрезаны на шаги с одним исполнителем; форма протокола подписки зафиксирована в плане",
+      "decidedAt": "2026-10-26",
+      "by": "claude",
+      "rationale": "Второй проход: в каждом из двух шагов было по пять независимых частей; шаг для субагента должен иметь готовый контракт."
     }
   ],
   "steps": [
     {
       "id": "ET1.1",
       "phase": "1. Сервер",
-      "title": "Подписка на внешние правки — набор путей на сокет; хук переименования снимает наблюдателей сокетов; клиент: audio_schedule_changed только для своего пути, загрузки расписаний отменяются по пути",
+      "title": "Подписка на внешние правки по форме ET-D23 (audio_subscribe_schedule {filePath} добавляет путь, audio_unsubscribe_schedule {filePath} снимает, закрытие сокета снимает все); хук переименования снимает наблюдателей сокетов; клиент: audio_schedule_changed обновляет только свой путь, загрузки расписаний отменяются по пути",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/server/server-ws.ts",
@@ -148,7 +184,7 @@
         "GnauralCore/ui/stores/audio.ts",
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
-      "verify": "Новые юниты server-ws красные до правки (копией); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка MindWave и Gnauralcity (GCY-D19)",
+      "verify": "новые юниты server-ws (два пути, отписка, закрытие, переименование) красные до правки (копией); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -159,6 +195,7 @@
       "phase": "1. Сервер",
       "title": "Сообщение «освободить анализы файла»; путь в spectrogram:sound-prep; клиент принимает путь (ET-D13 — без деления LRU/часов/групп)",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
         "ET1.1"
       ],
@@ -167,7 +204,27 @@
         "GnauralCore/ui/protocol/spectrogram.ts",
         "GnauralCore/ui/composables/sound-prep.ts"
       ],
-      "verify": "Юниты сессии: освобождение по пути не трогает чужие анализы, sound-prep с путём; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка MindWave и Gnauralcity (GCY-D19)",
+      "verify": "юниты сессии: освобождение по пути не трогает чужие анализы, sound-prep с путём; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET1.3",
+      "phase": "1. Сервер",
+      "title": "audio_status несёт, кто запустил движок: startedBy: \"client\" | \"host\" (ET-D20) — audio_start клиента против API модуля (ЭЭГ-режимы, replay)",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": [
+        "ET1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/server/gnaural-session.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/ui/protocol/audio.ts"
+      ],
+      "verify": "юниты server-ws/сессии: старт клиентом и хостом дают разные значения, снимок при открытии сокета несёт поле; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -176,17 +233,19 @@
     {
       "id": "ET2.1",
       "phase": "2. Одна вкладка",
-      "title": "Стор (ET-D10, ET-D14): список вкладок длиной один и активная; selectExternalPath/selectPath = открыть/активировать с заменой единственной; показан = активная, «играющий файл» отдельно, значение для MonitoringPage; снятие «свежего выбора» и долга остановки; закрытие вкладки играющего останавливает звук",
+      "title": "Стор (ET-D10, ET-D14, ET-D20, ET-D21): список вкладок длиной один и активная; selectExternalPath/selectPath = открыть/активировать с заменой единственной; показан = активная, «играющий файл» отдельно, значение для MonitoringPage; снятие «свежего выбора» и долга остановки; закрытие вкладки играющего останавливает звук; старт при играющем пользовательском файле открывает и активирует его; ЭЭГ и replay вкладок не получают",
       "status": "pending",
+      "executor": "opus",
       "dependsOn": [
-        "ET1.2"
+        "ET1.3"
       ],
       "artifacts": [
         "GnauralCore/ui/stores/audio.ts",
         "GnauralCore/ui/composables/use-audio-file-selection.ts",
+        "GnauralCore/ui/stores/startup-project.ts",
         "BodyMonitorCore/ui/pages/MonitoringPage.vue"
       ],
-      "verify": "Юниты стора (открыть, заменить, показан ≠ играет, остановка при замене играющей); GnauralCore bun run test; typecheck и сборка MindWave и Gnauralcity (GCY-D19); замки F-0041, F-0045, smoke зелёные В ПРЕЖНЕЙ редакции",
+      "verify": "юниты стора (открыть, заменить, показан ≠ играет, остановка при замене играющей, старт при играющем: client — вкладка, host — нет); GnauralCore bun run test; typecheck и сборка обоих хостов; замки F-0041, F-0045, T-73 и smoke зелёные В ПРЕЖНЕЙ редакции",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -195,17 +254,18 @@
     {
       "id": "ET2.2",
       "phase": "2. Одна вкладка",
-      "title": "Модель (ET-D9): экземпляр useGtrackLanes на вкладку через provide/inject в поддереве TracksPanel, фасад активной для диалогов и снимков; useProject по пути с кэшем; повтор записи, репортёр дельт и pagehide по экземпляру; выход дописывает все вкладки; цели панелей по вкладке",
+      "title": "Модель (ET-D9): экземпляр useGtrackLanes на вкладку через provide/inject в поддереве TracksPanel; useSharedGtrackLanes() — фасад активной для диалогов и снимков отсоединённых окон; репортёр расхождения дельт и pagehide по экземпляру",
       "status": "pending",
+      "executor": "opus",
       "dependsOn": [
         "ET2.1"
       ],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts",
-        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
-      "verify": "Юниты: два экземпляра не делят историю, повтор записи не бросает открытую вкладку, выход пишет все; GnauralCore bun run test; typecheck и сборка MindWave и Gnauralcity (GCY-D19); T-08 и сценарии записи зелёные",
+      "verify": "юниты: два экземпляра не делят историю, фасад отдаёт экземпляр активной и переключается вместе с ней, репортёр дельт поднимает флаг своей вкладки; GnauralCore bun run test; typecheck и сборка обоих хостов; T-08 зелёный",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -214,17 +274,19 @@
     {
       "id": "ET2.3",
       "phase": "2. Одна вкладка",
-      "title": "Панель: TracksPanel по :key вкладки, своё состояние, хоткеи и плейхед транспорта только у активной/играющей, локальный плейхед по клику в неиграющей; раскладка дока по вкладке; удаление осиротевшего (ET-D18)",
+      "title": "useProject по пути: карта проектов без общего «текущего», кэш getProjectForPath, без общего сброса записей при смене вкладки; Настройки — «открыт в любой вкладке» (isOpenProject, forgetJournalIfOpen)",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
         "ET2.2"
       ],
       "artifacts": [
-        "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/pages/AudioPage.vue",
-        "GnauralCore/ui/composables/use-project-panel-layout.ts"
+        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/stores/project-name.ts",
+        "GnauralCore/ui/stores/project-new.ts"
       ],
-      "verify": "GnauralCore bun run test; typecheck и сборка MindWave и Gnauralcity (GCY-D19); HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарий раскладки по файлу и seek-any-graph зелёные",
+      "verify": "юниты use-project: второй путь не ходит на сервер повторно, устаревание по пути; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии записи секций и удаления проекта зелёные",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -233,15 +295,76 @@
     {
       "id": "ET2.4",
       "phase": "2. Одна вкладка",
-      "title": "Гейт фазы 2: весь профиль full зелёный старыми тестами на одной вкладке (ET-D10)",
+      "title": "Запись по вкладке: повтор записи жив, пока вкладка открыта (writeRetryStillOwned); выход дописывает все вкладки; плашки записи от всех вкладок с именем файла; цели панелей (редактор дорожки, спектр дорожки, инспектор точки) — по вкладке",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
         "ET2.3"
       ],
       "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/stores/track-editor-panel.ts",
+        "GnauralCore/ui/stores/lane-spectrum-panel.ts",
+        "GnauralCore/ui/composables/use-point-inspector.ts"
+      ],
+      "verify": "юниты: повтор записи не бросает открытую вкладку, выход пишет все, цель панели не переносится на чужую модель; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии записи (idle-write-loss, busy-write) зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET2.5",
+      "phase": "2. Одна вкладка",
+      "title": "Панель: TracksPanel по :key вкладки со своим состоянием; хоткеи окна только у активной; плейхед транспорта только у играющей; клик по графику в неиграющей ставит её локальный плейхед (ET-D3, п. 14)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ET2.4"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
+      "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; seek-any-graph, сценарии хоткеев (F-0039 и соседи) и плейхеда зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET2.6",
+      "phase": "2. Одна вкладка",
+      "title": "Раскладка дока по вкладке (ET-D5): привязка panelLayout к активной вкладке, одинаковое дерево не перестраивается; удаление осиротевших spectrogramShared/viewAudio со строкой реестра руководства (ET-D18)",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": [
+        "ET2.5"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-project-panel-layout.ts",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
+      "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарий раскладки по файлу зелёный; validate-qa.js (реестр секций)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET2.7",
+      "phase": "2. Одна вкладка",
+      "title": "Гейт фазы 2: весь профиль full зелёный старыми тестами (ET-D10); сценарии ЭЭГ и replay на хосте mindwave сверены с ET-D21 — что изменилось сознательно, что сломалось",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ET2.6"
+      ],
+      "artifacts": [
         "MindWaveCore/docs/qa/runs.json"
       ],
-      "verify": "/qa run full — без новых красных; запись прогона в runs.json",
+      "verify": "/qa run full — без новых красных, кроме разобранных по ET-D21; запись прогона в runs.json",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -250,17 +373,18 @@
     {
       "id": "ET3.1",
       "phase": "3. Полоса («Выгружать»)",
-      "title": "Полоса вкладок в режиме «Выгружать» (ET-D2, ET-D6, ET-D7, ET-D13, ET-D15): несколько вкладок, пометка играющего, закрытие, «+», перетаскивание; одна вкладка noname; восстановление после перезапуска; переименование и «Сохранить как» меняют путь вкладки; удаление проекта закрывает вкладку; фоновая помнит путь",
+      "title": "Полоса вкладок в режиме «Выгружать» (ET-D2, ET-D6, ET-D13): компонент полосы — вкладки, пометка играющего, крестик, «+» с недавними и «Открыть…», перетаскивание; несколько вкладок; список вкладок в view-ключе, восстановление после перезапуска с ленивой загрузкой фоновых, плашка об исчезнувших",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
-        "ET2.4"
+        "ET2.7"
       ],
       "artifacts": [
         "GnauralCore/ui/pages/AudioPage.vue",
-        "GnauralCore/ui/view-keys.ts",
-        "GnauralCore/ui/settings/GnauralSettingsTab.vue"
+        "GnauralCore/ui/components",
+        "GnauralCore/ui/view-keys.ts"
       ],
-      "verify": "typecheck и сборка MindWave и Gnauralcity (GCY-D19); GnauralCore bun run test; 14 сценариев списка «Текущий файл» переведены на полосу и зелёные; DOM-запросы замков — внутри активной панели",
+      "verify": "typecheck и сборка обоих хостов; GnauralCore bun run test; юниты полосы и восстановления; VIEW_KEY_NAMES и замок view-keys.test.ts обновлены",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -269,17 +393,19 @@
     {
       "id": "ET3.2",
       "phase": "3. Полоса («Выгружать»)",
-      "title": "Звук во вкладках (ET-D3, ET-D14): переключение не трогает звук, Play/Пробел в другой вкладке — стоп и старт одним жестом, Стоп из любой; замки F-0041 и F-0045 переписаны под вкладки, F-0042 расширен на жест",
+      "title": "Жизнь вкладки (ET-D7, ET-D15, ET-D20, ET-D22): одна вкладка noname; переименование и «Сохранить как» меняют путь вкладки; удаление проекта закрывает вкладку; старт с восстановленными вкладками и играющим файлом; «очищать журнал при закрытии» — при закрытии вкладки и выходе",
       "status": "pending",
+      "executor": "opus",
       "dependsOn": [
         "ET3.1"
       ],
       "artifacts": [
-        "GnauralCore/ui/composables/use-audio-transport.ts",
-        "MindWaveCore/uitest/src/scenario-f0041-file-switch.ts",
-        "MindWaveCore/uitest/src/scenario-f0045-first-snapshot-race.ts"
+        "GnauralCore/ui/stores/audio.ts",
+        "GnauralCore/ui/stores/startup-project.ts",
+        "GnauralCore/ui/stores/project-name.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
-      "verify": "Юниты транспорта; переписанные F-0041/F-0045 и расширенный F-0042 зелёные, красные на коде до ET3.1 (копией); smoke",
+      "verify": "юниты жизни вкладки и журнала; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии noname (NP), переименования, удаления проекта и T-73 зелёные",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -288,10 +414,49 @@
     {
       "id": "ET3.3",
       "phase": "3. Полоса («Выгружать»)",
-      "title": "PAUSE — приёмка владельцем полосы и звука в Gnauralcity и MindWave (режим «Выгружать»): вкладки, пометка играющей, Play в другой, клик в неиграющей, noname, перезапуск, переименование, удаление; подтверждение решений Claude в ET-D2 и ET-D3",
+      "title": "Перевод 14 сценариев списка «Текущий файл» на полосу вкладок; DOM-запросы сценариев — внутри активной панели, не по документу",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
         "ET3.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src"
+      ],
+      "verify": "14 сценариев зелёные; ревью Opus — ни одна проверка не стала проходить сама по себе (состояние до жеста сброшено явно)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET3.4",
+      "phase": "3. Полоса («Выгружать»)",
+      "title": "Звук во вкладках (ET-D3, ET-D14): переключение не трогает звук; Play/Пробел в другой вкладке — стоп и старт одним жестом; Стоп из любой; замки F-0041 и F-0045 переписаны под вкладки, F-0042 расширен на жест",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ET3.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-audio-transport.ts",
+        "MindWaveCore/uitest/src/scenario-f0041-file-switch.ts",
+        "MindWaveCore/uitest/src/scenario-f0045-first-snapshot-race.ts"
+      ],
+      "verify": "юниты транспорта; переписанные F-0041/F-0045 и расширенный F-0042 зелёные, красные на коде до ET3.1 (копией); smoke",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET3.5",
+      "phase": "3. Полоса («Выгружать»)",
+      "title": "PAUSE — приёмка владельцем полосы и звука в Gnauralcity и MindWave (режим «Выгружать»): вкладки, пометка играющей, Play в другой, клик в неиграющей, noname, перезапуск (в том числе при играющем звуке), переименование, удаление, ЭЭГ-режим; подтверждение решений Claude в ET-D2, ET-D3, ET-D20, ET-D22",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ET3.4"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
@@ -303,18 +468,18 @@
     {
       "id": "ET4.1",
       "phase": "4. Режимы фона",
-      "title": "Режим «Модель и картинка» (ET-D4, ET-D8, ET-D16) — по умолчанию; настройка режима; фоновая держит модель, историю, вид и кадр, освобождает анализы (ET1.2), скрытая панель без живых слушателей; конфликт в фоне — значок и плашка при активации; рендер фоновой в idle, закрытой — брошенный с потолком два и обрывом старейшего; строки следа",
+      "title": "Режим «Модель и картинка» (ET-D4): фоновая вкладка держит смонтированную скрытую панель — модель, историю, вид и кадр; скрытая панель без живых слушателей окна и наблюдателей размера; анализы освобождаются (ET1.2); при возврате кадр стоит сразу, свежие тайлы заменяют его",
       "status": "pending",
+      "executor": "opus",
       "dependsOn": [
-        "ET3.3"
+        "ET3.5"
       ],
       "artifacts": [
+        "GnauralCore/ui/pages/AudioPage.vue",
         "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
-        "GnauralCore/server/audio-render.ts",
-        "GnauralCore/server/spectrogram-audio-source.ts"
+        "GnauralCore/ui/composables/use-spectrogram.ts"
       ],
-      "verify": "Юниты единого пропуска (idle, обычный при спросе, обрыв старейшего, спрос проигрывателя); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка MindWave и Gnauralcity (GCY-D19); проба probe-quick-file-switch-graphs.ts --chain; профиль ET2.4 без новых красных",
+      "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; проба: три вкладки, переходы — кадр без часов, в следе освобождение и переоткрытие; профиль ET2.7 без новых красных",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -323,15 +488,56 @@
     {
       "id": "ET4.2",
       "phase": "4. Режимы фона",
-      "title": "Режим «Держит всё» (ET-D4, ET-D13): сервер — состояние сессии спектрограммы по файлу (LRU и бюджет, часы простоя, группы подготовки звука); откат самой давней вкладки сверх бюджета",
+      "title": "Настройка режима фона (три режима, по умолчанию «Модель и картинка», смена действует сразу); конфликт в фоне (ET-D16): без правок — молчаливая перезагрузка, с правками — значок на вкладке и плашка при активации",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
         "ET4.1"
       ],
       "artifacts": [
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "юниты настройки и конфликта; GnauralCore bun run test; typecheck и сборка обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET4.3",
+      "phase": "4. Режимы фона",
+      "title": "Приоритет рендера (ET-D8, бывший SWR1.3): учёт спроса в едином пропуске (audio-render.ts), PID из defaultRenderGnaural; фоновая вкладка — idle, активация — обычный; закрытая / без спроса — брошенный, не больше двух, третий обрывает старейший (дерево по PID, временный WAV удалён, кэш не тронут); строки следа",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": [
+        "ET4.2"
+      ],
+      "artifacts": [
+        "GnauralCore/server/audio-render.ts",
+        "GnauralCore/server/spectrogram-audio-source.ts",
         "GnauralCore/server/spectrogram-session.ts"
       ],
-      "verify": "Юниты сессии: фон одного файла не вытесняет анализы другого сверх его доли, простой одного не держит фоновый рендер другого; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка MindWave и Gnauralcity (GCY-D19)",
+      "verify": "юниты единого пропуска с подставленными setPriority/обрывом (idle, обычный при спросе, обрыв старейшего, спрос проигрывателя держит обычный); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; проба probe-quick-file-switch-graphs.ts --chain; ревью Opus — учёт спроса проигрывателя и обрыв дерева",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET4.4",
+      "phase": "4. Режимы фона",
+      "title": "Режим «Держит всё» (ET-D4, ET-D13): сервер — состояние сессии спектрограммы по файлу (LRU и бюджет, часы простоя, группы подготовки звука); откат самой давней вкладки сверх бюджета",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ET4.3"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts"
+      ],
+      "verify": "юниты сессии: фон одного файла не вытесняет анализы другого сверх его доли, простой одного не держит фоновый рендер другого; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -340,17 +546,16 @@
     {
       "id": "ET5.1",
       "phase": "5. Замки",
-      "title": "Замки (ET-D11): сценарии вкладок и истории, звука, перезапуска, жизни вкладки, режимов фона, F-0106 во вкладках; инварианты в qa-knowledge.md, записи в tests.json (профиль full); красные на коде до фазы 3 (копией), зелёные дважды; весь full зелёный",
+      "title": "Черновики сценариев-замков (ET-D11) на хосте gnauralcity: вкладки и история, звук, перезапуск, жизнь вкладки, режимы фона, F-0106 во вкладках; ожидание по условиям, у каждого контроль",
       "status": "pending",
+      "executor": "sonnet",
       "dependsOn": [
-        "ET4.2"
+        "ET4.4"
       ],
       "artifacts": [
-        "MindWaveCore/uitest/src",
-        "MindWaveCore/docs/qa/tests.json",
-        "MindWaveCore/docs/qa/qa-knowledge.md"
+        "MindWaveCore/uitest/src"
       ],
-      "verify": "Новые сценарии зелёные дважды; /qa run full зелёный; validate-qa.js",
+      "verify": "сценарии зелёные на текущем коде (каждый — один прогон, не больше двух одновременно)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -359,10 +564,31 @@
     {
       "id": "ET5.2",
       "phase": "5. Замки",
-      "title": "PAUSE — приёмка владельцем трёх режимов фона, конфликта в фоне, F-0106 во вкладках, отсоединённых панелей, ЭЭГ-режима и мониторинга; подтверждение ET-D11",
+      "title": "Замки в реестр: каждый сценарий красный на коде до фазы 3 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; инварианты в qa-knowledge.md, записи в tests.json (host, профиль full); весь full зелёный",
       "status": "pending",
+      "executor": "opus",
       "dependsOn": [
         "ET5.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "/qa run full зелёный; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ET5.3",
+      "phase": "5. Замки",
+      "title": "PAUSE — приёмка владельцем трёх режимов фона, конфликта в фоне, F-0106 во вкладках, отсоединённых панелей, ЭЭГ-режима и мониторинга; подтверждение ET-D11",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ET5.2"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
@@ -377,6 +603,11 @@
       "at": "2026-10-26",
       "step": "ET1.1",
       "note": "План написан по просьбе владельца («Давай писать план») и его ответам на два блока вопросов 2026-10-26; после критики плана («Покритуй план») и третьего и четвёртого блоков вопросов переписан: стратегия «сначала одна вкладка», доступ к модели монтажом по вкладке, порядок режимов фона с промежуточным PAUSE, звук и жизнь вкладки доопределены. Исполнение — /fix editor-tabs в новой сессии после SWR1.1 и SWR1.2."
+    },
+    {
+      "at": "2026-10-26",
+      "step": "ET1.1",
+      "note": "Второй проход по просьбе владельца («Сделай ещё один прогон…»): исполнитель на каждый шаг (ET-D19), старт при играющем звуке (ET-D20), ЭЭГ/replay (ET-D21), очистка журнала (ET-D22), нарезка 13 → 22 шага (ET-D23). fix.md получил протокол передачи шага субагенту, validate-ledger.js — проверку поля executor."
     }
   ]
 }
