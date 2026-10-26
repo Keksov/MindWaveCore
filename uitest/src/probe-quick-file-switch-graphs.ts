@@ -12,7 +12,11 @@
 // «Нарисовано» мерится пикселями: число различных цветов в канвасе. Пустая рамка — фон и оси (единицы
 // цветов), спектр с данными — сотни. Числа печатаются всегда, порог — лишь для итоговой строки.
 //
-// Запуск: node src/probe-quick-file-switch-graphs.ts [--headed] [--delays=0,150,400,1000] | --chain [--sec=5400]
+// SWR1.2: `--last-sec=N` — последний файл цепочки короче остальных. Рендеры теперь идут параллельно, и при
+// равной длине последний не может кончиться раньше первого; с коротким последним проба печатает момент
+// «нарисован» в UTC — его сверяют со строкой «wav ОТРЕНДЕРЕН ЗАНОВО» первого файла в ui-diag.log.
+//
+// Запуск: node src/probe-quick-file-switch-graphs.ts [--headed] [--delays=0,150,400,1000] | --chain [--sec=5400] [--last-sec=60]
 import { writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -29,6 +33,8 @@ const DELAYS = (delaysArg?.slice("--delays=".length) ?? "0,150,400,1000").split(
 const PORT = uitestPort(3391)
 const secArg = process.argv.find((aArg) => aArg.startsWith("--sec="))
 const SCHEDULE_SEC = Number(secArg?.slice("--sec=".length) ?? "1800")
+const lastSecArg = process.argv.find((aArg) => aArg.startsWith("--last-sec="))
+const LAST_SEC = lastSecArg === undefined ? SCHEDULE_SEC : Number(lastSecArg.slice("--last-sec=".length))
 const chain = process.argv.includes("--chain")
 const SETTLE_CEILING_MS = 60_000
 const DRAWN_COLORS = 40
@@ -36,9 +42,9 @@ const noisy = (aText: string): boolean => aText.includes("willReadFrequently")
 
 const say = (aText: string): void => console.log(aText)
 let seed = 0
-const scheduleXml = (aTitle: string): string => {
+const scheduleXml = (aTitle: string, aSec = SCHEDULE_SEC): string => {
   seed += 1
-  const half = Math.round(SCHEDULE_SEC / 2)
+  const half = Math.round(aSec / 2)
   const voices = [0, 1].map((aIndex) => `  <voice>
     <id>${aIndex}</id>
     <type>0</type>
@@ -160,7 +166,9 @@ try {
   if (chain) {
     // Жест владельца из следа Gnauralcity 2026-10-22: несколько длинных файлов подряд, по клику в ~0.3 с.
     const files = ["a", "b", "c"].map((aName) => join(sandbox.filesDir, `qs-chain-${aName}.gnaural`))
-    for (const file of files) await writeFile(file, scheduleXml(`qs chain ${file.slice(-10)}`), "utf8")
+    for (const [index, file] of files.entries()) {
+      await writeFile(file, scheduleXml(`qs chain ${file.slice(-10)}`, index === files.length - 1 ? LAST_SEC : SCHEDULE_SEC), "utf8")
+    }
     const startedAt = Date.now()
     for (const file of files) {
       await select(page, file)
@@ -181,7 +189,7 @@ try {
       if (blind && blindSince === null) blindSince = Date.now()
       if (!blind && blindSince !== null) { blindMs += Date.now() - blindSince; blindSince = null }
       if (drawn(state, last)) {
-        say(`    последний файл нарисован через ${Date.now() - startedAt} мс; слепое окно (ни графика, ни часов, ни ошибки) — ${blindMs} мс`)
+        say(`    последний файл нарисован через ${Date.now() - startedAt} мс (${new Date().toISOString()}); слепое окно (ни графика, ни часов, ни ошибки) — ${blindMs} мс`)
         if (blindMs > 1000) failures += 1
         say(`${blindMs > 1000 ? "НЕ ПРОШЛО" : "ПРОШЛО "}  цепочка: слепого окна ${blindMs > 1000 ? "быть не должно" : "нет"}`)
         break
