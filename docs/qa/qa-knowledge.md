@@ -2790,7 +2790,11 @@ reset-default, import, reveal, PATCH настроек с переносом) и�
   `TracksPanel.vue`, `openForFile`/`openForPath` в `WaveformView.vue`/`SpectrogramView.vue`,
   `use-spectrogram.ts`) и сессия сервера (`GnauralCore/server/spectrogram-session.ts`, рендер WAV через
   единый пропуск `audio-render.ts`)
-- **Стережёт:** нет замка — его ставит шаг SWR2.1 плана `docs/file-switch-render`
+- **Стережёт:** T-148 (`scenario-file-switch-render.ts`, gnauralcity: при быстром листании A1, A2, A3, C на
+  месте графиков показанного C всегда заглушка или ошибка; графики C нарисованы раньше, чем кончился
+  настоящий рендер брошенных A2 и A3; контроль — спокойное открытие рисуется); T-149 (юниты сессии
+  `spectrogram-session-acquire-order.test.ts`: рендер вне очереди, тайлы и close не ждут чужого рендера,
+  открытия одного ключа ревизии по порядку)
 - **Происхождение:** F-0106 (2026-10-22, сообщение владельца; воспроизведено пробой
   `uitest/src/probe-quick-file-switch-graphs.ts --chain` и по следу его живой сессии Gnauralcity)
 - **Родитель:** нет

@@ -151,7 +151,7 @@
       "id": "SWR2.1",
       "phase": "2. Замок",
       "title": "Регрессионный замок F-0106 — uitest/src/scenario-file-switch-render.ts в объёме SWR1.1/SWR1.2 (SWR-D7 без пунктов о приоритете и обрыве, SWR-D9): нет слепого окна; последний файл нарисован раньше окончания рендера брошенных; контроль — одиночное открытие; красный на коде до SWR1.1 (копией), зелёный дважды после; в tests.json (guards QA-I83, профиль full); /qa close F-0106",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SWR1.2"
@@ -163,10 +163,16 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "Новый сценарий зелёный дважды; T-45 и smoke зелёные; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-26",
+      "finishedAt": "2026-10-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Замок T-148 uitest/src/scenario-file-switch-render.ts (хост gnauralcity, порт 3406): контроль (спокойное открытие длинного файла рисуется, рендер «ОТРЕНДЕРЕН ЗАНОВО»); жест A1, A2, A3 (5400 с) и C (60 с) через 0.3 с selectExternalPath; СЛЕПОТА — ни одного снимка (каждые 150 мс) с показанным C без канвасов, заглушек и ошибки (спиннеры страницы в признак не входят: один есть и при нарисованных графиках); ПОРЯДОК — по меткам времени строк следа: C нарисован раньше окончания настоящего рендера A2 и A3, строки окончания дожидаются после.",
+        "Красный на коде до SWR1.1/SWR1.2: четыре файла GnauralCore (TracksPanel/WaveformView/SpectrogramView.vue — b06906c~1, spectrogram-session.ts — 0cb11b0~1) подменены копией git show, Gnauralcity/ui пересобран; итог 4 НЕ ПРОШЛО: 164 слепых снимка из 249 (заглушки пропали на +14.5 с — ответ на A1), C не нарисован за 40 с, рендеры A1/A2/A3 кончились подряд на +12.9/+27.6/+41.5 с. Восстановлено из копий scratchpad, git status GnauralCore пуст, Gnauralcity пересобран.",
+        "Зелёный дважды на текущем коде (плюс первый отладочный прогон, тоже зелёный): C нарисован через 1881 и 2046 мс, слепых снимков 0 (из 4 и 5), рендеры A1–A3 настоящие, параллельно, кончились на +14.5…15.3 с.",
+        "Соседи: T-45 probe-spectrum-stale-pixels (gnauralcity) — OK, заметно неверных столбцов 0 из 1594; T-08 scenario-jf4-acceptance (gnauralcity) — OK; T-06 smoke (mindwave) — OK; T-147 (GNAURAL_AUDIO_TESTS=1 gnaural-changed-range + spectrogram-session-patch) — 30 pass, 0 fail. Прогоны по одному.",
+        "/qa close F-0106: T-148 (профили full и night — профиль по SWR-D7; fast не ставил), T-149 — юниты SWR1.2 (без профиля, как T-147: идут в gnaural-tests); F-0106 → fixed, regressionTest T-148; QA-I83 «Стережёт: T-148, T-149». validate-qa.js — OK (149 tests, 106 findings, 0 awaiting a fix)."
+      ]
     },
     {
       "id": "SWR2.2",
@@ -205,6 +211,11 @@
       "at": "2026-10-26",
       "step": "SWR1.2",
       "note": "done (GnauralCore 0cb11b0, проба MindWaveCore 0a58274): рендер вне очереди сессии, порядок по ключу ревизии; короткий последний файл цепочки нарисован за 2.2 с, пока рендеры брошенных ещё идут."
+    },
+    {
+      "at": "2026-10-26",
+      "step": "SWR2.1",
+      "note": "done: замок T-148 красный на коде до исправления (4 проверки), зелёный дважды; юниты T-149; F-0106 закрыта (/qa close). Следующий — PAUSE SWR2.2, приёмка владельцем."
     }
   ]
 }
