@@ -83,7 +83,7 @@
       "id": "SWR1.1",
       "phase": "1. Исправление",
       "title": "Клиент (SWR-D2): metaRendering снимает только последний вызов openMetaAnalysis; перекрытое после await close() открытие не отправляется в openMetaAnalysis, WaveformView.openForFile, SpectrogramView.openForPath",
-      "status": "pending",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [],
       "artifacts": [
@@ -92,10 +92,15 @@
         "GnauralCore/ui/components/SpectrogramView.vue"
       ],
       "verify": "GnauralCore bun run test; typecheck и сборка MindWave и Gnauralcity (GCY-D19); проба probe-quick-file-switch-graphs.ts --chain: слепое окно 0 мс",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-26",
+      "finishedAt": "2026-10-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore b06906c: TracksPanel.openMetaAnalysis, WaveformView.openForFile, SpectrogramView.openForPath — свой номер вызова; перекрытый после await close() не шлёт open и не трогает вид/кэш; metaRendering снимает только последний вызов (SWR-D2).",
+        "исполнитель: Sonnet 5.5 High; ревью Opus: весь diff прочитан (19+/2- в трёх файлах, других файлов нет), сверен с SWR-D2; перекрытый вызов в WaveformView/SpectrogramView проверяется дважды — после close (нет open) и после open (нет view/fetchColumns/applyView); поправлен перенос комментария над metaRendering; CRLF TracksPanel/SpectrogramView сохранён (4977/4977, 1415/1415), WaveformView был и остался LF.",
+        "verify (прогнал Opus): GnauralCore bun run test — 2452 pass, 9 skip, 0 fail, 2461 тестов в 178 файлах; MindWaveCore/ui и Gnauralcity/ui bun run typecheck — оба прохода (app + tests) без ошибок; bun run build обоих хостов — по очереди, успешно.",
+        "проба probe-quick-file-switch-graphs.ts --chain --sec=5400 (песочница, mindwave, порт 3391): контроль нарисован за 19.5 с; заглушки «Рендер» с +961 мс непрерывно до графиков на +42.4 с; последний файл нарисован через 48.1 с; слепое окно 0 мс (до правки 29 с и 40.4 с). Ожидание брошенных рендеров осталось — это SWR1.2."
+      ]
     },
     {
       "id": "SWR1.2",
@@ -183,6 +188,11 @@
       "at": "2026-10-26",
       "step": "SWR1.3",
       "note": "SWR-D9 (владелец, при планировании editor-tabs): исполняются SWR1.1 и SWR1.2; SWR1.3 → deferred, переезжает в editor-tabs ET4.3; замок SWR2.1 сужен до SWR1.1/SWR1.2."
+    },
+    {
+      "at": "2026-10-26",
+      "step": "SWR1.1",
+      "note": "done (GnauralCore b06906c; исполнитель Sonnet 5.5 High, ревью и verify — Opus): слепое окно пробы --chain 0 мс; графики последнего файла ещё ждут брошенных рендеров — SWR1.2."
     }
   ]
 }
