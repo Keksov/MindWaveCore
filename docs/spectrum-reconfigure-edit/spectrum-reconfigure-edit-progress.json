@@ -81,7 +81,7 @@
       "id": "SRE1.2",
       "phase": "1. Исправление",
       "title": "Сессия GnauralCore (SRE-D2, D3, D4, D5): поле contentHash анализа; onReconfigure — открытие нового по samplesKey до закрытия старого, key/tileContentHash текущей ревизии, запасной путь, перенос записи ревизии, строка следа; замки (б) и (в)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SRE1.1"
@@ -91,10 +91,15 @@
         "GnauralCore/server/spectrogram-session-reconfigure.test.ts"
       ],
       "verify": "(б) и (в) красные на коде до правки (копией), зелёные после; GnauralCore bun run test (юниты заплатки, ревизий IR и вытеснения — без новых красных); MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-27",
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сессия (spectrogram-session.ts): у CachedAnalysis поле contentHash (SRE-D2) — при открытии wavHandle.contentHash, заплатка ставит хеш новой ревизии рядом с samplesKey. onReconfigure (SRE-D3): новый анализ открывается с samplesKey прежнего и tileContentHash = contentHash ДО закрытия старого; старый уходит из analyses до evictLru, потом close-analysis; хэндл переходит к новому. key — от contentHash, ветка mtime: для wav/flac дословно. Запасной путь (SRE-D4): ответ «unknown samplesKey» или ответ ok с ЧУЖИМ samplesKey (воркер старше SRE1.1 молча раскодировал бы input — файл до правки; это закрывает риск плана «два бандла» и в коде, не только сверкой хешей) → acquire текущего состояния источника, открытие из его WAV, старый хэндл release, assemblyChunks пусты, contentHash нового хэндла; прочие ошибки и сбой acquire — ошибка, как раньше (старый анализ закрыт, хэндлы отпущены). Перенос ревизии (SRE-D5): запись под ключом старых параметров, указывающая на переоткрываемый анализ, повторяется под ключом новых (общая копия — текст записи, запасной путь — текст нового хэндла) с новым analysisId и геометрией. След: «reconfigure solo=… source=shared|reacquired ms=…». Тип CachedAnalysis.fileKind сужен до AudioFileKind (typecheck: acquire требует его; значение и раньше приходило только из SpectrogramResolvedSource).",
+        "Замки — новый GnauralCore/server/spectrogram-session-reconfigure.test.ts. (б) подделки воркера (держит копии как настоящий: c:/p:-ключи, unknown samplesKey) и источника (настоящий текст .gnaural, computeChangedRange настоящий): 1) после заплатки open-analysis с samplesKey p:<текущий хеш>#0 и tileContentHash текущего хеша, close-analysis старого ПОСЛЕ него, один open, acquire не было, хэндл не отпущен, след source=shared; следующее открытие с новыми параметрами — тёплое попадание в переоткрытый анализ без acquire (key текущей ревизии); 2) воркер без копий → второй open без samplesKey из WAV нового acquire текущей ревизии, первый хэндл отпущен, след source=reacquired; рецепт следующей заплатки — от нового хэндла и только её куски; 3) воркер, игнорирующий samplesKey → его анализ закрыт, acquire текущей ревизии, source=reacquired; 4) перенос ревизии: правка после смены окна идёт заплаткой в переоткрытый анализ, и диапазоны синтеза равны computeChangedRange(текст после первой правки, текст после второй) — база = текущее содержимое; 5) страховка риска «открыть-потом-закрыть»: 6 графиков (предел ANALYSIS_CACHE_MAX), смена окна одного — ни одного «analysis evicted» (зелёный и на старом коде, замок риска, не дефекта). (в) настоящий Gnaural.exe + воркер: открытие 2048 → правка → заплатка (строка patch … ranges=) → reconfigure 4096 → тайл 24–30 с: равен свежему анализу WAV после правки, не равен WAV до (контроль: эти два различаются), след source=shared.",
+        "Красный до правки (spectrogram-session.ts подменён копией HEAD 0efaaa3, свой — из scratchpad, cmp после возврата): 1 pass 5 fail — (1) «Expected > 1, Received 0» (close раньше open), (2),(3) «Expected 2, Received 1» (один open без samplesKey), (4) другой analysisId (полное переоткрытие вместо заплатки), (в) «Expected before: false, edited: true; Received before: true, edited: false» — картинка звука ДО правки, ровно измерение триажа; тест вытеснения зелёный (по замыслу). Сначала проверка следа стояла в (в) раньше картинки и роняла его на строке следа — перенесена в конец, чтобы красный доказывал картинку. После правки: 6 pass 0 fail, дважды подряд.",
+        "GnauralCore bun run test: 2468 pass, 9 skip, 0 fail, 2477 тестов в 182 файлах (юниты заплатки, ревизий IR, вытеснения в их числе). MindWaveCore/server bun run test: 111 pass 0 fail. bun run typecheck (MindWaveCore/server, одна программа серверов всех репо): exit 0 — первый прогон нашёл TS2345 (fileKind string → AudioFileKind), исправлено, прогоны тестов выше — после правки. validate-qa.js: OK (новый тест в программе typecheck; NOTE QA-I85 без замка fast — это SRE2.1)."
+      ]
     },
     {
       "id": "SRE2.1",
@@ -144,6 +149,11 @@
       "at": "2026-10-27",
       "step": "SRE1.1",
       "note": "done: воркер открывает анализ по samplesKey существующей копии без декода, неизвестный ключ — ошибка; замок (а) красный на старом exe, зелёный дважды; пять суит SpectrumCore и GnauralCore зелёные; бандл в обоих хостах (владелец закрыл Gnauralcity на время раскладки)."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "SRE1.2",
+      "note": "done: переоткрытие с новыми параметрами — по общей копии звука, адрес текущей ревизии, запасной путь (и для воркера старше SRE1.1), перенос ревизии, строка следа; замки (б) и (в) красные на HEAD 0efaaa3 (1 pass 5 fail, (в) — картинка звука до правки), зелёные дважды; наборы и typecheck зелёные."
     }
   ]
 }
