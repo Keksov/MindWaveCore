@@ -1,7 +1,7 @@
 # spectrum-reconfigure-edit — смена параметров спектра после правки показывает текущий звук (исправление F-0108)
 
-> **Статус: план написан 2026-10-27 по `/qa plan` для F-0108; исполнение — `/fix spectrum-reconfigure-edit` в
-> новой сессии.** Авторитетный леджер — [spectrum-reconfigure-edit-progress.json](spectrum-reconfigure-edit-progress.json).
+> **Статус: исполнен 2026-10-27, принят владельцем на SRE2.2 («Проверил. Принял.»); F-0108 закрыта, замок
+> T-153.** Авторитетный леджер — [spectrum-reconfigure-edit-progress.json](spectrum-reconfigure-edit-progress.json).
 
 ## Требования владельца (дословно)
 
