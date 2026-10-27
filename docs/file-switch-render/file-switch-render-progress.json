@@ -243,7 +243,7 @@
       "id": "SWR3.2",
       "phase": "3. F-0107",
       "title": "Сессия GnauralCore (SWR-D14): предел памяти по различным samplesKey, возраст анализа — приход открытия, строки следа вытеснения и запроса по неизвестному анализу; юниты spectrogram-session-eviction.test.ts",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SWR3.1"
@@ -253,10 +253,15 @@
         "GnauralCore/server/spectrogram-session-eviction.test.ts"
       ],
       "verify": "Юниты eviction красные до правки (копией), зелёные после; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-27",
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель: Opus. GnauralCore/server/spectrogram-session.ts: у CachedAnalysis поле samplesKey (из ответа open-analysis/reconfigure; нет в ответе — analysisId, своя копия, как раньше; после каждой patch-analysis — ключ из её ответа); evictLru считает байты по различным samplesKey и пишет строку «analysis evicted reason=count|budget file=… solo=… window=… analyses=… decodedMB=… samplesKey=…»; возраст нового анализа — номер, взятый при ПРИХОДЕ его открытия (onOpen, синхронно), а не при регистрации; тёплое попадание после acquire берёт max(свой возраст, приход); запрос по неизвестному анализу — строка «request for unknown analysis id=… (evicted or closed)».",
+        "Юниты spectrogram-session-eviction.test.ts (T-150 после SWR3.3): на коде сессии до правки (HEAD 810a59c, 2026-10-27) — 2 из 2 красные, у первого графика 4410-секундного файла и у двух графиков показанного файла «no active analysis; send spectrogram:open first»; после правки — 2 pass. Первая редакция проверки проходила сама собой (запрос типом ответа spectrogram:point); вердикт строгий — живым считается только ответ spectrogram:point.",
+        "Мутанты на правленом коде (оригинал в scratchpad, восстановлен, cmp идентичен): бюджет по analysisId вместо samplesKey — краснеет только случай «четыре графика 73-минутного файла»; возраст по регистрации вместо прихода — краснеет только случай «брошенный файл дорендерился поздно». Каждая половина правки держится своим тестом.",
+        "GnauralCore bun run test: 2460 pass / 9 skip / 0 fail (181 файл). MindWaveCore/server bun run test: 111 pass / 0 fail; bun run typecheck: exit 0."
+      ]
     },
     {
       "id": "SWR3.3",
@@ -331,6 +336,11 @@
       "at": "2026-10-27",
       "step": "SWR3.1",
       "note": "done: воркер делит звук файла на все его анализы (751 МБ вместо 778 МБ на график), заплатка — копированием при записи; замок настоящего воркера красный на старом exe (и на брате windowOverride — звук до правки), зелёный на новом; пять суит SpectrumCore зелёные."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "SWR3.2",
+      "note": "done: предел памяти сессии считает общую копию один раз, анализ стар, как его открытие, вытеснение и запрос по неизвестному анализу — в следе; юниты красные до правки 2/2, мутантами каждая половина правки нужна; наборы зелёные."
     }
   ]
 }
