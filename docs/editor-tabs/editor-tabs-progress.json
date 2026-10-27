@@ -181,7 +181,7 @@
       "id": "ET1.1",
       "phase": "1. Сервер",
       "title": "Подписка на внешние правки по форме ET-D23 (audio_subscribe_schedule {filePath} добавляет путь, audio_unsubscribe_schedule {filePath} снимает, закрытие сокета снимает все); хук переименования снимает наблюдателей сокетов; клиент: audio_schedule_changed обновляет только свой путь, загрузки расписаний отменяются по пути",
-      "status": "pending",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [],
       "artifacts": [
@@ -192,10 +192,18 @@
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
       "verify": "новые юниты server-ws (два пути, отписка, закрытие, переименование) красные до правки (копией); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-27",
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff GnauralCore (7 файлов + новый тест) и сверен с ET-D23 — подписка ДОБАВЛЯЕТ путь (Set на сокет, повтор того же литерального пути не удваивает счёт вотчера), audio_unsubscribe_schedule снимает один путь (неизвестный — no-op), close снимает все пути сокета; releaseScheduleWatchers(aOldPath) снимает у всех сокетов пути с тем же projectIdentityKey и зовётся из beforeProjectRename рядом с наблюдателем движка; клиент — отмена загрузок расписаний по пути (Map path→{id, controller}, индикатор загрузки по пути), AudioPage при смене файла шлёт отписку прежнего и подписку нового, при connected — подписку только непустого пути. Правок после ревью не потребовалось.",
+        "Решение Claude в шаге (не противоречит ET-D23): форма audio_subscribe_schedule {filePath: null} оставлена годной со смыслом «снять ВСЕ подписки сокета» — замок MindWaveCore/server/browser-message-guards.test.ts держит прежние вердикты гардов на корпусе, где {filePath: null} годен; страница шлёт её при размонтировании. Для audio_unsubscribe_schedule null негоден.",
+        "Красный до правки (копией, не checkout): server-ws.ts, server-module.ts, ui/stores/audio.ts, ui/protocol/audio.ts подменены версиями HEAD 134bf1e, прогон server/server-ws.test.ts + ui/stores/audio-schedule-load-per-path.test.ts — 14 pass / 11 fail: все 8 новых юнитов server-ws (два пути, повтор, отписка, отписка чужого сокета, null, close, переименование в другом регистре, гард отписки), обновлённый «close снимает подписки именно этого сокета» и 2 из 3 юнитов стора (загрузка B не рвёт A; событие внешней правки не рвёт чужую загрузку); третий («вторая загрузка A вытесняет первую») — прежнее поведение, зелёный и до правки, как и должен. Исходники возвращены из копии, diff --stat совпал.",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2479 pass / 9 skip / 0 fail, 2488 тестов в 183 файлах (202.6 с).",
+        "MindWaveCore/server `bun run test`: 111 pass / 0 fail (11 файлов; в т.ч. browser-message-guards.test.ts без правок); `bun run typecheck`: exit 0.",
+        "MindWaveCore/ui `bun run typecheck` (app + tests): exit 0; `bun run build`: Build succeeded. Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build`: Build succeeded (сборки по очереди).",
+        "Коммит GnauralCore 7a472db."
+      ]
     },
     {
       "id": "ET1.2",
@@ -620,6 +628,11 @@
       "at": "2026-10-27",
       "step": "ET1.1",
       "note": "Контекст плана сверен с кодом на HEAD после file-switch-render и spectrum-reconfigure-edit по просьбе владельца («Обнови контекст плана»): номера строк текущие, факты разведки 2026-10-26 перепроверены (отмена загрузки расписания, getProjectForPath без кэша — подтверждены), счёт тестов 125/16/14. Посылки ET1.2 и ET4.4 переписаны по новому устройству памяти анализов (ET-D24); решения владельца не менялись. ET1.2 переразмечен Sonnet → Opus: освобождение должно гасить открытия в полёте — это порядок в сессии спектрограммы, по ET-D19 шаг Opus (ошибка проходит тесты, третий путь F-0107 нашёл только замок)."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "ET1.1",
+      "note": "ET1.1 done: подписка сокета на несколько путей по форме ET-D23, хук переименования отпускает наблюдателей сокетов, отмена загрузок расписаний по пути (GnauralCore 7a472db). Исполнитель Sonnet 5.5 High, ревью и verify — Opus."
     }
   ]
 }
