@@ -299,27 +299,41 @@
       "id": "ET2.2",
       "phase": "2. Одна вкладка",
       "title": "Модель (ET-D9): экземпляр useGtrackLanes на вкладку через provide/inject в поддереве TracksPanel; useSharedGtrackLanes() — фасад активной для диалогов и снимков отсоединённых окон; репортёр расхождения дельт и pagehide по экземпляру",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET2.1"
       ],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/use-track-history-source.ts",
+        "GnauralCore/ui/stores/audio.ts",
         "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/pages/AudioPage.vue"
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/composables/editor-tabs-lanes.test.ts"
       ],
       "verify": "юниты: два экземпляра не делят историю, фасад отдаёт экземпляр активной и переключается вместе с ней, репортёр дельт поднимает флаг своей вкладки; GnauralCore bun run test; typecheck и сборка обоих хостов; T-08 зелёный",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Реестр слоёв вкладок (use-gtrack-lanes.ts, buildGtrackLanesRegistry): у вкладки свой useGtrackLanes над её путём и расписанием (новый audio.gnauralScheduleFor(path) — кэш по пути; для активной gnaural-вкладки тот же объект, что gnauralSchedule) в своей отсоединённой области; ключ — projectPathKey (ET-D1), другое написание того же пути обновляет путь слоя. Сверка — наблюдатель audio.activeTab с обычным сбросом (pre): промежуточные вкладки посреди одного действия стора слоёв не плодят. В фазе 2 слой живёт только у АКТИВНОЙ вкладки (это режим «Выгружать», ET-D4/ET-D13): уходящая вкладка останавливает свой слой, возврат строит заново — журнал принимается с сервера, как сегодня при смене файла; без вкладок фасад смотрит на «пустой» слой без файла. useSharedGtrackLanes() — фасад: ref-члены — customRef, читающий active.value[key].value (без своего кэша: и смена вкладки, и triggerRef внутреннего значения доходят до читателя), функции — пересылка вызова; watch(gtracks.model) и функции, взятые до переключения, идут за активной вкладкой. Также activeGtrackLanes(), gtrackLanesForTab(path), provideGtrackLanes/injectGtrackLanes. TracksPanel берёт слой через injectGtrackLanes(); AudioPage даёт фасад (provideGtrackLanes) — панель по вкладке со своим слоем в ET2.5. Остальные потребители (диалоги, снимки отсоединённых окон, синглтоны use-point-inspector/use-track-editor/undo-journal-source и т. д.) — без правок, через фасад.",
+        "Репортёр отказа дельты (F-0003, JPI2.1) — по слою: глобальная ячейка setDeltaIdMismatchReporter снята (с двумя слоями флаг поднимал построенный последним). Теперь GTrackModel.deltaIdMismatchReporter (ставит слой на живые модели и на временную модель реконструкции checkout) и withDeltaIdMismatchReporter на время синхронного прогона (прикидка усыновления — withReplayProbe; вид истории трека — use-track-history-source.rollbackToCursor с reportDeltaIdMismatch своего слоя, член слоя). pagehide — слушатель на слой, снимается onScopeDispose. Останов слоя закрывает серию повторов записи как «owner gone» с флагом abandoned — тем же исходом, каким её закрыл бы ждущий повтор, без висящей плашки «повторяю…».",
+        "Решения Claude в шаге: (1) слой только у активной вкладки уже в фазе 2 (вместо одного «перепривязываемого» слоя) — это и есть режим «Выгружать», и ET4.1 добавит удержание фоновых, не переписывая реестр; (2) отложенная (в пределах дебаунса) правка уходящей вкладки при замене НЕ дописывается — как сегодня при смене файла (журнал лечит при следующем открытии); дописывание при закрытии вкладки (ET-D2) — шаги ET2.4/ET3.x. Для ET4.1: глобальные настройки слоя (pointDragMode, baseScaleMode, laneHeight) читаются из localStorage при постройке слоя — при нескольких живых слоях смена в одном не дойдёт до других.",
+        "Юниты ui/composables/editor-tabs-lanes.test.ts (2; свой реестр на своей пинии в своей области, останавливается целиком; стаб журнала считает только свои проекты — QA-I66): (а) два слоя A и B (A построен первым): правка A видна только A (undoSteps 1/0), отмена в одном не трогает другой; отказ дельты (шаг из чужого пространства id, adoptUndoJournal + redo → false) в модели A поднимает флаг A, а флаг B остаётся null, и наоборот; pagehide: 2 слушателя, после останова A — 1. (б) реестр: без вкладок — пустой слой; A → слой A, forTab(A) и forTab(«c:\\TABS-ET22\\A.gnaural») — он же, фасад отдаёт его модель, правка через фасад, журнал ушёл в проект A и не в B; B заменяет вкладку → forTab(A) null, фасад и взятый ДО переключения ref facade.model отдают модель B, наблюдатель увидел модель B, canUndo false, функция фасада, взятая до переключения, правит B, журнал ушёл в проект B; слушателей pagehide 2 («пустой» + активный); назад к A — новый слой; закрытие вкладки — снова «пустой» слой, 1 слушатель; останов реестра — 0.",
+        "Красный до правки (копией): gtrack-model.ts, use-gtrack-lanes.ts, stores/audio.ts, use-track-history-source.ts версии HEAD 59230ee → 0 pass / 2 fail: (а) падает ровно на «флаг СВОЕГО слоя» (lanesA.journalReplayRefused null — флаг ушёл к B), история двух экземпляров зелёная и до правки (модель всегда была своей у экземпляра — проверка оставлена как контроль); (б) API реестра нет. Мутации новой редакции, по одной: ref-члены фасада без customRef → 1/1; pagehide не снимается → 0/2; живая модель без репортёра слоя → 1/1; слой ушедшей вкладки не останавливается → 1/1 (поймано после усиления теста счётом слушателей; первая редакция теста эту мутацию пропускала). Файлы возвращены из копии (cmp).",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2504 pass / 9 skip / 0 fail, 2513 тестов в 186 файлах (193 с). Первый полный прогон с новым тестом дал 1 fail — QA-I66 (undo-log-append-stub-contract): мой стаб не фильтровал пачки по id проекта; исправлено (сбор только своих проектов + проверка, что журнал вкладки уходит в её проект). После этого в gtrack-model правлены только комментарии и пробел — прогон editor-tabs-lanes + f0003 + gtrack-model: 136 pass / 0 fail.",
+        "MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` (app + tests): exit 0; `bun run build` обоих по очереди: Build succeeded.",
+        "T-08 (HK_UITEST_HOST=gnauralcity node src/scenario-jf4-acceptance.ts, песочница, после пересборки UI): scenario-jf4-acceptance: OK — 17 PASS, 0 FAIL (правка → журнал/график/файл, Ctrl+Z/Ctrl+Y до файла, откат по записи журнала, ветка-сирота, редактор трека и переключение трека), ошибок страницы нет; порт песочницы после прогона свободен.",
+        "Коммит GnauralCore 4129911."
+      ]
     },
     {
       "id": "ET2.3",
       "phase": "2. Одна вкладка",
       "title": "useProject по пути: карта проектов без общего «текущего», кэш getProjectForPath, без общего сброса записей при смене вкладки; Настройки — «открыт в любой вкладке» (isOpenProject, forgetJournalIfOpen)",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.2"
@@ -331,7 +345,7 @@
         "GnauralCore/ui/stores/project-new.ts"
       ],
       "verify": "юниты use-project: второй путь не ходит на сервер повторно, устаревание по пути; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии записи секций и удаления проекта зелёные",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -682,6 +696,11 @@
       "at": "2026-10-27",
       "step": "ET2.1",
       "note": "ET2.1 done (GnauralCore 59230ee, BodyMonitorCore de92e6b). Для ET3.4: кроме F-0041/F-0045 под правила вкладок переписываются T-73 (случай 3 и проверки надписи), T-75 («ГЛАВНОЕ 3» маршрутов tab/raw), T-74 (FS-D7) и T-71 (долг остановки) — ET-D25."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.2",
+      "note": "ET2.2 done: слой дорожек на вкладку, фасад активной вкладки, provide/inject для панели, репортёр отказа дельты и pagehide по слою (GnauralCore 4129911). ET2.3 active (Sonnet)."
     }
   ]
 }
