@@ -55,7 +55,7 @@
       "id": "SRE1.1",
       "phase": "1. Исправление",
       "title": "Воркер SpectrumCore (SRE-D3): необязательный samplesKey в open-analysis — присоединение к существующей копии без декода, ошибка при отсутствии; контракт воркера; пересборка с синхронизацией бандла во все хосты; замок (а)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -65,10 +65,17 @@
         "GnauralCore/server/spectrogram-worker-shared-samples.test.ts"
       ],
       "verify": "пять pwsh-суит SpectrumCore (условно — шаг трогает SpectrumCore); замок (а) красный на старом exe, зелёный после; GnauralCore bun run test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-27",
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Воркер: open-analysis читает необязательный samplesKey — есть копия под этим ключом (новая SharedSamplesHeld в SpectrumCoreFftwAnalysis.pas) → новый анализ присоединяется к ней через TFftwAnalysis.Create(Config, SamplesKey), input не декодируется; нет копии → исключение «unknown samplesKey <ключ>» до конструктора, копий не прибавляется; без поля — прежнее ContentSamplesKey(tileContentHash). tileContentHash по-прежнему адресует дисковый кэш тайлов. Контракт — абзац «Reopen by copy» в spec/fftw-worker-probe-contract.md.",
+        "Замок (а) — второй тест в GnauralCore/server/spectrogram-worker-shared-samples.test.ts (T-152): открытие A (before.wav, окно 4096, v1) → patch-analysis куском 1000 Гц (p:v2#0, decodedBytes = одна копия) → открытие R с samplesKey p:v2#0, окном 2048 и input = before.wav (нарочно файл ДО правки: любой декод дал бы старую картинку) → samplesKey p:v2#0, decodedBytes не вырос → close A → тайл R 7–11 с побайтно равен тайлу свежего анализа after.wav в окне 2048 (контроль: тайлы after/before различаются); samplesKey p:v9#0 → ok:false «unknown samplesKey p:v9#0», decodedBytes следующего открытия тот же.",
+        "Красный на старом exe (e42f810a…, бандл SWR3.1): «Expected p:v2#0, Received c:v2#0» — старый воркер проигнорировал поле и раскодировал before.wav в новую копию; 1 pass 1 fail. После пересборки (4dd5e02d…): 2 pass 0 fail, 49 expect — дважды подряд.",
+        "Пять pwsh-суит SpectrumCore на финальном коде: unit 5/5, golden 56/56, contract 41/41, ensure-range green, kernel locks OK (default + native-link). Суиты запускались через cmd /c \"chcp 866>nul && …\": в консоли этой сессии кодовая страница 65001, и cmd неверно разбирает LF-файлы .bat с кириллицей (build_stream_tests_x64.bat: «'tlocal' is not recognized», unit/ensure-range красные на «stream test build failed») — дефект окружения, не кода; под 866 — как у владельца утром (свидетельство SWR3.1). Первый прогон contract упал на раскладке бандла: exe держал открытый Gnauralcity владельца; владелец закрыл — зелёный.",
+        "Бандл: build_fftw_worker_probe_x64.bat разложил воркер в оба хоста реестра; sha256 SpectrumCore/build/win64, MindWaveCore/server/vendor/… и Gnauralcity/server/vendor/… — один 4dd5e02d77e2bbac…, манифесты обоих хостов обновлены.",
+        "GnauralCore bun run test (в одиночку, после пересборки): 2462 pass, 9 skip, 0 fail, 2471 тестов в 181 файле. Первый прогон шёл параллельно с суитами SpectrumCore, чистившими build/win64 — 8 файлов красные «воркер не найден»; это мой порядок запуска, повторён последовательно."
+      ]
     },
     {
       "id": "SRE1.2",
@@ -132,6 +139,11 @@
       "at": "2026-10-27",
       "step": "SRE1.1",
       "note": "План написан по /qa plan для F-0108 (подозрение Claude, «Да, проверь»; воспроизведено пробой на настоящем стеке; вердикт владельца «Это баг»). Исполнение — /fix spectrum-reconfigure-edit в новой сессии."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "SRE1.1",
+      "note": "done: воркер открывает анализ по samplesKey существующей копии без декода, неизвестный ключ — ошибка; замок (а) красный на старом exe, зелёный дважды; пять суит SpectrumCore и GnauralCore зелёные; бандл в обоих хостах (владелец закрыл Gnauralcity на время раскладки)."
     }
   ]
 }
