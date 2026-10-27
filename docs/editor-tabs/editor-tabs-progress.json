@@ -209,7 +209,7 @@
       "id": "ET1.2",
       "phase": "1. Сервер",
       "title": "Сообщение «освободить анализы файла» (ET-D24): закрывает НАСОВСЕМ все анализы пути на сокете — в отличие от spectrogram:close, который держит анализ тёплым (SF7.3); счётчик ссылок воркера отпускает общую копию звука с последним из них; открытие этого пути, ещё ждущее рендер вне очереди (SWR1.2), после освобождения не регистрирует анализ (третий путь F-0107 — позднее тёплое попадание, SWR3.3); путь в spectrogram:sound-prep, клиент принимает путь (ET-D13 — без деления пределов, часов и групп)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET1.1"
@@ -220,16 +220,24 @@
         "GnauralCore/ui/composables/sound-prep.ts"
       ],
       "verify": "юниты сессии: освобождение по пути закрывает все анализы пути и не трогает чужие, общая копия отпущена (подставной воркер видит закрытие каждого), открытие в полёте после освобождения не воскрешает анализ, sound-prep с путём; T-150 зелёный; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-27",
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Протокол: spectrogram:release-file {requestId, filePath} → spectrogram:file-released {requestId, filePath, released}; гард требует непустой filePath. Сессия: onReleaseFile (в очереди) закрывает в воркере каждый анализ, чей путь совпадает по projectIdentityKey, revisions не трогает (как вытеснение, IR5.1), пишет в след «file released file=… analyses=N left=M». Счётчик освобождений по файлу releaseEpochs: открытие запоминает его в первой части (в очереди, порядок прихода) и сверяет перед решением после ожидания в цепочке своего графика и перед регистрацией после рендера вне очереди; сдвинулся — хэндл рендера отпускается, ответ spectrogram:error «file released while the open was in flight», в след «open dropped: file released». sound-prep: записи волны несут файл, сообщение — filePaths (уникальные пути волны); ready/total общие, волна по файлам не делится (ET-D13). Клиент: useSoundPrep принимает filePaths (у сервера старой сборки — пустой список).",
+        "Решение Claude в шаге: в sound-prep — список путей filePaths, а не один путь: волна общая на сокет (ET-D13), и при правке второго файла до ГОТОВ первого в ней наборы двух файлов; один путь в такой волне был бы неправдой.",
+        "Юниты server/spectrogram-session-release-file.test.ts (7): освобождение закрывает все 3 анализа A (микс, соло [1], окно 4096), не трогает B, отпускает 3 хэндла, повторное открытие B тёплое (воркер не открывает), A — новое open-analysis; общая копия A (2 ссылки) уходит, копия B остаётся; путь «c:/TABS/a.WAV» = «C:\tabsA.wav», неизвестный файл — released 0; открытие в полёте после освобождения → error, open-analysis не было, хэндл отпущен, строка следа есть; контроль — одновременное открытие B регистрируется, открытие A после освобождения регистрируется; открытие, ждавшее в цепочке своего графика, → error и до рендера не дошло; гард; sound-prep с двумя файлами → [A, B], новая волна после ГОТОВ → [B].",
+        "Красный до правки (копией): spectrogram-session.ts и ui/protocol/spectrogram.ts версии HEAD 7a472db → 0 pass / 7 fail. Мутация (новый код, assertNotReleased выключен первой строкой) → 5 pass / 2 fail — падают ровно два теста «в полёте»: замок держит третий путь F-0107, а не только само закрытие. Файлы возвращены из копии, 4 NUL-разделителя ключа кэша на месте.",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2486 pass / 9 skip / 0 fail, 2495 тестов в 184 файлах (193 с). MindWaveCore/server `bun run test`: 111 pass / 0 fail; `bun run typecheck`: exit 0. MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих (по очереди): Build succeeded.",
+        "T-150 (HK_UITEST_HOST=gnauralcity node src/scenario-analysis-eviction.ts, песочница, после пересборки UI): ИТОГ: ПРОШЛО — 10 проверок, «no active analysis» 0 ответов в обеих частях, вытеснений показанного/C 0, вытеснение брошенных 1 (контроль давления). Порт 3407 после прогона свободен.",
+        "Коммит GnauralCore 50d1fcb."
+      ]
     },
     {
       "id": "ET1.3",
       "phase": "1. Сервер",
       "title": "audio_status несёт, кто запустил движок: startedBy: \"client\" | \"host\" (ET-D20) — audio_start клиента против API модуля (ЭЭГ-режимы, replay)",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET1.2"
@@ -240,7 +248,7 @@
         "GnauralCore/ui/protocol/audio.ts"
       ],
       "verify": "юниты server-ws/сессии: старт клиентом и хостом дают разные значения, снимок при открытии сокета несёт поле; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
-      "startedAt": null,
+      "startedAt": "2026-10-27",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -633,6 +641,11 @@
       "at": "2026-10-27",
       "step": "ET1.1",
       "note": "ET1.1 done: подписка сокета на несколько путей по форме ET-D23, хук переименования отпускает наблюдателей сокетов, отмена загрузок расписаний по пути (GnauralCore 7a472db). Исполнитель Sonnet 5.5 High, ревью и verify — Opus."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "ET1.2",
+      "note": "ET1.2 done: spectrogram:release-file закрывает анализы файла насовсем и гасит открытия в полёте; filePaths в sound-prep (GnauralCore 50d1fcb)."
     }
   ]
 }
