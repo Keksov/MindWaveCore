@@ -3,7 +3,7 @@
 > **Статус: план написан 2026-10-22 по `/qa plan` для F-0106; исполнение — `/fix file-switch-render` в
 > новой сессии. 2026-10-26 (SWR-D9): исполняются SWR1.1 и SWR1.2; SWR1.3 переехал в план
 > [editor-tabs](../editor-tabs/editor-tabs-plan.md) (шаг ET4.3). 2026-10-27 (SWR-D11): до приёмки — исправление
-> F-0107, шаги SWR3.1–SWR3.3.** Авторитетный леджер — [file-switch-render-progress.json](file-switch-render-progress.json).
+> F-0107, шаги SWR3.1–SWR3.3. 2026-10-27: исполнен, приёмка владельцем SWR2.2 — «Проверил. Работает.»** Авторитетный леджер — [file-switch-render-progress.json](file-switch-render-progress.json).
 
 ## Требования владельца (дословно)
 
