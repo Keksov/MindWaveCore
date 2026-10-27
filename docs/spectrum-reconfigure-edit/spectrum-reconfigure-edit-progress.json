@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-reconfigure-edit",
+  "planDoc": "docs/spectrum-reconfigure-edit/spectrum-reconfigure-edit-plan.md",
+  "title": "Смена параметров спектра после правки показывает текущий звук: переоткрытие по текущей копии звука анализа в воркере, адрес текущей ревизии, запасной путь и перенос ревизии (исправление F-0108)",
+  "status": "active",
+  "createdAt": "2026-10-27",
+  "updatedAt": "2026-10-27",
+  "decisions": [
+    {
+      "id": "SRE-D1",
+      "title": "F-0108 — дефект, исправляется",
+      "decidedAt": "2026-10-27",
+      "by": "owner",
+      "rationale": "Слово владельца 2026-10-27 «Это баг» после показа воспроизведения (смена окна анализа после правки даёт картинку файла до правки). Инвариант QA-I85."
+    },
+    {
+      "id": "SRE-D2",
+      "title": "Анализ знает адрес своего текущего содержимого: поле contentHash (открытие — wavHandle.contentHash, заплатка — хеш новой ревизии); key и tileContentHash переоткрытия — из него; ветка mtime: для wav/flac дословно",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Механика — решение Claude: иначе ключ переоткрытого анализа указывает на ревизию до правки, а дисковый кэш тайлов получил бы пиксели правленого звука под старым адресом. Подтвердить на PAUSE SRE2.2."
+    },
+    {
+      "id": "SRE-D3",
+      "title": "Переоткрытие читает текущую копию звука анализа: open-analysis с необязательным samplesKey присоединяется к существующей копии без декода input, нет копии — ошибка unknown samplesKey; хост открывает новый анализ ДО закрытия старого",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Тот же приём, что у братьев windowOverride (SWR3.1); памяти не добавляет. Закрытие первым освободило бы единственную ссылку на правленую копию. Механика — решение Claude; подтвердить на PAUSE SRE2.2."
+    },
+    {
+      "id": "SRE-D4",
+      "title": "Запасной путь при unknown samplesKey (воркер перезапущен): acquire текущей ревизии источника, wavHandle заменяется (старый release), assemblyChunks сброшены, contentHash — нового хэндла; строка следа reconfigure solo=… source=shared|reacquired ms=…",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Правленая копия живёт только в памяти воркера; перезапуск её теряет. Молчаливый декод старого файла вернул бы дефект невидимо. Подтвердить на PAUSE SRE2.2."
+    },
+    {
+      "id": "SRE-D5",
+      "title": "Переоткрытие переносит запись ревизии под ключ новых параметров (тот же renderInputXml, новый analysisId и геометрия; на запасном пути — текст нового хэндла)",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Соседний шов: без переноса следующая правка после смены параметров идёт полным рендером, и замок не построить (снимок до правки в новых параметрах требует смены параметров ДО правки, после чего заплатка не срабатывает). Подтвердить на PAUSE SRE2.2."
+    },
+    {
+      "id": "SRE-D6",
+      "title": "Замки: (а) настоящий воркер — samplesKey правленой копии и неизвестный ключ (T-152); (б) юниты сессии с поддельным воркером (spectrogram-session-reconfigure.test.ts); (в) настоящий стек — тайл после правки и смены окна побайтно равен свежему анализу правленого WAV; (г) сценарий uitest/src/scenario-reconfigure-after-edit.ts (gnauralcity, guards QA-I85, профиль fast)",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "По правилу контура (регрессионный замок обязателен, аудио-сценарий — на gnauralcity). Мера сценария — по образцу T-45: экран против честного пересчёта после перезапуска, порог видимости, контроль и предпосылка. Подтвердить на PAUSE SRE2.2."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SRE1.1",
+      "phase": "1. Исправление",
+      "title": "Воркер SpectrumCore (SRE-D3): необязательный samplesKey в open-analysis — присоединение к существующей копии без декода, ошибка при отсутствии; контракт воркера; пересборка с синхронизацией бандла во все хосты; замок (а)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/spec/fftw-worker-probe-contract.md",
+        "GnauralCore/server/spectrogram-worker-shared-samples.test.ts"
+      ],
+      "verify": "пять pwsh-суит SpectrumCore (условно — шаг трогает SpectrumCore); замок (а) красный на старом exe, зелёный после; GnauralCore bun run test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRE1.2",
+      "phase": "1. Исправление",
+      "title": "Сессия GnauralCore (SRE-D2, D3, D4, D5): поле contentHash анализа; onReconfigure — открытие нового по samplesKey до закрытия старого, key/tileContentHash текущей ревизии, запасной путь, перенос записи ревизии, строка следа; замки (б) и (в)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRE1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session-reconfigure.test.ts"
+      ],
+      "verify": "(б) и (в) красные на коде до правки (копией), зелёные после; GnauralCore bun run test (юниты заплатки, ревизий IR и вытеснения — без новых красных); MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRE2.1",
+      "phase": "2. Замок",
+      "title": "Регрессионный замок F-0108 — сценарий uitest/src/scenario-reconfigure-after-edit.ts (SRE-D6 г): красный на коде до SRE1.2 (копией), зелёный дважды после; в tests.json сценарий, юниты (б), (в) и дополнение (а) к T-152 (guards QA-I85); T-45, T-150, smoke зелёные; /qa close F-0108",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRE1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-reconfigure-after-edit.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "новый сценарий красный до исправления, зелёный дважды; T-45, T-150, smoke зелёные; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRE2.2",
+      "phase": "2. Замок",
+      "title": "PAUSE — приёмка владельцем в Gnauralcity и MindWave: правка точки голоса, затем смена настроек спектра этого голоса — правка на графике остаётся; возврат настроек — остаётся; ещё одна правка после смены — перерисовывается только изменённый кусок; то же с «Параметрами» общего спектра; подтверждение SRE-D3…SRE-D6",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRE2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-10-27",
+      "step": "SRE1.1",
+      "note": "План написан по /qa plan для F-0108 (подозрение Claude, «Да, проверь»; воспроизведено пробой на настоящем стеке; вердикт владельца «Это баг»). Исполнение — /fix spectrum-reconfigure-edit в новой сессии."
+    }
+  ]
+}
