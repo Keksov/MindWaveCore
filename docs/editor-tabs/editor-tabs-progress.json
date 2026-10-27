@@ -311,7 +311,10 @@
         "GnauralCore/ui/stores/audio.ts",
         "GnauralCore/ui/components/TracksPanel.vue",
         "GnauralCore/ui/pages/AudioPage.vue",
-        "GnauralCore/ui/composables/editor-tabs-lanes.test.ts"
+        "GnauralCore/ui/composables/editor-tabs-lanes.test.ts",
+        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/composables/f0073-section-write-retry.test.ts",
+        "GnauralCore/ui/composables/qf13-open-retry-voice-state.test.ts"
       ],
       "verify": "юниты: два экземпляра не делят историю, фасад отдаёт экземпляр активной и переключается вместе с ней, репортёр дельт поднимает флаг своей вкладки; GnauralCore bun run test; typecheck и сборка обоих хостов; T-08 зелёный",
       "startedAt": "2026-10-28",
@@ -326,7 +329,10 @@
         "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2504 pass / 9 skip / 0 fail, 2513 тестов в 186 файлах (193 с). Первый полный прогон с новым тестом дал 1 fail — QA-I66 (undo-log-append-stub-contract): мой стаб не фильтровал пачки по id проекта; исправлено (сбор только своих проектов + проверка, что журнал вкладки уходит в её проект). После этого в gtrack-model правлены только комментарии и пробел — прогон editor-tabs-lanes + f0003 + gtrack-model: 136 pass / 0 fail.",
         "MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` (app + tests): exit 0; `bun run build` обоих по очереди: Build succeeded.",
         "T-08 (HK_UITEST_HOST=gnauralcity node src/scenario-jf4-acceptance.ts, песочница, после пересборки UI): scenario-jf4-acceptance: OK — 17 PASS, 0 FAIL (правка → журнал/график/файл, Ctrl+Z/Ctrl+Y до файла, откат по записи журнала, ветка-сирота, редактор трека и переключение трека), ошибок страницы нет; порт песочницы после прогона свободен.",
-        "Коммит GnauralCore 4129911."
+        "Коммит GnauralCore 4129911.",
+        "Дополнение (найдено при подготовке ET2.3, тот же класс дефекта, что репортёр): обработчики «проект исчез» и «результат записи пачки журнала» (use-project setProjectGoneHandler/setUndoLogAppendResultHandler) были одной ячейкой, которую забирал слой, построенный последним; после закрытия последней вкладки они оставались у остановленного слоя, а отказ (rejectedFrom) пачки одного файла обрабатывал слой другого. Теперь onProjectGone/onUndoLogAppendResult — подписки (возвращают отписку) с путём события: у секции — путь цели, у очереди журнала — путь её документа (PendingUndoLogState.path); слой отвечает только событиям своего пути (isSameProjectPath) и отписывается в onScopeDispose. Отсечка «только проект файла на экране» (QF8, isCurrentProjectId) у «проект исчез» сохранена. f0073 и qf13 переведены с подмены ячейки на подписку (qf13 подменял её лишь затем, чтобы общий слой не отвечал чужому файлу — теперь это делает фильтр пути). Строка «[undo-log] append rejected …» называет файл.",
+        "Замок дополнен (editor-tabs-lanes.test.ts, тест (а)): стаб отвергает пачку проекта A1 → строка отказа одна и называет A1 (слой B1 не ответил); после останова слоя A1 отказ пачки его файла (queueProjectUndoLogCommitsFor) строк не даёт. Красный на коде 4129911 (копией use-project.ts и use-gtrack-lanes.ts): 1/1 — там отказ A обработал слой B. Мутации: фильтр пути снят → 1/1; отписка снята → 1/1. Тесты файла разведены по своим проектам (a1/b1 и a/b), а хвостовые записи секций и журнала дописываются в afterAll в свой стаб — без этого совместный прогон с f0073 давал 2 красных (отложенные записи долетали в его стаб).",
+        "Повторный verify после дополнения: GnauralCore `bun run test` 2504 pass / 9 skip / 0 fail (2513 в 186 файлах, 197 с); совместный прогон editor-tabs-lanes + f0073 + qf13 + QA-I66 — 32/0 дважды; typecheck обоих хостов exit 0; сборка обоих по очереди — Build succeeded; T-08 (gnauralcity) — OK, 17 PASS; сверх verify T-22 (gnauralcity, удаление проекта не оставляет сессию без журнала — путь «проект исчез») — OK, 13 PASS. Коммит GnauralCore 6087e94."
       ]
     },
     {
@@ -701,6 +707,11 @@
       "at": "2026-10-28",
       "step": "ET2.2",
       "note": "ET2.2 done: слой дорожек на вкладку, фасад активной вкладки, provide/inject для панели, репортёр отказа дельты и pagehide по слою (GnauralCore 4129911). ET2.3 active (Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.2",
+      "note": "Дополнение ET2.2 (GnauralCore 6087e94): события журнала «проект исчез» и «результат записи пачки» — подписки по слою с путём события вместо одной ячейки."
     }
   ]
 }
