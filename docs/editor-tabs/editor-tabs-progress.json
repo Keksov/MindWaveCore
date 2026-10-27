@@ -237,7 +237,7 @@
       "id": "ET1.3",
       "phase": "1. Сервер",
       "title": "audio_status несёт, кто запустил движок: startedBy: \"client\" | \"host\" (ET-D20) — audio_start клиента против API модуля (ЭЭГ-режимы, replay)",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET1.2"
@@ -249,9 +249,15 @@
       ],
       "verify": "юниты server-ws/сессии: старт клиентом и хостом дают разные значения, снимок при открытии сокета несёт поле; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
       "startedAt": "2026-10-27",
-      "finishedAt": null,
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff (5 файлов). AudioStartedBy = \"client\" | \"host\", поле startedBy? в AudioStatusEvent; GnauralSession.start — четвёртый необязательный довод, умолчание \"host\" (ошибка в сторону «пользовательский» дала бы вкладку сгенерированному файлу); activeStartedBy выставляется ровно там же, где activeFilePath (быстрая ветка start и transitionToLoading — других присваиваний нет, сверено grep); pendingRestartRequest несёт startedBy нового запроса, перезапуск того же файла после правки (resumeInternal) наследует прежнюю метку; server-ws audio_start передаёт \"client\", api.start модуля — \"host\" явно, сигнатура GnauralServerApi не менялась. Сверено, что хост MindWave запускает звук только через GnauralServerApi (replay-audio-control.ts, ui-ws-handler.ts → server.ts audioSession: gnaural.api). Правок после ревью не потребовалось.",
+        "Юниты server/server-ws.test.ts, describe «ET1.3 (ET-D20)» (6 на настоящей сессии и фальшивом движке): до запуска поля нет (и в снимке open); клиентский старт → client в статусе и в снимке позднего open; хостовый → host; перезапуск host A → client B: после — client, все статусы stopping с файлом A несут host (метка не обгоняет файл); обратный перезапуск → host; быстрая ветка (тот же файл после стопа) — метка из нового запроса. Обновлён тест порядка audio_start: «… token=7 by=client».",
+        "Красный до правки (копией): gnaural-session.ts, server-ws.ts, server-module.ts, ui/protocol/audio.ts версии HEAD 50d1fcb → 22 pass / 6 fail (5 новых + обновлённый тест порядка; контроль «до запуска поля нет» зелёный и до правки — так и должен). Мутация (перезапуск берёт метку прежнего запуска вместо restartRequest.startedBy) → 26 pass / 2 fail — оба теста перезапуска. Файлы возвращены из копии; gnaural-session.ts CRLF (1105 CR на 1105 строк).",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2492 pass / 9 skip / 0 fail, 2501 тест в 184 файлах (190 с). MindWaveCore/server `bun run test`: 111 pass / 0 fail; `bun run typecheck`: exit 0. MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded.",
+        "Коммит GnauralCore 769c60c."
+      ]
     },
     {
       "id": "ET2.1",
@@ -646,6 +652,11 @@
       "at": "2026-10-27",
       "step": "ET1.2",
       "note": "ET1.2 done: spectrogram:release-file закрывает анализы файла насовсем и гасит открытия в полёте; filePaths в sound-prep (GnauralCore 50d1fcb)."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "ET1.3",
+      "note": "ET1.3 done: audio_status.startedBy (client | host). Фаза 1 (сервер) закрыта; дальше ET2.1 — стор, Opus."
     }
   ]
 }
