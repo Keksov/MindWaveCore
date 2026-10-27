@@ -4060,7 +4060,7 @@
       "title": "После правки точки смена параметров анализа графика спектра (окно, шкала — настройки спектра голоса) показывает звук ДО правки: переоткрытие идёт из WAV первого открытия, а правка была вклеена только в память анализа",
       "area": "GnauralCore/server/spectrogram-session.ts onReconfigure (close-analysis, затем open-analysis с input = existing.wavHandle.wavPath и tileContentHash = existing.wavHandle.contentHash — WAV и адрес РЕВИЗИИ ПОЛНОГО ОТКРЫТИЯ; после заплатки IR8.2 они не меняются: правки живут в памяти анализа и в assemblyChunks); клиент — SpectrogramView.reconfigureAnalysis по смене props.analysis (laneSpectrogramAnalysis в TracksPanel)",
       "severity": "medium",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-10-27",
       "source": {
         "layer": "manual",
@@ -4081,7 +4081,7 @@
       "actual": "Переоткрытие при смене параметров берёт WAV первого открытия анализа: правки, вклеенные заплаткой в память, теряются, и график молча показывает звук до правки — до следующего полного открытия файла.",
       "invariant": "QA-I85",
       "plan": "docs/spectrum-reconfigure-edit",
-      "regressionTest": null,
+      "regressionTest": "T-153",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-10-27",
@@ -4091,7 +4091,8 @@
       "notes": [
         "2026-10-27: заведена по подозрению из работы над F-0107 (по просьбе владельца «Да, проверь»); воспроизведена пробой на настоящем стеке, 1 прогон из 1 — детерминирована по построению (переоткрытие читает файл, а не память анализа). Одна ветка рядом исправлена в SWR3.1: брат windowOverride после заплатки тоже раскодировал старый файл (теперь читает текущую копию базы); onReconfigure — тот же класс, путь сервера.",
         "2026-10-27: вердикт владельца — «Это баг»; статус confirmed, инвариант QA-I85.",
-        "2026-10-27: план docs/spectrum-reconfigure-edit (/qa plan) — 4 шага: воркер (samplesKey в open-analysis), сессия (переоткрытие по текущей копии, адрес текущей ревизии, запасной путь, перенос ревизии), замок scenario-reconfigure-after-edit.ts, PAUSE; статус planned."
+        "2026-10-27: план docs/spectrum-reconfigure-edit (/qa plan) — 4 шага: воркер (samplesKey в open-analysis), сессия (переоткрытие по текущей копии, адрес текущей ревизии, запасной путь, перенос ревизии), замок scenario-reconfigure-after-edit.ts, PAUSE; статус planned.",
+        "2026-10-27 /qa close: исправлено шагами SRE1.1 (SpectrumCore a343ac1 — open-analysis с samplesKey присоединяется к существующей копии звука без декода, неизвестный ключ — ошибка; бандл в обоих хостах) и SRE1.2 (GnauralCore 134bf1e — смена параметров открывает новый анализ на текущей копии прежнего и по адресу текущей ревизии ДО закрытия старого; без копии или со старым воркером — acquire текущего состояния источника; запись ревизии переносится, следующая правка снова заплаткой; след «reconfigure solo=… source=shared|reacquired»). Замок T-153 (scenario-reconfigure-after-edit.ts, gnauralcity): красный на коде до SRE1.2 (экран после смены окна = картинка до правки, 0 заметных отличий; от пересчёта — 633 столбца), зелёный дважды; юниты T-154, замок настоящего воркера — дополнение T-152."
       ],
       "updatedAt": "2026-10-27"
     }
