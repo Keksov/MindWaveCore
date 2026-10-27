@@ -213,7 +213,7 @@
       "id": "SWR3.1",
       "phase": "3. F-0107",
       "title": "Воркер SpectrumCore (SWR-D12, SWR-D13): реестр общих копий канала, samplesKey в ответах open-analysis/patch-analysis, копирование при записи в patch-analysis, братья windowOverride на текущей копии базы; контракт воркера; пересборка с синхронизацией бандла; замок настоящего воркера в GnauralCore",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SWR2.1"
@@ -222,13 +222,22 @@
         "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
         "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
         "SpectrumCore/spec/fftw-worker-probe-contract.md",
-        "GnauralCore/server/spectrogram-worker-shared-samples.test.ts"
+        "GnauralCore/server/spectrogram-worker-shared-samples.test.ts",
+        "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json",
+        "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
       ],
       "verify": "Пять pwsh-суит SpectrumCore; замок настоящего воркера красный на старом exe, зелёный на новом; GnauralCore bun run test; замер рабочего набора воркера с четырьмя анализами длинного файла",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-27",
+      "finishedAt": "2026-10-27",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель: Opus. SpectrumCore: реестр общих копий канала со счётчиком ссылок в SpectrumCoreFftwAnalysis.pas (ключ c:<tileContentHash>#<канал>; без хеша — u:<n>, не делится); конструктор TFftwAnalysis.Create(AConfig, ASamplesKey); PatchSamples(…, ATargetKey) — копирование при записи в четыре случая SWR-D13 (ключ p:<hash>#<канал>); ответы open-analysis и patch-analysis несут samplesKey и decodedBytes; брат windowOverride создаётся на ТЕКУЩЕЙ копии базы. Контракт — spec/fftw-worker-probe-contract.md. CLI и тесты SpectrumCore зовут конструктор без ключа — поведение прежнее (своя копия).",
+        "Ревью своего diff до сборки нашло ошибку: в случае 4 Info копии передавался в SharedSamplesAdd const-ссылкой на элемент массива, который та же процедура растит SetLength — висячая ссылка при перераспределении; берётся копией в локальную переменную.",
+        "Замок настоящего воркера GnauralCore/server/spectrogram-worker-shared-samples.test.ts (синтетические WAV, без Gnaural.exe): на СТАРОМ exe (копия в scratchpad, SPECTRUMCORE_WORKER_EXE) красный — samplesKey undefined; отдельно (временная копия теста без проверок ключа) на старом exe красный на брате: тайл windowOverride после заплатки ≠ свежему анализу правленого файла — брат показывал звук ДО правки. На новом exe зелёный (28 expect): два анализа одного содержимого — один ключ c:v1#0 и decodedBytes одной копии (3 528 000); заплатка A — ключ p:v2#0, две копии, уровень 1000 Гц в A поднялся (>+20 дБ), у B не изменился; та же заплатка B — тот же ключ, снова одна копия, B равен свежему анализу правленого файла; брат A с окном 2048 равен свежему анализу правленого файла.",
+        "Замер на настоящем WAV владельца (schedule-7ba8….wav, 4410 с, 777 928 704 байт): четыре open-analysis с окнами 1024/2048/4096/8192 и одним tileContentHash — samplesKey один, decodedBytes 778 МБ, частная память процесса воркера 746 → 751 МБ; открытия 2–4 — 3–4 мс вместо ~1.6 с (раскодирования больше нет). До правки воркер владельца держал 2238 МБ частной памяти на три таких анализа (Get-CimInstance, 2026-10-27 10:0x).",
+        "Пять pwsh-суит SpectrumCore на финальном коде (2026-10-27 10:32): unit 5/5, golden 56/56, contract 41/41 (10/10 блоков), ensure-range green, kernel locks OK (default + native-link). Первый прогон contract падал «worker build failed» — раскладка бандла в Gnauralcity упиралась в exe, занятый программой владельца; после её закрытия зелёный. Воркер пересобран, бандл разложен в оба хоста (манифесты MindWaveCore и Gnauralcity).",
+        "GnauralCore bun run test (до последней правки случая 4, на exe того же кода кроме неё): 2458 pass / 9 skip / 2 fail — оба красных юниты spectrogram-session-eviction.test.ts (SWR3.2, красные до правки сессии по замыслу). На финальном exe повторены замок общих копий, spectrogram-patch-analysis.test.ts и spectrogram-session-patch.test.ts — 5 pass."
+      ]
     },
     {
       "id": "SWR3.2",
@@ -317,6 +326,11 @@
       "at": "2026-10-27",
       "step": "SWR3.1",
       "note": "План дополнен по F-0107 (слово владельца на паузе SWR2.2): решения SWR-D11…SWR-D15, шаги SWR3.1–SWR3.3, приёмка SWR2.2 теперь после SWR3.3."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "SWR3.1",
+      "note": "done: воркер делит звук файла на все его анализы (751 МБ вместо 778 МБ на график), заплатка — копированием при записи; замок настоящего воркера красный на старом exe (и на брате windowOverride — звук до правки), зелёный на новом; пять суит SpectrumCore зелёные."
     }
   ]
 }
