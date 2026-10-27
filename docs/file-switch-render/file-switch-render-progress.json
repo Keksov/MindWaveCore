@@ -5,7 +5,7 @@
   "title": "Графики открытого файла не ждут брошенных рендеров: сигнал «рендер идёт» — у открытия показанного файла, ожидание WAV вне очереди сессии, брошенный рендер в idle с потолком два (исправление F-0106)",
   "status": "active",
   "createdAt": "2026-10-22",
-  "updatedAt": "2026-10-26",
+  "updatedAt": "2026-10-27",
   "decisions": [
     {
       "id": "SWR-D1",
@@ -76,6 +76,41 @@
       "by": "owner",
       "title": "Исполнители: SWR1.1 — Sonnet 5.5 High (контроль Opus), SWR1.2 и замок SWR2.1 — Opus",
       "rationale": "Протокол editor-tabs ET-D19 («Opus дирижирует из /fix (Recommended)»). SWR1.1 — небольшая правка клиента с готовым контрактом (SWR-D2); SWR1.2 трогает порядок открытий одного ключа ревизии в инкрементальной механике (IR4.1/IR8.2) — его ошибка проходит тесты, поэтому Opus."
+    },
+    {
+      "id": "SWR-D11",
+      "title": "F-0107 — дефект, исправляется до приёмки SWR2.2 в этом плане (шаги SWR3.1–SWR3.3)",
+      "decidedAt": "2026-10-27",
+      "by": "owner",
+      "rationale": "Сообщение владельца: «Проверь логи открытой программы. Сейчас на экране в одном из голосов спектра видно сообщениея no active analysis; send spectrogram:open first». Ответ на разбор: «Чинить до приёмки (Рекомендую)». Текст выбранного варианта: «Завести находку F-0107 через /qa, воспроизвести пробой и исправить вариантом 1 (открытый на экране анализ не выбрасывается) + строка в логе о выбрасывании. Добавить шаг в file-switch-render перед приёмкой SWR2.2 — SWR1.2 расширил путь к этой ошибке.» Предел памяти анализов стоит с июля (SF24.1); SWR1.2 открыл второй путь к той же ошибке."
+    },
+    {
+      "id": "SWR-D12",
+      "title": "Воркер: звук файла декодируется один раз на все его анализы — реестр общих копий канала, ключ c:<tileContentHash>#<канал>, samplesKey в ответах; братья windowOverride на текущей копии базы",
+      "decidedAt": "2026-10-27",
+      "by": "owner",
+      "rationale": "Выбор способа владельцем: «Одна копия звука на файл». Текст выбранного варианта: «Графики одного файла делят одну копию звука в SpectrumCore. Решает и память, но правка большая и в другом репозитории.» Механика (ключ, счётчик ссылок, братья) — решение Claude; см. план."
+    },
+    {
+      "id": "SWR-D13",
+      "title": "Заплатка правки — копирование при записи по версии содержимого (целевой ключ p:<tileContentHash>#<канал>, четыре случая)",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Общая копия без копирования при записи переписала бы звук графиков, которых правка не касалась (вплоть до тёплого анализа старой версии, который отдаётся после отмены правки) — неверная картинка без ошибки. Порядок случаев — в плане."
+    },
+    {
+      "id": "SWR-D14",
+      "title": "Сессия: предел памяти по различным samplesKey; возраст анализа — приход его открытия; строки следа вытеснения и запроса по неизвестному анализу",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Одна общая копия в воркере ничего не даёт, пока сессия считает каждую копию отдельно. Возраст по приходу закрывает путь SWR1.2: брошенный файл, дорендеренный позже, старше графиков показанного. Вытеснение и отказ сейчас не видны в следе вовсе — причину пришлось выводить по размеру WAV."
+    },
+    {
+      "id": "SWR-D15",
+      "title": "Замок F-0107: юниты сессии, замок настоящего воркера, сценарий scenario-analysis-eviction.ts (gnauralcity, профиль full); подтвердить на PAUSE SWR2.2",
+      "decidedAt": "2026-10-27",
+      "by": "claude",
+      "rationale": "Правило контура: находка не закрывается без регрессионного замка, красного до исправления и зелёного дважды после. Состав — в плане."
     }
   ],
   "steps": [
@@ -175,13 +210,74 @@
       ]
     },
     {
-      "id": "SWR2.2",
-      "phase": "2. Замок",
-      "title": "PAUSE — приёмка владельцем в Gnauralcity и MindWave: быстрое листание тяжёлых файлов — графики показанного появляются, не дожидаясь брошенных, пустого места без часов нет; правка точки по-прежнему перерисовывает только изменённый кусок; подтверждение SWR-D3 и SWR-D7 в объёме SWR-D9",
+      "id": "SWR3.1",
+      "phase": "3. F-0107",
+      "title": "Воркер SpectrumCore (SWR-D12, SWR-D13): реестр общих копий канала, samplesKey в ответах open-analysis/patch-analysis, копирование при записи в patch-analysis, братья windowOverride на текущей копии базы; контракт воркера; пересборка с синхронизацией бандла; замок настоящего воркера в GnauralCore",
       "status": "pending",
       "executor": "opus",
       "dependsOn": [
         "SWR2.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
+        "SpectrumCore/spec/fftw-worker-probe-contract.md",
+        "GnauralCore/server/spectrogram-worker-shared-samples.test.ts"
+      ],
+      "verify": "Пять pwsh-суит SpectrumCore; замок настоящего воркера красный на старом exe, зелёный на новом; GnauralCore bun run test; замер рабочего набора воркера с четырьмя анализами длинного файла",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR3.2",
+      "phase": "3. F-0107",
+      "title": "Сессия GnauralCore (SWR-D14): предел памяти по различным samplesKey, возраст анализа — приход открытия, строки следа вытеснения и запроса по неизвестному анализу; юниты spectrogram-session-eviction.test.ts",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWR3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session-eviction.test.ts"
+      ],
+      "verify": "Юниты eviction красные до правки (копией), зелёные после; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR3.3",
+      "phase": "3. F-0107",
+      "title": "Регрессионный замок F-0107 (SWR-D15): uitest/src/scenario-analysis-eviction.ts красный до SWR3.1/SWR3.2 (копией), зелёный дважды после; юниты и замок воркера в tests.json (guards QA-I84, профиль full); T-148, T-45, smoke зелёные; /qa close F-0107",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWR3.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-analysis-eviction.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "Новый сценарий зелёный дважды; T-148, T-45, smoke зелёные; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWR2.2",
+      "phase": "2. Замок",
+      "title": "PAUSE — приёмка владельцем в Gnauralcity и MindWave: быстрое листание тяжёлых файлов — графики показанного появляются, не дожидаясь брошенных, пустого места без часов нет; правка точки по-прежнему перерисовывает только изменённый кусок; длинный файл с несколькими графиками спектра — ни один не показывает «no active analysis»; подтверждение SWR-D3, SWR-D7 в объёме SWR-D9 и SWR-D12…SWR-D15",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWR3.3"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
@@ -216,6 +312,11 @@
       "at": "2026-10-26",
       "step": "SWR2.1",
       "note": "done: замок T-148 красный на коде до исправления (4 проверки), зелёный дважды; юниты T-149; F-0106 закрыта (/qa close). Следующий — PAUSE SWR2.2, приёмка владельцем."
+    },
+    {
+      "at": "2026-10-27",
+      "step": "SWR3.1",
+      "note": "План дополнен по F-0107 (слово владельца на паузе SWR2.2): решения SWR-D11…SWR-D15, шаги SWR3.1–SWR3.3, приёмка SWR2.2 теперь после SWR3.3."
     }
   ]
 }
