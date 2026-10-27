@@ -5,7 +5,7 @@
   "title": "Несколько файлов в редакторе, каждый в своей вкладке: сначала одна вкладка при прежнем поведении, затем полоса вкладок в режиме «Выгружать», затем режимы фона «Модель и картинка» (умолчание) и «Держит всё»",
   "status": "active",
   "createdAt": "2026-10-26",
-  "updatedAt": "2026-10-27",
+  "updatedAt": "2026-10-28",
   "decisions": [
     {
       "id": "ET-D1",
@@ -299,7 +299,7 @@
       "id": "ET2.2",
       "phase": "2. Одна вкладка",
       "title": "Модель (ET-D9): экземпляр useGtrackLanes на вкладку через provide/inject в поддереве TracksPanel; useSharedGtrackLanes() — фасад активной для диалогов и снимков отсоединённых окон; репортёр расхождения дельт и pagehide по экземпляру",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET2.1"
@@ -310,7 +310,7 @@
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
       "verify": "юниты: два экземпляра не делят историю, фасад отдаёт экземпляр активной и переключается вместе с ней, репортёр дельт поднимает флаг своей вкладки; GnauralCore bun run test; typecheck и сборка обоих хостов; T-08 зелёный",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
