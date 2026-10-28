@@ -370,7 +370,7 @@
       "id": "ET2.4",
       "phase": "2. Одна вкладка",
       "title": "Запись по вкладке: повтор записи жив, пока вкладка открыта (writeRetryStillOwned); выход дописывает все вкладки; плашки записи от всех вкладок с именем файла; цели панелей (редактор дорожки, спектр дорожки, инспектор точки) — по вкладке",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.3"
@@ -380,19 +380,34 @@
         "GnauralCore/ui/pages/AudioPage.vue",
         "GnauralCore/ui/stores/track-editor-panel.ts",
         "GnauralCore/ui/stores/lane-spectrum-panel.ts",
-        "GnauralCore/ui/composables/use-point-inspector.ts"
+        "GnauralCore/ui/stores/tab-bound-target.ts",
+        "GnauralCore/ui/composables/use-point-inspector.ts",
+        "GnauralCore/ui/composables/write-retry.ts",
+        "GnauralCore/ui/composables/write-retry-notice.ts",
+        "GnauralCore/ui/composables/et24-write-by-tab.test.ts",
+        "GnauralCore/ui/composables/et24-write-notices.test.ts",
+        "GnauralCore/ui/composables/et24-point-inspector-tab.test.ts",
+        "GnauralCore/ui/stores/et24-panel-targets.test.ts"
       ],
       "verify": "юниты: повтор записи не бросает открытую вкладку, выход пишет все, цель панели не переносится на чужую модель; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии записи (idle-write-loss, busy-write) зелёные",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff (7 изменённых файлов, новый stores/tab-bound-target.ts, 4 файла замков) и сверен с шагом и ET-D2. writeRetryStillOwned — «файл серии открыт в какой-нибудь вкладке» (editorTabs + isSameProjectPath) вместо «показан»; прочие условия (слой не остановлен, путь слоя тот же, нет пинии) и обоснование сохранены. Реестр: live() (слои вкладок без «пустого»), flushAllBeforeExit() — все живые слои параллельно (Promise.allSettled), первый отказ пробрасывается после всех; без вкладок — «пустой» слой (его flushPendingWritesBeforeExit несёт общие очереди проекта). AudioPage: выход (exitApp) и «Проект → Новый» (flushBeforeWrite перед сносом папки) — flushAllGtrackLanesBeforeExit; операция над текущим файлом (projectNamePorts) не тронута. Плашки: событие notice несёт путь, и снятие тоже (слой передаёт путь прежней плашки); показчик ключует серию document по projectPathKey пути; событие без пути гасит все плашки документов (прежний издатель); серия sections — одна плашка. Цели панелей: createTabBoundTarget (customRef над картой путь → цель, ключ — filePath слоя активной вкладки через фасад) для редактора дорожки, спектра дорожки и инспектора точки; потребители не менялись; слой отдаёт свой filePath (фасад — путь активного). Проверено отдельно: нигде не правится поле цели на месте (раньше цель инспектора была глубоким ref, теперь — значение в shallowRef-карте).",
+        "Решения в шаге (субагент, принято Opus): ключ вкладки для целей — путь слоя активной вкладки, а не useAudioStore().activeTab — первая редакция субагента с активной пинией ломала np61 в полном прогоне (общий реестр держит стор первой пинии). «Проект → Новый» дописывает все вкладки — по заданию Opus, назвавшего это место наравне с выходом; в фазе 2 вкладка одна, разницы нет, сверх нужного — дописка чужих вкладок перед сносом папки noname (вреда нет). Карта целей закрытых вкладок не чистится (растёт по числу посещённых файлов) — чистка с жестом закрытия вкладки в фазе 3. Побочное: при локальном воспроизведении wav displayFilePath указывал на wav и повтор записи gnaural бросался; теперь повтор живёт, пока файл во вкладках. В фазе 2 возврат на файл строит слой заново — цель инспектора закрывается сверкой личности (id точек новые), цели редактора и спектра (id дорожек детерминированы файлом) возвращаются.",
+        "Юниты (19): et24-write-by-tab (6: файл открытой, но НЕ активной вкладки — повтор пишет и доводит до диска; вкладку закрыли — серия «owner gone», abandoned, POST больше нет; снятие плашки несёт путь; реестр live/flushAllBeforeExit; два слоя — выход пишет оба; отказ одного не отменяет других и пробрасывается после них), et24-write-notices (6: две вкладки — две плашки; успех одной гасит только её; abandoned своего файла; события без пути; серия секций — одна), et24-panel-targets (6: цель A на B — null, возврат — цель A, запись идёт активной вкладке, наблюдатель идёт за вкладкой, цели двух панелей независимы; проверка исходников: оба хранилища строят цель через createTabBoundTarget — сами хранилища в bun test не грузятся, @panel не резолвится), et24-point-inspector-tab (1: на общих синглтонах — цель A на вкладке B не видна, жесты инспектора модель B не меняют, POST записей нет).",
+        "Красный до правки (Opus, копией 7 изменённых исходников версии HEAD 419cadb; новый tab-bound-target.ts оставлен): et24-write-by-tab 0/6; et24-write-notices 2/4 (зелёные — серия секций и событие без пути: прежнее поведение, контроль); et24-panel-targets 4/2 (зелёные — тесты самого createTabBoundTarget, файл новый; красные — исходники хранилищ); et24-point-inspector-tab 1/0 — ЗЕЛЁНЫЙ и до правки: инспектор и прежде не переносил цель на чужую модель (resolveTargetIdentity закрывал её по id точки при смене файла) — тест остаётся контролем инварианта, а не замком правки; привязку цели к вкладке держат тесты конструктора и проверка исходников. Файлы возвращены из копии (cmp).",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2534 pass / 9 skip / 0 fail, 2543 теста в 191 файле (186 с). MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded. CRLF сохранён (use-gtrack-lanes.ts 5213/5213, AudioPage.vue 2133/2133, use-point-inspector.ts 372/372).",
+        "Сценарии (gnauralcity, песочница, после пересборки, по одному): T-121 scenario-f0070-busy-write — OK, 22 PASS; T-42 scenario-idle-write-loss — OK, 6 PASS; сверх verify T-08 scenario-jf4-acceptance (редактор трека, переключение трека) — OK, 17 PASS. Порты песочницы свободны.",
+        "Коммит GnauralCore 8ec1284."
+      ]
     },
     {
       "id": "ET2.5",
       "phase": "2. Одна вкладка",
       "title": "Панель: TracksPanel по :key вкладки со своим состоянием; хоткеи окна только у активной; плейхед транспорта только у играющей; клик по графику в неиграющей ставит её локальный плейхед (ET-D3, п. 14)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET2.4"
@@ -402,7 +417,7 @@
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
       "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; seek-any-graph, сценарии хоткеев (F-0039 и соседи) и плейхеда зелёные",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -727,6 +742,11 @@
       "at": "2026-10-28",
       "step": "ET2.3",
       "note": "ET2.3 done: проекты по пути — карта без общего «текущего», без общего сброса записей при смене файла; Настройки — «открыт в любой вкладке» (GnauralCore 419cadb). Субагент Sonnet дважды оборван сетью, шаг доведён Opus. ET2.4 active (Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.4",
+      "note": "ET2.4 done: повтор записи жив, пока вкладка открыта; выход дописывает все вкладки; плашки записи по файлу; цели панелей по вкладке (GnauralCore 8ec1284). Исполнитель Sonnet, ревью и verify Opus. ET2.5 active (Opus)."
     }
   ]
 }
