@@ -9111,6 +9111,21 @@
           "artifacts": "uitest/artifacts/forest-2026-10-28-18-38-48/T-161.log"
         }
       ]
+    },
+    {
+      "id": "R-2026-10-28-06",
+      "startedAt": "2026-10-28",
+      "finishedAt": "2026-10-28",
+      "profile": "targeted",
+      "build": "Точечный прогон soak T-05 по запросу владельца: node src/corpus-runner.ts --only=T-05 (корпус mindwave), UI MindWave пересобран перед прогоном. HEAD MindWaveCore d6c801b, GnauralCore 98644a1, BodyMonitorCore de92e6b, HostKitCore 395441e, Gnauralcity 5b3fb7b. Verify не запускался. Пре-ролл и откат после теста сошлись. Корпус-раннер 0/1 OK за 3112 с.",
+      "results": [
+        {
+          "test": "T-05",
+          "result": "fail",
+          "detail": "корпус-раннер: exit 1, откат 0, 3112 с; soak 16 прогонов, 1 упавший — model seed=1857552802 (F-0113); фазз 15×180 с — 0 находок",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-20-48-57/T-05.log"
+        }
+      ]
     }
   ]
 }

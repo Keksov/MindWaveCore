@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-28",
-  "nextId": 113,
+  "nextId": 114,
   "findings": [
     {
       "id": "F-0017",
@@ -4217,6 +4217,29 @@
       "notes": [
         "Отклонено: дефект теста (корпус ему не годится), тот же механизм, что F-0109. Починено: corpusSafe:false + причина; зелёный дважды тем же конвейером (51 с)."
       ],
+      "updatedAt": "2026-10-28"
+    },
+    {
+      "id": "F-0113",
+      "title": "T-05 (soak) красный: model-based seed=1857552802 — «Property failed after 9 tests», в invariantFailures два таймаута клика по вкладке («ЛОГ», «НАСТРОЙКИ»)",
+      "area": "MindWaveCore/uitest/src/model-fuzz.ts",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-28",
+      "source": {
+        "layer": "model",
+        "run": "R-2026-10-28-06",
+        "seed": 1857552802,
+        "detail": "T-05: soak 16 прогонов (15 фазз × 180 с — 0 находок; model-based 15 прогонов свойства) — 1 упавший: model seed=1857552802 exit=1. failure: «Property failed after 9 tests { seed: 1857552802, path: \"8:15:0\", endOnFailure: true } Counterexample: [ /*replayPath=\"AAAABDCADAALBI:VVB\"*/] Shrunk 2 time(s)». invariantFailures: «locator.click: Timeout 5000ms exceeded — waiting for getByRole('tab', { name: 'ЛОГ' }) — locator resolved to <div role=\"tab\" … q-tab--inactive …>» и то же для 'НАСТРОЙКИ'. Артефакты: uitest/artifacts/model-2026-10-28-21-35-24-seed1857552802/report.json, uitest/artifacts/soak-2026-10-28-20-49-06/summary.json, uitest/artifacts/forest-2026-10-28-20-48-57/T-05.log (+ .server.log, .ui-diag.log, .rollback.log)."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
       "updatedAt": "2026-10-28"
     }
   ]
