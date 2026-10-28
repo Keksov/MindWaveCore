@@ -540,7 +540,7 @@
       "id": "ET3.2",
       "phase": "3. Полоса («Выгружать»)",
       "title": "Жизнь вкладки (ET-D7, ET-D15, ET-D20, ET-D22): одна вкладка noname; переименование и «Сохранить как» меняют путь вкладки; удаление проекта закрывает вкладку; старт с восстановленными вкладками и играющим файлом; «очищать журнал при закрытии» — при закрытии вкладки и выходе",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET3.1"
@@ -549,19 +549,39 @@
         "GnauralCore/ui/stores/audio.ts",
         "GnauralCore/ui/stores/startup-project.ts",
         "GnauralCore/ui/stores/project-name.ts",
-        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/use-audio-file-selection.ts",
+        "GnauralCore/ui/composables/journal-wipe-on-open.ts",
+        "GnauralCore/ui/composables/editor-tabs-persist.ts",
+        "GnauralCore/ui/stores/editor-tabs-restore.ts",
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/stores/et32-tab-life.test.ts",
+        "GnauralCore/ui/composables/et32-journal-wipe.test.ts",
+        "MindWaveCore/uitest/src/scenario-np32-startup-noname.ts",
+        "MindWaveCore/uitest/src/scenario-np34-save-as-rename.ts",
+        "MindWaveCore/uitest/src/scenario-delete-project-journal.ts"
       ],
       "verify": "юниты жизни вкладки и журнала; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии noname (NP), переименования, удаления проекта и T-73 зелёные",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. ET-D7 (одна вкладка noname): уже обеспечено ET3.1 — открытие файла активирует его вкладку (одна вкладка на файл), «Новый» (NP3.3) открывает/активирует noname. ET-D2: «Переименовать»/«Сохранить как» (не hand-over) переводят вкладку документа на новый путь на её месте — audio.renameTab до открытия нового пути (если новый путь уже открыт — прежняя вкладка уходит). ET-D15: удаление проекта из Настроек (removeProject) закрывает вкладку его файла портом страницы fileSelection.closeTab(path, {projectDeleted:true}) — стоп у играющего, без дописывания и без стирания журнала (оба открыли бы проект заново и воссоздали удалённую папку, F-0013); сироты (файл исчез) вкладку не закрывают (ET-D15, вторая половина).",
+        "ET-D20 (старт с восстановленными вкладками при живой сессии пользователя): audio.adoptPlayingTab — вкладка играющего файла вносится в список и становится выбором ТИХО, без noteUserSelection (выбор играющего по FS-D7 объявил бы долг остановки; QA-I71); файл хоста — false; зовётся восстановлением, когда активация пропущена из-за playback-busy. Без сохранённых вкладок — как в фазе 2 (временная вкладка играющего; T-73 «F5 без жеста» держит это до ET3.4).",
+        "ET-D22 («очищать журнал при закрытии» — при закрытии вкладки и выходе): слой дорожек при включённой настройке теперь ПИШЕТ журнал весь сеанс (снят пропуск в syncUndoLog/queueUndoLogSnapshot) и НЕ стирает его на открытии — кроме пути, помеченного аварийным выходом (journal-wipe-on-open: mark/take); включение настройки журнал сразу не стирает (ветка VL-D6 «отдать серверу политику GC» сохранена). Стирание: fileSelection.closeTab (после дописывания: discardPendingUndoLogFor + clearProjectUndoLogFor), AudioPage.exitApp (после flushAll — журналы всех вкладок, в сроке 3 с) и пометка списка вкладок clean:true (editorTabsRestore.markCleanExit). Список вкладок несёт clean (сеанс пишет false; значение без поля — чистое); восстановление при clean:false и включённой настройке помечает пути к стиранию на первом открытии.",
+        "Решение владельца по ходу шага — ET-D26 (п. 24, «Вкладки, как в ET-D6», «Вкладка закрывается»): замки T-116 (NP3.2), T-118, T-22 (F-0013) противоречили ET-D6/ET-D15 — переписаны: T-116 — фаза 3а «перезапуск с вкладками: те же вкладки, активна та же, путь noname узнан без открытия (create-default 1×, created=false)», фаза 3б «перезапуск без вкладок: noname, created=false»; T-118 перед перезапусками снимает список вкладок; T-22 — шаг 2б «вкладки удалённого проекта нет», правка после удаления — в повторно открытом файле. Регрессия ET3.1, найденная T-117: старт, пропустивший noname из-за восстановленных вкладок, не знал путь noname — «Проект → Новый» и «Сохранить как» noname его не опознавали; исправлено startupProject.learnDefaultProjectPath (та же ручка, без открытия, родившийся noname получает вид заготовки в хранилищах — QF10), зовётся из AudioPage только при restored+skipped (прочие пропуски старта, в т.ч. F-0091, — без запроса, как были).",
+        "Юниты: ui/stores/et32-tab-life.test.ts (10) — renameTab на месте и при занятом новом пути; adoptPlayingTab: client — вкладка и выбор без долга, после стопа показ на ней; host — нет; восстановление при живой сессии пользователя — вкладки посеяны, активна играющая, выбором ничего не открыто; clean:false + настройка — пометка к стиранию (один раз), clean:true — нет; closeTab стирает журнал только при настройке; удаление проекта — стоп, журнал не трогается; learnDefaultProjectPath — один запрос, путь в сторе, повтор без запроса. ui/composables/et32-journal-wipe.test.ts (1, настоящий слой) — при настройке открытие журнал не стирает, помеченное — стирает один раз. editor-tabs-persist/restore — ожидания формы с clean; тест ET3.1 «движок играет файл: вкладки только в полосе» переписан под ET-D20 (client — вкладка играющего добавлена и активна) + контроль host (только в полосе). Красный до правки (копией use-gtrack-lanes.ts, audio.ts, editor-tabs-restore.ts, use-audio-file-selection.ts, editor-tabs-persist.ts версии HEAD 72ad5ee): et32-journal-wipe 0/1, et32-tab-life 3/6. Файлы возвращены из копии.",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2612 pass / 9 skip / 0 fail, 2621 тест в 199 файлах (190 с). MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded.",
+        "Сценарии (песочница, после пересборки, по одному): T-117 scenario-np33-project-new (gnauralcity) — OK, 75 PASS (до починки пути noname — красный в шаге 5); T-116 scenario-np32-startup-noname (mindwave) — OK, 24 PASS, дважды; T-118 scenario-np34-save-as-rename (gnauralcity) — OK, 104 PASS, дважды; T-22 scenario-delete-project-journal (gnauralcity) — OK, 14 PASS, дважды; T-120 scenario-np56-noname-lanes — OK, 16 PASS. T-73 из verify — НЕ прогнан: читает снятый в ET3.1 блок «Текущий файл» (.audio-page__file-dropdown) и входит в 14 сценариев ET3.3 — проверяется там (вместе с ET3.4).",
+        "Коммиты: GnauralCore d73099a, MindWaveCore 7beed35 (сценарии), решение ET-D26 — f3167c5."
+      ]
     },
     {
       "id": "ET3.3",
       "phase": "3. Полоса («Выгружать»)",
       "title": "Перевод 14 сценариев списка «Текущий файл» на полосу вкладок; DOM-запросы сценариев — внутри активной панели, не по документу",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET3.2"
@@ -569,8 +589,8 @@
       "artifacts": [
         "MindWaveCore/uitest/src"
       ],
-      "verify": "14 сценариев зелёные; ревью Opus — ни одна проверка не стала проходить сама по себе (состояние до жеста сброшено явно)",
-      "startedAt": null,
+      "verify": "14 сценариев зелёные; ревью Opus — ни одна проверка не стала проходить сама по себе (состояние до жеста сброшено явно); T-73 (scenario-fsc-d6-honest-restore) — зелёный после перевода (перенесён из verify ET3.2)",
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -829,6 +849,11 @@
       "at": "2026-10-28",
       "step": "ET3.2",
       "note": "Вопрос владельцу при исполнении ET3.2 (замки T-116, T-118, T-22 против ET-D6/ET-D15) — решение ET-D26."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET3.2",
+      "note": "ET3.2 done: жизнь вкладки (GnauralCore d73099a, сценарии MindWaveCore 7beed35); решение ET-D26; регрессия ET3.1 «путь noname при восстановленных вкладках» исправлена. Проверка T-73 перенесена в ET3.3. ET3.3 active (Sonnet)."
     }
   ]
 }
