@@ -464,25 +464,36 @@
       "id": "ET2.7",
       "phase": "2. Одна вкладка",
       "title": "Гейт фазы 2: весь профиль full зелёный старыми тестами (ET-D10); сценарии ЭЭГ и replay на хосте mindwave сверены с ET-D21 — что изменилось сознательно, что сломалось",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET2.6"
       ],
       "artifacts": [
-        "MindWaveCore/docs/qa/runs.json"
+        "MindWaveCore/docs/qa/runs.json",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "GnauralCore/ui/composables/use-project-view-state.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/et25-view-state-mount.test.ts",
+        "MindWaveCore/uitest/src/probe-lc33-idle-selection-healthy.ts"
       ],
       "verify": "/qa run full — без новых красных, кроме разобранных по ET-D21; запись прогона в runs.json",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Первый прогон гейта R-2026-10-28-01 (`node src/night-run.ts --profile=full`, HEAD MindWaveCore 42ad51c / GnauralCore 31ebc02): verify 16/16 OK, корпус-раннер 79/83 — красные T-45, T-79, T-102, T-153; заведены F-0109..F-0112 (new), учёт — docs(qa) 695815f.",
+        "Разбор (каждое падение воспроизведено конвейером `night-run --no-verify --only=…`, бисекция по коммитам GnauralCore со сборкой Gnauralcity): T-102 — РЕГРЕССИЯ ET2.5 (OK на 59230ee, 6087e94, 419cadb, 8ec1284; FAIL на 580e861): панель дорожек монтируется по вкладке уже с открытым файлом, а bindProjectViewState и восстановление секции waveform реагировали только на смену пути — окно вида файла не восстанавливалось, «весь вид» поверхности записывался поверх сохранённого (F-0111). Исправлено GnauralCore 92e2ed5: оба наблюдателя пути immediate; юнит-замок et25-view-state-mount.test.ts — красный на 31ebc02 (копией), зелёный после; T-102 зелёный дважды, T-35 и T-01 зелёные; F-0111 в triage — ждёт вердикта владельца. T-79 — дефект теста, внесённый ET1.1: фильтр «команд движку» не знал audio_unsubscribe_schedule; исправлено MindWaveCore 8fb564a, зелёный дважды (F-0110 rejected). T-45 и T-153 — дефекты тестов, не фазы 2: на корпусе Forest правка их пробы неслышима (0 из 1594 столбцов — так же и в зелёном R-2026-10-21-01, где у T-45 ещё не было предпосылки QA-I09; T-153 на корпусе раньше не гонялся); красные и на GnauralCore f8b434c (код 21.10); переведены в свою песочницу (corpusSafe:false с причиной), зелёные дважды (F-0109, F-0112 rejected). Учёт разбора — docs(qa) e373b33.",
+        "ET-D21: сценарии ЭЭГ/replay хоста mindwave в профиле — T-85 (временный файл реплея убирается «Стоп») и T-140 (ЭЭГ-панель «Альфа-расслабление» не ветируется) — зелёные в обоих прогонах; ни один сценарий не держал старое «редактор перескакивает на сгенерированный файл» — сознательное изменение фазы 2 красных не дало.",
+        "Повтор гейта R-2026-10-28-02 (`node src/night-run.ts --profile=full`, MindWaveCore e373b33, GnauralCore 92e2ed5): 17 шагов из 17 OK — qa-validate, typecheck (app + tests) и quasar build обоих хостов, HostKitCore 190/0, server typecheck, MindWaveCore/server 111/0, GnauralCore 2555 тестов / 0 fail (240 с), SpectrumCore kernel, parity unit 5/5, golden 56/56, contract 41/41, ensure-range; корпус-раннер 83/83 OK за 4340 с. Все 90 тестов профиля full — pass. Артефакты: uitest/artifacts/night-2026-10-28-05-11-19, uitest/artifacts/forest-2026-10-28-05-16-34. Учёт — docs(qa) 1710ba8."
+      ]
     },
     {
       "id": "ET3.1",
       "phase": "3. Полоса («Выгружать»)",
       "title": "Полоса вкладок в режиме «Выгружать» (ET-D2, ET-D6, ET-D13): компонент полосы — вкладки, пометка играющего, крестик, «+» с недавними и «Открыть…», перетаскивание; несколько вкладок; список вкладок в view-ключе, восстановление после перезапуска с ленивой загрузкой фоновых, плашка об исчезнувших",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.7"
@@ -493,7 +504,7 @@
         "GnauralCore/ui/view-keys.ts"
       ],
       "verify": "typecheck и сборка обоих хостов; GnauralCore bun run test; юниты полосы и восстановления; VIEW_KEY_NAMES и замок view-keys.test.ts обновлены",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -776,6 +787,11 @@
       "at": "2026-10-28",
       "step": "ET2.6",
       "note": "ET2.6 done: раскладка дока по активной вкладке, равное дерево не перестраивает док; spectrogramShared/viewAudio сняты вместе со строкой руководства (GnauralCore 31ebc02). ET2.7 active — гейт фазы 2."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.7",
+      "note": "ET2.7 done — фаза 2 закрыта: профиль full 90/90 (R-2026-10-28-02) после разбора первого прогона (регрессия ET2.5 F-0111 исправлена GnauralCore 92e2ed5; F-0109/F-0110/F-0112 — дефекты тестов). F-0111 ждёт вердикта владельца. ET3.1 active (Sonnet)."
     }
   ]
 }
