@@ -740,7 +740,7 @@
       "id": "ET4.2",
       "phase": "4. Режимы фона",
       "title": "Настройка режима фона (три режима, по умолчанию «Модель и картинка», смена действует сразу); конфликт в фоне (ET-D16): без правок — молчаливая перезагрузка, с правками — значок на вкладке и плашка при активации",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET4.1"
@@ -751,7 +751,7 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юниты настройки и конфликта; GnauralCore bun run test; typecheck и сборка обоих хостов",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
