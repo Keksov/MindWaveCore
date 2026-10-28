@@ -195,6 +195,18 @@ export async function readEditorStrip(aPage: Page): Promise<EditorStripTab[]> {
     })))
 }
 
+/**
+ * НАСТОЯЩИЙ жест: щелчок по вкладке полосы с этим путём (сравнение без регистра и направления слэшей).
+ * Индексом, а не CSS-селектором по `data-tab-path`: обратные слэши Windows-пути ломают селектор.
+ */
+export async function clickEditorTab(aPage: Page, aPath: string): Promise<void> {
+  const tabs = aPage.locator("[data-editor-tab-strip] [data-editor-tab]")
+  const paths = await tabs.evaluateAll((aEls) => aEls.map((aEl) => aEl.getAttribute("data-tab-path") ?? ""))
+  const index = paths.findIndex((aItem) => normalizeTabPath(aItem) === normalizeTabPath(aPath))
+  if (index < 0) throw new Error(`clickEditorTab: вкладки «${aPath}» в полосе нет (есть: ${JSON.stringify(paths)})`)
+  await tabs.nth(index).locator(".editor-tab-strip__name").first().click({ timeout: 15_000 })
+}
+
 /** Полоса одной строкой — ТОЛЬКО для контрольных строк вывода, вердикта она не выносит. */
 export async function describeEditorStrip(aPage: Page): Promise<string> {
   const tabs = await readEditorStrip(aPage)
@@ -207,8 +219,8 @@ export async function describeEditorStrip(aPage: Page): Promise<string> {
 
 /**
  * Бывшая надпись «Текущий файл» = ВЫБОР ПОЛЬЗОВАТЕЛЯ (audio.selectedPath), а не «что активно в полосе»:
- * временная вкладка файла, играющего по запуску ДРУГОГО окна, в полосе АКТИВНА, но выбором не является.
- * Переосмысление этих проверок под вкладки — шаг ET3.4. null — выбора нет («файл не выбран»).
+ * временная вкладка файла, играющего по запуску ДРУГОГО окна, активна в полосе, только пока выбора нет
+ * (ET3.4: снимок сервера выбранную вкладку не перебивает), и выбором не является. null — выбора нет.
  */
 export async function readSelectedPath(aPage: Page): Promise<string | null> {
   return await aPage.evaluate(() => {

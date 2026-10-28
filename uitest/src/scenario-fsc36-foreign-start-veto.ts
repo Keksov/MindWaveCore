@@ -64,6 +64,7 @@ import {
   EDITOR_TAB_STRIP_SELECTOR,
   pickRecentFile,
   preloadFixture,
+  readEditorStrip,
   selectedFileLabel,
   tracksPanel,
   TRACKS_PANEL_SELECTOR,
@@ -353,6 +354,8 @@ try {
 
     const statusesBefore = (await statuses(observed.page)).length
     const logAtStart = logSize(sandbox.serverLogPath)
+    // ET3.4: какая вкладка активна у наблюдаемого окна ДО чужого запуска (null — ни одной).
+    const activeBefore = (await readEditorStrip(observed.page)).find((aTab) => aTab.active)?.path ?? null
     await aStart()
 
     // Ждём, пока чужой запуск ДЕЙСТВИТЕЛЬНО дойдёт до «играет» — по свидетелю (запускающему окну).
@@ -394,10 +397,20 @@ try {
       `transport=${engineAfter.remoteTransportState}`,
     )
     if (aExpectFile !== null) {
+      // editor-tabs ET3.4 (ET-D3; п. 15 владельца — «первый снимок сервера не перебивает активную
+      // вкладку»): до ET3.4 тело шло за снимком на чужой файл всегда. Теперь чужой файл виден в полосе
+      // вкладкой с пометкой, а активная вкладка (выбор или стартовый noname) остаётся; тело идёт за
+      // снимком, только если вкладок не было вовсе (FSC-D6 — вторая вкладка браузера, свежее окно).
+      const strip = await readEditorStrip(observed.page)
+      const foreignTab = strip.find((aTab) => samePath(aTab.path, aExpectFile))
+      const activeAfter = strip.find((aTab) => aTab.active)?.path ?? null
+      const kept = activeBefore === null
+        ? same(bodyObserved, titlesA)
+        : activeAfter !== null && samePath(activeAfter, activeBefore) && !same(bodyObserved, titlesA)
       check(
-        `${aCase}: ГЛАВНОЕ 3 — тело наблюдаемого окна пошло за снимком на чужой файл (штатное восстановление, FSC-D6)`,
-        same(bodyObserved, titlesA),
-        show(bodyObserved),
+        `${aCase}: ГЛАВНОЕ 3 (ET-D3) — чужой файл виден в полосе вкладкой с пометкой, ${activeBefore === null ? "а тело (вкладок не было) показывает его" : "а активная вкладка осталась прежней"}`,
+        foreignTab?.playing === true && kept,
+        `активна до: ${activeBefore === null ? "(нет)" : basename(activeBefore)}; ${await describeEditorStrip(observed.page)}; тело ${show(bodyObserved)}`,
       )
     }
     caseFailures.set(aCase, failures - before)

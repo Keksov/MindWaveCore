@@ -11,10 +11,17 @@
 // состояния от сервера — «играет A», — и редактор отскакивает назад. Владелец сообщал этот симптом
 // трижды: «файл не меняется, остаётся старый».
 //
-// Правильное поведение, выбранное владельцем 2026-08-27 (FSC-D9 п.5), состоит из ДВУХ частей:
+// Правильное поведение, выбранное владельцем 2026-08-27 (FSC-D9 п.5), состояло из ДВУХ частей:
 //   1. свежий выбор ПЕРЕКРЫВАЕТ снимок — редактор остаётся на выбранном файле;
-//   2. свежий выбор ОСТАНАВЛИВАЕТ сессию — «только перекрыть показ» измеренно неверно: движок
-//      при этом продолжает играть, и инвариант ломается в другую сторону.
+//   2. свежий выбор ОСТАНАВЛИВАЕТ сессию — «только перекрыть показ» тогда было неверно: показ был
+//      приколот к играющему файлу.
+//
+// editor-tabs ET3.4 (ET-D3, ET-D14; п. 15 владельца «Снять, замки переписать»: «открытие файла
+// показывает его в любом состоянии транспорта, звук не трогается, первый снимок сервера не перебивает
+// активную вкладку»). Часть 1 — та же и главная. Часть 2 переписана наоборот: открытие файла звук НЕ
+// трогает — сервер не получает audio_stop, движок играет дальше (свидетель), а играющий файл виден в
+// полосе вкладкой с пометкой, активна выбранная. Пауза наблюдения после снимка (SETTLE_MS) — окно, в
+// котором до ET3.4 долг остановки доезжал до сервера.
 //
 // ────────────────────────────────────────────────────────────────────────────────────────────────
 // ДВА КРУГА — ЧТОБЫ ОТЛИЧИТЬ ПОКОЛЕНИЕ ОТ БУЛЕВА ФЛАГА (доделка FSC3.1)
@@ -24,8 +31,8 @@
 // один жест, такую починку пропустит. Поэтому кругов ДВА, и второй не повторяет первый:
 //
 //   КРУГ 1: играет A → F5 → выбираем B → снимок «играет A» → тело обязано остаться на B;
-//   КРУГ 2: играет то, что осталось играть (в красном прогоне — A, в зелёном — B, потому что
-//           круг 1 остановил сессию и запуск идёт с показанного файла) → F5 → выбираем ТРЕТИЙ
+//   КРУГ 2: играет то, что осталось играть (с ET3.4 — A: круг 1 звук не трогает; до ET3.4 — B,
+//           круг 1 останавливал сессию, и запуск шёл с показанного файла) → F5 → выбираем ТРЕТИЙ
 //           файл C → снимок «играет <то самое>» → тело обязано остаться на C.
 //
 // Круг 2 нарочно берёт ДРУГОЙ файл и ДРУГОЙ играющий источник: починка, зашитая на «первый выбор
@@ -83,8 +90,10 @@ import { chromium, type Browser, type Page } from "playwright"
 import {
   describeEditorStrip,
   EDITOR_TAB_STRIP_SELECTOR,
+  normalizeTabPath,
   pickRecentFile,
   preloadFixture,
+  readEditorStrip,
   selectedFileLabel,
   tracksPanel,
   TRACKS_PANEL_SELECTOR,
@@ -103,9 +112,8 @@ const PROXY_PORT = Number(argOf("proxy-port", "3389"))
 
 /**
  * МУТАЦИИ (FSC-D7). Через запятую:
- *   stop-before-release — остановить движок ДО отпускания вебсокета (сурогат «выбор остановил
- *                         сессию»). Ожидание: ГЛАВНОЕ 1/2/3 зеленеют, а контроль «снимок принёс
- *                         playing» краснеет — снимок придёт с idle.
+ *   stop-before-release — остановить движок ДО отпускания вебсокета. Ожидание (ET3.4): контроль
+ *                         «снимок принёс playing» и ГЛАВНОЕ 3/4 (звук жив, пометка) краснеют.
  *   no-hold             — не придерживать вебсокет (здоровый сервер). Ожидание: контроль «к моменту
  *                         жеста снимка ещё не было» и предусловие «стор поднялся чистым» краснеют.
  *   no-detector         — не слать настоящий стоп в конце. Ожидание: КОНТРОЛЬ ДЕТЕКТОРА краснеет.
@@ -453,7 +461,8 @@ async function runRound(aRound: string, aTargetPath: string, aPage: Page, aWitne
     if (stopLandedAt === null && stopCount > 0) stopLandedAt = elapsed
     if (engineIdleAt === null && witnessView.remoteTransportState === "idle") engineIdleAt = elapsed
 
-    const positives = snapshotAt !== null && stopLandedAt !== null && engineIdleAt !== null
+    // ET3.4: положительное — только «снимок пришёл»; дальше SETTLE_MS смотрим, не уйдёт ли стоп.
+    const positives = snapshotAt !== null
     if (positives && allPositiveAt === null) allPositiveAt = elapsed
     if (allPositiveAt !== null && elapsed - allPositiveAt >= SETTLE_MS) break
     if (elapsed >= OBSERVE_MS) break
@@ -496,16 +505,26 @@ async function runRound(aRound: string, aTargetPath: string, aPage: Page, aWitne
       : `тело отскочило на ${playingPath === null ? "играющий файл" : basename(playingPath)} через ${bouncedAt} мс после отпускания (снимок пришёл ${at(snapshotAt)})`,
   )
   check(
-    `круг ${aRound}: ГЛАВНОЕ 2 (FSC-D9 п.5) — свежий выбор ОСТАНОВИЛ сессию: сервер получил audio_stop (по логу сервера, а не по полю клиента)`,
-    stopLandedAt !== null,
-    stopLandedAt === null ? `за ${observedMs} мс сервер не получил ни одного audio_stop` : `на ${stopLandedAt} мс, строк ${stopCount}`,
+    `круг ${aRound}: ГЛАВНОЕ 2 (ET-D3) — открытие файла звук НЕ ТРОНУЛО: сервер не получил ни одного audio_stop (по логу сервера)`,
+    stopLandedAt === null,
+    stopLandedAt === null ? `за ${observedMs} мс (снимок ${at(snapshotAt)} + ${SETTLE_MS} мс) строк «audio_stop» нет` : `стоп пришёл на ${stopLandedAt} мс, строк ${stopCount}`,
   )
+  const witnessAfter = await storeView(aWitness)
+  await sleep(1500)
+  const witnessLater = await storeView(aWitness)
   check(
-    `круг ${aRound}: ГЛАВНОЕ 3 — движок ДЕЙСТВИТЕЛЬНО замолчал (свидетель напрямую, не поле клиента)`,
-    engineIdleAt !== null,
-    engineIdleAt === null
-      ? `за ${observedMs} мс свидетель так и не увидел idle (расписание длится ${SCHEDULE_SEC} с, доиграть оно не могло)`
-      : `на ${engineIdleAt} мс`,
+    `круг ${aRound}: ГЛАВНОЕ 3 — движок играет ДАЛЬШЕ тот же файл (свидетель напрямую: playing, позиция растёт)`,
+    engineIdleAt === null && witnessLater.remoteTransportState === "playing" && witnessLater.activeFilePath === playingPath &&
+      witnessLater.positionSec > witnessAfter.positionSec,
+    `idle ${at(engineIdleAt)}; свидетель: ${witnessLater.remoteTransportState}, ${witnessLater.activeFilePath === null ? "(нет)" : basename(witnessLater.activeFilePath)}, позиция ${witnessAfter.positionSec} → ${witnessLater.positionSec} с`,
+  )
+  const strip = await readEditorStrip(aPage)
+  const playingTab = strip.find((aTab) => playingPath !== null && normalizeTabPath(aTab.path) === normalizeTabPath(playingPath))
+  const activeTab = strip.find((aTab) => aTab.active)
+  check(
+    `круг ${aRound}: ГЛАВНОЕ 4 (ET-D3) — играющий файл виден в полосе вкладкой с пометкой, активна выбранная ${targetName}`,
+    playingTab?.playing === true && activeTab !== undefined && normalizeTabPath(activeTab.path) === normalizeTabPath(target),
+    await describeEditorStrip(aPage),
   )
 
   roundFailures.set(`круг ${aRound}`, failures - before)
@@ -613,7 +632,7 @@ if (mutating) {
 }
 say(
   failures === 0
-    ? "scenario-f0045-first-snapshot-race: ЗЕЛЁНО — свежий выбор перекрывает первый снимок и останавливает сессию, на обоих кругах"
+    ? "scenario-f0045-first-snapshot-race: ЗЕЛЁНО — первый снимок не перекрывает выбор, звук не тронут, на обоих кругах"
     : `scenario-f0045-first-snapshot-race: НЕ ПРОШЛО ПРОВЕРОК: ${failures}`,
 )
 process.exit(failures === 0 ? 0 : 1)

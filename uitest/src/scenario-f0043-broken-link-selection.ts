@@ -19,6 +19,21 @@
 // стоп не доезжает никогда, движок продолжает играть A.
 //
 // ────────────────────────────────────────────────────────────────────────────────────────────────
+// editor-tabs ET3.4 — ЗАМОК ПЕРЕПИСАН (ET-D3, ET-D25; п. 15 владельца «Снять, замки переписать», п. 23
+// «Оставить доставку»). Со вкладками выбор файла звук НЕ трогает (ET-D3), поэтому части 2–4 переехали
+// с выбора на ЯВНЫЙ СТОП, а части 1 добавилось «звук не тронут». Две фазы на случай:
+//
+//   ФАЗА А — играет A, связь тихо умерла, пользователь выбирает B (оба маршрута): тело переключается на
+//            B (ГЛАВНОЕ 1); связь восстанавливается сама (зонд живости выбора, LC3.3), и после этого
+//            серверу НЕ уходит ни одного audio_stop (ГЛАВНОЕ 2 — до ET3.4 здесь доезжал долг
+//            остановки), движок играет A дальше (ГЛАВНОЕ 3), плашки «на сервере ещё играет» нет
+//            (ГЛАВНОЕ 4 — играющий файл другой вкладки не расхождение, его показывает пометка);
+//   ФАЗА Б — связь снова тихо умерла, пользователь жмёт Стоп (X во вкладке B — «Стоп из любой
+//            вкладки»): пока Стоп не исполнен, ВИДНО, что на сервере ещё играет A (ГЛАВНОЕ 5); Стоп
+//            доезжает после переподключения (ГЛАВНОЕ 6), движок замолкает (ГЛАВНОЕ 7), показ остаётся
+//            на B (ГЛАВНОЕ 8), предупреждение гаснет (ГЛАВНОЕ 9).
+//
+// ────────────────────────────────────────────────────────────────────────────────────────────────
 // ДВА СЛУЧАЯ — ДВА МАРШРУТА ВЫБОРА ФАЙЛА (доделка FSC3.1 по требованию координатора)
 //
 // QA-I47 говорит: «правило одно на все пути выбора». Продуктовых маршрута ДВА, и оба ходят через
@@ -118,10 +133,10 @@ const PROXY_PORT = Number(argOf("proxy-port", "3386"))
 
 /**
  * МУТАЦИИ (FSC-D7). Через запятую. Каждая ломает РОВНО ОДНО и названа тем, что ломает:
- *   alive      — не рвать связь вовсе (сурогат «канал жив»). Ожидание: ГЛАВНОЕ 1/3/4/5 зеленеют,
- *                а обе проверки честности окна краснеют.
- *   notice     — подставить уведомление про старый файл после жеста и погасить после подтверждения
- *                (сурогат части «пользователю видно»). Ожидание: ГЛАВНОЕ 2/6 зеленеют.
+ *   alive      — не рвать связь вовсе (сурогат «канал жив»). Ожидание (ET3.4): проверки разрыва и
+ *                честности окна краснеют, ГЛАВНОЕ 2 вакуумно (переподключения нет) — краснеет.
+ *   notice     — подставить уведомление про старый файл после Стопа и погасить после подтверждения
+ *                (сурогат части «пользователю видно»). Ожидание: ГЛАВНОЕ 5/9 зеленеют.
  *   no-sentinel— не класть заглушку перед жестом. Ожидание: КОНТРОЛЬ КАНАЛА краснеет.
  *   no-detector— не слать настоящий стоп в конце. Ожидание: КОНТРОЛЬ ДЕТЕКТОРА краснеет.
  *   same-file  — выбрать ТОТ ЖЕ файл A вместо B. Ожидание: КОНТРОЛЬ надписи краснеет.
@@ -440,6 +455,8 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
     const bodyBefore = await laneTitles(page)
     check(`${aCase}: предусловие (СБРОС) — тело редактора показывает A, а не B`, same(bodyBefore, titlesA), show(bodyBefore))
 
+    // ════ ФАЗА А: ВЫБОР ФАЙЛА НА МЁРТВОЙ СВЯЗИ — показ переключается, звук НЕ ТРОНУТ (ET-D3) ════════
+    //
     // --- РАЗРЫВ: полуоткрытый сокет ------------------------------------------------------------
     // Офсет лога берётся ДО разрыва: иначе проверка «сервер ничего не получил» считала бы по срезу,
     // который сама только что открыла, и была бы истинной сама собой.
@@ -486,7 +503,6 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
     // --- ЧЕСТНОСТЬ ОКНА В МОМЕНТ ЖЕСТА --------------------------------------------------------
     const stopsBeforeGesture = countLines(logTail(sandbox.serverLogPath, logAtBreak), "[ui:ws] audio_stop")
     const logAtGesture = logSize(sandbox.serverLogPath)
-    const stateAtGesture = await storeView(page)
     const upgradesAtGesture = stand.wsUpgradeCount()
     check(
       `${aCase}: ЧЕСТНОСТЬ ОКНА — в момент жеста связь ДЕЙСТВИТЕЛЬНО мертва (живых вебсокет-пар 0, новых апгрейдов нет)`,
@@ -498,12 +514,10 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
       stopsBeforeGesture === 0,
       `строк «[ui:ws] audio_stop»: ${stopsBeforeGesture}`,
     )
-    info(`${aCase}: состояние клиента перед жестом: transport=${stateAtGesture.remoteTransportState}, canStop=${stateAtGesture.canStop}, lastError=${stateAtGesture.lastError}`)
 
-    const beforeLines = await visibleLines(page)
-    const beforeSet = new Set(beforeLines)
+    const beforeSet = new Set(await visibleLines(page))
 
-    // --- НАСТОЯЩИЙ ЖЕСТ ------------------------------------------------------------------------
+    // --- НАСТОЯЩИЙ ЖЕСТ ВЫБОРА ----------------------------------------------------------------
     const target = mutated("same-file") ? fixtureA : fixtureB
     if (mutated("same-file")) info(`${aCase}: МУТАЦИЯ same-file — выбираем ТОТ ЖЕ файл A`)
     const gestureAt = Date.now()
@@ -514,84 +528,42 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
     }
     info(`${aCase}: жест сделан маршрутом «${aRoute === "list" ? "меню «+» полосы вкладок (бывший список «Текущий файл»)" : "диалог открытия"}»`)
 
-    // --- НАБЛЮДЕНИЕ: одна петля, все ожидания ПО УСЛОВИЮ, все времена записаны ------------------
-    const FAKE_NOTICE = `MUTACIA: na servere eshchyo igraet ${nameA}`
+    // --- НАБЛЮДЕНИЕ А: показ на B; ждём ПЕРЕПОДКЛЮЧЕНИЯ и ещё SETTLE_MS — окно, в котором до ET3.4
+    // долг остановки, объявленный выбором, доезжал до сервера. Без переподключения проверка «стопа нет»
+    // была бы вакуумной: по мёртвому каналу не доезжает ничего.
     let bodyBAt: number | null = null
-    let noticeAt: number | null = null
-    let noticeText: string | null = null
-    let noticeGoneAt: number | null = null
-    let stopLandedAt: number | null = null
-    let engineIdleAt: number | null = null
     let reconnectAt: number | null = null
-    let allPositiveAt: number | null = null
+    let selectionNoticeAt: number | null = null
+    let selectionNoticeText: string | null = null
     let lastBody: string[] = []
-    let stopCount = 0
-
     for (;;) {
       const elapsed = Date.now() - gestureAt
-
-      // МУТАЦИЯ notice: сурогат части «пользователю видно». Кладётся КАЖДЫЙ опрос, пока стоп не
-      // подтверждён: приходящие статусы playing зовут clearLocalError и иначе стёрли бы её.
-      if (mutated("notice")) {
-        if (stopLandedAt === null) {
-          await page.evaluate(`(() => {
-            const root = document.querySelector('#q-app')
-            const pinia = root && root.__vue_app__ && root.__vue_app__.config.globalProperties.$pinia
-            const store = pinia ? pinia._s.get('audio') : undefined
-            if (store && store.lastError !== ${JSON.stringify(FAKE_NOTICE)}) store.setClientError(${JSON.stringify(FAKE_NOTICE)})
-          })()`)
-        } else {
-          await page.evaluate(`(() => {
-            const root = document.querySelector('#q-app')
-            const pinia = root && root.__vue_app__ && root.__vue_app__.config.globalProperties.$pinia
-            const store = pinia ? pinia._s.get('audio') : undefined
-            if (store && store.lastError !== null) store.setClientError(null)
-          })()`)
-        }
-      }
-
       lastBody = await laneTitles(page)
-      const lines = await visibleLines(page)
-      const newALines = lines.filter((aLine) => !beforeSet.has(aLine) && aLine.includes(nameA))
-      const tail = logTail(sandbox.serverLogPath, logAtGesture)
-      stopCount = countLines(tail, "[ui:ws] audio_stop")
-      const witnessView = await storeView(aWitness)
-
       if (bodyBAt === null && same(lastBody, titlesB)) bodyBAt = elapsed
-      if (noticeAt === null && newALines.length > 0) {
-        noticeAt = elapsed
-        noticeText = newALines[0] ?? null
-      }
-      if (noticeAt !== null && noticeGoneAt === null && newALines.length === 0) noticeGoneAt = elapsed
-      if (stopLandedAt === null && stopCount > 0) stopLandedAt = elapsed
-      if (engineIdleAt === null && witnessView.remoteTransportState === "idle") engineIdleAt = elapsed
       if (reconnectAt === null && stand.wsUpgradeCount() > upgradesAtGesture) reconnectAt = elapsed
-
-      const positives = bodyBAt !== null && stopLandedAt !== null && engineIdleAt !== null
-      if (positives && allPositiveAt === null) allPositiveAt = elapsed
-      const settled = allPositiveAt !== null && elapsed - allPositiveAt >= SETTLE_MS
-      if (settled && (noticeAt === null || noticeGoneAt !== null)) break
+      const newALines = (await visibleLines(page)).filter((aLine) => !beforeSet.has(aLine) && aLine.includes(nameA))
+      if (selectionNoticeAt === null && newALines.length > 0) {
+        selectionNoticeAt = elapsed
+        selectionNoticeText = newALines[0] ?? null
+      }
+      if (bodyBAt !== null && reconnectAt !== null && elapsed - reconnectAt >= SETTLE_MS) break
       if (elapsed >= OBSERVE_MS) break
       await sleep(POLL_MS)
     }
-
-    const observedMs = Date.now() - gestureAt
+    const stopsAfterSelection = countLines(logTail(sandbox.serverLogPath, logAtGesture), "[ui:ws] audio_stop")
+    const witnessA1 = await storeView(aWitness)
+    await sleep(1500)
+    const witnessA2 = await storeView(aWitness)
     const labelAfter = await dropdownLabel(page)
-    const afterStore = await storeView(page)
     const at = (aMs: number | null): string => (aMs === null ? "НЕ НАСТУПИЛО" : `${aMs} мс`)
 
     say("")
-    say(`── ${aCase}: что наблюдалось после жеста (отметки от щелчка) ──`)
-    info(`наблюдали ${observedMs} мс из потолка ${OBSERVE_MS} мс`)
+    say(`── ${aCase}: фаза А — что наблюдалось после выбора (отметки от щелчка) ──`)
     info(`тело редактора показало B: ${at(bodyBAt)}; сейчас на экране ${show(lastBody)}`)
-    info(`уведомление про старый файл «${nameA}» появилось: ${at(noticeAt)}${noticeText === null ? "" : ` — «${noticeText}»`}`)
-    info(`уведомление погасло: ${at(noticeGoneAt)}`)
-    info(`сервер получил audio_stop: ${at(stopLandedAt)} (всего строк ${stopCount})`)
-    info(`движок фактически остановлен (свидетель видит idle): ${at(engineIdleAt)}`)
     info(`переподключение (новый апгрейд /ws/ui через стенд): ${at(reconnectAt)}`)
-    info(`браузер протолкнул в чёрную дыру ${stand.bytesSwallowed()} байт (нарастающим итогом за прогон)`)
+    info(`строк «audio_stop» на сервере с жеста выбора: ${stopsAfterSelection}`)
+    info(`свидетель: ${witnessA2.remoteTransportState}, файл ${witnessA2.activeFilePath === null ? "(нет)" : basename(witnessA2.activeFilePath)}, позиция ${witnessA1.positionSec} → ${witnessA2.positionSec} с`)
     info(`бывшая надпись «Текущий файл» (выбор, selectedPath) → «${labelAfter}» (КОНТРОЛЬ); полоса: ${await describeEditorStrip(page)}`)
-    info(`стор: display=${afterStore.displayFilePath}, selected=${afterStore.selectedPath}, transport=${afterStore.remoteTransportState}, lastError=${afterStore.lastError}`)
     say("")
 
     check(
@@ -603,40 +575,145 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
       `${aCase}: ГЛАВНОЕ 1 (FSC-D9 п.1) — ТЕЛО редактора показывает выбранный файл B, хотя связи нет`,
       bodyBAt !== null,
       bodyBAt === null
-        ? `тело осталось на ${same(lastBody, titlesA) ? "A" : "неизвестном наборе"}: ${show(lastBody)} (ждали ${observedMs} мс из ${OBSERVE_MS} мс)`
+        ? `тело осталось на ${same(lastBody, titlesA) ? "A" : "неизвестном наборе"}: ${show(lastBody)} (ждали до ${OBSERVE_MS} мс)`
         : `за ${bodyBAt} мс`,
     )
     check(
-      `${aCase}: ГЛАВНОЕ 2 (FSC-D9 п.4) — пользователю ВИДНО, что на сервере ещё играет старый файл`,
+      `${aCase}: ГЛАВНОЕ 2 (ET-D3) — выбор звук НЕ ТРОНУЛ: связь восстановилась, а серверу не ушло ни одного audio_stop`,
+      reconnectAt !== null && stopsAfterSelection === 0,
+      reconnectAt === null
+        ? `переподключения не было за ${OBSERVE_MS} мс — проверка «стопа нет» вакуумна`
+        : `переподключение на ${reconnectAt} мс + ${SETTLE_MS} мс наблюдения; строк «audio_stop»: ${stopsAfterSelection}`,
+    )
+    check(
+      `${aCase}: ГЛАВНОЕ 3 (ET-D3) — движок играет A ДАЛЬШЕ (свидетель напрямую: playing, позиция растёт)`,
+      witnessA2.remoteTransportState === "playing" && witnessA2.activeFilePath === fixtureA && witnessA2.positionSec > witnessA1.positionSec,
+      `${witnessA2.remoteTransportState}, ${witnessA2.activeFilePath === null ? "(нет)" : basename(witnessA2.activeFilePath)}, позиция ${witnessA1.positionSec} → ${witnessA2.positionSec} с`,
+    )
+    check(
+      `${aCase}: ГЛАВНОЕ 4 — плашки «на сервере ещё играет» после выбора НЕТ (играющий файл другой вкладки — не расхождение)`,
+      selectionNoticeAt === null,
+      selectionNoticeAt === null ? "новых видимых строк со старым файлом нет" : `«${selectionNoticeText}» на ${selectionNoticeAt} мс`,
+    )
+
+    // ════ ФАЗА Б: ЯВНЫЙ СТОП НА МЁРТВОЙ СВЯЗИ — доезжает после переподключения (F-0043, ET-D25) ═════
+    //
+    // Гарантия доставки (владелец п. 23, «Оставить доставку») переехала с выбора файла на явный Стоп.
+    // Стоп — клавиша X во вкладке B: «Стоп из любой вкладки» (ET-D3), играющая — A.
+    const logAtBreak2 = logSize(sandbox.serverLogPath)
+    const killed2 = mutated("alive") ? 0 : stand.blackholeLiveWebSockets()
+    check(
+      `${aCase}: фаза Б — второй разрыв состоялся (переподключившийся вебсокет умерщвлён)`,
+      killed2 >= 1 && stand.liveWebSocketPairs() === 0,
+      `умерщвлено пар: ${killed2}; живых вебсокет-пар: ${stand.liveWebSocketPairs()}`,
+    )
+    await sleep(HUMAN_PAUSE_MS)
+    const upgradesAtStop = stand.wsUpgradeCount()
+    const stopsBeforeStop = countLines(logTail(sandbox.serverLogPath, logAtBreak2), "[ui:ws] audio_stop")
+    check(
+      `${aCase}: фаза Б, ЧЕСТНОСТЬ ОКНА — в момент Стопа связь мертва, и стопа сервер ещё не получал`,
+      stand.liveWebSocketPairs() === 0 && stopsBeforeStop === 0,
+      `живых пар ${stand.liveWebSocketPairs()}; строк «audio_stop» с разрыва: ${stopsBeforeStop}`,
+    )
+    const beforeStopSet = new Set(await visibleLines(page))
+    const logAtStop = logSize(sandbox.serverLogPath)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+    const stopAt = Date.now()
+    await page.keyboard.press("x")
+
+    const FAKE_NOTICE = `MUTACIA: na servere eshchyo igraet ${nameA}`
+    let noticeAt: number | null = null
+    let noticeText: string | null = null
+    let noticeGoneAt: number | null = null
+    let stopLandedAt: number | null = null
+    let engineIdleAt: number | null = null
+    let reconnect2At: number | null = null
+    let allPositiveAt: number | null = null
+    let stopCount = 0
+
+    for (;;) {
+      const elapsed = Date.now() - stopAt
+
+      // МУТАЦИЯ notice: сурогат части «пользователю видно». Кладётся КАЖДЫЙ опрос, пока стоп не
+      // подтверждён: приходящие статусы playing зовут clearLocalError и иначе стёрли бы её.
+      if (mutated("notice")) {
+        await page.evaluate(`(() => {
+          const root = document.querySelector('#q-app')
+          const pinia = root && root.__vue_app__ && root.__vue_app__.config.globalProperties.$pinia
+          const store = pinia ? pinia._s.get('audio') : undefined
+          const want = ${stopLandedAt === null ? JSON.stringify(FAKE_NOTICE) : "null"}
+          if (store && store.lastError !== want) store.setClientError(want)
+        })()`)
+      }
+
+      lastBody = await laneTitles(page)
+      const newALines = (await visibleLines(page)).filter((aLine) => !beforeStopSet.has(aLine) && aLine.includes(nameA))
+      stopCount = countLines(logTail(sandbox.serverLogPath, logAtStop), "[ui:ws] audio_stop")
+      const witnessView = await storeView(aWitness)
+
+      if (noticeAt === null && newALines.length > 0) {
+        noticeAt = elapsed
+        noticeText = newALines[0] ?? null
+      }
+      if (noticeAt !== null && noticeGoneAt === null && newALines.length === 0) noticeGoneAt = elapsed
+      if (stopLandedAt === null && stopCount > 0) stopLandedAt = elapsed
+      if (engineIdleAt === null && witnessView.remoteTransportState === "idle") engineIdleAt = elapsed
+      if (reconnect2At === null && stand.wsUpgradeCount() > upgradesAtStop) reconnect2At = elapsed
+
+      const positives = stopLandedAt !== null && engineIdleAt !== null
+      if (positives && allPositiveAt === null) allPositiveAt = elapsed
+      const settled = allPositiveAt !== null && elapsed - allPositiveAt >= SETTLE_MS
+      if (settled && (noticeAt === null || noticeGoneAt !== null)) break
+      if (elapsed >= OBSERVE_MS) break
+      await sleep(POLL_MS)
+    }
+
+    const observedMs = Date.now() - stopAt
+    const afterStore = await storeView(page)
+
+    say("")
+    say(`── ${aCase}: фаза Б — что наблюдалось после Стопа (отметки от нажатия X) ──`)
+    info(`наблюдали ${observedMs} мс из потолка ${OBSERVE_MS} мс`)
+    info(`уведомление про старый файл «${nameA}» появилось: ${at(noticeAt)}${noticeText === null ? "" : ` — «${noticeText}»`}`)
+    info(`уведомление погасло: ${at(noticeGoneAt)}`)
+    info(`сервер получил audio_stop: ${at(stopLandedAt)} (всего строк ${stopCount})`)
+    info(`движок фактически остановлен (свидетель видит idle): ${at(engineIdleAt)}`)
+    info(`переподключение после Стопа: ${at(reconnect2At)}`)
+    info(`браузер протолкнул в чёрную дыру ${stand.bytesSwallowed()} байт (нарастающим итогом за прогон)`)
+    info(`стор: display=${afterStore.displayFilePath}, selected=${afterStore.selectedPath}, transport=${afterStore.remoteTransportState}, lastError=${afterStore.lastError}; ${await describeEditorStrip(page)}`)
+    say("")
+
+    check(
+      `${aCase}: ГЛАВНОЕ 5 (FSC-D9 п.4) — пока Стоп не исполнен, пользователю ВИДНО, что на сервере ещё играет старый файл`,
       noticeAt !== null,
       noticeAt === null
         ? `за ${observedMs} мс на экране не появилось ни одной новой видимой строки со словом «${nameA}»`
         : `«${noticeText}» на ${noticeAt} мс`,
     )
     check(
-      `${aCase}: ГЛАВНОЕ 3 (FSC-D9 п.3) — остановка ДОЕХАЛА, сервер получил audio_stop (по логу сервера, а не по полю клиента)`,
+      `${aCase}: ГЛАВНОЕ 6 (FSC-D9 п.3) — Стоп ДОЕХАЛ, сервер получил audio_stop (по логу сервера, а не по полю клиента)`,
       stopLandedAt !== null,
       stopLandedAt === null
-        ? `за ${observedMs} мс сервер не получил ни одного audio_stop; переподключение ${reconnectAt === null ? "не произошло" : `было на ${reconnectAt} мс`}`
+        ? `за ${observedMs} мс сервер не получил ни одного audio_stop; переподключение ${reconnect2At === null ? "не произошло" : `было на ${reconnect2At} мс`}`
         : `на ${stopLandedAt} мс, строк ${stopCount}`,
     )
     check(
-      `${aCase}: ГЛАВНОЕ 4 — движок ДЕЙСТВИТЕЛЬНО замолчал (свидетель напрямую, не поле клиента)`,
+      `${aCase}: ГЛАВНОЕ 7 — движок ДЕЙСТВИТЕЛЬНО замолчал (свидетель напрямую, не поле клиента)`,
       engineIdleAt !== null,
       engineIdleAt === null
         ? `за ${observedMs} мс свидетель так и не увидел idle (расписание длится ${SCHEDULE_SEC} с, доиграть оно не могло)`
         : `на ${engineIdleAt} мс`,
     )
     check(
-      `${aCase}: ГЛАВНОЕ 5 — инвариант устоял ДО КОНЦА: после восстановления связи и первого снимка тело всё ещё показывает B`,
+      `${aCase}: ГЛАВНОЕ 8 — показ устоял ДО КОНЦА: после восстановления связи и снимков тело всё ещё показывает B`,
       same(lastBody, titlesB),
       show(lastBody),
     )
     check(
-      `${aCase}: ГЛАВНОЕ 6 — предупреждение погасло, когда остановка подтвердилась (оно про окно, а не навсегда)`,
+      `${aCase}: ГЛАВНОЕ 9 — предупреждение погасло, когда остановка подтвердилась (оно про окно, а не навсегда)`,
       noticeAt !== null && noticeGoneAt !== null,
       noticeAt === null
-        ? "гасить нечего: предупреждение так и не появилось (см. ГЛАВНОЕ 2)"
+        ? "гасить нечего: предупреждение так и не появилось (см. ГЛАВНОЕ 5)"
         : `появилось ${at(noticeAt)}, погасло ${at(noticeGoneAt)}, стоп подтверждён ${at(stopLandedAt)}`,
     )
 
@@ -734,7 +811,7 @@ if (mutating) {
 }
 say(
   failures === 0
-    ? "scenario-f0043-broken-link-selection: ЗЕЛЁНО — выбор файла выигрывает при оборванной связи ОБОИМИ маршрутами"
+    ? "scenario-f0043-broken-link-selection: ЗЕЛЁНО — при оборванной связи выбор файла показывает его и звук не трогает, Стоп доезжает — ОБОИМИ маршрутами"
     : `scenario-f0043-broken-link-selection: НЕ ПРОШЛО ПРОВЕРОК: ${failures}`,
 )
 process.exit(failures === 0 ? 0 : 1)

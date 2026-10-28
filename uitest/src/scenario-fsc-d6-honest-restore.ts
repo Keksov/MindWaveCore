@@ -24,10 +24,13 @@
 //      то есть тело ведёт снимок, а не выбор.
 //   2. ВОЗВРАТ К ЖИВОЙ СЕССИИ ПОСЛЕ F5 БЕЗ ЖЕСТА ВЫБОРА. Страница поднялась чистой, пользователь
 //      ничего не трогал — редактор обязан сам вернуться на играющий файл.
-//   3. СНИМОК ПОСЛЕ ИСПОЛНЕННОЙ КОМАНДЫ. Пользователь выбрал файл, сервер подчинился — и показ
-//      обязан ДАЛЬШЕ жить по общим правилам, а не залипнуть на выборе навсегда. Проверяется так:
-//      после исполненного выбора B ДРУГОЕ окно запускает A, и первое окно обязано пойти за ним.
-//      Эта проверка ловит починку, которая «свежесть» никогда не снимает.
+//   3. СНИМОК ПОСЛЕ ЖЕСТА ВЫБОРА. До ET3.4: пользователь выбрал файл, сервер подчинился (выбор
+//      останавливал звук) — и показ обязан был ДАЛЬШЕ жить по снимку: другое окно запускает A, первое
+//      идёт за ним. editor-tabs ET3.4 (ET-D3; п. 15 владельца — «первый снимок сервера не перебивает
+//      активную вкладку») переписал случай: выбор звук не трогает, поэтому A сперва останавливают
+//      Стопом (X во вкладке B — «Стоп из любой вкладки»), затем другое окно запускает A, и первое окно
+//      ОСТАЁТСЯ на выбранной B, а играющий A виден в его полосе вкладкой с пометкой. Чужой запуск при
+//      этом не ветируется (стопа нет — T-75). Случаи 1–2 (выбора не было) — по-прежнему за снимком.
 //
 // ────────────────────────────────────────────────────────────────────────────────────────────────
 // ВЕРДИКТ ПО ТЕЛУ, НАДПИСЬ — КОНТРОЛЬ (FSC-D7), как в двух предыдущих замках. Тело — заголовки
@@ -352,12 +355,15 @@ try {
     await second.page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
     await second.page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
 
-    // ПРЕДУСЛОВИЕ (СБРОС): в этой вкладке НИЧЕГО не выбирали. Без этой строки «тело показывает A»
-    // не значило бы ничего: оно могло бы показывать A просто потому, что A выбран.
+    // ПРЕДУСЛОВИЕ (СБРОС): в этой вкладке НИЧЕГО не выбирали ЖЕСТОМ. Без этой строки «тело показывает A»
+    // не значило бы ничего: оно могло бы показывать A просто потому, что A выбран. editor-tabs ET3.4
+    // (ET-D20, п. 20 владельца): свежее окно без сохранённых вкладок при живой сессии пользователя САМО
+    // открывает вкладку играющего файла (adoptPlayingTab) — выбор тогда равен A без жеста; любое другое
+    // значение — красное.
     const fresh = await storeView(second.page)
     check(
-      "случай 1: предусловие (СБРОС) — во второй вкладке выбора НЕ БЫЛО (selectedPath пуст)",
-      fresh.selectedPath === null,
+      "случай 1: предусловие (СБРОС) — во второй вкладке выбора жестом НЕ БЫЛО (пусто или играющий A, открытый стартом — ET-D20)",
+      fresh.selectedPath === null || normalizeTabPath(fresh.selectedPath) === normalizeTabPath(fixtureA),
       `selectedPath=${fresh.selectedPath}`,
     )
 
@@ -368,10 +374,15 @@ try {
     info(`случай 1: бывшая надпись «Текущий файл» (выбор, selectedPath) → «${label}» (КОНТРОЛЬ); полоса: ${await describeEditorStrip(second.page)}`)
     info(`случай 1: стор → display=${view.displayFilePath}, transport=${view.remoteTransportState}, canStop=${view.canStop}`)
 
+    // ET3.4 (ET-D20): прежний контроль «надпись НЕ показывает играющий файл» запрещал ровно правило
+    // владельца — вкладка играющего открывается и становится активной. Смысл «жеста не было, звук цел»
+    // держит теперь: вкладка A активна, а движок играет (старт окна живую сессию не трогает, QA-I71).
+    const strip1 = await readEditorStrip(second.page)
     check(
-      "случай 1: КОНТРОЛЬ — надпись НЕ показывает играющий файл (выбора в этой вкладке не было)",
-      !label.includes(basename(fixtureA)),
-      `надпись «${label}» — тело ведёт снимок, надпись ведёт выбор`,
+      "случай 1: КОНТРОЛЬ (ET-D20) — вкладка играющего A открыта и активна, звук цел (движок играет)",
+      strip1.some((aTab) => aTab.active && aTab.playing && normalizeTabPath(aTab.path) === normalizeTabPath(fixtureA)) &&
+        view.remoteTransportState === "playing",
+      `надпись (выбор) «${label}»; ${await describeEditorStrip(second.page)}; transport=${view.remoteTransportState}`,
     )
     check(
       "случай 1: ГЛАВНОЕ — ТЕЛО редактора синхронизировалось на ИГРАЮЩИЙ файл A по первому снимку",
@@ -430,6 +441,7 @@ try {
     // без жеста: восстановление вкладок усыновляет её тихо (adoptPlayingTab). Прежний контроль «надпись
     // НЕ показывает играющий файл» запрещал как раз это. Его смысл — «жеста не было» — держится теперь
     // так: вкладка играющего активна, а долга остановки НЕТ (жест выбора объявил бы его, FS-D7) — звук цел.
+    // ET3.4: выбор долга больше не объявляет — «звук цел» проверяет и состояние движка (playing).
     const stripAfterF5 = await readEditorStrip(first.page)
     const stopDebt = await first.page.evaluate(() => {
       const root = document.querySelector("#q-app") as
@@ -438,8 +450,9 @@ try {
       return root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio")?.remoteStopDebt ?? null
     })
     check(
-      "случай 2: КОНТРОЛЬ (ET-D20) — вкладка играющего A открыта и активна, долга остановки нет (жеста выбора не было)",
-      stripAfterF5.some((aTab) => aTab.active && normalizeTabPath(aTab.path) === normalizeTabPath(fixtureA)) && stopDebt === null,
+      "случай 2: КОНТРОЛЬ (ET-D20) — вкладка играющего A открыта и активна, долга остановки нет, движок играет",
+      stripAfterF5.some((aTab) => aTab.active && normalizeTabPath(aTab.path) === normalizeTabPath(fixtureA)) && stopDebt === null &&
+        view.remoteTransportState === "playing",
       `надпись (выбор) «${label}»; ${await describeEditorStrip(first.page)}; долг ${JSON.stringify(stopDebt)}`,
     )
     check(
@@ -455,25 +468,26 @@ try {
     caseFailures.set("F5 без жеста", failures - before)
   }
 
-  // ── СЛУЧАЙ 3: СНИМОК ПОСЛЕ ИСПОЛНЕННОЙ КОМАНДЫ ────────────────────────────────────────────
-  // Показ не должен залипнуть на выборе навсегда: как только сервер подчинился, редактор снова
-  // живёт по общим правилам. Проверяем чужим запуском из ДРУГОГО окна.
+  // ── СЛУЧАЙ 3: СНИМОК ПОСЛЕ ЖЕСТА ВЫБОРА (ET3.4) ──────────────────────────────────────────────
+  // Выбор пользователя — его активная вкладка; чужой запуск её не перебивает, а виден пометкой в полосе.
   say("")
-  say("════ СЛУЧАЙ 3: снимок ПОСЛЕ исполненной команды — показ не залипает на выборе ════")
+  say("════ СЛУЧАЙ 3: снимок ПОСЛЕ жеста выбора — активная вкладка не перебивается, играющий виден в полосе ════")
   {
     const before = failures
-    // Свежая команда: выбираем B. Сервер обязан остановиться, и команда станет исполненной.
+    // Выбираем B. Звук A выбор не трогает (ET-D3) — останавливаем его Стопом из вкладки B.
     await pickFromDropdown(first.page, fixtureB)
     const switched = await waitUntil(() => laneTitles(first.page), (aT) => same(aT, titlesB), SYNC_WAIT_MS)
+    const stillPlaying = await storeView(first.page)
+    await first.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+    await first.page.keyboard.press("x")
     const stopped = await waitUntil(() => storeView(first.page), (aV) => aV.remoteTransportState === "idle", SYNC_WAIT_MS)
     check(
-      "случай 3: предусловие — свежий выбор B применился и сервер подчинился (сессия остановлена)",
-      switched.ok && stopped.ok,
-      `тело=${show(switched.value)} за ${switched.ms} мс; транспорт=${stopped.value.remoteTransportState} за ${stopped.ms} мс`,
+      "случай 3: предусловие — выбор B показал B, звук A он не тронул, Стоп из вкладки B остановил A",
+      switched.ok && stillPlaying.remoteTransportState === "playing" && stopped.ok,
+      `тело=${show(switched.value)} за ${switched.ms} мс; после выбора транспорт=${stillPlaying.remoteTransportState}; после X=${stopped.value.remoteTransportState} за ${stopped.ms} мс`,
     )
 
-    // ДРУГОЕ окно запускает A. Первое окно ничего не выбирало с тех пор, как его команда
-    // исполнилась, — значит обязано пойти за снимком.
+    // ДРУГОЕ окно запускает A. У первого окна выбрана B — снимок её не перебивает (ET-D3).
     const other = await newWindow()
     await other.page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
     await other.page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
@@ -486,10 +500,18 @@ try {
       `transport=${otherPlaying.value.remoteTransportState}, файл=${otherPlaying.value.activeFilePath === null ? "(нет)" : basename(otherPlaying.value.activeFilePath)}`,
     )
 
-    const followed = await waitUntil(() => laneTitles(first.page), (aT) => same(aT, titlesA), SYNC_WAIT_MS)
+    // Пометка играющего A в полосе первого окна — положительное событие, по которому видно, что снимок
+    // ДОШЁЛ; после него тело ещё немного смотрим — не уйдёт ли на A.
+    const marked = await waitUntil(
+      () => readEditorStrip(first.page),
+      (aTabs) => aTabs.some((aTab) => aTab.playing && normalizeTabPath(aTab.path) === normalizeTabPath(fixtureA)),
+      SYNC_WAIT_MS,
+    )
+    const bounced = await waitUntil(() => laneTitles(first.page), (aT) => same(aT, titlesA), 3000)
+    const followed = { ok: !bounced.ok && same(bounced.value, titlesB), value: bounced.value, ms: bounced.ms }
     const label = await dropdownLabel(first.page)
     const view = await storeView(first.page)
-    info(`случай 3: тело первого окна → ${show(followed.value)} (ждали ${followed.ms} мс из ${SYNC_WAIT_MS} мс)`)
+    info(`случай 3: тело первого окна → ${show(followed.value)} (после пометки смотрели ${bounced.ms} мс)`)
     info(`случай 3: бывшая надпись «Текущий файл» первого окна (выбор, selectedPath) → «${label}» (КОНТРОЛЬ — там всё ещё B); полоса: ${await describeEditorStrip(first.page)}`)
     info(`случай 3: стор первого окна → display=${view.displayFilePath}, transport=${view.remoteTransportState}`)
 
@@ -499,12 +521,22 @@ try {
       `надпись «${label}»`,
     )
     check(
-      "случай 3: ГЛАВНОЕ — ТЕЛО пошло за снимком на A, показ не залип на исполненном выборе",
-      followed.ok,
-      followed.ok ? `за ${followed.ms} мс` : `на экране ${show(followed.value)}, ждали ${show(titlesA)}`,
+      "случай 3: ГЛАВНОЕ 1 (ET-D3) — играющий A виден в полосе первого окна вкладкой с пометкой (снимок дошёл)",
+      marked.ok,
+      marked.ok ? `за ${marked.ms} мс; ${await describeEditorStrip(first.page)}` : await describeEditorStrip(first.page),
+    )
+    check(
+      "случай 3: ГЛАВНОЕ 2 (ET-D3) — ТЕЛО осталось на выбранной B: снимок активную вкладку не перебил",
+      marked.ok && followed.ok,
+      `на экране ${show(followed.value)}`,
+    )
+    check(
+      "случай 3: чужой запуск не ветирован — A играет (T-75)",
+      view.remoteTransportState === "playing",
+      `transport=${view.remoteTransportState}`,
     )
     await other.context.close().catch(() => undefined)
-    caseFailures.set("снимок после исполненной команды", failures - before)
+    caseFailures.set("снимок после жеста выбора", failures - before)
   }
 
   await first.context.close().catch(() => undefined)
@@ -529,7 +561,7 @@ if (mutating) {
 }
 say(
   failures === 0
-    ? "scenario-fsc-d6-honest-restore: ЗЕЛЁНО — штатное восстановление по снимку работает, показ не залипает"
+    ? "scenario-fsc-d6-honest-restore: ЗЕЛЁНО — штатное восстановление по снимку работает, выбранная вкладка снимком не перебивается"
     : `scenario-fsc-d6-honest-restore: НЕ ПРОШЛО ПРОВЕРОК: ${failures}`,
 )
 process.exit(failures === 0 ? 0 : 1)

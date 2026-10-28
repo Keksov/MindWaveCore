@@ -20,6 +20,17 @@
 // ни разу, движок в конце ВСЁ ЕЩЁ ИГРАЕТ.
 //
 // ────────────────────────────────────────────────────────────────────────────────────────────────
+// editor-tabs ET3.4 — СЛЕДСТВИЯ 3–4 ПЕРЕЕХАЛИ С ВЫБОРА НА ЯВНЫЙ СТОП (ET-D3, ET-D25; п. 15 владельца
+// «Снять, замки переписать», п. 23 «Оставить доставку»). Со вкладками выбор файла звук не трогает,
+// поэтому долга остановки после выбора нет и быть не должно. Случай теперь в две фазы:
+//   ФАЗА А — односторонний обрыв, выбор B: окно распознало смерть канала (ГЛАВНОЕ 1) и переподключилось
+//            (ГЛАВНОЕ 2) — зонд живости выбора (LC3.3); звук НЕ тронут: после переподключения серверу
+//            не ушло ни одного audio_stop, движок играет A (ГЛАВНОЕ 3);
+//   ФАЗА Б — снова односторонний обрыв, Стоп (X во вкладке B): окно распознало смерть канала и
+//            переподключилось (ГЛАВНОЕ 4), Стоп доехал (ГЛАВНОЕ 5), движок замолчал (ГЛАВНОЕ 6).
+// Нумерация ниже — прежней редакции (LC3.1): её «3. долг остановки» — это теперь ГЛАВНОЕ 5.
+//
+// ────────────────────────────────────────────────────────────────────────────────────────────────
 // ЗАМОК ПРОВЕРЯЕТ СЛЕДСТВИЕ, А НЕ МЕХАНИЗМ — И ЭТО ГЛАВНОЕ ЕГО СВОЙСТВО
 //
 // Форму починки владелец выбрал (LC-D13: новая серверная ручка `ui_echo { requestId }` →
@@ -136,10 +147,10 @@ const PROXY_PORT = Number(argOf("proxy-port", "3399"))
 /**
  * МУТАЦИИ (LC-D9: мутация каждого нового охранника обязательна; проверяется на шаге LC3.4).
  * Через запятую. Каждая ломает РОВНО ОДНО и названа тем, что ломает:
- *   alive       — не рвать связь вовсе. Ожидание: ГЛАВНОЕ 3/4 зеленеют (стоп доедет сразу),
- *                 ГЛАВНОЕ 1/2 остаются красными (переподключаться не от чего), а КОНТРОЛЬ
- *                 ЧЕСТНОСТИ РАЗРЫВА краснеет — рвать было нечего.
- *   both-ways   — рвать ОБОЮДНО вместо одностороннего. Ожидание: ГЛАВНОЕ 1-4 зеленеют уже сегодня
+ *   alive       — не рвать связь вовсе. Ожидание (ET3.4): ГЛАВНОЕ 5/6 зеленеют (стоп доедет сразу),
+ *                 ГЛАВНОЕ 1/2/3/4 краснеют (переподключаться не от чего; «стопа нет» вакуумно), а
+ *                 КОНТРОЛЬ ЧЕСТНОСТИ РАЗРЫВА краснеет — рвать было нечего.
+ *   both-ways   — рвать ОБОЮДНО вместо одностороннего. Ожидание: ГЛАВНОЕ 1-6 зеленеют уже сегодня
  *                 (это случай F-0043, он починен), а КОНТРОЛЬ ОБРАТНОГО ПОТОКА краснеет —
  *                 входящих не будет. Показывает, что замок стережёт ИМЕННО односторонний разрыв.
  *   no-detector — не слать настоящий стоп со свидетеля. Ожидание: КОНТРОЛЬ ДЕТЕКТОРА краснеет.
@@ -593,7 +604,8 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
       if (stopLandedAt === null && stopCount > 0) stopLandedAt = elapsed
       if (engineIdleAt === null && witnessView.remoteTransportState === "idle") engineIdleAt = elapsed
 
-      const positives = bodyBAt !== null && reconnectAt !== null && dropTraceAt !== null && stopLandedAt !== null && engineIdleAt !== null
+      // ET3.4: стопа после выбора не ждём — после переподключения ещё SETTLE_MS смотрим, не доедет ли он.
+      const positives = bodyBAt !== null && reconnectAt !== null && dropTraceAt !== null
       if (positives && allPositiveAt === null) allPositiveAt = elapsed
       if (allPositiveAt !== null && elapsed - allPositiveAt >= SETTLE_MS) break
       if (elapsed >= OBSERVE_MS) break
@@ -663,21 +675,72 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
       reconnectAt !== null,
       reconnectAt === null ? `за ${observedMs} мс апгрейдов не было ни одного` : `за ${reconnectAt} мс`,
     )
+    const witnessA = await storeView(aWitness)
     check(
-      `${aCase}: ГЛАВНОЕ 3 — долг остановки ДОЕХАЛ: сервер получил audio_stop (по логу сервера, а не по полю клиента)`,
-      stopLandedAt !== null,
-      stopLandedAt === null
-        ? `за ${observedMs} мс сервер не получил ни одного audio_stop`
-        : `на ${stopLandedAt} мс, строк ${stopCount}`,
+      `${aCase}: ГЛАВНОЕ 3 (ET-D3) — выбор звук НЕ ТРОНУЛ: связь восстановилась, серверу не ушло ни одного audio_stop, движок играет A`,
+      reconnectAt !== null && stopLandedAt === null && engineIdleAt === null && witnessA.remoteTransportState === "playing",
+      reconnectAt === null
+        ? `переподключения не было за ${observedMs} мс — проверка «стопа нет» вакуумна`
+        : `переподключение на ${reconnectAt} мс + ${SETTLE_MS} мс; audio_stop ${at(stopLandedAt)} (строк ${stopCount}); свидетель ${witnessA.remoteTransportState}`,
+    )
+
+    // ── ФАЗА Б: ЯВНЫЙ СТОП НА ОДНОСТОРОННЕМ ОБРЫВЕ ─────────────────────────────────────────────────
+    // Стоп — неотвеченная команда: часы живости заводятся от неё, окно распознаёт смерть канала,
+    // переподключается, а долг остановки доезжает (F-0043 + F-0049, теперь на явном Стопе).
+    const logAtStop = logSize(sandbox.serverLogPath)
+    const consoleAtStop = consoleLines.length
+    // Пара фазы А стенд держит до конца (односторонне мёртвая, не закрыта) — сверяется прирост.
+    const oneWayBeforeB = stand.oneWayWebSocketPairs()
+    const killedB = mutated("alive")
+      ? 0
+      : mutated("both-ways")
+        ? stand.blackholeLiveWebSockets()
+        : stand.blackholeLiveWebSocketsClientToServer()
+    const upgradesAtStop = stand.wsUpgradeCount()
+    check(
+      `${aCase}: фаза Б — второй обрыв состоялся (переподключившийся вебсокет умерщвлён ${mutated("both-ways") ? "обоюдно" : "в одну сторону"})`,
+      killedB >= 1 && stand.liveWebSocketPairs() === 0 &&
+        (expectedOneWay < 0 ? stand.oneWayWebSocketPairs() === expectedOneWay : stand.oneWayWebSocketPairs() - oneWayBeforeB === 1),
+      `умерщвлено ${killedB}; живых ${stand.liveWebSocketPairs()}; односторонних пар ${oneWayBeforeB} → ${stand.oneWayWebSocketPairs()}`,
+    )
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+    const stopAt = Date.now()
+    await page.keyboard.press("x")
+    let dropB: number | null = null
+    let reconnectB: number | null = null
+    let stopB: number | null = null
+    let idleB: number | null = null
+    let stopCountB = 0
+    for (;;) {
+      const elapsed = Date.now() - stopAt
+      if (dropB === null && consoleLines.slice(consoleAtStop).some((aLine) => aLine.text.includes("[ws] канал молчал"))) dropB = elapsed
+      if (reconnectB === null && stand.wsUpgradeCount() > upgradesAtStop) reconnectB = elapsed
+      stopCountB = countLines(logTail(sandbox.serverLogPath, logAtStop), "[ui:ws] audio_stop")
+      if (stopB === null && stopCountB > 0) stopB = elapsed
+      if (idleB === null && (await storeView(aWitness)).remoteTransportState === "idle") idleB = elapsed
+      if (stopB !== null && idleB !== null) break
+      if (elapsed >= OBSERVE_MS) break
+      await sleep(POLL_MS)
+    }
+    info(`${aCase}: фаза Б — след dropDeadSocket ${at(dropB)}, переподключение ${at(reconnectB)}, audio_stop ${at(stopB)} (строк ${stopCountB}), свидетель idle ${at(idleB)}`)
+    check(
+      `${aCase}: ГЛАВНОЕ 4 (F-0049, фаза Б) — после Стопа окно РАСПОЗНАЛО смерть канала и ПЕРЕПОДКЛЮЧИЛОСЬ`,
+      dropB !== null && reconnectB !== null,
+      `след ${at(dropB)}, переподключение ${at(reconnectB)}`,
     )
     check(
-      `${aCase}: ГЛАВНОЕ 4 — движок ДЕЙСТВИТЕЛЬНО замолчал (свидетель напрямую, не поле клиента; расписание ${SCHEDULE_SEC} с — доиграть не могло)`,
-      engineIdleAt !== null,
-      engineIdleAt === null ? `за ${observedMs} мс свидетель так и не увидел idle` : `на ${engineIdleAt} мс`,
+      `${aCase}: ГЛАВНОЕ 5 — Стоп ДОЕХАЛ: сервер получил audio_stop (по логу сервера, а не по полю клиента)`,
+      stopB !== null,
+      stopB === null ? `за ${Date.now() - stopAt} мс сервер не получил ни одного audio_stop` : `на ${stopB} мс, строк ${stopCountB}`,
+    )
+    check(
+      `${aCase}: ГЛАВНОЕ 6 — движок ДЕЙСТВИТЕЛЬНО замолчал (свидетель напрямую, не поле клиента; расписание ${SCHEDULE_SEC} с — доиграть не могло)`,
+      idleB !== null,
+      idleB === null ? `свидетель так и не увидел idle` : `на ${idleB} мс`,
     )
 
     // --- КОНТРОЛЬ ДЕТЕКТОРА и хвост случая -----------------------------------------------------
-    // ГЛАВНОЕ 3 выносит вердикт по ОТСУТСТВИЮ строк в логе. Отсутствие доказывает что-то только
+    // ГЛАВНОЕ 3 (ET3.4) выносит вердикт по ОТСУТСТВИЮ строк в логе. Отсутствие доказывает что-то только
     // тогда, когда доказано, что присутствие мы бы УВИДЕЛИ. Поэтому со свидетеля (его канал жив,
     // разрывом не затронут) шлётся настоящий audio_stop, и проверяется, что он появился в логе.
     // Заодно это и есть остановка движка перед следующим случаем.
@@ -773,7 +836,7 @@ if (mutating) {
 }
 say(
   failures === 0
-    ? "scenario-f0049-oneway-break: ЗЕЛЁНО — окно замечает смерть канала даже при живом обратном потоке, ОБОИМИ маршрутами выбора"
+    ? "scenario-f0049-oneway-break: ЗЕЛЁНО — окно замечает смерть канала даже при живом обратном потоке (выбор и Стоп), ОБОИМИ маршрутами выбора"
     : `scenario-f0049-oneway-break: НЕ ПРОШЛО ПРОВЕРОК: ${failures}`,
 )
 process.exit(failures === 0 ? 0 : 1)

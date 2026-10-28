@@ -25,7 +25,16 @@
 // сверки путей (stores/audio.ts, noteUserSelection).
 //
 // ────────────────────────────────────────────────────────────────────────────────────────────────
-// ЧТО ЗДЕСЬ ПРОВЕРЯЕТСЯ И ЧЕМ ЭТО ОТЛИЧАЕТСЯ ОТ ЗАМКА F-0043
+// editor-tabs ET3.4 — ЗАМОК ПЕРЕПИСАН НАОБОРОТ (ET-D3, ET-D25: «повторный выбор играющего файла в фазе 2
+// останавливает звук, как сегодня; активацией без остановки он станет в ET3.4, T-74 переписывается там
+// же»; п. 15 владельца «Снять, замки переписать»). Со вкладками выбор играющего файла — это активация его
+// вкладки, и звук он НЕ трогает. Случай тот же (мёртвый канал, выбран тот же играющий файл), вердикт
+// обратный: после переподключения сервер НЕ получает audio_stop (ГЛАВНОЕ 1 — ждём именно переподключения,
+// иначе «стопа нет» вакуумно), движок играет дальше (ГЛАВНОЕ 2). ГЛАВНОЕ 3/4 — прежние. Ниже — история
+// замка в редакции FSC3.5.
+//
+// ────────────────────────────────────────────────────────────────────────────────────────────────
+// ЧТО ЗДЕСЬ ПРОВЕРЯЛОСЬ ДО ET3.4 И ЧЕМ ЭТО ОТЛИЧАЕТСЯ ОТ ЗАМКА F-0043
 //
 // Замок F-0043 выбирает ДРУГОЙ файл, и там главное — что показ переключился, а пользователь видит
 // расхождение. Здесь файл ТОТ ЖЕ, поэтому:
@@ -41,9 +50,9 @@
 // МУТАЦИЯ (FSC-D7): `--mutate=path-guarded-debt` возвращает ту самую сверку путей, которая и была
 // дырой, — но не правкой продукта, а тем, что жест делается по УЖЕ ИГРАЮЩЕМУ файлу при выключенном
 // долге... этого из сценария не сделать, поэтому здесь мутация другая и честная: `--mutate=other-file`
-// выбирает ДРУГОЙ файл вместо того же. Тогда случай перестаёт быть случаем FS-D7 (расхождение
-// появляется, уведомление обязано появиться), и проверка «уведомления быть не должно» краснеет —
-// то есть видно, что она не зелёная сама по себе. Настоящая проверка «замок ловит дыру» делается
+// выбирает ДРУГОЙ файл вместо того же. Тогда случай перестаёт быть случаем FS-D7, и краснеет проверка
+// «показ не дёрнулся» (ГЛАВНОЕ 3; с ET3.4 уведомления нет и при другом файле — ГЛАВНОЕ 4 остаётся
+// зелёным). Настоящая проверка «замок ловит дыру» делается
 // откатом продуктовой строки и записана в отчёте (§8).
 //
 // Запуск: node src/scenario-fs-d7-same-file-dead-link.ts [--headed] [--mutate=other-file]
@@ -316,7 +325,8 @@ try {
     if (engineIdleAt === null && witnessView.remoteTransportState === "idle") engineIdleAt = elapsed
     if (reconnectAt === null && stand.wsUpgradeCount() > upgradesAtBreak) reconnectAt = elapsed
 
-    const positives = stopLandedAt !== null && engineIdleAt !== null
+    // ET3.4: положительное — переподключение; дальше SETTLE_MS смотрим, не доедет ли стоп.
+    const positives = reconnectAt !== null
     if (positives && allPositiveAt === null) allPositiveAt = elapsed
     if (allPositiveAt !== null && elapsed - allPositiveAt >= SETTLE_MS) break
     if (elapsed >= OBSERVE_MS) break
@@ -346,18 +356,21 @@ try {
     `надпись «${labelAfter}»`,
   )
   check(
-    "ГЛАВНОЕ 1 (FS-D7) — остановка ДОЕХАЛА, хотя выбран ТОТ ЖЕ файл: сервер получил audio_stop",
-    stopLandedAt !== null,
-    stopLandedAt === null
-      ? `за ${observedMs} мс сервер не получил ни одного audio_stop; переподключение ${at(reconnectAt)}`
-      : `на ${stopLandedAt} мс, строк ${stopCount}`,
+    "ГЛАВНОЕ 1 (ET-D3) — выбор ТОГО ЖЕ играющего файла звук НЕ ТРОНУЛ: связь восстановилась, а сервер не получил audio_stop",
+    reconnectAt !== null && stopLandedAt === null,
+    reconnectAt === null
+      ? `переподключения не было за ${observedMs} мс — проверка «стопа нет» вакуумна`
+      : stopLandedAt === null
+        ? `переподключение на ${reconnectAt} мс + ${SETTLE_MS} мс наблюдения; строк «audio_stop» нет`
+        : `стоп пришёл на ${stopLandedAt} мс, строк ${stopCount}`,
   )
+  const witnessLater = await storeView(witness)
+  await sleep(1500)
+  const witnessLatest = await storeView(witness)
   check(
-    "ГЛАВНОЕ 2 — движок ДЕЙСТВИТЕЛЬНО замолчал (свидетель напрямую, не поле клиента)",
-    engineIdleAt !== null,
-    engineIdleAt === null
-      ? `за ${observedMs} мс свидетель так и не увидел idle (расписание ${SCHEDULE_SEC} с, доиграть не могло)`
-      : `на ${engineIdleAt} мс`,
+    "ГЛАВНОЕ 2 (ET-D3) — движок играет ДАЛЬШЕ (свидетель напрямую: playing, позиция растёт)",
+    engineIdleAt === null && witnessLatest.remoteTransportState === "playing" && witnessLatest.positionSec > witnessLater.positionSec,
+    `idle ${at(engineIdleAt)}; свидетель ${witnessLatest.remoteTransportState}, позиция ${witnessLater.positionSec} → ${witnessLatest.positionSec} с`,
   )
   check(
     "ГЛАВНОЕ 3 — показ не дёрнулся: тело осталось на A (выбран тот же файл, менять нечего)",
@@ -408,7 +421,7 @@ if (mutating) {
 }
 say(
   failures === 0
-    ? "scenario-fs-d7-same-file-dead-link: ЗЕЛЁНО — безусловная остановка доезжает и при выборе того же файла"
+    ? "scenario-fs-d7-same-file-dead-link: ЗЕЛЁНО — выбор того же играющего файла на мёртвой связи звук не трогает"
     : `scenario-fs-d7-same-file-dead-link: НЕ ПРОШЛО ПРОВЕРОК: ${failures}`,
 )
 process.exit(failures === 0 ? 0 : 1)

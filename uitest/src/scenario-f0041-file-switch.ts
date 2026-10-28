@@ -13,11 +13,17 @@
 // бы на самом дефекте, и чтобы это не осталось словами, надпись здесь ТОЖЕ читается — но отдельной
 // строкой-КОНТРОЛЕМ: в красном прогоне видно, как она уже показывает B, пока тело показывает A.
 //
-// ЧТО ЕЩЁ ОБЯЗАН ДЕРЖАТЬ ЗАМОК (FS-D5, решение владельца). Правильный исход — «выбор файла
-// ОСТАНАВЛИВАЕТ сессию и переключает». Отвергнутый исход (2) — «переключить показ, оставив звук
-// старого файла» — тоже сделал бы зелёной проверку «тело показывает B». Поэтому после каждого
-// переключения из живой/приостановленной сессии отдельно проверяется, что транспорт пришёл в idle:
-// иначе замок принял бы за починку ровно то, что владелец запретил.
+// ЧТО ДЕРЖАЛ ЗАМОК ДО ET3.4 (FS-D5, решение владельца 2026-08-22): «выбор файла ОСТАНАВЛИВАЕТ сессию и
+// переключает»; исход «переключить показ, оставив звук старого файла» был запрещён.
+//
+// ЧТО ДЕРЖИТ ТЕПЕРЬ (editor-tabs ET3.4, ET-D3 — пп. 2, 13, 14 владельца 2026-10-26; переписан по п. 15
+// «Снять, замки переписать»): со вкладками открытие файла — это активация ВКЛАДКИ, и звук оно НЕ ТРОГАЕТ;
+// вкладка играющего файла помечена. Поэтому после каждого переключения из живой/приостановленной сессии
+// проверяется обратное прежнему: транспорт в том же состоянии, играет A, серверу не ушло ни одного
+// audio_stop (лог сервера). Звук переключает Пуск: случаи 4–7 — кнопка «Пуск» и Пробел во вкладке
+// неиграющего файла (стоп и старт одним жестом: один audio_start, сервер перезапускает сам), F-0042 на
+// этом жесте (Пробел и сразу X — не заиграло ничего) и старт с локального плейхеда вкладки (п. 14).
+// Главная проверка первых трёх случаев — ТЕЛО редактора — прежняя: это и есть F-0041.
 //
 // ПОЧЕМУ ФИКСТУРЫ ДЛИННЫЕ — И ЭТО НЕ УКРАШЕНИЕ. У дефекта есть путь к ложной зелени: расписание
 // может просто ДОИГРАТЬ до конца, движок выйдет сам, транспорт станет idle — и редактор
@@ -27,8 +33,8 @@
 // (не больше 60 с) кончается задолго до конца файла, и «зелено» может означать только переключение,
 // а не доигрывание. Времена всех ожиданий печатаются — чтобы подмена была видна, а не подразумевалась.
 //
-// ТРИ СЛУЧАЯ: простой (КОНТРОЛЬ — переключение и сегодня работает, починка не смеет его сломать),
-// ПАУЗА и ЖИВОЕ ВОСПРОИЗВЕДЕНИЕ. Перед каждым состояние сбрасывается ЯВНО (транспорт остановлен,
+// СЛУЧАИ 1–3: простой (КОНТРОЛЬ — переключение и сегодня работает, починка не смеет его сломать),
+// ПАУЗА и ЖИВОЕ ВОСПРОИЗВЕДЕНИЕ; 4–7 — звук во вкладках (ET3.4, выше). Перед каждым состояние сбрасывается ЯВНО (транспорт остановлен,
 // выбор возвращён на A) и сам сброс проверяется: проверка после действия ничего не значит, если
 // ожидаемое состояние было истинным ДО него. Ожидание — только по УСЛОВИЮ (правило 5 QA-контура:
 // фиксированные паузы уже родили ложную находку F-0001).
@@ -48,8 +54,19 @@ import { basename, join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
-import { describeEditorStrip, pickRecentFile, preloadFixture, selectedFileLabel, tracksPanel, TRACKS_PANEL_SELECTOR } from "./app-driver.ts"
+import {
+  clickEditorTab,
+  describeEditorStrip,
+  normalizeTabPath,
+  pickRecentFile,
+  preloadFixture,
+  readEditorStrip,
+  selectedFileLabel,
+  tracksPanel,
+  TRACKS_PANEL_SELECTOR,
+} from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { countLines, logSize, logTail } from "./ws-break-stand.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
@@ -59,6 +76,15 @@ const PORT = uitestPort(3382)
 const SCHEDULE_SEC = 600
 /** Потолок ожидания переключения. Держится ЗАВЕДОМО ниже SCHEDULE_SEC: доиграть файл не успеет. */
 const SWITCH_WAIT_MS = 60_000
+/**
+ * ET3.4: сколько смотреть после открытия файла, что звук не тронут. Стоп при выборе (до ET3.4) доходил до
+ * сервера и движка за доли секунды — 3 с заведомо больше.
+ */
+const SOUND_SETTLE_MS = 3000
+/** ET3.4 (F-0042 на жесте): сколько ещё смотреть после Стопа, не заиграл ли отложенный перезапуск. */
+const F0042_RELAPSE_MS = 5000
+/** ET3.4 (п. 14): куда ставится курсор неиграющей вкладки. Середина 600-секундной фикстуры. */
+const TAB_PLAYHEAD_SEC = 300
 
 let failures = 0
 const say = (aText: string): void => console.log(aText)
@@ -67,6 +93,9 @@ const check = (aName: string, aOk: boolean, aDetail = ""): void => {
   say(`${aOk ? "ПРОШЛО " : "НЕ ПРОШЛО"}  ${aName}${aDetail === "" ? "" : `  — ${aDetail}`}`)
   if (!aOk) failures += 1
 }
+const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
+const sameFile = (aLeft: string | null, aRight: string): boolean =>
+  aLeft !== null && normalizeTabPath(aLeft) === normalizeTabPath(aRight)
 
 /**
  * Расписание замка: ТОНАЛЬНЫЕ голоса с литеральными точками. Тональному голосу раскладка по
@@ -107,6 +136,10 @@ interface StoreView {
   readonly selectedPath: string | null
   readonly remoteTransportState: string
   readonly canStop: boolean
+  /** ET3.4: что звучит (файл движка), «играет файл другой вкладки», позиция транспорта. */
+  readonly playingFilePath: string | null
+  readonly otherTabPlaying: boolean
+  readonly positionSec: number
 }
 
 /** Снимок состояния стора: транспорт мерится СОСТОЯНИЕМ, а не видом кнопки (FS-D2). */
@@ -117,6 +150,9 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
       selectedPath: string | null
       remoteTransportState: string
       canStop: boolean
+      playingFilePath: string | null
+      otherTabPlaying: boolean
+      positionSec: number
     }
     const root = document.querySelector("#q-app") as
       | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, Store> } } } } }
@@ -127,6 +163,9 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
       selectedPath: store?.selectedPath ?? null,
       remoteTransportState: store?.remoteTransportState ?? "(нет стора)",
       canStop: store?.canStop ?? false,
+      playingFilePath: store?.playingFilePath ?? null,
+      otherTabPlaying: store?.otherTabPlaying ?? false,
+      positionSec: store?.positionSec ?? 0,
     }
   })
 
@@ -236,11 +275,28 @@ try {
     `A → ${show(titlesA)} / B → ${show(titlesB)}`,
   )
 
-  /** ЯВНЫЙ сброс перед случаем: транспорт остановлен, редактор снова показывает A. */
+  /** Поле «Позиция» строки состояния вкладки: коммит по Enter — тот же `handleSeek`, что клик по графику. */
+  async function setPositionSec(aSec: number): Promise<void> {
+    const input = tracksPanel(page).locator(".track-status-bar__input input").first()
+    await input.click()
+    await input.fill(String(aSec))
+    await input.press("Enter")
+  }
+
+  /** ЯВНЫЙ сброс перед случаем: редактор снова показывает A, транспорт остановлен. */
   async function resetToA(aWhy: string): Promise<boolean> {
+    // ET3.4: сперва вкладка A — во вкладке другого файла кнопка транспорта показывает «Пуск», а не «Стоп».
+    if (!same(await laneTitles(page), titlesA)) {
+      await pickFromDropdown(page, fixtureA)
+    }
+    const back = await waitUntil(() => laneTitles(page), (aTitles) => same(aTitles, titlesA), 60_000)
+    check(`сброс перед случаем «${aWhy}»: редактор показывает A`, back.ok,
+      `${show(back.value)} (за ${back.ms} мс)`)
+    if (!back.ok) return false
+
     const before = await storeView(page)
     if (before.canStop) {
-      await transportButton(page, "stop").click({ timeout: 15_000 }).catch(() => undefined)
+      await pressTransportKey("x")
       const stopped = await waitUntil(
         () => storeView(page),
         (aState) => aState.remoteTransportState === "idle" && !aState.canStop,
@@ -252,32 +308,37 @@ try {
         return false
       }
     }
-
-    if (!same(await laneTitles(page), titlesA)) {
-      await pickFromDropdown(page, fixtureA)
-    }
-    const back = await waitUntil(() => laneTitles(page), (aTitles) => same(aTitles, titlesA), 60_000)
-    check(`сброс перед случаем «${aWhy}»: редактор показывает A`, back.ok,
-      `${show(back.value)} (за ${back.ms} мс)`)
-    return back.ok
+    return true
   }
 
-  /** Общая часть всех трёх случаев: щёлкнуть B в списке и рассудить по ТЕЛУ редактора. */
-  async function switchToBAndJudge(aCase: string, aMustStopSession: boolean): Promise<void> {
+  /** Клавиша транспорта окна (Пробел, X): фокус снят с полей и кнопок — так жмёт человек, не целясь. */
+  async function pressTransportKey(aKey: string): Promise<void> {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+    await page.keyboard.press(aKey)
+  }
+
+  /** Сколько строк `[ui:ws] <тип>` сервер напечатал с офсета (лог песочницы — правда о том, что ушло). */
+  const serverLines = (aOffset: number, aType: string): number =>
+    countLines(logTail(sandbox.serverLogPath, aOffset), `[ui:ws] ${aType}`)
+
+  /** Вкладка полосы по пути. */
+  const stripTab = async (aPath: string) =>
+    (await readEditorStrip(page)).find((aTab) => normalizeTabPath(aTab.path) === normalizeTabPath(aPath))
+
+  /** Общая часть трёх первых случаев: открыть B и рассудить по ТЕЛУ редактора и по ЗВУКУ. */
+  async function switchToBAndJudge(aCase: string, aSoundState: "idle" | "paused" | "playing"): Promise<void> {
     // Предусловие: ожидаемое состояние ЛОЖНО до жеста.
     const beforeTitles = await laneTitles(page)
     check(`${aCase}: предусловие — до жеста редактор показывает A, а не B`,
       same(beforeTitles, titlesA), show(beforeTitles))
 
+    const logAtGesture = logSize(sandbox.serverLogPath)
     await pickFromDropdown(page, fixtureB)
 
     const switched = await waitUntil(() => laneTitles(page), (aTitles) => same(aTitles, titlesB), SWITCH_WAIT_MS)
     const label = await dropdownLabel(page)
-    const state = await storeView(page)
     info(`${aCase}: бывшая надпись «Текущий файл» (выбор, selectedPath) → «${label}»; полоса: ${await describeEditorStrip(page)}`)
     info(`${aCase}: тело редактора → ${show(switched.value)} (ждали ${switched.ms} мс из ${SWITCH_WAIT_MS} мс)`)
-    info(`${aCase}: displayFilePath=${state.displayFilePath}`)
-    info(`${aCase}: selectedPath=${state.selectedPath}, транспорт=${state.remoteTransportState}`)
 
     // КОНТРОЛЬ неваку́умности: надпись меняется и на дефекте. Строка не про починку — она про то,
     // что замок на надписи был бы зелёным там, где владелец видит дефект.
@@ -287,17 +348,21 @@ try {
     check(`${aCase}: ГЛАВНОЕ — ТЕЛО редактора показывает расписание B`,
       switched.ok, `на экране ${show(switched.value)}, ждали ${show(titlesB)}`)
 
-    if (aMustStopSession) {
-      // FS-D5: исход (1). Без этой строки зелёным сошёл бы и отвергнутый исход (2) — «показать B,
-      // оставив звучать A».
-      const after = await waitUntil(
-        () => storeView(page),
-        (aState) => aState.remoteTransportState === "idle" && !aState.canStop,
-        SWITCH_WAIT_MS,
-      )
-      check(`${aCase}: FS-D5 — переключение ОСТАНОВИЛО сессию (звук и картинка не разъехались)`,
-        after.ok,
-        `транспорт=${after.value.remoteTransportState}, canStop=${after.value.canStop} (за ${after.ms} мс)`)
+    if (aSoundState !== "idle") {
+      // ET-D3 (п. 2 владельца, «Звук играет дальше»): открытие файла звук НЕ ТРОГАЕТ. Отвергнутый в
+      // августе исход «показать B, оставив звучать A» — теперь правило; риск «правлю один, слышу другой»
+      // снимает пометка вкладки играющего файла. Ждём дольше, чем шёл бы стоп (до ET3.4 он доходил за
+      // доли секунды), — и смотрим лог сервера, а не только поле клиента.
+      await sleep(SOUND_SETTLE_MS)
+      const after = await storeView(page)
+      const stops = serverLines(logAtGesture, "audio_stop")
+      const tabA = await stripTab(fixtureA)
+      check(`${aCase}: ET-D3 — звук НЕ ТРОНУТ: транспорт по-прежнему «${aSoundState}», играет A, серверу стопа не ушло`,
+        after.remoteTransportState === aSoundState && sameFile(after.playingFilePath, fixtureA) && stops === 0,
+        `транспорт=${after.remoteTransportState}, играет=${after.playingFilePath === null ? "(ничего)" : basename(after.playingFilePath)}, строк «audio_stop» в логе сервера с жеста: ${stops} (ждали ${SOUND_SETTLE_MS} мс)`)
+      check(`${aCase}: ET-D3 — вкладка A помечена играющей, активна B`,
+        tabA?.playing === true && (await stripTab(fixtureB))?.active === true,
+        await describeEditorStrip(page))
     }
   }
 
@@ -316,21 +381,49 @@ try {
     return playing.ok
   }
 
+  /** Довести до «играет A, открыта и активна вкладка B» — исходное состояние случаев 4–7. */
+  async function playAThenOpenB(aCase: string): Promise<boolean> {
+    if (!(await resetToA(aCase)) || !(await startAndWaitPlaying(aCase))) return false
+    await pickFromDropdown(page, fixtureB)
+    const shown = await waitUntil(() => laneTitles(page), (aTitles) => same(aTitles, titlesB), SWITCH_WAIT_MS)
+    const state = await storeView(page)
+    check(`${aCase}: предусловие — показана B, играет A (до жеста звук на A)`,
+      shown.ok && state.remoteTransportState === "playing" && sameFile(state.playingFilePath, fixtureA) && state.otherTabPlaying,
+      `тело ${show(shown.value)}; транспорт=${state.remoteTransportState}, играет=${state.playingFilePath}, otherTabPlaying=${state.otherTabPlaying}`)
+    return shown.ok && sameFile(state.playingFilePath, fixtureA)
+  }
+
+  /** Дождаться: играет B, пометка на B, A без пометки, тело на B. */
+  async function judgeSwitchedToB(aCase: string, aLogAtGesture: number): Promise<void> {
+    const onB = await waitUntil(
+      () => storeView(page),
+      (aState) => aState.remoteTransportState === "playing" && sameFile(aState.playingFilePath, fixtureB),
+      90_000,
+    )
+    const tabA = await stripTab(fixtureA)
+    const tabB = await stripTab(fixtureB)
+    const starts = serverLines(aLogAtGesture, "audio_start")
+    const stops = serverLines(aLogAtGesture, "audio_stop")
+    check(`${aCase}: ГЛАВНОЕ — звук переключился на B одним жестом (сервер получил один audio_start и ни одного audio_stop)`,
+      onB.ok && starts === 1 && stops === 0,
+      `транспорт=${onB.value.remoteTransportState}, играет=${onB.value.playingFilePath === null ? "(ничего)" : basename(onB.value.playingFilePath)} за ${onB.ms} мс; audio_start ${starts}, audio_stop ${stops}`)
+    check(`${aCase}: пометка перешла на B (A без пометки), редактор на B`,
+      tabB?.playing === true && tabB.active && tabA?.playing === false && same(await laneTitles(page), titlesB),
+      await describeEditorStrip(page))
+  }
+
   // --- случай 1: КОНТРОЛЬ — простой ------------------------------------------------------------
-  // Сегодня работает; починка обязана его сохранить (без этой строки «остановить сессию» можно
-  // было бы понять как «сначала запусти»).
   say("")
   say("── случай 1 (КОНТРОЛЬ): переключение в простое")
   if (await resetToA("простой")) {
     const idle = await storeView(page)
     check("случай 1: предусловие — транспорт в простое", idle.remoteTransportState === "idle",
       idle.remoteTransportState)
-    await switchToBAndJudge("случай 1 (простой)", false)
+    await switchToBAndJudge("случай 1 (простой)", "idle")
   }
 
   // --- случай 2: ПАУЗА -------------------------------------------------------------------------
-  // Ровно то, что видел владелец: пробел ставит ПАУЗУ, кнопка-тоггл показывает «Стоп», и выбор
-  // файла молча отменяется.
+  // Ровно то, что видел владелец в августе: пробел ставит ПАУЗУ, и выбор файла молча отменялся (F-0041).
   say("")
   say("── случай 2: переключение из ПАУЗЫ")
   if (await resetToA("пауза") && await startAndWaitPlaying("случай 2")) {
@@ -344,7 +437,7 @@ try {
       paused.ok && paused.value.canStop,
       `транспорт=${paused.value.remoteTransportState}, canStop=${paused.value.canStop} (за ${paused.ms} мс)`)
     if (paused.ok) {
-      await switchToBAndJudge("случай 2 (пауза)", true)
+      await switchToBAndJudge("случай 2 (пауза)", "paused")
     }
   }
 
@@ -352,11 +445,103 @@ try {
   say("")
   say("── случай 3: переключение во время ВОСПРОИЗВЕДЕНИЯ")
   if (await resetToA("играет") && await startAndWaitPlaying("случай 3")) {
-    await switchToBAndJudge("случай 3 (играет)", true)
+    await switchToBAndJudge("случай 3 (играет)", "playing")
+  }
+
+  // --- случай 4: Пуск во вкладке B, пока играет A (ET-D3, п. 13) ----------------------------------
+  say("")
+  say("── случай 4 (ET3.4): кнопка «Пуск» во вкладке B, пока играет A — стоп A и старт B одним жестом")
+  if (await playAThenOpenB("случай 4")) {
+    const playButtons = await transportButton(page, "play_arrow").count()
+    check("случай 4: во вкладке неиграющего файла кнопка транспорта — «Пуск», а не «Стоп»", playButtons > 0,
+      `кнопок «play_arrow»: ${playButtons}`)
+    const logAtGesture = logSize(sandbox.serverLogPath)
+    await transportButton(page, "play_arrow").click({ timeout: 15_000 })
+    await judgeSwitchedToB("случай 4", logAtGesture)
+  }
+
+  // --- случай 5: Пробел во вкладке A, пока играет B -----------------------------------------------
+  say("")
+  say("── случай 5 (ET3.4): Пробел во вкладке A, пока играет B — переключение обратно")
+  {
+    const state = await storeView(page)
+    if (state.remoteTransportState === "playing" && sameFile(state.playingFilePath, fixtureB)) {
+      await clickEditorTab(page, fixtureA)
+      const shownA = await waitUntil(() => laneTitles(page), (aTitles) => same(aTitles, titlesA), SWITCH_WAIT_MS)
+      check("случай 5: предусловие — щелчок по вкладке A показал A, звук на B не тронут",
+        shownA.ok && sameFile((await storeView(page)).playingFilePath, fixtureB), show(shownA.value))
+      const logAtGesture = logSize(sandbox.serverLogPath)
+      await pressTransportKey("Space")
+      const onA = await waitUntil(
+        () => storeView(page),
+        (aState) => aState.remoteTransportState === "playing" && sameFile(aState.playingFilePath, fixtureA),
+        90_000,
+      )
+      check("случай 5: ГЛАВНОЕ — Пробел переключил звук на A (один audio_start, ни одной паузы)",
+        onA.ok && serverLines(logAtGesture, "audio_start") === 1 && serverLines(logAtGesture, "audio_pause") === 0,
+        `играет=${onA.value.playingFilePath} за ${onA.ms} мс; audio_start ${serverLines(logAtGesture, "audio_start")}, audio_pause ${serverLines(logAtGesture, "audio_pause")}`)
+      // Контроль: в вкладке ИГРАЮЩЕГО файла Пробел — пауза, а не перезапуск.
+      const logAtPause = logSize(sandbox.serverLogPath)
+      await pressTransportKey("Space")
+      const paused = await waitUntil(() => storeView(page), (aState) => aState.remoteTransportState === "paused", 30_000)
+      check("случай 5: КОНТРОЛЬ — в вкладке играющего файла Пробел ставит паузу (audio_pause, не audio_start)",
+        paused.ok && serverLines(logAtPause, "audio_pause") === 1 && serverLines(logAtPause, "audio_start") === 0,
+        `транспорт=${paused.value.remoteTransportState}; audio_pause ${serverLines(logAtPause, "audio_pause")}, audio_start ${serverLines(logAtPause, "audio_start")}`)
+    } else {
+      check("случай 5: предусловие — после случая 4 играет B", false, `транспорт=${state.remoteTransportState}, играет=${state.playingFilePath}`)
+    }
+  }
+
+  // --- случай 6: F-0042 на жесте — Пуск в B и сразу Стоп ------------------------------------------
+  // Перезапуск сервера (стоп A → загрузка B → старт B) занимает сотни миллисекунд; Стоп в это окно обязан
+  // его снять (путь 3 F-0042) — иначе «нажал Стоп, а через полсекунды заиграло».
+  say("")
+  say("── случай 6 (ET3.4, F-0042): Пробел во вкладке B и сразу X — перезапуск снят, звука нет")
+  if (await playAThenOpenB("случай 6")) {
+    const logAtGesture = logSize(sandbox.serverLogPath)
+    await pressTransportKey("Space")
+    await page.keyboard.press("x")
+    const idle = await waitUntil(() => storeView(page), (aState) => aState.remoteTransportState === "idle", 60_000)
+    // Окно, в котором отложенный перезапуск заиграл бы: смотрим ещё, состояние обязано остаться idle.
+    const relapse = await waitUntil(
+      () => storeView(page),
+      (aState) => aState.remoteTransportState !== "idle",
+      F0042_RELAPSE_MS,
+    )
+    check("случай 6: ГЛАВНОЕ — после Пуска и сразу Стопа транспорт в idle и НЕ заиграл (ни A, ни B)",
+      idle.ok && !relapse.ok,
+      `idle за ${idle.ms} мс; за следующие ${F0042_RELAPSE_MS} мс транспорт ${relapse.ok ? `ушёл в ${relapse.value.remoteTransportState} (${relapse.value.playingFilePath})` : "остался idle"}`)
+    check("случай 6: КОНТРОЛЬ — оба жеста дошли до сервера (audio_start, затем audio_stop)",
+      serverLines(logAtGesture, "audio_start") === 1 && serverLines(logAtGesture, "audio_stop") >= 1,
+      `audio_start ${serverLines(logAtGesture, "audio_start")}, audio_stop ${serverLines(logAtGesture, "audio_stop")}`)
+  }
+
+  // --- случай 7: Пуск с локального плейхеда вкладки (ET-D3, п. 14) --------------------------------
+  say("")
+  say(`── случай 7 (ET3.4, п. 14): курсор во вкладке B на ${TAB_PLAYHEAD_SEC} с, пока играет A, затем Пуск — B стартует с курсора`)
+  if (await playAThenOpenB("случай 7")) {
+    const aBefore = await storeView(page)
+    await setPositionSec(TAB_PLAYHEAD_SEC)
+    await sleep(1000)
+    const aAfter = await storeView(page)
+    check("случай 7: курсор вкладки B не тронул играющий A (позиция A не прыгнула на курсор B)",
+      sameFile(aAfter.playingFilePath, fixtureA) && aAfter.positionSec < TAB_PLAYHEAD_SEC / 2,
+      `позиция A ${aBefore.positionSec.toFixed(1)} → ${aAfter.positionSec.toFixed(1)} с`)
+    const logAtGesture = logSize(sandbox.serverLogPath)
+    await transportButton(page, "play_arrow").click({ timeout: 15_000 })
+    await judgeSwitchedToB("случай 7", logAtGesture)
+    const landed = await waitUntil(
+      () => storeView(page),
+      (aState) => sameFile(aState.playingFilePath, fixtureB) && aState.positionSec >= TAB_PLAYHEAD_SEC - 1,
+      30_000,
+    )
+    check(`случай 7: ГЛАВНОЕ — B заиграл с курсора вкладки (позиция ≥ ${TAB_PLAYHEAD_SEC - 1} с), а не с начала`,
+      landed.ok,
+      `позиция ${landed.value.positionSec.toFixed(1)} с за ${landed.ms} мс`)
   }
 
   // Хвост: не оставлять движок играть за собой.
-  await transportButton(page, "stop").click({ timeout: 5000 }).catch(() => undefined)
+  await pressTransportKey("x").catch(() => undefined)
 
   say("")
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "))
@@ -367,6 +552,6 @@ try {
 
 say("")
 say(failures === 0
-  ? "scenario-f0041-file-switch: ЗЕЛЁНО — выбор файла переключает редактор в любом состоянии транспорта"
+  ? "scenario-f0041-file-switch: ЗЕЛЁНО — открытие файла показывает его в любом состоянии транспорта, звук переключает Пуск"
   : `scenario-f0041-file-switch: НЕ ПРОШЛО ПРОВЕРОК: ${failures}`)
 process.exit(failures === 0 ? 0 : 1)
