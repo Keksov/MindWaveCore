@@ -159,7 +159,14 @@
       "T-144",
       "T-148",
       "T-150",
-      "T-153"
+      "T-153",
+      "T-155",
+      "T-156",
+      "T-157",
+      "T-158",
+      "T-159",
+      "T-160",
+      "T-161"
     ],
     "soak": [
       "T-05",
@@ -257,7 +264,14 @@
       "T-144",
       "T-148",
       "T-150",
-      "T-153"
+      "T-153",
+      "T-155",
+      "T-156",
+      "T-157",
+      "T-158",
+      "T-159",
+      "T-160",
+      "T-161"
     ]
   },
   "tests": [
@@ -3050,6 +3064,228 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён шагом SRE1.2 плана docs/spectrum-reconfigure-edit (GnauralCore 134bf1e). Шесть тестов: пять на подделках воркера (держит копии как настоящий: c:/p:-ключи, ответ unknown samplesKey) и источника (настоящий текст .gnaural и настоящий computeChangedRange) — порядок open/close и адреса; запасной путь при перезапуске воркера; воркер, игнорирующий samplesKey (риск двух бандлов); перенос ревизии с проверкой диапазонов синтеза против computeChangedRange(текст после первой правки, после второй); страховка «открыть-потом-закрыть» при полном пределе шести анализов (зелёный и до исправления — замок риска). Шестой — настоящий стек. Красные на GnauralCore 0efaaa3 (копия файла сессии, возвращена, cmp): 5 из 6, настоящий стек — «before: true, edited: false» (картинка звука до правки, ровно замер триажа)."
+    },
+    {
+      "id": "T-155",
+      "title": "Вкладки и история: три файла — три вкладки со своими дорожками; правка в A, переход в B (правка B) и назад — правка A на месте, журнал A заново не принимался (0 запросов цепочки undo-log); Ctrl+Z правит только свою вкладку; повторное открытие A активирует её (замок ET-D11 «вкладки и история»)",
+      "file": "uitest/src/scenario-et-tabs-history.ts",
+      "cmd": "node src/scenario-et-tabs-history.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I86"
+      ],
+      "costSec": 10,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). красный на коде до ET4.1 (GnauralCore 219cdcb, наложение git archive, Gnauralcity пересобран; HEAD возвращён, git status пуст): 3 НЕ ПРОШЛО (журнал принимается заново, Ctrl+Z не в той вкладке); зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3420."
+    },
+    {
+      "id": "T-156",
+      "title": "Звук во вкладках сверх T-67: пометка играющего файла на его вкладке; плейхеда транспорта в неиграющей вкладке нет (по пикселям холста); клик по графику B ставит локальный плейхед без audio_seek; закрытие вкладки играющего — ровно один audio_stop (замок ET-D11 «звук»)",
+      "file": "uitest/src/scenario-et-tab-sound.ts",
+      "cmd": "node src/scenario-et-tab-sound.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I87"
+      ],
+      "costSec": 20,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). красный на коде до ET3.4 (GnauralCore d73099a, тем же способом): 3 НЕ ПРОШЛО (переход вкладки останавливал звук, плейхед транспорта в неиграющей); зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3421. Нужен живой движок (звуковое устройство)."
+    },
+    {
+      "id": "T-157",
+      "title": "Перезапуск окна: те же вкладки, порядок и активная; рендера фоновых вкладок до активации нет (след сервера); удалённый файл — одна плашка, вкладки нет (замок ET-D11 «перезапуск»)",
+      "file": "uitest/src/scenario-et-restart.ts",
+      "cmd": "node src/scenario-et-restart.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I88"
+      ],
+      "costSec": 15,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). на коде до ET3.1 (GnauralCore 92e2ed5) красный только отсутствием полосы вкладок ([data-editor-tab-strip] не появляется) — поведение появилось вместе с самими вкладками, промежуточной базы нет; что замок не проходит сам по себе, держат его контроли; зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3422. «Перезапуск» — окна (контекст браузера остаётся), файлы переписываются между сеансами, чтобы рендер был холодным и виден в следе."
+    },
+    {
+      "id": "T-158",
+      "title": "Жизнь вкладки: «Переименовать» меняет путь вкладки на месте без хвоста старого пути; внешняя правка фоновой вкладки без правок — молча, с незаписанными — значок на вкладке, диалог только при активации, активная не прервана (замок ET-D11 «жизнь вкладки»)",
+      "file": "uitest/src/scenario-et-tab-life.ts",
+      "cmd": "node src/scenario-et-tab-life.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I89"
+      ],
+      "costSec": 15,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). красный на коде до ET4.1 (GnauralCore 219cdcb, наложение git archive, Gnauralcity пересобран; HEAD возвращён, git status пуст): 6 НЕ ПРОШЛО (вкладка старого пути после переименования; внешняя правка фонового файла не доходит — нет подписки); зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3423. Незаписанная правка — обрыв сохранения только этой вкладки в сети страницы. Нашёл дефект «вкладка старого пути после Переименовать», исправлен GnauralCore b11b5c8."
+    },
+    {
+      "id": "T-159",
+      "title": "Режимы фоновой вкладки: «Выгружать» — возврат открытием (журнал заново); «Модель и картинка» — анализы освобождены (след), возврат с кадром без часов, журнал не принимается; «Держит всё» — анализы не освобождаются, возврат сразу; сверх бюджета откатывается самая давняя фоновая, показанная никогда (замок ET-D11 «режимы фона», ET-D24)",
+      "file": "uitest/src/scenario-et-background-modes.ts",
+      "cmd": "node src/scenario-et-background-modes.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I90"
+      ],
+      "costSec": 90,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). красный на коде до ET4.1 (GnauralCore 219cdcb, наложение git archive, Gnauralcity пересобран; HEAD возвращён, git status пуст): красный уже в фазе «Выгружать» (счётчик кадра ищет активную панель по атрибуту ET4.1), прогон не уложился в 600 с; зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3424. Фаза бюджета держит ~3.8 ГБ расшифрованного звука и столько же WAV — требует ≥ 8 ГБ свободной памяти, иначе падает громко; убирает свою песочницу."
+    },
+    {
+      "id": "T-160",
+      "title": "Рендер вкладок по спросу (F-0106 во вкладках): три длинных файла подряд — фоновые рендеры в классе Idle, активный Normal (класс процессов ОС и след), активная рисуется раньше конца фоновых, фоновые доходят до кэша; активация возвращает обычный приоритет; закрытие трёх рендерящих вкладок — обрыв ровно старейшего, процесс погашен (замок ET-D11 «F-0106 во вкладках», ET-D8)",
+      "file": "uitest/src/scenario-et-f0106-tabs.ts",
+      "cmd": "node src/scenario-et-f0106-tabs.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I91"
+      ],
+      "costSec": 100,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). красный на коде до ET4.1 (GnauralCore 219cdcb, наложение git archive, Gnauralcity пересобран; HEAD возвращён, git status пуст): 10 НЕ ПРОШЛО (понижения до idle нет, классы процессов Normal); зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3425. Нашёл дефект «активация не возвращает обычный приоритет, пока рендер идёт», исправлен GnauralCore b11b5c8. ~9 ГБ WAV за прогон — убирает свою песочницу (защита по префиксу и месту)."
+    },
+    {
+      "id": "T-161",
+      "title": "Раскладка дока — свойство файла и при переключении ВКЛАДОК щелчком: своя раскладка у каждой вкладки, равное дерево не перестраивается (запись ключа раскладки — 0 при переходе между равными), исходные .gnaural не тронуты (замок ET-D11 «раскладка», ET-D5)",
+      "file": "uitest/src/scenario-et-layout-per-tab.ts",
+      "cmd": "node src/scenario-et-layout-per-tab.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I92"
+      ],
+      "costSec": 25,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ET5.2 плана docs/editor-tabs (ET-D11; черновик — ET5.1, MindWaveCore e0a2695, исполнитель Sonnet 5.5 High, ревью Opus). на коде до ET3.1 (GnauralCore 92e2ed5) красный только отсутствием полосы вкладок ([data-editor-tab-strip] не появляется) — поведение появилось вместе с самими вкладками, промежуточной базы нет; что замок не проходит сам по себе, держат его контроли; зелёный на текущем коде (ET5.1 и прогон full ET5.2). Порт 3426. QA-I34 (scenario-panel-layout-per-file.ts) стережёт раскладку при открытии файла и перезапуске."
+    },
+    {
+      "id": "T-162",
+      "title": "Единый пропуск рендера по спросу: живой — обычный, фон — idle до кэша без потолка, брошенный — idle, третий брошенный обрывает старейший (дерево по PID, временный WAV, кэш цел), спрос проигрывателя держит обычный, сохранение того же пути не бросает (юниты ET4.3)",
+      "file": "../GnauralCore/server/render-pass.test.ts",
+      "cmd": "bun test server/render-pass.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I91"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "ET4.3 (GnauralCore 261e08b). Подставные setPriority/killTree/removeFile. render-pass.ts отсутствует до ET4.3."
+    },
+    {
+      "id": "T-163",
+      "title": "Цепочка источник → createAudioRenderer → единый пропуск: PID процесса Gnaural доходит до пропуска, idle/обычный по спросу, обрыв старейшего брошенного, два сокета, activate (юниты ET4.3)",
+      "file": "../GnauralCore/server/render-priority.test.ts",
+      "cmd": "bun test server/render-priority.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I91"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "ET4.3 (GnauralCore 261e08b). Красный на HEAD-копиях до ET4.3 (0 pass)."
+    },
+    {
+      "id": "T-164",
+      "title": "Сессия спектрограммы держит анализы нескольких вкладок: предел числа — на файл, жертва бюджета — давний фоновый, показанный не вытесняется; часы простоя и подготовка звука по файлу (юниты ET4.4)",
+      "file": "../GnauralCore/server/spectrogram-session-keep-all.test.ts",
+      "cmd": "bun test server/spectrogram-session-keep-all.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I90"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "ET4.4 (GnauralCore 823d866). Красный на HEAD-копии сессии до ET4.4: 0 pass / 8 fail."
+    },
+    {
+      "id": "T-165",
+      "title": "Спрос вкладки в сессии: открытие оживляет спрос сразу (и при ожидании в цепочке ключа), release-file фон/закрыта, закрытие сессии снимает спросы (юниты ET4.3, ET5.1)",
+      "file": "../GnauralCore/server/spectrogram-session-render-demand.test.ts",
+      "cmd": "bun test server/spectrogram-session-render-demand.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I91"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "ET4.3 + ET5.1 (GnauralCore 261e08b, b11b5c8)."
+    },
+    {
+      "id": "T-166",
+      "title": "useSpectrogram в панели фоновой вкладки: анализ закрыт с кадром, в фоне сервер не получает ничего, возврат переоткрывает с кадром; тёплое переоткрытие тем же id держит тайлы (юниты ET4.1, ET4.4)",
+      "file": "../GnauralCore/ui/composables/et41-spectrogram-background.test.ts",
+      "cmd": "bun test ui/composables/et41-spectrogram-background.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I90"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "ET4.1/ET4.4 (GnauralCore 4f36228, 823d866). Красный на HEAD-копиях use-spectrogram.ts."
+    },
+    {
+      "id": "T-167",
+      "title": "Настройка режима фона и конфликт в фоне: умолчание «Модель и картинка», хранение, смена действует сразу; фоновый слой с правками поднимает конфликт без диалога, значок, диалог один раз при активации (юниты ET4.2)",
+      "file": "../GnauralCore/ui/composables/et42-background-mode.test.ts",
+      "cmd": "bun test ui/composables/et42-background-mode.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I89",
+        "QA-I90"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "ET4.2 (GnauralCore 98e7523)."
     }
   ]
 }

@@ -873,7 +873,7 @@
       "id": "ET5.2",
       "phase": "5. Замки",
       "title": "Замки в реестр: каждый сценарий красный на коде до фазы 3 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; инварианты в qa-knowledge.md, записи в tests.json (host, профиль full); весь full зелёный",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET5.1"
@@ -885,22 +885,26 @@
       ],
       "verify": "/qa run full зелёный; validate-qa.js",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Реестр (docs/qa/tests.json): сценарии T-155 tabs-history, T-156 tab-sound, T-157 restart, T-158 tab-life, T-159 background-modes, T-160 f0106-tabs, T-161 layout-per-tab — host gnauralcity, профили full и night; юниты T-162 render-pass, T-163 render-priority, T-164 spectrogram-session-keep-all, T-165 spectrogram-session-render-demand, T-166 et41-spectrogram-background, T-167 et42-background-mode (идут шагом gnaural-tests). Инварианты qa-knowledge.md: QA-I86 (своя модель и история вкладки), QA-I87 (звук не зависит от переключения), QA-I88 (перезапуск, фоновые до активации не грузятся), QA-I89 (путь вкладки за документом, внешняя правка фоновой не прерывает активную), QA-I90 (режимы фона и бюджет), QA-I91 (рендер по спросу), QA-I92 (раскладка по вкладке). validate-qa: 92 инварианта, 167 тестов — OK.",
+        "«Красный до правки» — не на коде до фазы 3 целиком (там нет полосы вкладок, и красный ничего не доказал бы), а на коде непосредственно до шага, давшего поведение (наложение `git archive <база> ui server` на чистое дерево GnauralCore, пересборка Gnauralcity, прогон, возврат `git checkout HEAD -- ui server` + удаление повторно добавленного EditorTabPane.vue; git status после каждого — 0 изменений). До ET4.1 (219cdcb): T-155 — 3 НЕ ПРОШЛО (журнал принимается заново, Ctrl+Z не в той вкладке), T-158 — 6 (вкладка старого пути, внешняя правка фонового файла не доходит), T-160 — 10 (понижения до idle нет), T-159 — красный уже в фазе «Выгружать» (счётчик кадра ищет атрибут активной панели ET4.1), не уложился в 600 с. До ET3.4 (d73099a): T-156 — 3 (переход вкладки останавливал звук, плейхед транспорта в неиграющей). До ET3.1 (92e2ed5): T-157 и T-161 — красные только отсутствием полосы вкладок; их поведение появилось вместе с вкладками, промежуточной базы нет — «не проходит ли сам по себе» держат их контроли (у каждого замка свой; описаны в шапках и в notes реестра).",
+        "Зелёный дважды: прогон Opus после исправлений ET5.1 (7/7 по одному) и прогон full R-2026-10-28-05 (корпус 90/90 OK за 4725 с: T-155 … T-161 OK). Verify full 16/17: красный только spectrum-parity-contract — окружение (exe воркера в Gnauralcity/server/vendor держит сервер Gnauralcity на 3310, запущенный не прогоном; SpectrumCore этим планом не изменён). GnauralCore 2673 теста / 0 fail."
+      ]
     },
     {
       "id": "ET5.3",
       "phase": "5. Замки",
       "title": "PAUSE — приёмка владельцем трёх режимов фона, конфликта в фоне, F-0106 во вкладках, отсоединённых панелей, ЭЭГ-режима и мониторинга; подтверждение ET-D11",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET5.2"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -1041,6 +1045,11 @@
       "at": "2026-10-28",
       "step": "ET5.1",
       "note": "ET5.1 done: 7 сценариев-замков ET-D11 (MindWaveCore e0a2695), найдены и исправлены 2 дефекта (GnauralCore b11b5c8). ET5.2 active (Opus)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET5.2",
+      "note": "ET5.2 done: замки T-155…T-161 и юниты T-162…T-167 в реестре, инварианты QA-I86…QA-I92; full R-2026-10-28-05 — корпус 90/90. ET5.3 (PAUSE) active — приёмка владельцем."
     }
   ]
 }
