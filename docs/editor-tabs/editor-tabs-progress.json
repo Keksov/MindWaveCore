@@ -604,34 +604,61 @@
       "id": "ET3.4",
       "phase": "3. Полоса («Выгружать»)",
       "title": "Звук во вкладках (ET-D3, ET-D14): переключение не трогает звук; Play/Пробел в другой вкладке — стоп и старт одним жестом; Стоп из любой; замки F-0041 и F-0045 переписаны под вкладки, F-0042 расширен на жест",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET3.3"
       ],
       "artifacts": [
+        "GnauralCore/ui/protocol/audio.ts",
+        "GnauralCore/server/gnaural-session.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/ui/stores/audio.ts",
+        "GnauralCore/ui/composables/use-audio-file-selection.ts",
         "GnauralCore/ui/composables/use-audio-transport.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/server/gnaural-fake-engine.ts",
+        "GnauralCore/server/gnaural-stop-start-window.test.ts",
+        "GnauralCore/server/server-ws.test.ts",
+        "GnauralCore/ui/stores/et34-tab-sound.test.ts",
+        "GnauralCore/ui/stores/editor-tabs-store.test.ts",
+        "GnauralCore/ui/stores/et31-tabs-store.test.ts",
+        "GnauralCore/ui/stores/et32-tab-life.test.ts",
+        "MindWaveCore/uitest/src/app-driver.ts",
         "MindWaveCore/uitest/src/scenario-f0041-file-switch.ts",
-        "MindWaveCore/uitest/src/scenario-f0045-first-snapshot-race.ts"
+        "MindWaveCore/uitest/src/scenario-f0043-broken-link-selection.ts",
+        "MindWaveCore/uitest/src/scenario-f0045-first-snapshot-race.ts",
+        "MindWaveCore/uitest/src/scenario-fsc-d6-honest-restore.ts",
+        "MindWaveCore/uitest/src/scenario-fs-d7-same-file-dead-link.ts",
+        "MindWaveCore/uitest/src/scenario-fsc36-foreign-start-veto.ts"
       ],
       "verify": "юниты транспорта; переписанные F-0041/F-0045 и расширенный F-0042 зелёные, красные на коде до ET3.1 (копией); smoke",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. ET-D3/ET-D14: выбор файла — открытие/активация вкладки, звук не трогает: из общей точки выбора (use-audio-file-selection.selectWith) снята остановка живой сессии, из стора — «свежий выбор» (noteUserSelection/settleFreshSelection/remoteStateConfirmed). Активная вкладка — выбор пользователя (activeTab = userTab ?? engineTab): снимок сервера её не перебивает, вкладка играющего файла, которой нет среди открытых, стоит в полосе временной с пометкой. Закрытие вкладки останавливает звук, только если это вкладка играющего файла (активная, фоновая или временная).",
+        "Пуск в другой вкладке (п. 13): ОДНА команда audio_start(B) — сервер сам останавливает A и запускает B (штатный перезапуск GnauralSession.start, pendingRestartRequest); Стоп в это окно перезапуск снимает (F-0042, путь 3). Протокол: audio_start получил необязательный startSec (гард: неотрицательное число); сессия: start(…, aStartSec) — в перезапуске едет как atPositionSec, в быстром старте — перемотка перед start, при новом процессе — припаркованная перемотка после start; без поля — как раньше. Локальный плейхед вкладки (п. 14) живёт в сторе по пути вкладки (tabPlayheadFor/setTabPlayhead; TracksPanel.localPlayheadSec — вычисляемое над ним), переживает выгрузку панели, уходит с закрытием вкладки. Стор: otherTabPlaying — играет/на паузе ПОЛЬЗОВАТЕЛЬСКИЙ файл другой вкладки (loading/stopping и файл хоста ЭЭГ/replay не входят — F-0042: пока перезапуск в полёте, кнопка остаётся «Стопом»). Страница: кнопка вкладки «Пуск» при otherTabPlaying, пауза (кнопка и P) недоступна, Пробел = Пуск; Стоп — X из любой вкладки. Общие кнопки useAudioTransport не тронуты (их берёт MonitoringPage MindWave).",
+        "ET-D25 «Оставить доставку»: долг остановки объявляет явный Стоп (useAudioTransport.stopPlayback при не-idle) и закрытие вкладки играющего; сторож долга шлёт audio_stop только на переходе связи в connected (прежде — и на появлении долга, отчего стоп уходил дважды); плашка «на сервере ещё играет X» выводится из долга («Стоп не исполнен»). ET-D20: свежее окно без сохранённых вкладок при живой сессии пользователя открывает вкладку играющего (AudioPage: старт пропущен по playback-busy → adoptPlayingTab). Исключение, записанное в план (уточнение ET-D3): локальный wav/flac играет только файл активной вкладки — переключение его останавливает, как раньше. Уточнения ET-D3 вынесены в план для подтверждения на PAUSE ET3.5.",
+        "Юниты: ui/stores/et34-tab-sound.test.ts (4) — плейхед вкладки (свой у каждой, сравнение пути проекта, закрытие забывает), плашка из долга (нет при игре другой вкладки; есть при непогашенном Стопе; гаснет на idle и на выходе движка). editor-tabs-store.test.ts — 4 проверки фазы 2 (F-0045, T-73 случай 3, FS-D7, замена вкладки со стопом) переписаны под ET3.4 + новая otherTabPlaying (paused/stopping/loading/хост/свой файл); et31 — закрытие активной играющей (стоп, временная вкладка до idle) + новая «закрытие активной, когда играет другая, — без стопа»; et32 — удаление проекта играющей. server/gnaural-stop-start-window.test.ts — блок ET3.4 (5): перезапуск с позицией (load,start,stop,load,start,seek 42), перезапуск без позиции с начала, ЖЕСТ+СТОП (путь 3 с позицией: после стопа ни load, ни start, ни seek), быстрый старт с позицией (seek 12, start), старт без процесса (load, start, seek 7); оснастка gnaural-fake-engine получила records(). server-ws.test.ts — startSec доходит пятым доводом, гард: 0 и 12.5 заявлены, -1/«3»/null — нет.",
+        "Красный до правки (копией продуктовых файлов версии GnauralCore d73099a (HEAD до ET3.4): gnaural-session.ts, server-ws.ts, TracksPanel.vue, use-audio-file-selection.ts, use-audio-transport.ts, AudioPage.vue, protocol/audio.ts, stores/audio.ts; тесты новые; потом свои файлы возвращены из scratchpad, cmp — побайтно): юниты 14 fail / 73 pass (блок ET3.4 сессии 3 из 5 — позиционные; «без позиции» и «ЖЕСТ+СТОП» зелёны и на старом коде — сторожа уже державшегося поведения; server-ws 2; стор 9). Проверка «закрытие активной, когда играет другая, — без стопа» на старом коде зелёная по другой причине (там активной была вкладка играющего) — оставлена сторожем нового поведения. Сценарии на старом коде (пересобранный UI Gnauralcity, песочница): T-67 — 13 НЕ ПРОШЛО, T-71 — 12, T-72 — 6, T-73 — 1, T-74 — 2, T-75 — 3 (артефакты uitest/artifacts/forest-2026-10-28-10-15-30). Verify говорит «красные на коде до ET3.1»: до ET3.1 нет полосы вкладок, и переписанные замки падали бы на самом жесте (нет «+»), а не на поведении — поэтому красный проверен на коде непосредственно до ET3.4 (вкладки есть, выбор останавливает звук); F-0042 расширен — серверные позиционные тесты и случай 6 T-67.",
+        "Зелёные (песочница, после пересборки обоих UI, последовательно): T-67 — 43 ПРОШЛО (случаи 1–7: звук не тронут при паузе/игре, Пуск в B — один audio_start и 0 audio_stop за ~430 мс, Пробел в A переключил, Пробел в играющей — пауза, Пробел+X — idle за 227 мс и 5 с тишины, старт с плейхеда 300.0 с при позиции A 1.1 с); T-71 — 45 (оба маршрута: после переподключения 0 audio_stop, движок играет; Стоп на мёртвой связи доехал за ~6.0 с одной строкой, плашка появилась и погасла); T-72 — 30; T-73 — 18; T-74 — 14; T-75 — 18; каждый дважды (отдельные прогоны 10:07–10:14 и пакет forest-2026-10-28-10-24-12). Найден и переписан в шаге ещё один замок той же семьи, не названный ET-D25: T-76 (F-0049) — фаза А (выбор: распознал смерть канала, переподключился, стопа нет, звук цел), фаза Б (Стоп на одностороннем обрыве доехал, движок замолчал): 41 ПРОШЛО дважды. Соседи: T-77, T-78, T-79, T-82, T-117, T-140 (mindwave, ЭЭГ-маршрут) — OK; smoke T-06 — OK.",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2624 pass / 9 skip / 0 fail, 2633 теста в 200 файлах (195 с). MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` — exit 0; `bun run build` обоих по очереди — exit 0. MindWaveCore/server `bun run typecheck` — exit 0, `bun run test` — 111 pass / 0 fail. HostKitCore `bun test` — 190 pass / 0 fail. Сценарии uitest — tsc временным конфигом из uitest/node_modules: exit 0. Документы: план (уточнения ET-D3), qa-knowledge QA-I47 (абзац ET3.4). Коммиты: GnauralCore 74fd750, MindWaveCore 7af56f0."
+      ]
     },
     {
       "id": "ET3.5",
       "phase": "3. Полоса («Выгружать»)",
       "title": "PAUSE — приёмка владельцем полосы и звука в Gnauralcity и MindWave (режим «Выгружать»): вкладки, пометка играющей, Play в другой, клик в неиграющей, noname, перезапуск (в том числе при играющем звуке), переименование, удаление, ЭЭГ-режим; подтверждение решений Claude в ET-D2, ET-D3, ET-D20, ET-D22",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET3.4"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -864,6 +891,11 @@
       "at": "2026-10-28",
       "step": "ET3.3",
       "note": "ET3.3 done: 14 сценариев на полосе вкладок (MindWaveCore 41caaee), 11 замков 11/11 OK; контроль T-73 случая 2 переписан под ET-D20. ET3.4 active (Opus) — звук во вкладках."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET3.4",
+      "note": "ET3.4 done: звук во вкладках (GnauralCore 74fd750, сценарии MindWaveCore 7af56f0): выбор не трогает звук, Пуск в другой вкладке — один audio_start с плейхедом вкладки, Стоп из любой (X), долг остановки — на явном Стопе; переписаны T-67/T-71/T-72/T-73/T-74/T-75 и найденный T-76, все красные на коде до ET3.4 и зелёные дважды. ET3.5 (PAUSE) active."
     }
   ]
 }
