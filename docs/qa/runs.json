@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-22",
+  "updatedAt": "2026-10-28",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -6443,6 +6443,561 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-10-28-01",
+      "startedAt": "2026-10-28",
+      "finishedAt": "2026-10-28",
+      "profile": "full",
+      "build": "Гейт ET2.7 плана editor-tabs (фаза 2 — «одна вкладка»): MindWaveCore 42ad51c, GnauralCore 31ebc02, BodyMonitorCore de92e6b, HostKitCore 395441e, Gnauralcity 5b3fb7b. `node src/night-run.ts --profile=full` (с verify-частью): 16 шагов verify из 16 OK — qa-validate, typecheck (app + tests) и quasar build обоих хостов (свежие server/public), HostKitCore bun test 190/0, server typecheck, MindWaveCore/server 111/0, GnauralCore bun run test 2554 тестов / 0 fail (240 с), SpectrumCore kernel, parity unit 5/5, golden 56/56, contract 41/41, ensure-range; шаг corpus-full — FAIL: корпус-раннер 79/83 OK за 4400 с (T-45, T-79, T-102, T-153 — exit 1, откаты 0). Профиль full — 90 тестов: 83 корпус-раннером, 7 шагами verify (T-90/91/94/95/96, T-92, T-103). Артефакты: uitest/artifacts/night-2026-10-28-03-15-07 (логи шагов), uitest/artifacts/forest-2026-10-28-03-20-22 (корпус).",
+      "results": [
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 4 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-85.log"
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 14 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-87.log"
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-06.log"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-07.log"
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 104 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-01.log"
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 110 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-02.log"
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 14 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-03.log"
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 17 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-04.log"
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 39 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-08.log"
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 43 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-09.log"
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-10.log"
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 63 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-11.log"
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-12.log"
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 453 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-13.log"
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 354 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-14.log"
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 33 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-15.log"
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 17 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-16.log"
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 25 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-22.log"
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 24 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-28.log"
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 26 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-30.log"
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 17 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-31.log"
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 29 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-33.log"
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 11 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-34.log"
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 29 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-35.log"
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 14 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-61.log"
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 6 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-62.log"
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 2 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-63.log"
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 18 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-36.log"
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 22 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-37.log"
+        },
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 29 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-38.log"
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 127 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-39.log"
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 18 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-40.log"
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 179 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-42.log"
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 65 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-43.log"
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 53 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-44.log"
+        },
+        {
+          "test": "T-45",
+          "result": "fail",
+          "detail": "профиль full, корпус-раннер: exit 1, откат 0, 70 с; FAIL ×2: «предпосылка: правка заметно меняет спектр — честный пересчёт отличается от картинки до правки (QA-I09) — заметно иных столбцов 0 из 1594, наибольшее 0/255»; «экран после правки заметно изменился…» — 0 из 1594",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-45.log"
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 136 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-46.log"
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 67 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-47.log"
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 44 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-48.log"
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-49.log"
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 56 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-51.log"
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 24 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-53.log"
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 6 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-54.log"
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 16 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-55.log"
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 5 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-57.log"
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 21 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-59.log"
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 124 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-65.log"
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 38 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-66.log"
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 9 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-67.log"
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-71.log"
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 21 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-72.log"
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 3 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-73.log"
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 14 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-74.log"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 18 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-75.log"
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 11 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-60.log"
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-76.log"
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 27 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-77.log"
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 65 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-78.log"
+        },
+        {
+          "test": "T-79",
+          "result": "fail",
+          "detail": "профиль full, корпус-раннер: exit 1, откат 0, 34 с; НЕ ПРОШЛО 1: «ДВИЖКУ ЧТО-ТО УШЛО ПРИ ВЫБОРЕ В ПРОСТОЕ — это редакция вето чужого запуска (T-75)»; команд движку (audio_* кроме подписки на расписание): 5 — все «[ui:ws] audio_unsubscribe_schedule»",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-79.log"
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-80.log"
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 10 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-81.log"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 8 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-82.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-83.log"
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 355 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-88.log"
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 476 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-89.log"
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-kernel: KERNEL LOCKS OK",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-91",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-parity-unit: 5/5",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-92",
+          "result": "pass",
+          "detail": "профиль full, шаг gnaural-tests: 2554 тестов в 192 файлах, 0 fail (240 с)",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-93",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 15 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-93.log"
+        },
+        {
+          "test": "T-94",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-parity-golden: 56/56",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-95",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-parity-contract: 41/41",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-96",
+          "result": "pass",
+          "detail": "профиль full, шаг spectrum-ensure-range: green",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 22 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-97.log"
+        },
+        {
+          "test": "T-102",
+          "result": "fail",
+          "detail": "профиль full, корпус-раннер: exit 1, откат 0, 17 с; FAIL 8/9: «откат назвал дрейф: persistDrift[forestmeditation-2b541535] = [gtrackLanes]»",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-102.log"
+        },
+        {
+          "test": "T-103",
+          "result": "pass",
+          "detail": "профиль full, шаг qa-validate: OK",
+          "artifacts": "uitest/artifacts/night-2026-10-28-03-15-07"
+        },
+        {
+          "test": "T-115",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 46 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-115.log"
+        },
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 6 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-116.log"
+        },
+        {
+          "test": "T-117",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 161 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-117.log"
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 24 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-118.log"
+        },
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 27 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-119.log"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 7 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-120.log"
+        },
+        {
+          "test": "T-121",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 36 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-121.log"
+        },
+        {
+          "test": "T-138",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-138.log"
+        },
+        {
+          "test": "T-139",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 1 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-139.log"
+        },
+        {
+          "test": "T-140",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 7 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-140.log"
+        },
+        {
+          "test": "T-141",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 30 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-141.log"
+        },
+        {
+          "test": "T-144",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 5 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-144.log"
+        },
+        {
+          "test": "T-148",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 41 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-148.log"
+        },
+        {
+          "test": "T-150",
+          "result": "pass",
+          "detail": "профиль full, корпус-раннер: exit 0, откат 0, 52 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-150.log"
+        },
+        {
+          "test": "T-153",
+          "result": "fail",
+          "detail": "профиль full, корпус-раннер: exit 1, откат 0, 64 с; FAIL ×2: «предпосылка: правка заметно меняет спектр в окне W2 — честный пересчёт отличается от картинки до правки — заметно иных столбцов 0 из 1594, наибольшее 0/255»; «после правки и смены окна экран заметно отличается от картинки ДО правки (F-0108)» — 0 из 1594",
+          "artifacts": "uitest/artifacts/forest-2026-10-28-03-20-22/T-153.log"
+        }
+      ],
+      "findings": [
+        "F-0109",
+        "F-0110",
+        "F-0111",
+        "F-0112"
+      ]
     }
   ]
 }

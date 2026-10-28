@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-27",
-  "nextId": 109,
+  "updatedAt": "2026-10-28",
+  "nextId": 113,
   "findings": [
     {
       "id": "F-0017",
@@ -4095,6 +4095,98 @@
         "2026-10-27 /qa close: исправлено шагами SRE1.1 (SpectrumCore a343ac1 — open-analysis с samplesKey присоединяется к существующей копии звука без декода, неизвестный ключ — ошибка; бандл в обоих хостах) и SRE1.2 (GnauralCore 134bf1e — смена параметров открывает новый анализ на текущей копии прежнего и по адресу текущей ревизии ДО закрытия старого; без копии или со старым воркером — acquire текущего состояния источника; запись ревизии переносится, следующая правка снова заплаткой; след «reconfigure solo=… source=shared|reacquired»). Замок T-153 (scenario-reconfigure-after-edit.ts, gnauralcity): красный на коде до SRE1.2 (экран после смены окна = картинка до правки, 0 заметных отличий; от пересчёта — 633 столбца), зелёный дважды; юниты T-154, замок настоящего воркера — дополнение T-152."
       ],
       "updatedAt": "2026-10-27"
+    },
+    {
+      "id": "F-0109",
+      "title": "T-45 (probe-spectrum-stale-pixels) красный: после правки ни один столбец спектра не отличается от картинки до правки (0 из 1594)",
+      "area": "MindWaveCore/uitest/src/probe-spectrum-stale-pixels.ts",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-28",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-28-01",
+        "seed": null,
+        "detail": "T-45: FAIL ×2: «предпосылка: правка заметно меняет спектр — честный пересчёт отличается от картинки до правки (QA-I09) — заметно иных столбцов 0 из 1594, наибольшее 0/255»; «экран после правки заметно изменился…» — 0 из 1594. Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-45.log (+ .server.log, .ui-diag.log)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": "",
+      "updatedAt": "2026-10-28"
+    },
+    {
+      "id": "F-0110",
+      "title": "T-79 (probe-lc33-idle-selection-healthy) красный: при выборе файла в простое тест насчитал 5 команд движку — все audio_unsubscribe_schedule",
+      "area": "MindWaveCore/uitest/src/probe-lc33-idle-selection-healthy.ts",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-28",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-28-01",
+        "seed": null,
+        "detail": "T-79: НЕ ПРОШЛО 1: «ДВИЖКУ ЧТО-ТО УШЛО ПРИ ВЫБОРЕ В ПРОСТОЕ — это редакция вето чужого запуска (T-75)»; команд движку (audio_* кроме подписки на расписание): 5 — все «[ui:ws] audio_unsubscribe_schedule». Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-79.log (+ .server.log, .ui-diag.log)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": "",
+      "updatedAt": "2026-10-28"
+    },
+    {
+      "id": "F-0111",
+      "title": "T-102 (scenario-corpus-persist-rollback) красный: откат корпуса назвал дрейф персиста gtrackLanes проекта forestmeditation",
+      "area": "MindWaveCore/uitest/src/scenario-corpus-persist-rollback.ts",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-28",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-28-01",
+        "seed": null,
+        "detail": "T-102: FAIL 8/9: «откат назвал дрейф: persistDrift[forestmeditation-2b541535] = [gtrackLanes]». Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-102.log (+ .server.log, .ui-diag.log)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": "",
+      "updatedAt": "2026-10-28"
+    },
+    {
+      "id": "F-0112",
+      "title": "T-153 (scenario-reconfigure-after-edit) красный: после правки ни один столбец спектра в окне W2 не отличается от картинки до правки (0 из 1594)",
+      "area": "MindWaveCore/uitest/src/scenario-reconfigure-after-edit.ts",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-10-28",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-10-28-01",
+        "seed": null,
+        "detail": "T-153: FAIL ×2: «предпосылка: правка заметно меняет спектр в окне W2 — честный пересчёт отличается от картинки до правки — заметно иных столбцов 0 из 1594, наибольшее 0/255»; «после правки и смены окна экран заметно отличается от картинки ДО правки (F-0108)» — 0 из 1594. Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-153.log (+ .server.log, .ui-diag.log)."
+      },
+      "repro": [],
+      "expected": "",
+      "actual": "",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": "",
+      "updatedAt": "2026-10-28"
     }
   ]
 }
