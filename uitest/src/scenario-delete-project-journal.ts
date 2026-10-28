@@ -7,6 +7,10 @@
 // перезапуска клиента. Быстрый выход воспроизводится ЗАКРЫТИЕМ КОНТЕКСТА браузера (как T-16), а не
 // паузой: окно «журнал долетел, файл нет» должно создаваться конструкцией.
 //
+// editor-tabs ET-D26 (слово владельца 2026-10-28: «Вкладка закрывается»): удаление проекта ОТКРЫТОГО файла
+// закрывает его вкладку (ET-D15). Правка «после удаления» поэтому идёт в ПОВТОРНО ОТКРЫТЫЙ файл: F-0013 —
+// «сессия не остаётся без журнала» — стережётся на повторном открытии (шаг 2б).
+//
 // Запуск: node src/scenario-delete-project-journal.ts [--headed]
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -148,8 +152,21 @@ try {
   check("после удаления проекта история сессии убрана из панели", editRowsAfter === 0,
     `строк-правок осталось ${editRowsAfter} из ${journalRowsBefore} до удаления`)
 
+  // ---------- 2б. Вкладка удалённого проекта закрыта (ET-D15), файл открывают снова (ET-D26) ----------
+  console.log("\n[2б] удаление проекта закрыло вкладку файла; файл открывают снова")
+  const pathKeyOf = (aPath: string): string => aPath.replace(/\\/g, "/").toLowerCase()
+  const tabsAfterDelete = await page.$$eval("[data-editor-tab]", (aEls) => aEls.map((aEl) => aEl.getAttribute("data-tab-path") ?? ""))
+  check("2б: вкладки файла удалённого проекта больше нет (ET-D15)",
+    !tabsAfterDelete.some((aPath) => pathKeyOf(aPath) === pathKeyOf(fixture)), JSON.stringify(tabsAfterDelete))
+  await preloadFixture(page, fixture)
+  await page.waitForTimeout(2000)
+  if (!(await cell.isVisible().catch(() => false))) {
+    await page.locator('button:has(i:text-is("edit_note"))').first().click()
+  }
+  await cell.waitFor({ timeout: 15_000 })
+
   // ---------- 3. Правка ПОСЛЕ удаления ----------
-  console.log("\n[3] правка после удаления проекта")
+  console.log("\n[3] правка после удаления проекта (в повторно открытом файле)")
   const valueAfterDelete = "303"
   await cell.fill(valueAfterDelete)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())

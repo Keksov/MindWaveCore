@@ -986,6 +986,13 @@ interface StartOutcome {
  * вызывающий выносит по `done` — иначе «выбран noname, дорожек нет» проходил бы по одному selectedPath
  * (замечание 3 критика QF4: в фазе 6 после старта других проверок дорожек нет).
  */
+/** editor-tabs ET-D26: снять сохранённый список вкладок — следующий запуск окна стартует без вкладок (noname). */
+async function forgetSavedTabs(aPage: Page): Promise<void> {
+  await aPage.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.endsWith("editor-tabs")) localStorage.removeItem(key)
+  })
+}
+
 async function startToNoname(
   aPage: Page,
   aWatch: PageWatch,
@@ -1233,8 +1240,13 @@ try {
   console.log("\n[2] «Сохранить как» из noname")
   // Перезагрузка окна — новый запуск программы: SF20 не восстанавливает выбор, и старт открывает
   // noname. Это и есть штатный способ оказаться в noname, а не присваивание пути мимо интерфейса.
+  // editor-tabs ET-D26: с вкладками перезапуск открывает вкладки прошлого запуска (ET-D6), а noname —
+  // при старте без сохранённых вкладок; поэтому список вкладок перед этим перезапуском снимается.
   const onNoname = await startToNoname(page, pageWatch, "фаза 2 — перезапуск окна", nonamePath,
-    () => page.reload({ waitUntil: "load" }))
+    async () => {
+      await forgetSavedTabs(page)
+      return await page.reload({ waitUntil: "load" })
+    })
   check("предусловие: после перезапуска редактор снова в noname — и его дорожки на экране",
     onNoname.done && samePath(onNoname.stores.selectedPath, nonamePath), onNoname.detail)
 
@@ -1363,7 +1375,10 @@ try {
 
   await page.waitForTimeout(SETTLE_MS)
   const restarted = await startToNoname(page, pageWatch, "фаза 2б — перезапуск окна", nonamePath,
-    () => page.reload({ waitUntil: "load" }))
+    async () => {
+      await forgetSavedTabs(page) // ET-D26 — см. фазу 2
+      return await page.reload({ waitUntil: "load" })
+    })
   check("предусловие: после перезапуска окна редактор в noname — и его дорожки на экране",
     restarted.done && samePath(restarted.stores.selectedPath, nonamePath), restarted.detail)
   const restartedGraphs = await waitLaneGraphsWhere(page, hasTemplateGraphs, OPEN_WAIT_MS)

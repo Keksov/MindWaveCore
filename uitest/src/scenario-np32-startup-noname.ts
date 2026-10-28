@@ -3,6 +3,11 @@
 // Ровно то, что названо в verify шага: «старт → noname открыт; после открытия другого файла и
 // перезапуска — снова noname; uitest-замок старта».
 //
+// editor-tabs ET-D26 (слово владельца 2026-10-28: «Вкладки, как в ET-D6»): часть «перезапуск — снова
+// noname» ПЕРЕПИСАНА. С вкладками перезапуск открывает те же вкладки и ту же активную (ET-D6), а noname
+// при старте — только если сохранённых вкладок нет. Фаза 3а запирает первое, фаза 3б — второе (и
+// прежнее «вчерашний noname не пересоздан»).
+//
 // ЧТО ЗДЕСЬ ПРОВЕРЯЕТСЯ, ЧЕГО НЕ ВИДЯТ ЮНИТЫ. Юниты (GnauralCore/ui/composables/
 // startup-default-project.test.ts и ui/stores/startup-project.test.ts) запирают ПРАВИЛО и СТОР.
 // Они не могут сказать, что:
@@ -63,6 +68,7 @@ const samePath = (aLeft: string | null, aRight: string | null): boolean =>
   aLeft.replace(/\\/g, "/").toLowerCase() === aRight.replace(/\\/g, "/").toLowerCase()
 
 interface StoreSnapshot {
+  readonly tabs: readonly string[]
   readonly selectedPath: string | null
   readonly displayFilePath: string | null
   readonly recentFiles: readonly string[]
@@ -75,6 +81,7 @@ interface StoreSnapshot {
 const readStores = (aPage: Page): Promise<StoreSnapshot> =>
   aPage.evaluate((): StoreSnapshot => {
     type Audio = {
+      editorTabs: readonly { path: string }[]
       selectedPath: string | null
       displayFilePath: string | null
       recentFiles: string[]
@@ -89,6 +96,7 @@ const readStores = (aPage: Page): Promise<StoreSnapshot> =>
     const startup = stores?.get("startup-project") as Startup | undefined
 
     return {
+      tabs: audio === undefined ? [] : audio.editorTabs.map((aTab) => aTab.path),
       selectedPath: audio?.selectedPath ?? null,
       displayFilePath: audio?.displayFilePath ?? null,
       recentFiles: audio === undefined ? [] : [...audio.recentFiles],
@@ -222,32 +230,55 @@ try {
     JSON.stringify(returnCalls),
   )
 
-  // ── ФАЗА 3. ПЕРЕЗАПУСК ────────────────────────────────────────────────────────────────────────
+  // ── ФАЗА 3а. ПЕРЕЗАПУСК С ВКЛАДКАМИ (ET-D6, ET-D26) ─────────────────────────────────────────────
   // Перезагрузка окна — новый экземпляр приложения, то есть новый запуск программы: новые сторы,
-  // новый признак старта, счётчик обращений начинается заново (init-скрипт ставится снова).
+  // новый признак старта, счётчик обращений начинается заново (init-скрипт ставится снова). Вкладки
+  // прошлого запуска (noname и файл владельца, активен файл) лежат в ключе вида — они и возвращаются.
   await page.reload({ waitUntil: "load" })
-  const restarted = await waitForSelected(page, nonamePath, NONAME_WAIT_MS)
+  const restarted = await waitForSelected(page, fixture, NONAME_WAIT_MS)
   const restartCalls = await readCreateDefaultCalls(page)
 
-  // ВТОРАЯ ПОЛОВИНА VERIFY ШАГА, ДОСЛОВНО.
   check(
-    "ПЕРЕЗАПУСК: снова noname, а НЕ последний открытый файл (SF20 цел)",
-    samePath(restarted.selectedPath, nonamePath),
-    String(restarted.selectedPath),
+    "ПЕРЕЗАПУСК: те же вкладки — noname и файл владельца (ET-D6)",
+    restarted.tabs.some((aPath) => samePath(aPath, nonamePath)) && restarted.tabs.some((aPath) => samePath(aPath, fixture)),
+    JSON.stringify(restarted.tabs),
+  )
+  check("ПЕРЕЗАПУСК: активна та же — файл владельца (ET-D6)", samePath(restarted.selectedPath, fixture), String(restarted.selectedPath))
+  // Редактор занят восстановленной вкладкой — noname не открыт; ручка create-default зовётся ОДИН раз и
+  // только затем, чтобы узнать путь noname («Проект → Новый», «Сохранить как» noname, ET-D26): вчерашний
+  // noname при этом не пересоздан.
+  check("ПЕРЕЗАПУСК: путь noname узнан, noname не пересоздан (create-default один раз, created=false)",
+    restartCalls.length === 1 && restartCalls[0]?.created === false, JSON.stringify(restartCalls))
+  check("ПЕРЕЗАПУСК: расписание загружено без ошибки", restarted.scheduleError === null, String(restarted.scheduleError))
+
+  // ── ФАЗА 3б. ПЕРЕЗАПУСК БЕЗ ВКЛАДОК — КАК СЕГОДНЯ: noname ───────────────────────────────────────
+  // Список вкладок пуст (ключ вида снят — так выглядит первый запуск после обновления или после
+  // закрытия всех вкладок): старт открывает noname, и вчерашний noname НЕ пересоздаётся.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.endsWith("editor-tabs")) localStorage.removeItem(key)
+  })
+  await page.reload({ waitUntil: "load" })
+  const emptyStart = await waitForSelected(page, nonamePath, NONAME_WAIT_MS)
+  const emptyCalls = await readCreateDefaultCalls(page)
+
+  check(
+    "ПЕРЕЗАПУСК БЕЗ ВКЛАДОК: снова noname, а НЕ последний открытый файл (SF20 цел)",
+    samePath(emptyStart.selectedPath, nonamePath),
+    String(emptyStart.selectedPath),
   )
   check(
-    "ПЕРЕЗАПУСК: файл владельца при этом остался в «недавних»",
-    restarted.recentFiles.some((aPath) => samePath(aPath, fixture)),
-    JSON.stringify(restarted.recentFiles),
+    "ПЕРЕЗАПУСК БЕЗ ВКЛАДОК: файл владельца при этом остался в «недавних»",
+    emptyStart.recentFiles.some((aPath) => samePath(aPath, fixture)),
+    JSON.stringify(emptyStart.recentFiles),
   )
-  check("ПЕРЕЗАПУСК: ручка позвана ровно один раз", restartCalls.length === 1, JSON.stringify(restartCalls))
+  check("ПЕРЕЗАПУСК БЕЗ ВКЛАДОК: ручка позвана ровно один раз", emptyCalls.length === 1, JSON.stringify(emptyCalls))
   // «уже лежал, и его НЕ тронули» — старт не имеет права затирать вчерашнюю работу владельца.
   check(
-    "ПЕРЕЗАПУСК: noname НЕ пересоздан (created=false)",
-    restartCalls[0]?.created === false,
-    JSON.stringify(restartCalls),
+    "ПЕРЕЗАПУСК БЕЗ ВКЛАДОК: noname НЕ пересоздан (created=false)",
+    emptyCalls[0]?.created === false,
+    JSON.stringify(emptyCalls),
   )
-  check("ПЕРЕЗАПУСК: расписание загружено без ошибки", restarted.scheduleError === null, String(restarted.scheduleError))
+  check("ПЕРЕЗАПУСК БЕЗ ВКЛАДОК: расписание загружено без ошибки", emptyStart.scheduleError === null, String(emptyStart.scheduleError))
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
