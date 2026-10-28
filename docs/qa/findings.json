@@ -4101,7 +4101,7 @@
       "title": "T-45 (probe-spectrum-stale-pixels) красный: после правки ни один столбец спектра не отличается от картинки до правки (0 из 1594)",
       "area": "MindWaveCore/uitest/src/probe-spectrum-stale-pixels.ts",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-28",
       "source": {
         "layer": "scenario",
@@ -4109,14 +4109,21 @@
         "seed": null,
         "detail": "T-45: FAIL ×2: «предпосылка: правка заметно меняет спектр — честный пересчёт отличается от картинки до правки (QA-I09) — заметно иных столбцов 0 из 1594, наибольшее 0/255»; «экран после правки заметно изменился…» — 0 из 1594. Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-45.log (+ .server.log, .ui-diag.log)."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "node src/night-run.ts --no-verify --only=T-45 на корпусе gnauralcity-forest: «правка 262.35 → 279.35», «правка изменила на экране столбцов: 0 из 1594», FAIL предпосылки QA-I09",
+        "Тот же прогон на GnauralCore f8b434c (код зелёного R-2026-10-21-01) и на 769c60c, 59230ee — тоже FAIL: не код фазы 2",
+        "В логе R-2026-10-21-01 (forest-2026-10-21-20-38-45/T-45.log) правка тоже меняла 0 из 1594 — тест проходил, потому что проверки «правка заметно меняет спектр» добавлены позже (6a2cb10, 2026-10-22) и прогонялись на фикстуре",
+        "HK_UITEST_HOST=gnauralcity node src/probe-spectrum-stale-pixels.ts (своя фикстура) — OK: заметно иных столбцов 636 из 1594"
+      ],
+      "expected": "Замок про звук идёт там, где его правка слышима.",
+      "actual": "Корпус-раннер давал T-45 корпус Forest, где правка пробы неслышима (голос приглушён проектом корпуса) — предпосылка QA-I09 не выполнялась.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": "",
+      "notes": [
+        "Отклонено: дефект теста (корпус ему не годится), не программы. Починено: tests.json corpusSafe:false + corpusUnsafeReason; T-45 тем же конвейером зелёный дважды (своя песочница, 60 с)."
+      ],
       "updatedAt": "2026-10-28"
     },
     {
@@ -4124,7 +4131,7 @@
       "title": "T-79 (probe-lc33-idle-selection-healthy) красный: при выборе файла в простое тест насчитал 5 команд движку — все audio_unsubscribe_schedule",
       "area": "MindWaveCore/uitest/src/probe-lc33-idle-selection-healthy.ts",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-28",
       "source": {
         "layer": "scenario",
@@ -4132,22 +4139,27 @@
         "seed": null,
         "detail": "T-79: НЕ ПРОШЛО 1: «ДВИЖКУ ЧТО-ТО УШЛО ПРИ ВЫБОРЕ В ПРОСТОЕ — это редакция вето чужого запуска (T-75)»; команд движку (audio_* кроме подписки на расписание): 5 — все «[ui:ws] audio_unsubscribe_schedule». Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-79.log (+ .server.log, .ui-diag.log)."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "Лог песочницы T-79: 5 строк «[ui:ws] audio_unsubscribe_schedule» — их тест засчитал «командами движку»",
+        "audio_unsubscribe_schedule введена ET1.1 (GnauralCore 7a472db, 2026-10-27): страница при смене файла отписывает прежний путь; T-79 до этого гонялся 2026-10-21"
+      ],
+      "expected": "Подписка и отписка сокета на внешние правки — не команды движку.",
+      "actual": "Фильтр пробы исключал только audio_subscribe_schedule.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": "",
+      "notes": [
+        "Отклонено: дефект теста. Починено: фильтр probe-lc33-idle-selection-healthy.ts исключает обе — MindWaveCore 8fb564a; T-79 зелёный дважды."
+      ],
       "updatedAt": "2026-10-28"
     },
     {
       "id": "F-0111",
       "title": "T-102 (scenario-corpus-persist-rollback) красный: откат корпуса назвал дрейф персиста gtrackLanes проекта forestmeditation",
-      "area": "MindWaveCore/uitest/src/scenario-corpus-persist-rollback.ts",
+      "area": "GnauralCore/ui/composables/use-project-view-state.ts (bindProjectViewState) и восстановление секции waveform в components/TracksPanel.vue — наблюдатели пути без immediate; с ET2.5 панель монтируется по вкладке уже с открытым файлом",
       "severity": "medium",
-      "status": "new",
+      "status": "triage",
       "discoveredAt": "2026-10-28",
       "source": {
         "layer": "scenario",
@@ -4155,14 +4167,21 @@
         "seed": null,
         "detail": "T-102: FAIL 8/9: «откат назвал дрейф: persistDrift[forestmeditation-2b541535] = [gtrackLanes]». Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-102.log (+ .server.log, .ui-diag.log)."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "Бисекция T-102 по коммитам GnauralCore (сборка Gnauralcity + night-run --only=T-102): 59230ee, 6087e94, 419cadb, 8ec1284 — OK; 580e861 (ET2.5) — FAIL",
+        "Механизм: панель дорожек монтируется по вкладке, путь после монтирования не меняется — наблюдатель пути восстановления не срабатывает; «весь вид», поставленный поверхностью поверх null, уходит записью секции viewTracks поверх сохранённого окна; так же настройки волны (секция waveform) не читаются",
+        "Руками: открыть файл, призумить спектр (окно вида сохраняется в проект), открыть другой файл и вернуться — до исправления окно сброшено к полному виду",
+        "Юнит ui/composables/et25-view-state-mount.test.ts: привязка при уже стоящем пути — красный на HEAD 31ebc02 (копией use-project-view-state.ts), зелёный после"
+      ],
+      "expected": "Открытый файл показывается со своим сохранённым окном вида спектра и своими настройками волны (как до ET2.5).",
+      "actual": "После ET2.5 при каждом открытии файла окно вида сбрасывалось к полному и затирало сохранённое; настройки волны файла не применялись.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": "",
+      "notes": [
+        "Регрессия ET2.5 плана editor-tabs, найдена гейтом ET2.7 и в нём же исправлена: GnauralCore 92e2ed5 (оба наблюдателя пути — immediate). T-102 зелёный дважды; T-35, T-01 зелёные. Ждёт вердикта владельца; замок — юнит et25-view-state-mount (в реестр — через /qa close)."
+      ],
       "updatedAt": "2026-10-28"
     },
     {
@@ -4170,7 +4189,7 @@
       "title": "T-153 (scenario-reconfigure-after-edit) красный: после правки ни один столбец спектра в окне W2 не отличается от картинки до правки (0 из 1594)",
       "area": "MindWaveCore/uitest/src/scenario-reconfigure-after-edit.ts",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-28",
       "source": {
         "layer": "scenario",
@@ -4178,14 +4197,19 @@
         "seed": null,
         "detail": "T-153: FAIL ×2: «предпосылка: правка заметно меняет спектр в окне W2 — честный пересчёт отличается от картинки до правки — заметно иных столбцов 0 из 1594, наибольшее 0/255»; «после правки и смены окна экран заметно отличается от картинки ДО правки (F-0108)» — 0 из 1594. Артефакты: uitest/artifacts/forest-2026-10-28-03-20-22/T-153.log (+ .server.log, .ui-diag.log)."
       },
-      "repro": [],
-      "expected": "",
-      "actual": "",
+      "repro": [
+        "node src/night-run.ts --no-verify --only=T-153 на корпусе: «заметно иных столбцов 0 из 1594» (предпосылка) — FAIL; так же на GnauralCore f8b434c",
+        "T-153 заведён 2026-10-27 (SRE2.1) и проверялся на фикстуре; R-2026-10-28-01 — его первый корпусный прогон"
+      ],
+      "expected": "Замок про звук идёт там, где его правка слышима.",
+      "actual": "На корпусе Forest правка сценария неслышима — предпосылка не выполнялась.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": "",
+      "notes": [
+        "Отклонено: дефект теста (корпус ему не годится), тот же механизм, что F-0109. Починено: corpusSafe:false + причина; зелёный дважды тем же конвейером (51 с)."
+      ],
       "updatedAt": "2026-10-28"
     }
   ]
