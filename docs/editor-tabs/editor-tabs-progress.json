@@ -493,27 +493,47 @@
       "id": "ET3.1",
       "phase": "3. Полоса («Выгружать»)",
       "title": "Полоса вкладок в режиме «Выгружать» (ET-D2, ET-D6, ET-D13): компонент полосы — вкладки, пометка играющего, крестик, «+» с недавними и «Открыть…», перетаскивание; несколько вкладок; список вкладок в view-ключе, восстановление после перезапуска с ленивой загрузкой фоновых, плашка об исчезнувших",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.7"
       ],
       "artifacts": [
+        "GnauralCore/ui/stores/audio.ts",
+        "GnauralCore/ui/composables/use-audio-file-selection.ts",
+        "GnauralCore/ui/components/EditorTabStrip.vue",
+        "GnauralCore/ui/composables/editor-tab-strip-rules.ts",
+        "GnauralCore/ui/composables/editor-tabs-persist.ts",
+        "GnauralCore/ui/stores/editor-tabs-restore.ts",
         "GnauralCore/ui/pages/AudioPage.vue",
-        "GnauralCore/ui/components",
-        "GnauralCore/ui/view-keys.ts"
+        "GnauralCore/ui/view-keys.ts",
+        "GnauralCore/ui/view-keys.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/stores/et31-tabs-store.test.ts",
+        "GnauralCore/ui/stores/editor-tabs-store.test.ts",
+        "GnauralCore/ui/composables/editor-tab-strip-rules.test.ts",
+        "GnauralCore/ui/composables/editor-tabs-persist.test.ts",
+        "GnauralCore/ui/stores/editor-tabs-restore.test.ts"
       ],
       "verify": "typecheck и сборка обоих хостов; GnauralCore bun run test; юниты полосы и восстановления; VIEW_KEY_NAMES и замок view-keys.test.ts обновлены",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Решение Claude в шаге (отступление от разметки executor=sonnet по правилу ET-D19 «стор и разделение показан/играет — Opus»): шаг разделён — состояние стора с несколькими вкладками и закрытие вкладки общей точкой выбора сделал Opus, полосу вкладок и сохранение/восстановление списка — субагент Sonnet 5.5 High.",
+        "исполнитель (стор): Opus. stores/audio.ts: openTabs (порядок) + неявная вкладка выбора (selectedNode, поставленный мимо selectPath, — открыт, в конце; урок ET2.1), userTabs, editorTabs = userTabs + временная вкладка файла, играющего по запуску другого окна (engineTab — следование фазы 2 сохранено до ET3.4); selectPath/selectExternalPath открывают или активируют (isSameProjectPath — одна вкладка на файл, ET-D1), selectPath(null) закрывает все; closeTab — закрыта активная → соседняя правая, иначе левая, тем же selectExternalPath (выбор закрываемой снимается до активации — иначе она возвращалась в список неявной вкладкой, найдено юнитом), последняя — пустой редактор; moveTab; seedTabs — посев без загрузки (ET-D6). use-audio-file-selection.closeTab: дописывает отложенные записи слоя вкладки (gtrackLanesForTab, отказ записи вкладку не держит — лечит журнал), закрытие активной — порядком selectWith (стоп живой сессии FS-D5, зонд канала), вкладки играющего (в т.ч. временной) — со стопом (ET-D3), фоновой в простое — без стопа. Правила звука выбора файла не менялись (до ET3.4). Юниты ui/stores/et31-tabs-store.test.ts (10): открытие/активация другим написанием пути, закрытие фоновой и активной (правая, левая, последняя), перестановка, неявная вкладка выбора, посев без загрузки (fetchSchedule не звался до активации), временная вкладка играющего; closeTab общей точки: активная играющая — стоп и соседняя, фоновая в простое — без стопа, временная играющего — стоп. editor-tabs-store.test.ts (ET2.1): два ожидания фазы 2 «другой файл заменяет единственную вкладку» переписаны под фазу 3 «открывается рядом» (остальная семантика — показ, стоп, долг — та же).",
+        "исполнитель (полоса и восстановление): Sonnet 5.5 High; ревью Opus: прочитан весь diff AudioPage (блок «Текущий файл» заменён EditorTabStrip; все действия полосы — через fileSelection: select → selectExternalPath, close → closeTab, недавние → selectPath, «Открыть…» → тот же openFileDialog, что меню «Файл»; move → audio.moveTab; selectedFileLabel и стили старого блока сняты; восстановление цепочкой ДО openDefaultProjectAtStartup, плашка о пропавших — одна), стор editor-tabs-restore (один раз за запуск — признак до первого await, повторный вызов ждёт первый; существование — /fs/stat файлового сервера с 5-с сроком, непроверяемое считается существующим; seedTabs без загрузки; активация — только если редактор свободен по decideEditorVacancy, тому же правилу, что noname: ждёт первого снимка движка, при живом звуке или уже выбранном файле вкладки встают в полосу без открытия; запись списка — наблюдатель в своей области после восстановления, immediate), editor-tabs-persist (формат {v:1,tabs,active}, битое — пусто, временная вкладка движка не сохраняется), замок view-keys (список MindWave = 4bb93a2 + явный список KEYS_ADDED_AFTER_4BB93A2 = [mindwave-editor-tabs], побайтно — не ослаблен), локали (audio.currentFile/noFileSelected сняты — сверено grep по пяти репо: потребителей нет). Подсказка пути — app-tooltip (AGENTS.md запрещает title). Отмечено субагентом: проверка существования работает только для loopback-клиента (иначе пропажа видна при первой активации); клик по неактивной вкладке при живом звуке останавливает его (правило выбора FS-D5 — пересматривает ET3.4).",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2599 pass / 9 skip / 0 fail, 2608 тестов в 197 файлах (186 с); промежуточно (только стор) 2556/9/0. MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded. AudioPage.vue CRLF 2125/2125.",
+        "Живая проба (временная uitest/src/probe-et31-tab-strip.ts, gnauralcity, песочница, после пересборки; удалена после прогона — замки вкладок ET5.1): две фикстуры открыты — в полосе noname (открыт стартом, теперь остаётся вкладкой, ET-D7), points, circle, активна circle; клик по вкладке активирует её; перезагрузка страницы — те же вкладки, активна та же; крестик активной — её нет, активна соседняя; ошибок страницы нет — 7/7 PASS. Снимки uitest/artifacts/et31-strip-two.png и et31-strip-one.png: вкладки справа от «Меню», активная подчёркнута, крестики, «+», подсказка с полным путём.",
+        "Известно и ожидаемо по плану: блок «Текущий файл» снят — 14 сценариев uitest, ходящих в него, переводит ET3.3. Коммит GnauralCore 72ad5ee."
+      ]
     },
     {
       "id": "ET3.2",
       "phase": "3. Полоса («Выгружать»)",
       "title": "Жизнь вкладки (ET-D7, ET-D15, ET-D20, ET-D22): одна вкладка noname; переименование и «Сохранить как» меняют путь вкладки; удаление проекта закрывает вкладку; старт с восстановленными вкладками и играющим файлом; «очищать журнал при закрытии» — при закрытии вкладки и выходе",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET3.1"
@@ -525,7 +545,7 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юниты жизни вкладки и журнала; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии noname (NP), переименования, удаления проекта и T-73 зелёные",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -792,6 +812,11 @@
       "at": "2026-10-28",
       "step": "ET2.7",
       "note": "ET2.7 done — фаза 2 закрыта: профиль full 90/90 (R-2026-10-28-02) после разбора первого прогона (регрессия ET2.5 F-0111 исправлена GnauralCore 92e2ed5; F-0109/F-0110/F-0112 — дефекты тестов). F-0111 ждёт вердикта владельца. ET3.1 active (Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET3.1",
+      "note": "ET3.1 done: несколько вкладок, полоса вместо «Текущий файл», перестановка, сохранение и восстановление списка вкладок (GnauralCore 72ad5ee). Шаг разделён: стор — Opus, полоса и восстановление — Sonnet. ET3.2 active (Opus)."
     }
   ]
 }
