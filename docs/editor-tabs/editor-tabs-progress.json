@@ -776,7 +776,7 @@
       "id": "ET4.3",
       "phase": "4. Режимы фона",
       "title": "Приоритет рендера (ET-D8, бывший SWR1.3): учёт спроса в едином пропуске (audio-render.ts), PID из defaultRenderGnaural; фоновая вкладка — idle, активация — обычный; закрытая / без спроса — брошенный, не больше двух, третий обрывает старейший (дерево по PID, временный WAV удалён, кэш не тронут); строки следа",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET4.2"
@@ -784,19 +784,32 @@
       "artifacts": [
         "GnauralCore/server/audio-render.ts",
         "GnauralCore/server/spectrogram-audio-source.ts",
-        "GnauralCore/server/spectrogram-session.ts"
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/render-pass.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/ui/protocol/spectrogram.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/server/render-pass.test.ts",
+        "GnauralCore/server/render-priority.test.ts",
+        "GnauralCore/server/spectrogram-session-render-demand.test.ts"
       ],
       "verify": "юниты единого пропуска с подставленными setPriority/обрывом (idle, обычный при спросе, обрыв старейшего, спрос проигрывателя держит обычный); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; проба probe-quick-file-switch-graphs.ts --chain; ревью Opus — учёт спроса проигрывателя и обрыв дерева",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff. Модель спроса (по схеме ревьюера, ET-D8 вместо определения SWR-D4): единый пропуск (render-pass.ts, вынесен из audio-render.ts; ключ — путь кэша, обещание в карте до await, RS-D3) держит состояние спроса вкладок (сокет × идентичность файла): active / background / нет записи; ждущий — проигрыватель (всегда живой) или вкладка. Уровень рендера: хоть один живой → обычный; иначе хоть один фон → idle, не под потолком, не обрывается, доходит до кэша; иначе брошенный → idle под потолком 2, третий обрывает старейший (taskkill /PID /T /F, временный WAV удалён, кэш не тронут — замыкание проверяет isAborted до переименования, ждущим RenderAbortedError; PID ещё нет — гасится по onSpawn). Пересчёт на каждое изменение спроса и нового ждущего. PID — через onSpawn из defaultRenderGnaural и HTTP-рендера проигрывателя. Протокол: release-file.reason background|closed (нет — background; иное — негодное сообщение); панель при уходе в фон шлёт background, при размонтировании закрытой вкладки — closed; сессия: открытие активирует спрос, если файл не освобождён после прихода открытия (releaseEpoch), dispose снимает все спросы сокета. Строки следа SWR-D6 «render понижен до idle (фон|брошен)», «обычный приоритет (спрос)», «ОБОРВАН брошенный (третий)» (+ «остаётся idle: фон -> брошен») с файлом, PID, мс.",
+        "Юниты (исполнитель; проверено прогоном Opus в составе набора): render-pass.test.ts (9) — случаи 1–6 ревьюера, строки следа, обрыв до PID, повтор после обрыва; render-priority.test.ts (5) — настоящая цепочка источник → createAudioRenderer → пропуск с подставными setPriority/killTree (PID → idle/обычный, три брошенных → обрыв старейшего по PID, два сокета, activate, без renderDemand — прежнее поведение); spectrogram-session-render-demand.test.ts (5) — сессия → acquire/setFileDemand, dropDemands на dispose, гард reason. Красный до правки (копиями HEAD, cmp): render-priority + session-render-demand 0/10; render-pass — модуль отсутствует. Устойчивость: 60 прогонов подряд — 0 падений (исполнитель).",
+        "Живая проверка Opus. Проба probe-quick-file-switch-graphs.ts --chain (gnauralcity): последний файл нарисован за 7715 мс, слепого окна нет; в следе «render понижен до idle (фон)» для qs-chain-a (pid 20256) и qs-chain-b (pid 16040) с release reason=background; класс процессов (Get-Process, выборка раз в 0.7 с): a и b — Idle, c и контроль — Normal. Скретч-проба probe-et43-abandon.ts: три длинных файла (90 мин), закрыты три вкладки во время рендера — release reason=closed у всех, «остаётся idle: фон -> брошен» ×3, ровно один «ОБОРВАН брошенный (третий)» — старейший et43-long1 (pid 22780), его процесс погашен (из трёх Gnaural.exe осталось два), двое других идут дальше; после остановки песочницы Gnaural.exe не осталось ни одного — ЗЕЛЁНО.",
+        "GnauralCore `bun run test`: 2653 pass / 9 skip / 0 fail, 2662 теста в 205 файлах (189 с). MindWaveCore/server `bun run test` — 111 pass / 0 fail; `bun run typecheck` — exit 0. MindWaveCore/ui и Gnauralcity/ui typecheck — exit 0, build по очереди — exit 0. Вне пропуска (замечание исполнителя): диапазонные рендеры заплаток/прогрева и экспорт идут мимо renderOnce — приоритет им не меняется. Коммит GnauralCore 261e08b."
+      ]
     },
     {
       "id": "ET4.4",
       "phase": "4. Режимы фона",
       "title": "Режим «Держит всё» (ET-D4, ET-D13, ET-D24): предел ЧИСЛА анализов — по файлу, а не на сокет (сегодня 6 на сокет — рассчитан на один файл); предел байт по различным общим копиям (SWR-D14) остаётся общим сторожем памяти; жертва сверх предела — анализы фоновой вкладки, самой давней по возрасту (возраст — приход открытия, SWR-D14), анализы активной вкладки не вытесняются никогда (F-0107); вытесненная вкладка ведёт себя как в «Модель и картинка»; часы простоя и группы подготовки звука — по файлу",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET4.3"
@@ -805,7 +818,7 @@
         "GnauralCore/server/spectrogram-session.ts"
       ],
       "verify": "юниты сессии: N файлов по 6 анализов держатся вместе в пределах бюджета, сверх бюджета уходит давняя фоновая и никогда активная, простой одного файла не держит фоновый рендер другого, группы подготовки звука не смешивают файлы; T-150 и T-153 зелёные; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -985,6 +998,11 @@
       "at": "2026-10-28",
       "step": "ET4.2",
       "note": "ET4.2 done: настройка режима фона, конфликт в фоне (значок, диалог при активации), подписка фоновых файлов (GnauralCore 98e7523). ET4.3 active (Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET4.3",
+      "note": "ET4.3 done: приоритет рендера по спросу, обрыв брошенных (GnauralCore 261e08b); живая проверка — idle у фоновых, обрыв старейшего из трёх закрытых. ET4.4 active (Opus)."
     }
   ]
 }
