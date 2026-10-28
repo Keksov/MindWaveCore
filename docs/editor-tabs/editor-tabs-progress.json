@@ -407,26 +407,33 @@
       "id": "ET2.5",
       "phase": "2. Одна вкладка",
       "title": "Панель: TracksPanel по :key вкладки со своим состоянием; хоткеи окна только у активной; плейхед транспорта только у играющей; клик по графику в неиграющей ставит её локальный плейхед (ET-D3, п. 14)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET2.4"
       ],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/pages/AudioPage.vue"
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/components/EditorTabPane.vue"
       ],
       "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; seek-any-graph, сценарии хоткеев (F-0039 и соседи) и плейхеда зелёные",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. AudioPage монтирует TracksPanel в рамке вкладки EditorTabPane (новый компонент: только слот + provideGtrackLanes(props.lanes) при монтировании); :key рамки — projectPathKey пути слоя активной вкладки (activeGtrackLanes().value.filePath), слой — тот же shallowRef: ключ и слой меняются в одном такте, новая рамка рождается со слоем своей вкладки; без вкладок — «пустой» слой, ключ ''. provideGtrackLanes(фасад) со страницы снят — TracksPanel получает слой вкладки. TracksPanel: проп active (withDefaults true — отсутствующий boolean Vue приводит к false) вешает/снимает хоткеи окна (setWindowHotkeys по onMounted/onBeforeUnmount и watch(active)); transportIsOurs = играет файл слоя панели (isSameProjectPath с audio.playingFilePath) или не играет ничего; gtrackPlayheadSec вне своего транспорта — только локальный плейхед; handleSeek вне своего транспорта ставит локальный плейхед и НЕ шлёт seek (ET-D3, п. 14); сброс локального плейхеда при смене displayFilePath снят (у файла своя панель), сброс при старте воспроизведения — только для своего транспорта.",
+        "Решения Claude в шаге: (1) в фазе 2 панель пересоздаётся на каждую смену файла (замена единственной вкладки) — сегодняшний сброс состояния панели наблюдателями заменён монтажом; (2) внутренние наблюдатели панели по audio.displayFilePath (мета-анализ и пр.) оставлены: смонтирована только панель активной вкладки (фаза 2, «Выгружать»), и показанный файл равен файлу её слоя; для скрытых смонтированных панелей «Модель и картинка» их переводит ET4.1. Юнитов не добавлено: компонентных тестов в репозитории нет (TracksPanel не собирается в bun test) — поведение держат сценарии ниже; ветка «чужой транспорт» (играет файл хоста при показанной вкладке) в фазе 2 возникает только на хосте mindwave (ЭЭГ/replay) — её сверяет гейт ET2.7 (ET-D21).",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2534 pass / 9 skip / 0 fail, 2543 теста в 191 файле (185 с). MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded. CRLF: TracksPanel.vue 5018/5018, AudioPage.vue 2147/2147.",
+        "Сценарии (gnauralcity, песочница, после пересборки, строго по одному): verify — T-65 probe-seek-any-graph: «ИТОГО: все поверхности перематывают, соседние жесты целы», 21 PASS; T-87 scenario-f0039-hotkey-surface — OK, 7 PASS; T-88 scenario-point-number-nav — OK, 29 PASS. Сверх verify (панель теперь пересоздаётся при смене файла): T-67 scenario-f0041-file-switch — ЗЕЛЁНО, 20 ПРОШЛО; T-73 scenario-fsc-d6-honest-restore — ЗЕЛЁНО, 16 проверок, три случая; T-115 probe-free-hand — ИТОГО зелёный, 83 проверки; T-08 scenario-jf4-acceptance — OK, 17 PASS. Порты песочницы свободны.",
+        "Коммит GnauralCore 580e861."
+      ]
     },
     {
       "id": "ET2.6",
       "phase": "2. Одна вкладка",
       "title": "Раскладка дока по вкладке (ET-D5): привязка panelLayout к активной вкладке, одинаковое дерево не перестраивается; удаление осиротевших spectrogramShared/viewAudio со строкой реестра руководства (ET-D18)",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.5"
@@ -436,7 +443,7 @@
         "GnauralCore/ui/pages/AudioPage.vue"
       ],
       "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарий раскладки по файлу зелёный; validate-qa.js (реестр секций)",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -747,6 +754,11 @@
       "at": "2026-10-28",
       "step": "ET2.4",
       "note": "ET2.4 done: повтор записи жив, пока вкладка открыта; выход дописывает все вкладки; плашки записи по файлу; цели панелей по вкладке (GnauralCore 8ec1284). Исполнитель Sonnet, ревью и verify Opus. ET2.5 active (Opus)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.5",
+      "note": "ET2.5 done: TracksPanel в рамке вкладки (EditorTabPane, :key — путь слоя), хоткеи окна только у активной, плейхед транспорта только у играющей, клик в неиграющей — локальный плейхед (GnauralCore 580e861). ET2.6 active (Sonnet)."
     }
   ]
 }
