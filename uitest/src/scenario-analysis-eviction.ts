@@ -23,7 +23,8 @@
 //       окончания рендеров брошенных (иначе поздней регистрации не было бы — проверка прошла бы без
 //       события); после окончания всех трёх и затишья следа — смена размера окна: у C нет «no active
 //       analysis», C по-прежнему нарисован, в следе нет вытеснения анализа C, а вытеснения анализов
-//       брошенных — есть (предел шести сработал: давление было).
+//       брошенных — есть (предел шести сработал: давление было). С editor-tabs ET4.1 брошенные — фоновые
+//       вкладки, их анализы освобождает уход в фон (`release-file`): контроль засчитывает освобождение.
 //
 // Частоты сдвинуты на случайную долю герца на прогон, имена — с отметкой прогона: рендер всегда свой,
 // строки следа своих файлов отличимы от чужих (след хоста общий, AGENTS.md).
@@ -163,10 +164,13 @@ const lineTime = (aLine: string): number => Date.parse(aLine.slice(0, aLine.inde
 /** Строки окончания рендера своих файлов (`wav … файл=<имя>-…`), вытеснения и открытия этого прогона. */
 const renderEnds = new Map<string, { readonly line: string; readonly at: number }>()
 const evictions: string[] = []
+/** editor-tabs ET4.1: «освобождено» — уход вкладки в фон освобождает анализы её файла (ET1.2 `release-file`). */
+const releases: string[] = []
 let lastOpenAt = 0
 const pumpTrail = async (aStems: readonly string[]): Promise<void> => {
   for (const line of await trailCursor.take()) {
     if (line.includes("server | analysis evicted ")) evictions.push(line)
+    if (line.includes("server | file released ")) releases.push(line)
     if (line.includes("server | open ")) lastOpenAt = Date.now()
     if (!line.includes("server | wav ")) continue
     for (const stem of aStems) {
@@ -175,6 +179,7 @@ const pumpTrail = async (aStems: readonly string[]): Promise<void> => {
   }
 }
 const evictionsOf = (aStem: string): string[] => evictions.filter((aLine) => aLine.includes(`file=${aStem}.gnaural`))
+const releasesOf = (aStem: string): string[] => releases.filter((aLine) => aLine.includes(`file=${aStem}.gnaural`))
 
 const waitDrawn = async (aPage: Page, aPath: string, aStems: readonly string[]): Promise<{ state: GraphState; at: number | null }> => {
   const started = Date.now()
@@ -325,10 +330,18 @@ try {
     `[БРОШЕННЫЕ] в следе нет вытеснения анализа C (вытеснений C: ${evictionsOf(stemOf(short)).length}` +
       `${evictionsOf(stemOf(short)).length === 0 ? "" : ` — ${evictionsOf(stemOf(short))[0]!.slice(0, 200)}`})`,
   )
+  // editor-tabs ET4.1 (ET-D4, «Модель и картинка»): брошенный файл — это фоновая вкладка, и её анализы
+  // освобождаются уходом в фон (`release-file`, ET1.2); открытие, чей рендер кончился после освобождения,
+  // анализ уже не регистрирует. Давление на предел шести поэтому снимает освобождение, а не вытеснение —
+  // контроль «давление было» засчитывает то и другое: у КАЖДОГО брошенного файла есть строка освобождения
+  // или вытеснения (до ET4.1 — только вытеснение).
   const abandonedEvictions = longStems.reduce((aSum, aStem) => aSum + evictionsOf(aStem).length, 0)
+  const unreleased = longStems.filter((aStem) => releasesOf(aStem).length === 0 && evictionsOf(aStem).length === 0)
   check(
-    abandonedEvictions > 0,
-    `[БРОШЕННЫЕ] контроль: предел сработал — вытеснено анализов брошенных: ${abandonedEvictions} (всего строк вытеснения: ${evictions.length})`,
+    unreleased.length === 0,
+    `[БРОШЕННЫЕ] контроль: анализы брошенных отпущены — освобождением (строк ${longStems.reduce((aSum, aStem) => aSum + releasesOf(aStem).length, 0)}) ` +
+      `или вытеснением (строк ${abandonedEvictions}; всего вытеснений ${evictions.length})` +
+      (unreleased.length === 0 ? "" : ` — НЕ отпущены: ${unreleased.join(", ")}`),
   )
 } finally {
   await browser.close()
