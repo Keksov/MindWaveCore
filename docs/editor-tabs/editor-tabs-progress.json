@@ -698,7 +698,7 @@
       "id": "ET4.1",
       "phase": "4. Режимы фона",
       "title": "Режим «Модель и картинка» (ET-D4): фоновая вкладка держит смонтированную скрытую панель — модель, историю, вид и кадр; скрытая панель без живых слушателей окна и наблюдателей размера; анализы освобождаются (ET1.2); при возврате кадр стоит сразу, свежие тайлы заменяют его",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ET3.5"
@@ -706,13 +706,35 @@
       "artifacts": [
         "GnauralCore/ui/pages/AudioPage.vue",
         "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/composables/use-spectrogram.ts"
+        "GnauralCore/ui/composables/use-spectrogram.ts",
+        "GnauralCore/ui/components/editor-tab-panes.ts",
+        "GnauralCore/ui/composables/background-tab-mode.ts",
+        "GnauralCore/ui/composables/tab-panel-activity.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/noname-view-template.ts",
+        "GnauralCore/ui/components/SpectrogramView.vue",
+        "GnauralCore/ui/components/WaveformView.vue",
+        "GnauralCore/ui/components/SpectrogramMinimap.vue",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/composables/et41-spectrogram-background.test.ts",
+        "GnauralCore/ui/composables/editor-tabs-lanes.test.ts",
+        "GnauralCore/ui/composables/np62-free-hand.test.ts",
+        "MindWaveCore/uitest/src/scenario-analysis-eviction.ts",
+        "MindWaveCore/uitest/src/app-driver.ts"
       ],
       "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; проба: три вкладки, переходы — кадр без часов, в следе освобождение и переоткрытие; профиль ET2.7 без новых красных",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-28",
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Режим фона — background-tab-mode.ts (`model-and-frame` по умолчанию, `unload`, `keep-all` — до ET4.4 как «Модель и картинка»; настройка — ET4.2). Реестр слоёв (use-gtrack-lanes) держит слой каждой открытой вкладки, которую открывали (восстановленные — до первой активации без слоя, ET-D6); слой закрытой вкладки останавливается; в «Выгружать» — только активная (поведение фазы 3); `mounted` — слои с панелью, активная первой; `dropBackground(path)` выбрасывает фоновый слой без дописывания.",
+        "Панели: страница рендерит рамку АКТИВНОЙ вкладки в <keep-alive :include>; рамки фоновых KeepAlive хранит вне документа (editor-tab-panes.ts — рамка с именем на вкладку, бывшая EditorTabPane удалена). Первая редакция держала фоновые панели в документе скрытыми (v-show) — гейт R-2026-10-28-03 показал, что запросы «первый такой элемент на странице» (T-65 strict mode, T-78/T-82 кнопка «Пуск», T-40, T-120) попадают в скрытые панели; KeepAlive убирает их из документа целиком, холст при отсоединении кадр держит (замерено: пиксель rgb(200,10,10) до и после отсоединения).",
+        "Панель активна (tab-panel-activity: provide/inject) только если активна её вкладка В СТОРЕ и KeepAlive её не убрал: без первого условия уходящая панель в промежутке до onDeactivated брала `audio.displayFilePath` новой вкладки, её графики открывали чужой файл и стирали свой кадр (проба: часы на обоих каналах при возврате). Фоновая панель: свои путь/вид/расписание (panelFilePath/panelMode/panelSchedule — у активной буква в букву прежние `audio.display*`), `spectrogram:release-file` своего файла при уходе (ET1.2), изменение расписания в фоне только запоминается; графики (SpectrogramView, WaveformView, SpectrogramMinimap, GTrackView) в фоне не рисуют и не слушают наблюдатель размера (пропущенное — один раз по возврату); use-spectrogram в фоне закрывает анализ С КАДРОМ, открытие и пики ждут возврата, reconfigure отказывает, подкачка тайлов откладывается. Возврат — `activationSeq` в ключе перезагрузки каждого графика и мета-анализ, оба с кадром (тот же путь, что «Сохранить», IR5.2). Хоткеи окна — у активной панели.",
+        "Проба (скретч probe-et41-model-frame.ts, песочница gnauralcity, три файла по 80 с, переходы): в документе одна панель — активная; уход alfa и beta в фон — в следе сервера `file released … analyses=4` у каждого; возврат на alfa — кадр на всех холстах спектра на первом же кадре отрисовки, песочных часов нет (опрос 1 с), через 4 с кадр на месте; уход gamma — `analyses=4`; запросов к освобождённому анализу 0; цепочка журнала alfa заново не запрашивалась (история в памяти). Зелёная дважды подряд на итоговой редакции.",
+        "Регрессия, найденная гейтом и исправленная в шаге: T-118 — после «Сохранить как» из noname (NP-D44) сброс хранилищ noname не доходил до ЖИВОГО фонового слоя noname, и повторное открытие показывало прежнюю раскладку; `resetNonameWithView(..., 'stored')` теперь выбрасывает фоновый слой (`dropBackgroundGtrackLanes`), открытие строит его из сброшенных хранилищ; слой при остановке ничего не дописывает (onScopeDispose — только конец серии повторов). T-150 (F-0107): контроль «давление было» засчитывает освобождение анализов брошенных (фоновых) вкладок, а не только вытеснение (MindWaveCore f34b6c6).",
+        "Юниты: et41-spectrogram-background.test.ts (2) — в фоне анализ закрыт с кадром, сервер не получает ничего (вид, пики, открытие, reconfigure → отказ), возврат отпускает ждавшее открытие (новый анализ, кадр, часов нет); красный на HEAD-копии use-spectrogram.ts (1 fail — первый тест; второй сторожит прежнее «переоткрыть с кадром»). editor-tabs-lanes.test.ts — ET2.2 явно в «Выгружать»; новый ET4.1: фоновый слой с историей, тот же слой при возврате, порядок `mounted`, dropBackground (активный не трогается), закрытие фоновой вкладки, смена режима на лету. np62 — тексты замка под panelMode.",
+        "Verify: GnauralCore `bun run test` — 2636 тестов / 0 fail (гейт). typecheck и сборка обоих хостов — OK. Профиль full (гейт ET2.7): R-2026-10-28-03 — корпус 76/83 (красные разобраны выше), R-2026-10-28-04 после исправлений — корпус 83/83 OK, verify 16/17: spectrum-parity-contract красный по причине окружения — сборка воркера SpectrumCore («worker build failed») не может переписать exe в Gnauralcity/server/vendor, его держит работающий сервер Gnauralcity на порту 3310 (`bun run start`, запущен не прогоном и не этим шагом; процесс не тронут); SpectrumCore этим шагом не изменён (его HEAD a343ac1, рабочее дерево чистое). Коммиты: GnauralCore 4f36228, MindWaveCore f34b6c6."
+      ]
     },
     {
       "id": "ET4.2",
@@ -937,6 +959,11 @@
       "at": "2026-10-28",
       "step": "ET3.6",
       "note": "ET3.6 done: фон ярлыков — активная синяя подложка, играющая зелёная (GnauralCore 219cdcb); замерено пробой. Фаза 3 закрыта; следующий шаг — ET4.1 (pending)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET4.1",
+      "note": "ET4.1 done: «Модель и картинка» — фоновые панели в KeepAlive вне документа, анализы освобождаются, возврат с кадром (GnauralCore 4f36228, MindWaveCore f34b6c6); гейт R-2026-10-28-04 — корпус 83/83. Следующий — ET4.2 (pending, Sonnet)."
     }
   ]
 }
