@@ -433,26 +433,38 @@
       "id": "ET2.6",
       "phase": "2. Одна вкладка",
       "title": "Раскладка дока по вкладке (ET-D5): привязка panelLayout к активной вкладке, одинаковое дерево не перестраивается; удаление осиротевших spectrogramShared/viewAudio со строкой реестра руководства (ET-D18)",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.5"
       ],
       "artifacts": [
         "GnauralCore/ui/composables/use-project-panel-layout.ts",
-        "GnauralCore/ui/pages/AudioPage.vue"
+        "GnauralCore/ui/composables/panel-layout-tab-binding.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/project-sections.ts",
+        "GnauralCore/ui/composables/use-project-view-state.ts",
+        "GnauralCore/server/project-sections.test.ts",
+        "GnauralCore/ui/composables/et26-panel-layout-tab.test.ts",
+        "MindWaveCore/docs/project-store/project-store-api.md"
       ],
       "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарий раскладки по файлу зелёный; validate-qa.js (реестр секций)",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff. Правило привязки раскладки вынесено в panel-layout-tab-binding.ts (без @panel — тот не резолвится в bun test GnauralCore): наблюдатель по projectPathKey пути активной вкладки (другое написание того же файла не перечитывает), охранники applying/restorePending/restoreReqId и сверка вкладки после чтения сохранены, файл без своей раскладки оставляет текущую, битая секция игнорируется; прочитанное дерево после той же deserializeLayout сравнивается с текущим (isSameLayoutTree — структурное равенство JSON-формы без порядка ключей: сериализованные строки равных деревьев расходились бы — порядок ключей у layoutCell и sanitizeNode разный) и, равное, не присваивается — док не перестраивается (ET-D5). use-project-panel-layout.ts — тонкий адаптер (имя секции и read/write остались в нём — их видит замок секций). AudioPage: bindProjectPanelLayout({ filePath: () => audio.activeTab?.path ?? null }); удалены объект spectrogramShared, его наблюдатель сброса, bindProjectViewState('viewAudio') и осиротевшие импорты (ET-D18) — сверено: AudioPage его не provide-ил и в шаблоне не читал, inject('spectrogramShared') в графиках получает объект TracksPanel. viewAudio снят из ui/project-sections.ts; замок server/project-sections.test.ts (вне списка файлов, без правки краснел) теперь требует отсутствия viewAudio в коде. Opus: строка viewAudio снята из таблицы руководства docs/project-store/project-store-api.md, форма viewTracks выписана явно (была «same as viewAudio»). Субагент отметил унаследованное эхо-запись раскладки после применения (наблюдатель дерева с flush pre срабатывает после снятия applying) — поведение прежнее, оставлено (ET-D10), реже: равное дерево больше не присваивается.",
+        "Юниты ui/composables/et26-panel-layout-tab.test.ts (11, настоящие наблюдатели bindPanelLayoutToTab с подставными read/write/parse): равенство деревьев; равное не присваивается (тот же объект tree.value); отличающееся присваивается; без раскладки и с битой секцией — текущая остаётся; смена вкладки читает новый путь, возврат применяет раскладку первого; другое написание пути не перечитывает; запоздавший ответ прежней вкладки не применяется; запись только в файл активной вкладки, без вкладки — никуда; правка в такте смены вкладки в секцию не уходит; проверка исходников (AudioPage даёт activeTab, spectrogramShared/viewAudio/bindProjectViewState в AudioPage нет). Мутации (Opus): отказ «равное не присваивать» снят → 10/1; наблюдатель по сырому пути вместо ключа → 6/5. На исходниках HEAD 8ec1284 (копией use-project-panel-layout.ts, AudioPage.vue, project-sections.ts; модуль правила — новый) → 9/2 (красные — проверки исходников). Файлы возвращены из копии.",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2545 pass / 9 skip / 0 fail, 2554 теста в 192 файлах (185 с). validate-qa.js MindWaveCore/docs/qa: OK — «the guide's 12 project section(s) are the component's registry». MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded. AudioPage.vue CRLF 2121/2121.",
+        "Проба и сценарий (gnauralcity, песочница, после пересборки, по одному): HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts — «Итог: 57/57 проверок прошло»; T-37 scenario-panel-layout-per-file — OK, 7 PASS. Порты песочницы свободны.",
+        "Коммиты: GnauralCore 31ebc02; руководство — в коммите леджера MindWaveCore."
+      ]
     },
     {
       "id": "ET2.7",
       "phase": "2. Одна вкладка",
       "title": "Гейт фазы 2: весь профиль full зелёный старыми тестами (ET-D10); сценарии ЭЭГ и replay на хосте mindwave сверены с ET-D21 — что изменилось сознательно, что сломалось",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET2.6"
@@ -461,7 +473,7 @@
         "MindWaveCore/docs/qa/runs.json"
       ],
       "verify": "/qa run full — без новых красных, кроме разобранных по ET-D21; запись прогона в runs.json",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -759,6 +771,11 @@
       "at": "2026-10-28",
       "step": "ET2.5",
       "note": "ET2.5 done: TracksPanel в рамке вкладки (EditorTabPane, :key — путь слоя), хоткеи окна только у активной, плейхед транспорта только у играющей, клик в неиграющей — локальный плейхед (GnauralCore 580e861). ET2.6 active (Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.6",
+      "note": "ET2.6 done: раскладка дока по активной вкладке, равное дерево не перестраивает док; spectrogramShared/viewAudio сняты вместе со строкой руководства (GnauralCore 31ebc02). ET2.7 active — гейт фазы 2."
     }
   ]
 }

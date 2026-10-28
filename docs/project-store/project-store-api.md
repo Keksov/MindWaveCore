@@ -78,8 +78,7 @@ a row too many or missing is red). This table is the COMPONENT's sections only; 
 | `laneSpectrum` | per-lane spectrum overrides (`use-gtrack-lanes`) | `Record<laneId, SpectrogramSettings>`                          | PR2.1 |
 | `mixExcluded`  | overall-mix exclusions (`use-gtrack-lanes`)      | `{excluded: number[], journalAt: string \| null}` (voice ids) — legacy `number[]` still read | PR2.1, QF2 |
 | `waveform`     | Tracks tab display prefs (`TracksPanel.vue`)     | `{mode, scales, colors, opacities, minimap, link, both}`       | PR2.3 |
-| `viewAudio`    | AudioPage spectrogram viewport                   | `{time: {startSec,endSec}\|null, freq: {lo,hi}\|null}`         | PR2.3 |
-| `viewTracks`   | Tracks tab spectrogram viewport                  | same as `viewAudio`                                            | PR2.3 |
+| `viewTracks`   | Tracks tab spectrogram viewport                  | `{time: {startSec,endSec}\|null, freq: {lo,hi}\|null}`         | PR2.3 |
 | `voiceState`   | voice colour/hidden/muted (`use-voice-state.ts`) | `Record<voiceId, {color?, hidden?, muted?}>`                   | PR2.4 |
 | `panelLayout`  | panel dock layout tree (`use-project-panel-layout.ts` → `@panel/use-panel-layout`) | `{v: 1, root: LayoutNode}` (см. `@panel/layout-model.ts`) | PL6.1 |
 | `lintIgnores`  | hidden lint diagnostics (`use-gtrack-lanes`)     | `{voiceId, rule}[]`                                            | LP3.2 |
