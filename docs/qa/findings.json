@@ -4159,7 +4159,7 @@
       "title": "T-102 (scenario-corpus-persist-rollback) красный: откат корпуса назвал дрейф персиста gtrackLanes проекта forestmeditation",
       "area": "GnauralCore/ui/composables/use-project-view-state.ts (bindProjectViewState) и восстановление секции waveform в components/TracksPanel.vue — наблюдатели пути без immediate; с ET2.5 панель монтируется по вкладке уже с открытым файлом",
       "severity": "medium",
-      "status": "triage",
+      "status": "confirmed",
       "discoveredAt": "2026-10-28",
       "source": {
         "layer": "scenario",
@@ -4178,9 +4178,15 @@
       "invariant": null,
       "plan": null,
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-10-28",
+        "quote": "Ошибка (Recommended) — вариант: «Файл обязан открываться со своим сохранённым окном вида и настройками волны»",
+        "comment": "Вопрос с вариантами в сессии /fix editor-tabs; исправление уже в коде (GnauralCore 92e2ed5)."
+      },
       "notes": [
-        "Регрессия ET2.5 плана editor-tabs, найдена гейтом ET2.7 и в нём же исправлена: GnauralCore 92e2ed5 (оба наблюдателя пути — immediate). T-102 зелёный дважды; T-35, T-01 зелёные. Ждёт вердикта владельца; замок — юнит et25-view-state-mount (в реестр — через /qa close)."
+        "Регрессия ET2.5 плана editor-tabs, найдена гейтом ET2.7 и в нём же исправлена: GnauralCore 92e2ed5 (оба наблюдателя пути — immediate). T-102 зелёный дважды; T-35, T-01 зелёные. Ждёт вердикта владельца; замок — юнит et25-view-state-mount (в реестр — через /qa close).",
+        "2026-10-28 вердикт владельца: «Ошибка» (вопрос с вариантами: файл обязан открываться со своим сохранённым окном вида и настройками волны). Исправление уже в коде (GnauralCore 92e2ed5); закрытие — /qa close F-0111 (юнит et25-view-state-mount в реестр, инвариант)."
       ],
       "updatedAt": "2026-10-28"
     },
