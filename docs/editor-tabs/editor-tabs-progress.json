@@ -339,7 +339,7 @@
       "id": "ET2.3",
       "phase": "2. Одна вкладка",
       "title": "useProject по пути: карта проектов без общего «текущего», кэш getProjectForPath, без общего сброса записей при смене вкладки; Настройки — «открыт в любой вкладке» (isOpenProject, forgetJournalIfOpen)",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.2"
@@ -347,20 +347,30 @@
       "artifacts": [
         "GnauralCore/ui/composables/use-project.ts",
         "GnauralCore/ui/settings/GnauralSettingsTab.vue",
-        "GnauralCore/ui/stores/project-name.ts",
-        "GnauralCore/ui/stores/project-new.ts"
+        "GnauralCore/ui/composables/et23-project-by-path.test.ts",
+        "GnauralCore/ui/settings/settings-tab-actions.test.ts",
+        "GnauralCore/ui/composables/np56-noname-lanes.test.ts",
+        "GnauralCore/ui/composables/use-overall-graphs.test.ts"
       ],
       "verify": "юниты use-project: второй путь не ходит на сервер повторно, устаревание по пути; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии записи секций и удаления проекта зелёные",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High (дважды оборван сетевой ошибкой API — ECONNRESET; второй запуск успел код и юниты, но не свой прогон), дальше шаг доведён Opus. Ревью Opus всего diff: use-project — карта knownProjects по ключу пути + летящие открытия openingProjects; «текущий» остаётся currentProject/currentOpen с правилами QF8/QF9/QF13 без изменений; смена текущего через setCurrentProject кладёт прежний проект другого файла в карту (кроме удалённого/переименованного под нами — deadCurrentIds: T-22, его подхватит 404); поздний ответ устаревшего открытия текущим не становится, но ложится в карту под своим путём, если за время открытия не было «смерти» проекта (projectDeathEpoch); forgetProjectCache снимает все записи с id; onProjectLifecycle: deleted — снимает не-текущие, renamed — старый путь уходит, новый получает проект события без запроса, reset-end — свежие сведения сброса, сброс без ответа — запись пути уходит; отказ открытия не-текущего пути не кэшируется; openProjectForFile больше не зовёт flushPendingProjectWrites (закрытие и выход — как прежде). GnauralSettingsTab: isOpenProject — по editorTabs и isSameProjectPath; forgetJournalIfOpen — gtrackLanesForTab(path)?.forgetJournalAfterProjectDelete().",
+        "Правки Opus после ревью и прогонов: (1) первый полный прогон — 103 красных одной причиной: подставные серверы части старых тестов отвечают на /api/projects/open пустым {}, новый setCurrentProject читал previous.source.path и бросал внутри closeCurrentProject, модуль оставался с прежним текущим — каскадом падали все следующие файлы; введён projectKeyOf (проект без пути в карту не ложится, смена текущего на нём не падает). (2) Правило присоединения к летящему открытию: у субагента чтение присоединялось к записи; это сделало замок NP5.6 («устаревшая секция после заготовки») бессильным — чтения и запись рождения noname разрешались одним обещанием в порядке вызова, предпосылка замка (придержанное открытие) не выстраивалась; теперь открытие делят только запросы ОДНОГО рода (цена — до двух запросов на первом открытии пути); замерено: np56 19/19 трижды, а мутант «ветка заготовки в restoreFromProject → if (false)» на этом правиле красный (18/1). (3) Шов forgetKnownProjectsForTests (по образцу isolateSectionWritesForTests): np56 и use-overall-graphs (NP5.4, QF13) меняют ответы стаба между тестами без событий удаления — карта сбрасывается в их beforeEach; проверки не ослаблены (use-overall-graphs по-прежнему ждёт ровно 2 открытия — записи и восстановления). (4) Битый путь в тесте Настроек ('C:\\qf11\\front.gnaural' с одиночными слэшами — \\f перевод страницы); перенос длинной строки комментария.",
+        "Юниты: ui/composables/et23-project-by-path.test.ts (10, настоящие use-project/project-api/resilient-request, стаб сервера со счётом открытий по пути): второй, параллельный и другим написанием пути getProjectForPath(B) — 1 открытие; текущий остаётся A; отказ не кэшируется (2 открытия, третий вызов из карты); настоящий deleteProject снимает запись (2 открытия); renameProject B→B2 — B2 из события без запроса, B открывается заново; 404 «Project not found» на записи секции B снимает запись, текущий A не тронут; поздний ответ устаревшего A — текущий B, A из карты без запроса; прежний текущий после смены файла — из карты; смена файла не сбрасывает отложенную секцию прежнего (ушла через ≥400 мс своим дебаунсом); контроль — закрытие сбрасывает сразу. settings-tab-actions.test.ts (+1): удаляемый проект открыт в НЕактивной вкладке — вопрос «открытого», журнал забыт слоем этой вкладки; слой выгружен — забывать нечего, падения нет; проект без вкладки — обычный вопрос.",
+        "Красный до правки (копией use-project.ts и GnauralSettingsTab.vue версии HEAD 6087e94): et23 — 1 pass / 9 fail (зелёный — контроль «закрытие сбрасывает сразу»); settings-tab-actions на HEAD-вкладке падает при загрузке (подмена слоя больше не отдаёт useSharedGtrackLanes) — поэтому поведенческий красный мутацией: isOpenProject снова по displayFilePath → 11/1, падает ровно новый тест. Файлы возвращены из копии (cmp).",
+        "GnauralCore `../MindWaveCore/server/bun.exe run test`: 2515 pass / 9 skip / 0 fail, 2524 теста в 187 файлах (184 с) — после правок (1)–(3); промежуточные прогоны: 2413/103 (каскад {}), 2512/3 (use-overall-graphs до шва). MindWaveCore/ui и Gnauralcity/ui `bun run typecheck`: exit 0; `bun run build` обоих по очереди: Build succeeded.",
+        "Сценарии (gnauralcity, песочница, после пересборки, по одному): T-22 scenario-delete-project-journal — OK, 13 PASS; T-35 scenario-lane-view-persist — OK, 11 PASS; T-37 scenario-panel-layout-per-file — OK, 7 PASS; T-118 scenario-np34-save-as-rename — OK, 104 PASS, 0 FAIL. Порты песочницы после прогонов свободны.",
+        "Коммит GnauralCore 419cadb."
+      ]
     },
     {
       "id": "ET2.4",
       "phase": "2. Одна вкладка",
       "title": "Запись по вкладке: повтор записи жив, пока вкладка открыта (writeRetryStillOwned); выход дописывает все вкладки; плашки записи от всех вкладок с именем файла; цели панелей (редактор дорожки, спектр дорожки, инспектор точки) — по вкладке",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET2.3"
@@ -373,7 +383,7 @@
         "GnauralCore/ui/composables/use-point-inspector.ts"
       ],
       "verify": "юниты: повтор записи не бросает открытую вкладку, выход пишет все, цель панели не переносится на чужую модель; GnauralCore bun run test; typecheck и сборка обоих хостов; сценарии записи (idle-write-loss, busy-write) зелёные",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -712,6 +722,11 @@
       "at": "2026-10-28",
       "step": "ET2.2",
       "note": "Дополнение ET2.2 (GnauralCore 6087e94): события журнала «проект исчез» и «результат записи пачки» — подписки по слою с путём события вместо одной ячейки."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET2.3",
+      "note": "ET2.3 done: проекты по пути — карта без общего «текущего», без общего сброса записей при смене файла; Настройки — «открыт в любой вкладке» (GnauralCore 419cadb). Субагент Sonnet дважды оборван сетью, шаг доведён Opus. ET2.4 active (Sonnet)."
     }
   ]
 }
