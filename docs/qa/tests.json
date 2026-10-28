@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-10-28",
-  "nextId": 155,
+  "nextId": 170,
   "profiles": {
     "fast": [
       "T-85",
@@ -67,7 +67,9 @@
       "T-139",
       "T-141",
       "T-144",
-      "T-153"
+      "T-153",
+      "T-168",
+      "T-169"
     ],
     "full": [
       "T-85",
@@ -166,7 +168,9 @@
       "T-158",
       "T-159",
       "T-160",
-      "T-161"
+      "T-161",
+      "T-168",
+      "T-169"
     ],
     "soak": [
       "T-05",
@@ -271,7 +275,9 @@
       "T-158",
       "T-159",
       "T-160",
-      "T-161"
+      "T-161",
+      "T-169",
+      "T-168"
     ]
   },
   "tests": [
@@ -3286,6 +3292,40 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "ET4.2 (GnauralCore 98e7523)."
+    },
+    {
+      "id": "T-168",
+      "title": "Окно вида восстанавливается и тогда, когда поверхность привязывается с УЖЕ стоящим путём файла: окно и частота файла применены, «весь вид» поверхности поверх null не записан в секцию (юнит F-0111, bindProjectViewState)",
+      "file": "../GnauralCore/ui/composables/et25-view-state-mount.test.ts",
+      "cmd": "bun test ui/composables/et25-view-state-mount.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I93"
+      ],
+      "costSec": 3,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Замок F-0111 (GnauralCore 92e2ed5, шаг ET2.7). /qa close 2026-10-28: красный на коде до исправления (use-project-view-state.ts без immediate у наблюдателя пути — окно не восстановлено за 3 с), зелёный на текущем."
+    },
+    {
+      "id": "T-169",
+      "title": "Файл, открытый в новой панели вкладки, показывает СВОИ настройки волны (секция waveform), а не умолчание редактора: у A миникарта «волна», у B «наложение», вкладка A закрыта и открыта заново — «волна»; B держит своё; значение A на диске не переписано (замок F-0111)",
+      "file": "uitest/src/scenario-et-waveform-prefs-mount.ts",
+      "cmd": "node src/scenario-et-waveform-prefs-mount.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I93"
+      ],
+      "costSec": 30,
+      "state": "enabled",
+      "lastRun": "2026-10-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён /qa close F-0111 (2026-10-28). Красный на коде до исправления (TracksPanel.vue без immediate у наблюдателя пути восстановления секции waveform; сборка Gnauralcity): A открыт с «наложением» — умолчанием редактора после правки B; зелёный на текущем трижды. Контроль: перед повторным открытием A умолчание редактора — «наложение», ожидаемое «волна» без восстановления ложно. Порт 3427. Окно вида (вторая половина находки) — T-168 и корпусный T-102."
     }
   ]
 }
