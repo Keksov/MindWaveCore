@@ -59,7 +59,15 @@ import { basename, join } from "node:path"
 
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import {
+  describeEditorStrip,
+  EDITOR_TAB_STRIP_SELECTOR,
+  pickRecentFile,
+  preloadFixture,
+  selectedFileLabel,
+  tracksPanel,
+  TRACKS_PANEL_SELECTOR,
+} from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail } from "./ws-break-stand.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -212,11 +220,15 @@ const samePath = (aLeft: string | null, aRight: string | null): boolean =>
 
 const laneTitles = async (aPage: Page): Promise<string[]> =>
   (await aPage.evaluate(
-    `[...document.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title')].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
+    // ET-D11: запрос — внутри панели дорожек, не по документу.
+    `[...(document.querySelector(${JSON.stringify(TRACKS_PANEL_SELECTOR)})?.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title') ?? [])].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
   )) as string[]
 
-const dropdownLabel = async (aPage: Page): Promise<string> =>
-  (await aPage.locator(".audio-page__file-dropdown").first().innerText()).replace(/\s+/gu, " ").trim()
+/**
+ * Бывшая надпись «Текущий файл» = выбор пользователя (audio.selectedPath, ET3.3); её переосмысление
+ * под вкладки — ET3.4. Здесь только контрольная строка вывода.
+ */
+const dropdownLabel = async (aPage: Page): Promise<string> => await selectedFileLabel(aPage)
 
 /** Настоящий wsService со страницы (плагин кладёт синглтон из ws.ts в app.provide). */
 const sendReal = async (aPage: Page, aMessage: unknown): Promise<boolean> =>
@@ -252,12 +264,8 @@ async function waitUntil<T>(
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
 
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+// ET3.3: жест выбора файла — «+» в полосе вкладок → недавний файл (прежний список «Текущий файл»).
+const pickFromDropdown = pickRecentFile
 
 if (withdrawSandboxDirEnv()) {
   say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
@@ -285,7 +293,7 @@ const newWindow = async (): Promise<{ context: BrowserContext; page: Page }> => 
   const page = await context.newPage()
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
-  await page.locator(".audio-page__file-dropdown").first().waitFor({ timeout: 60_000 })
+  await page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
   return { context, page }
 }
 
@@ -300,7 +308,7 @@ try {
   // ── ЗАПУСКАЮЩЕЕ окно: оно же свидетель для «что на самом деле делает движок» ───────────────
   const starter = await newWindow()
   await preloadFixture(starter.page, fixtureB)
-  await starter.page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(starter.page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   const titlesB = (await waitUntil(() => laneTitles(starter.page), (aT) => aT.length > 0, 90_000)).value
   await preloadFixture(starter.page, fixtureA)
   const titlesA = (await waitUntil(() => laneTitles(starter.page), (aT) => aT.length > 0 && !same(aT, titlesB), 90_000)).value
@@ -373,7 +381,7 @@ try {
     info(`${aCase}: audio_stop в логе сервера после чужого запуска: ${stopsAfter}`)
     info(`${aCase}: движок сейчас: transport=${engineAfter.remoteTransportState}, файл=${engineAfter.activeFilePath === null ? "(нет)" : basename(engineAfter.activeFilePath)}, позиция=${engineAfter.positionSec} с`)
     info(`${aCase}: тело наблюдаемого окна: ${show(bodyObserved)}`)
-    info(`${aCase}: надпись наблюдаемого окна: «${labelObserved}» (КОНТРОЛЬ)`)
+    info(`${aCase}: бывшая надпись «Текущий файл» наблюдаемого окна (выбор, selectedPath): «${labelObserved}» (КОНТРОЛЬ); полоса: ${await describeEditorStrip(observed.page)}`)
 
     check(
       `${aCase}: ГЛАВНОЕ 1 — наблюдаемое окно НЕ послало стоп (чужой запуск не ветировано)`,
@@ -436,7 +444,7 @@ try {
       // Первый раз: положить B в недавние (тот же продуктовый путь, что и диалог открытия).
       info(`B нет в недавних наблюдаемого окна (там: ${recent.length === 0 ? "пусто" : recent.map((aPath) => basename(aPath)).join(", ")}) — подгружаю его`)
       await preloadFixture(observed.page, fixtureB)
-      await observed.page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+      await tracksPanel(observed.page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
     }
     await pickFromDropdown(observed.page, fixtureB)
     await waitUntil(() => laneTitles(observed.page), (aT) => same(aT, titlesB), WAIT_MS)

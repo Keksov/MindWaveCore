@@ -15,7 +15,7 @@
 //     любой наблюдавшейся задержки, а НАСТОЯЩЕЕ время печатается каждым прогоном.
 // Провал предзагрузки — провал ОБВЯЗКИ, не вердикт теста (ADB-D4): ошибка называет стадию,
 // реальное время, состояние страницы (readyState, href, body[0..200]) и число заходов.
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
 
 /** Страховка на подъём JS и на выбор файла: ~270× медианы здорового подъёма 224 мс (ADB1.2). */
 const RISE_CEILING_MS = 60_000
@@ -124,4 +124,107 @@ export async function preloadFixture(aPage: Page, aFixturePath: string): Promise
     // Провал обвязки, не вердикт теста (ADB-D4): в таблице прогона это «не запустился (почему)».
     throw new Error(`предзагрузка фикстуры не удалась: ${diagnostics}`)
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// ET3.3 (editor-tabs): общее для сценариев, которые раньше жили на блоке «Текущий файл» строки меню
+// (кнопка .audio-page__file-dropdown + список недавних .audio-page__recent-list). В ET3.1 блок
+// заменён полосой вкладок (GnauralCore/ui/components/EditorTabStrip.vue); жест выбора файла теперь —
+// «+» в конце полосы → недавний файл, ТА ЖЕ общая точка fileSelection.selectPath, что и у строки
+// прежнего списка.
+// ---------------------------------------------------------------------------------------------
+
+/** Корень полосы вкладок. Готовность UI (прежняя «кнопка Текущий файл») = появление этого корня. */
+export const EDITOR_TAB_STRIP_SELECTOR = "[data-editor-tab-strip]"
+
+/**
+ * Корень компонента TracksPanel (тело редактора: дорожки, общие стопки). ET-D11: DOM-запросы к
+ * содержимому редактора идут ВНУТРИ панели, а не по документу. Сегодня смонтирована одна панель
+ * (режим «Выгружать»), поэтому результат совпадает с прежним «по документу». При нескольких
+ * смонтированных панелях (шаг ET4.1) помощник ОБЯЗАН выбирать панель АКТИВНОЙ вкладки — `.first()`
+ * тогда станет неверным, и править его надо здесь, в одном месте.
+ */
+export const TRACKS_PANEL_SELECTOR = ".audio-page__output-section--spectrogram"
+
+export const tracksPanel = (aPage: Page): Locator => aPage.locator(TRACKS_PANEL_SELECTOR).first()
+
+/** Путь в сравнимом виде: без учёта регистра и направления слэшей (Windows-пути вкладок и списков). */
+export const normalizeTabPath = (aPath: string): string => aPath.replace(/\\/gu, "/").toLowerCase()
+
+/**
+ * НАСТОЯЩИЙ жест владельца: раскрыть «+» в конце полосы вкладок и щёлкнуть недавний файл с этим
+ * путём. Прямой аналог прежнего «раскрыть список «Текущий файл» и щёлкнуть строку». Файл обязан
+ * быть в недавних (его кладёт туда предзагрузка/прежний выбор — как и для старого списка); иначе
+ * честный отказ с перечнем того, что в меню есть.
+ */
+export async function pickRecentFile(aPage: Page, aPath: string): Promise<void> {
+  const menu = aPage.locator(".editor-tab-strip__menu")
+  // Меню прошлого жеста может ещё закрываться (переход q-menu): ждём его исчезновения ДО клика по «+»,
+  // иначе «+» сработал бы как закрытие, а локатор поймал бы старое меню. На момент самого жеста
+  // это не влияет — ожидание стоит перед ним.
+  await menu.first().waitFor({ state: "detached", timeout: 10_000 }).catch(() => undefined)
+  await aPage.locator("[data-editor-tab-add]").first().click({ timeout: 15_000 })
+  await menu.first().waitFor({ timeout: 15_000 })
+  const recents = menu.locator("[data-editor-tab-recent]")
+  const paths = await recents.evaluateAll((aEls) => aEls.map((aEl) => aEl.getAttribute("data-recent-path") ?? ""))
+  const wanted = normalizeTabPath(aPath)
+  const index = paths.findIndex((aItem) => normalizeTabPath(aItem) === wanted)
+  if (index < 0) {
+    throw new Error(`pickRecentFile: «${aPath}» нет среди недавних меню «+» (есть: ${JSON.stringify(paths)})`)
+  }
+  await recents.nth(index).click({ timeout: 15_000 })
+}
+
+/** Вкладки полосы глазами пользователя: [{path, name, active, playing, temporary}] по порядку. */
+export interface EditorStripTab {
+  readonly path: string
+  readonly name: string
+  readonly active: boolean
+  readonly playing: boolean
+  readonly temporary: boolean
+}
+
+export async function readEditorStrip(aPage: Page): Promise<EditorStripTab[]> {
+  return await aPage.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-editor-tab-strip] [data-editor-tab]")].map((aEl) => ({
+      path: aEl.getAttribute("data-tab-path") ?? "",
+      name: (aEl.querySelector(".editor-tab-strip__name")?.textContent ?? "").trim(),
+      active: aEl.getAttribute("data-tab-active") === "true",
+      playing: aEl.getAttribute("data-tab-playing") === "true",
+      temporary: aEl.getAttribute("data-tab-temporary") === "true",
+    })))
+}
+
+/** Полоса одной строкой — ТОЛЬКО для контрольных строк вывода, вердикта она не выносит. */
+export async function describeEditorStrip(aPage: Page): Promise<string> {
+  const tabs = await readEditorStrip(aPage)
+  if (tabs.length === 0) return "вкладки: (нет)"
+  const names = tabs.map((aTab) =>
+    `${aTab.name}${aTab.temporary ? "~" : ""}${aTab.playing ? "♪" : ""}`).join(", ")
+  const active = tabs.find((aTab) => aTab.active)
+  return `вкладки: ${names}; активна: ${active === undefined ? "(нет)" : active.name}`
+}
+
+/**
+ * Бывшая надпись «Текущий файл» = ВЫБОР ПОЛЬЗОВАТЕЛЯ (audio.selectedPath), а не «что активно в полосе»:
+ * временная вкладка файла, играющего по запуску ДРУГОГО окна, в полосе АКТИВНА, но выбором не является.
+ * Переосмысление этих проверок под вкладки — шаг ET3.4. null — выбора нет («файл не выбран»).
+ */
+export async function readSelectedPath(aPage: Page): Promise<string | null> {
+  return await aPage.evaluate(() => {
+    const root = document.querySelector("#q-app") as
+      | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, { selectedPath?: string | null }> } } } } }
+      | null
+    return root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio")?.selectedPath ?? null
+  })
+}
+
+/**
+ * Прежняя надпись «Текущий файл» по смыслу: имя ВЫБРАННОГО пользователем файла (basename от
+ * audio.selectedPath) или «файл не выбран». Читается из стора, не из полосы (см. readSelectedPath).
+ */
+export async function selectedFileLabel(aPage: Page): Promise<string> {
+  const selected = await readSelectedPath(aPage)
+  if (selected === null || selected === "") return "файл не выбран"
+  return selected.split(/[\\/]/u).pop() ?? selected
 }

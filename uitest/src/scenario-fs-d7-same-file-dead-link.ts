@@ -54,7 +54,7 @@ import { basename, join } from "node:path"
 
 import { chromium, type Browser, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import { describeEditorStrip, pickRecentFile, preloadFixture, selectedFileLabel, tracksPanel, TRACKS_PANEL_SELECTOR } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail, startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -144,17 +144,23 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
 
 const laneTitles = async (aPage: Page): Promise<string[]> =>
   (await aPage.evaluate(
-    `[...document.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title')].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
+    // ET-D11: запрос — внутри панели дорожек, не по документу.
+    `[...(document.querySelector(${JSON.stringify(TRACKS_PANEL_SELECTOR)})?.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title') ?? [])].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
   )) as string[]
 
-const dropdownLabel = async (aPage: Page): Promise<string> =>
-  (await aPage.locator(".audio-page__file-dropdown").first().innerText()).replace(/\s+/gu, " ").trim()
+/**
+ * Бывшая надпись «Текущий файл» = выбор пользователя (audio.selectedPath, ET3.3); её переосмысление
+ * под вкладки — ET3.4.
+ */
+const dropdownLabel = async (aPage: Page): Promise<string> => await selectedFileLabel(aPage)
 
 /** Видимый текст страницы; списки файлов исключены — они содержат оба имени (как в замке F-0043). */
 const visibleLines = async (aPage: Page): Promise<string[]> =>
   (await aPage.evaluate(`(() => {
     const overlay = new Set()
-    for (const el of document.querySelectorAll('.q-menu, .q-tooltip, .file-open-panel')) {
+    // ET3.3: полоса вкладок тоже исключена — в ней стоят имена файлов (как в списках); не исключить
+    // её — проверка «новой строки с именем файла быть не должно» теряла бы смысл от самой вкладки.
+    for (const el of document.querySelectorAll('.q-menu, .q-tooltip, .file-open-panel, [data-editor-tab-strip]')) {
       for (const line of String(el.innerText || '').split('\\n')) overlay.add(line.trim())
     }
     return String(document.body.innerText || '')
@@ -187,12 +193,8 @@ async function waitUntil<T>(
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
 
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+// ET3.3: жест выбора файла — «+» в полосе вкладок → недавний файл (прежний список «Текущий файл»).
+const pickFromDropdown = pickRecentFile
 
 if (withdrawSandboxDirEnv()) {
   say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
@@ -235,7 +237,7 @@ try {
 
   // Оба файла в списке недавних (B нужен только мутации), тела различимы.
   await preloadFixture(page, fixtureB)
-  await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   const titlesB = (await waitUntil(() => laneTitles(page), (aT) => aT.length > 0, 90_000)).value
   await preloadFixture(page, fixtureA)
   const titlesA = (await waitUntil(() => laneTitles(page), (aT) => aT.length > 0 && !same(aT, titlesB), 90_000)).value
@@ -334,12 +336,12 @@ try {
   info(`переподключение (новый апгрейд /ws/ui): ${at(reconnectAt)}`)
   info(`новая видимая строка с именем «${nameA}»: ${at(noticeAt)}`)
   info(`тело редактора: ${show(lastBody)}`)
-  info(`надпись «Текущий файл» → «${labelAfter}» (КОНТРОЛЬ)`)
+  info(`бывшая надпись «Текущий файл» (выбор, selectedPath) → «${labelAfter}» (КОНТРОЛЬ); полоса: ${await describeEditorStrip(page)}`)
   info(`стор: display=${afterStore.displayFilePath}, transport=${afterStore.remoteTransportState}`)
   say("")
 
   check(
-    "КОНТРОЛЬ — надпись показывает выбранный файл",
+    "КОНТРОЛЬ — бывшая надпись «Текущий файл» (выбор, selectedPath) показывает выбранный файл",
     labelAfter.includes(basename(target)),
     `надпись «${labelAfter}»`,
   )

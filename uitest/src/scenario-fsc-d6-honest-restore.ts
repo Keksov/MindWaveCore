@@ -55,7 +55,17 @@ import { basename, join } from "node:path"
 
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import {
+  describeEditorStrip,
+  EDITOR_TAB_STRIP_SELECTOR,
+  normalizeTabPath,
+  readEditorStrip,
+  pickRecentFile,
+  preloadFixture,
+  selectedFileLabel,
+  tracksPanel,
+  TRACKS_PANEL_SELECTOR,
+} from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -225,12 +235,18 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
 /** ТЕЛО РЕДАКТОРА: заголовки дорожек. Ничто здесь не читает selectedPath. */
 const laneTitles = async (aPage: Page): Promise<string[]> =>
   (await aPage.evaluate(
-    `[...document.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title')].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
+    // ET-D11: запрос — внутри панели дорожек, не по документу.
+    `[...(document.querySelector(${JSON.stringify(TRACKS_PANEL_SELECTOR)})?.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title') ?? [])].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
   )) as string[]
 
-/** Надпись на кнопке «Текущий файл» — ТОЛЬКО контроль. */
-const dropdownLabel = async (aPage: Page): Promise<string> =>
-  (await aPage.locator(".audio-page__file-dropdown").first().innerText()).replace(/\s+/gu, " ").trim()
+/**
+ * ET3.3: бывшая надпись «Текущий файл» = ВЫБОР ПОЛЬЗОВАТЕЛЯ (audio.selectedPath, «файл не выбран», когда
+ * выбора нет), а НЕ «что активно в полосе»: в новой вкладке окна, где играет A, временная вкладка A в
+ * полосе АКТИВНА, но выбором не является. Контрольные проверки ниже («надпись НЕ показывает играющий
+ * файл», «надпись ведёт выбор») выносят вердикт именно об ЭТОМ — прежний смысл сохранён; их
+ * переосмысление под вкладки — шаг ET3.4.
+ */
+const dropdownLabel = async (aPage: Page): Promise<string> => await selectedFileLabel(aPage)
 
 const same = (aLeft: readonly string[], aRight: readonly string[]): boolean =>
   aLeft.length === aRight.length && aLeft.every((aItem, aIndex) => aItem === aRight[aIndex])
@@ -262,12 +278,8 @@ async function waitUntil<T>(
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
 
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+// ET3.3: жест выбора файла — «+» в полосе вкладок → недавний файл (прежний список «Текущий файл»).
+const pickFromDropdown = pickRecentFile
 
 if (withdrawSandboxDirEnv()) {
   say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры и запускает движок")
@@ -310,7 +322,7 @@ try {
   const first = await newWindow()
   await first.page.goto(`${stand.baseUrl}/#/audio`, { waitUntil: "load" })
   await preloadFixture(first.page, fixtureB)
-  await first.page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(first.page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   const titlesB = (await waitUntil(() => laneTitles(first.page), (aT) => aT.length > 0, 90_000)).value
   await preloadFixture(first.page, fixtureA)
   const titlesA = (await waitUntil(() => laneTitles(first.page), (aT) => aT.length > 0 && !same(aT, titlesB), 90_000)).value
@@ -338,7 +350,7 @@ try {
     const before = failures
     const second = await newWindow()
     await second.page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
-    await second.page.locator(".audio-page__file-dropdown").first().waitFor({ timeout: 60_000 })
+    await second.page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
 
     // ПРЕДУСЛОВИЕ (СБРОС): в этой вкладке НИЧЕГО не выбирали. Без этой строки «тело показывает A»
     // не значило бы ничего: оно могло бы показывать A просто потому, что A выбран.
@@ -353,7 +365,7 @@ try {
     const label = await dropdownLabel(second.page)
     const view = await storeView(second.page)
     info(`случай 1: тело второй вкладки → ${show(synced.value)} (ждали ${synced.ms} мс из ${SYNC_WAIT_MS} мс)`)
-    info(`случай 1: надпись «Текущий файл» → «${label}» (КОНТРОЛЬ)`)
+    info(`случай 1: бывшая надпись «Текущий файл» (выбор, selectedPath) → «${label}» (КОНТРОЛЬ); полоса: ${await describeEditorStrip(second.page)}`)
     info(`случай 1: стор → display=${view.displayFilePath}, transport=${view.remoteTransportState}, canStop=${view.canStop}`)
 
     check(
@@ -385,7 +397,7 @@ try {
     // появляется кнопка (окно −70 мс, FSC1.3). Придержка не меняет механизма — только момент.
     stand.setWsUpgradeMode("hold")
     await first.page.reload({ waitUntil: "load" })
-    await first.page.locator(".audio-page__file-dropdown").first().waitFor({ timeout: 60_000 })
+    await first.page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
 
     // ПРЕДУСЛОВИЕ (СБРОС): страница поднялась ЧИСТОЙ — ни выбора, ни снимка, ни тела. Теперь это
     // видно по-настоящему, а не подразумевается.
@@ -411,12 +423,24 @@ try {
     const label = await dropdownLabel(first.page)
     const view = await storeView(first.page)
     info(`случай 2: тело после F5 → ${show(restored.value)} (ждали ${restored.ms} мс из ${SYNC_WAIT_MS} мс)`)
-    info(`случай 2: надпись «Текущий файл» → «${label}» (КОНТРОЛЬ)`)
+    info(`случай 2: бывшая надпись «Текущий файл» (выбор, selectedPath) → «${label}» (КОНТРОЛЬ); полоса: ${await describeEditorStrip(first.page)}`)
 
+    // editor-tabs ET3.3 (ET-D20, слово владельца п. 20 «Открыть и активировать играющий»): после F5 при
+    // живой сессии пользователя вкладка играющего файла открывается и становится активной — ВЫБОРОМ, но
+    // без жеста: восстановление вкладок усыновляет её тихо (adoptPlayingTab). Прежний контроль «надпись
+    // НЕ показывает играющий файл» запрещал как раз это. Его смысл — «жеста не было» — держится теперь
+    // так: вкладка играющего активна, а долга остановки НЕТ (жест выбора объявил бы его, FS-D7) — звук цел.
+    const stripAfterF5 = await readEditorStrip(first.page)
+    const stopDebt = await first.page.evaluate(() => {
+      const root = document.querySelector("#q-app") as
+        | { __vue_app__?: { config: { globalProperties: { $pinia?: { _s: Map<string, { remoteStopDebt?: unknown }> } } } } }
+        | null
+      return root?.__vue_app__?.config.globalProperties.$pinia?._s.get("audio")?.remoteStopDebt ?? null
+    })
     check(
-      "случай 2: КОНТРОЛЬ — надпись НЕ показывает играющий файл (жеста выбора не было)",
-      !label.includes(basename(fixtureA)),
-      `надпись «${label}»`,
+      "случай 2: КОНТРОЛЬ (ET-D20) — вкладка играющего A открыта и активна, долга остановки нет (жеста выбора не было)",
+      stripAfterF5.some((aTab) => aTab.active && normalizeTabPath(aTab.path) === normalizeTabPath(fixtureA)) && stopDebt === null,
+      `надпись (выбор) «${label}»; ${await describeEditorStrip(first.page)}; долг ${JSON.stringify(stopDebt)}`,
     )
     check(
       "случай 2: ГЛАВНОЕ — редактор САМ вернулся на играющий файл A по первому снимку",
@@ -452,7 +476,7 @@ try {
     // исполнилась, — значит обязано пойти за снимком.
     const other = await newWindow()
     await other.page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
-    await other.page.locator(".audio-page__file-dropdown").first().waitFor({ timeout: 60_000 })
+    await other.page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
     await preloadFixture(other.page, fixtureA)
     await transportButton(other.page, "play_arrow").click({ timeout: 30_000 })
     const otherPlaying = await waitUntil(() => storeView(other.page), (aV) => aV.remoteTransportState === "playing", 90_000)
@@ -466,7 +490,7 @@ try {
     const label = await dropdownLabel(first.page)
     const view = await storeView(first.page)
     info(`случай 3: тело первого окна → ${show(followed.value)} (ждали ${followed.ms} мс из ${SYNC_WAIT_MS} мс)`)
-    info(`случай 3: надпись «Текущий файл» первого окна → «${label}» (КОНТРОЛЬ — там всё ещё B)`)
+    info(`случай 3: бывшая надпись «Текущий файл» первого окна (выбор, selectedPath) → «${label}» (КОНТРОЛЬ — там всё ещё B); полоса: ${await describeEditorStrip(first.page)}`)
     info(`случай 3: стор первого окна → display=${view.displayFilePath}, transport=${view.remoteTransportState}`)
 
     check(

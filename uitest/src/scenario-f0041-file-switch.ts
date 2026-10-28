@@ -48,7 +48,7 @@ import { basename, join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import { describeEditorStrip, pickRecentFile, preloadFixture, selectedFileLabel, tracksPanel, TRACKS_PANEL_SELECTOR } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
@@ -136,16 +136,19 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
  * Общие стопки («Волна»/«Спектр») отсеиваются: их подписи от файла не зависят.
  */
 const laneTitles = async (aPage: Page): Promise<string[]> =>
-  await aPage.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(
+  await aPage.evaluate((aPanel) =>
+    // ET-D11: запрос — внутри панели дорожек, не по документу.
+    [...(document.querySelector(aPanel)?.querySelectorAll<HTMLElement>(
       ".tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title",
-    )]
+    ) ?? [])]
       .map((aEl) => (aEl.textContent ?? "").trim())
-      .filter((aText) => aText !== ""))
+      .filter((aText) => aText !== ""), TRACKS_PANEL_SELECTOR)
 
-/** Надпись на кнопке «Текущий файл» — ТОЛЬКО для контрольной строки, вердикта она не выносит. */
-const dropdownLabel = async (aPage: Page): Promise<string> =>
-  (await aPage.locator(".audio-page__file-dropdown").first().innerText()).replace(/\s+/gu, " ").trim()
+/**
+ * Бывшая надпись «Текущий файл» = выбор пользователя (audio.selectedPath, ET3.3); её переосмысление
+ * под вкладки — ET3.4. Идёт в КОНТРОЛЬНУЮ строку: вердикта о показанном файле она не выносит.
+ */
+const dropdownLabel = async (aPage: Page): Promise<string> => await selectedFileLabel(aPage)
 
 const same = (aLeft: readonly string[], aRight: readonly string[]): boolean =>
   aLeft.length === aRight.length && aLeft.every((aItem, aIndex) => aItem === aRight[aIndex])
@@ -177,13 +180,8 @@ const waitUntil = async <T>(
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
 
-/** НАСТОЯЩИЙ жест владельца: раскрыть список «Текущий файл» и щёлкнуть по строке файла. */
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+/** НАСТОЯЩИЙ жест владельца (ET3.3): раскрыть «+» в полосе вкладок и щёлкнуть недавний файл. */
+const pickFromDropdown = pickRecentFile
 
 // Сценарий ЗАПУСКАЕТ движок и кладёт свои фикстуры рядом с фикстурами песочницы — корпус ему
 // давать нельзя (файлы остались бы в корпусе навсегда). Основную защиту держит раннер
@@ -216,7 +214,7 @@ try {
   // Предзагрузка идёт ТЕМ ЖЕ действием стора, что и диалог открытия, и только сейчас — в простое.
   // Побочно она же кладёт оба пути в недавние файлы, откуда их и берёт дропдаун.
   await preloadFixture(page, fixtureB)
-  await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   const readB = await waitUntil(() => laneTitles(page), (aTitles) => aTitles.length > 0, 90_000)
   const titlesB = readB.value
   info(`дорожки файла B: ${show(titlesB)}`)
@@ -276,7 +274,7 @@ try {
     const switched = await waitUntil(() => laneTitles(page), (aTitles) => same(aTitles, titlesB), SWITCH_WAIT_MS)
     const label = await dropdownLabel(page)
     const state = await storeView(page)
-    info(`${aCase}: надпись на кнопке «Текущий файл» → «${label}»`)
+    info(`${aCase}: бывшая надпись «Текущий файл» (выбор, selectedPath) → «${label}»; полоса: ${await describeEditorStrip(page)}`)
     info(`${aCase}: тело редактора → ${show(switched.value)} (ждали ${switched.ms} мс из ${SWITCH_WAIT_MS} мс)`)
     info(`${aCase}: displayFilePath=${state.displayFilePath}`)
     info(`${aCase}: selectedPath=${state.selectedPath}, транспорт=${state.remoteTransportState}`)

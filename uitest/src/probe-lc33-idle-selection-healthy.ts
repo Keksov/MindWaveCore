@@ -51,7 +51,7 @@ import { basename, join } from "node:path"
 
 import { chromium, type Browser, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import { pickRecentFile, preloadFixture, tracksPanel, TRACKS_PANEL_SELECTOR } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -186,7 +186,8 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
 
 const laneTitles = async (aPage: Page): Promise<string[]> =>
   (await aPage.evaluate(
-    `[...document.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title')].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
+    // ET-D11: запрос — внутри панели дорожек, не по документу.
+    `[...(document.querySelector(${JSON.stringify(TRACKS_PANEL_SELECTOR)})?.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title') ?? [])].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`,
   )) as string[]
 
 interface Waited<T> {
@@ -216,13 +217,8 @@ const same = (aLeft: readonly string[], aRight: readonly string[]): boolean =>
 const show = (aTitles: readonly string[]): string =>
   aTitles.length === 0 ? "(нет дорожек)" : `${aTitles.length} шт.: ${aTitles.join(" | ")}`
 
-/** НАСТОЯЩИЙ жест: раскрыть список «Текущий файл» и щёлкнуть по строке файла. */
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+/** НАСТОЯЩИЙ жест (ET3.3): раскрыть «+» в полосе вкладок и щёлкнуть недавний файл (бывший список «Текущий файл»). */
+const pickFromDropdown = pickRecentFile
 
 /** Приём T-71: переход в каталог — настоящим действием продуктового стора обозревателя. */
 async function fsBrowserGoTo(aPage: Page, aDir: string): Promise<string> {
@@ -318,7 +314,7 @@ try {
   // Оба файла — в недавние, чтобы работали ОБА маршрута выбора. preloadFixture зовёт стор НАПРЯМУЮ,
   // мимо продуктовой точки выбора: это подготовка, а не жест.
   await preloadFixture(page, fixtureB)
-  await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   await preloadFixture(page, fixtureA)
   const titlesA = (await waitUntil(() => laneTitles(page), (aT) => aT.length === 2, 90_000)).value
   const up = await waitUntil(() => storeView(page), (aV) => aV.remoteTransportState !== NO_STORE, 60_000)

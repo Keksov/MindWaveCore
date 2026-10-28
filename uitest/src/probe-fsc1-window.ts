@@ -43,6 +43,14 @@ import { join } from "node:path"
 
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright"
 
+import {
+  describeEditorStrip,
+  EDITOR_TAB_STRIP_SELECTOR,
+  pickRecentFile,
+  selectedFileLabel,
+  tracksPanel,
+  TRACKS_PANEL_SELECTOR,
+} from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const argOf = (aName: string, aDefault: string): string => {
@@ -314,12 +322,13 @@ const TRACE_INIT = `(() => {
     }
   }
   window.WebSocket = TracedWebSocket
-  // Когда интерфейс становится годным для ЖЕСТА: в DOM появилась кнопка «Текущий файл».
+  // Когда интерфейс становится годным для ЖЕСТА: в DOM появилась полоса вкладок (ET3.3; прежде —
+  // кнопка «Текущий файл»). Дорожки ищутся внутри панели дорожек (ET-D11).
   const look = () => {
-    if (store.uiReadyAt === null && document.querySelector('.audio-page__file-dropdown') !== null) {
+    if (store.uiReadyAt === null && document.querySelector('${EDITOR_TAB_STRIP_SELECTOR}') !== null) {
       store.uiReadyAt = performance.now()
     }
-    if (store.bodyReadyAt === null && document.querySelector('.tracks-panel__gtrack-header') !== null) {
+    if (store.bodyReadyAt === null && document.querySelector('${TRACKS_PANEL_SELECTOR} .tracks-panel__gtrack-header') !== null) {
       store.bodyReadyAt = performance.now()
     }
   }
@@ -373,11 +382,14 @@ const storeView = async (aPage: Page): Promise<StoreView> =>
 
 /** ТЕЛО РЕДАКТОРА: заголовки дорожек. Ничто здесь не читает selectedPath. */
 const laneTitles = async (aPage: Page): Promise<string[]> =>
-  (await aPage.evaluate(`[...document.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title')].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`)) as string[]
+  // ET-D11: запрос — внутри панели дорожек, не по документу.
+  (await aPage.evaluate(`[...(document.querySelector(${JSON.stringify(TRACKS_PANEL_SELECTOR)})?.querySelectorAll('.tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title') ?? [])].map((e) => (e.textContent||'').trim()).filter((t) => t !== '')`)) as string[]
 
-/** Надпись на кнопке «Текущий файл» — только КОНТРОЛЬ, вердикта не выносит. */
-const dropdownLabel = async (aPage: Page): Promise<string> =>
-  (await aPage.locator(".audio-page__file-dropdown").first().innerText()).replace(/\s+/gu, " ").trim()
+/**
+ * Бывшая надпись «Текущий файл» = выбор пользователя (audio.selectedPath, ET3.3); её переосмысление
+ * под вкладки — ET3.4. Только КОНТРОЛЬ, вердикта о показанном файле не выносит.
+ */
+const dropdownLabel = async (aPage: Page): Promise<string> => await selectedFileLabel(aPage)
 
 const same = (aLeft: readonly string[], aRight: readonly string[]): boolean =>
   aLeft.length === aRight.length && aLeft.every((aItem, aIndex) => aItem === aRight[aIndex])
@@ -395,13 +407,8 @@ async function waitUntil<T>(aRead: () => Promise<T>, aOk: (aValue: T) => boolean
   }
 }
 
-/** НАСТОЯЩИЙ жест владельца: раскрыть список «Текущий файл» и щёлкнуть по строке файла. */
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+/** НАСТОЯЩИЙ жест владельца (ET3.3): раскрыть «+» в полосе вкладок и щёлкнуть недавний файл. */
+const pickFromDropdown = pickRecentFile
 
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
@@ -456,7 +463,7 @@ try {
     const page = await context.newPage()
     await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
     await preload(page, fixtureA)
-    await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+    await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
     const titlesA = (await waitUntil(() => laneTitles(page), (aT) => aT.length > 0, 90_000)).value
     info(`дорожки A: ${show(titlesA)}`)
 
@@ -541,7 +548,7 @@ try {
       info(
         `повтор ${repeat}: ws.open ${open === undefined ? "нет" : `${open.t.toFixed(0)} мс`}; ` +
           `первый audio_status ${status === undefined ? "нет" : `${status.t.toFixed(0)} мс`}; ` +
-          `кнопка «Текущий файл» в DOM ${uiReady === null ? "нет" : `${uiReady.toFixed(0)} мс`}; ` +
+          `полоса вкладок в DOM: ${uiReady === null ? "нет" : `${uiReady.toFixed(0)} мс`}; ` +
           `дорожки в DOM ${bodyReady === null ? "нет" : `${bodyReady.toFixed(0)} мс`}`,
       )
       if (status !== undefined && uiReady !== null) {
@@ -603,7 +610,7 @@ try {
       const attemptsBefore = proxy.wsAttemptTimes().length
       const startedAt = Date.now()
       await page.goto(`${base}/#/audio`, { waitUntil: "load" })
-      await page.locator(".audio-page__file-dropdown").first().waitFor({ timeout: 60_000 })
+      await page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
       const uiAt = Date.now() - startedAt
       const during = await storeView(page)
       // Работает ли выбор файла, пока вебсокета нет: расписание идёт по HTTP, не по сокету.
@@ -646,7 +653,7 @@ try {
     await page.goto(`${base}/#/audio`, { waitUntil: "load" })
 
     await preload(page, fixtureB)
-    await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+    await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
     const titlesB = (await waitUntil(() => laneTitles(page), (aT) => aT.length > 0, 90_000)).value
     await preload(page, fixtureA)
     const titlesA = (await waitUntil(() => laneTitles(page), (aT) => aT.length > 0 && !same(aT, titlesB), 90_000)).value
@@ -697,7 +704,7 @@ try {
     info(`ПОСЛЕ выбора B: display=${afterPick.displayFilePath}`)
     info(`ПОСЛЕ выбора B: selected=${afterPick.selectedPath}`)
     info(`ПОСЛЕ выбора B: transport=${afterPick.remoteTransportState}, canStop=${afterPick.canStop}, lastError=${afterPick.lastError}`)
-    info(`ПОСЛЕ выбора B: надпись «Текущий файл» = ${labelAfter} (КОНТРОЛЬ)`)
+    info(`ПОСЛЕ выбора B: бывшая надпись «Текущий файл» (выбор, selectedPath) = ${labelAfter} (КОНТРОЛЬ); ${await describeEditorStrip(page)}`)
     info(`протолкнуто в чёрную дыру: ${proxy.bytesIntoBlackhole()} байт; audio_stop в логе сервера: ${tail.filter((aL) => aL.includes("[ui:ws] audio_stop")).length}`)
     say("")
 
@@ -742,7 +749,7 @@ try {
 
     // Оба файла в списке недавних + подписи РАЗЛИЧИМЫ (проверяется ДО первого переключения).
     await preload(page, fixtureB)
-    await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+    await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
     const titlesB = (await waitUntil(() => laneTitles(page), (aT) => aT.length > 0, 90_000)).value
     await preload(page, fixtureA)
     const readA = await waitUntil(() => laneTitles(page), (aT) => aT.length > 0 && !same(aT, titlesB), 90_000)
@@ -769,7 +776,7 @@ try {
     }
     const reloadAt = Date.now()
     await page.reload({ waitUntil: "load" })
-    await page.locator(".audio-page__file-dropdown").first().waitFor({ timeout: 60_000 })
+    await page.locator(EDITOR_TAB_STRIP_SELECTOR).first().waitFor({ timeout: 60_000 })
     const cleanState = await storeView(page)
     check(
       "после F5 стор поднялся ЧИСТЫМ (idle, canStop=false) — останавливать, по его сведениям, нечего",
@@ -795,7 +802,7 @@ try {
       `за ${switched.ms} мс; тело = ${show(switched.value)}`,
     )
     const labelB = await dropdownLabel(page)
-    info(`жест сделан на ${pickAt - reloadAt} мс после F5; надпись «Текущий файл» = ${labelB}`)
+    info(`жест сделан на ${pickAt - reloadAt} мс после F5; бывшая надпись «Текущий файл» (выбор, selectedPath) = ${labelB}`)
     const beforeSnapshot = await storeView(page)
     info(`до снимка: display=${beforeSnapshot.displayFilePath}, selected=${beforeSnapshot.selectedPath}, transport=${beforeSnapshot.remoteTransportState}`)
 
@@ -818,7 +825,7 @@ try {
     say("")
     info(`ПОСЛЕ снимка: тело = ${show(bodyAfter)}`)
     info(`ПОСЛЕ снимка: display=${afterStore.displayFilePath}, selected=${afterStore.selectedPath}, transport=${afterStore.remoteTransportState}, canStop=${afterStore.canStop}`)
-    info(`ПОСЛЕ снимка: надпись «Текущий файл» = ${labelAfter} (КОНТРОЛЬ — она читает selectedPath и зеленеет даже на дефекте)`)
+    info(`ПОСЛЕ снимка: бывшая надпись «Текущий файл» (выбор, selectedPath) = ${labelAfter}; ${await describeEditorStrip(page)} (КОНТРОЛЬ — она читает selectedPath и зеленеет даже на дефекте)`)
     say("")
     check(
       "ГЛАВНОЕ (FSC-D7): тело редактора ОСТАЛОСЬ на B — свежий выбор не перекрыт первым снимком",

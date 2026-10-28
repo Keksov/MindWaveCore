@@ -44,7 +44,7 @@
 // (нужна прод-сборка UI в MindWaveCore/server/public — проба её НЕ пересобирает)
 import { chromium, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import { describeEditorStrip, pickRecentFile, preloadFixture, selectedFileLabel, tracksPanel } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 
@@ -127,11 +127,13 @@ const sameSignature = (aLeft: EditorSignature, aRight: EditorSignature): boolean
   aLeft.laneTitles.join("") === aRight.laneTitles.join("")
 
 async function readSignature(aPage: Page): Promise<EditorSignature> {
-  const laneCount = await aPage.locator("[data-gtrack-lane]").count()
-  const titles = await aPage
+  // ET-D11 (ET3.3): запросы к содержимому редактора — внутри панели дорожек, не по документу.
+  const panel = tracksPanel(aPage)
+  const laneCount = await panel.locator("[data-gtrack-lane]").count()
+  const titles = await panel
     .locator(".tracks-panel__gtrack-header:not(.tracks-panel__overall-header) .tracks-panel__gtrack-header-title")
     .allInnerTexts()
-  const durationLocator = aPage.locator(".track-status-bar__duration").first()
+  const durationLocator = panel.locator(".track-status-bar__duration").first()
   const durationText = (await durationLocator.count()) === 0 ? "" : (await durationLocator.innerText()).trim()
   return { laneCount, laneTitles: titles.map((aTitle) => aTitle.trim()), durationText }
 }
@@ -189,12 +191,11 @@ async function readStore(aPage: Page): Promise<StoreSnapshot> {
 }
 
 /**
- * Надпись на кнопке дропдауна «Текущий файл» — та самая, что владелец видит сменившейся.
- * innerText кнопки идёт вместе с лигатурой иконки (вторая строка «arrow_drop_down») — берём первую.
+ * Бывшая надпись кнопки «Текущий файл» — та, что владелец видел сменившейся, — это ВЫБОР ПОЛЬЗОВАТЕЛЯ
+ * (audio.selectedPath, ET3.3); её переосмысление под вкладки — шаг ET3.4. Имя файла без пути.
  */
 async function readDropdownLabel(aPage: Page): Promise<string> {
-  const raw = await aPage.locator(".audio-page__file-dropdown").first().innerText()
-  return (raw.split("\n").find((aLine) => aLine.trim() !== "") ?? "").trim()
+  return await selectedFileLabel(aPage)
 }
 
 /** Одна кнопка транспорта: НАДПИСЬ (aria-label = ярлык + хоткей) и доступность. */
@@ -336,14 +337,11 @@ async function ensureIdle(aPage: Page): Promise<TransportPress> {
   }
 }
 
-/** НАСТОЯЩИЙ жест владельца: пункт списка «Текущий файл» (AudioPage.vue:37 -> audio.selectPath). */
+/** НАСТОЯЩИЙ жест владельца (ET3.3): недавний файл в меню «+» полосы вкладок (бывший список «Текущий файл»). */
 async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click()
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 10_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click()
+  await pickRecentFile(aPage, aPath)
   // Меню закрывается через v-close-popup; ждём именно исчезновения, а не времени.
-  await list.waitFor({ state: "detached", timeout: 10_000 }).catch(() => undefined)
+  await aPage.locator(".editor-tab-strip__menu").first().waitFor({ state: "detached", timeout: 10_000 }).catch(() => undefined)
 }
 
 const sandbox = await startSandboxServer({ port: PORT })
@@ -379,8 +377,8 @@ try {
   say("── 0. Различимы ли расписания A и B (замер до всякого переключения)")
   // B открывается ПЕРВЫМ только ради списка недавних: в него попадают оба, а редактор остаётся на A.
   await preloadFixture(page, fixtureB)
-  await page.locator(".track-status-bar").waitFor({ timeout: 60_000 })
-  await page.locator("[data-gtrack-lane]").first().waitFor({ timeout: 60_000 })
+  await tracksPanel(page).locator(".track-status-bar").waitFor({ timeout: 60_000 })
+  await tracksPanel(page).locator("[data-gtrack-lane]").first().waitFor({ timeout: 60_000 })
   await waitUntil(async () => await readSignature(page), (aSig) => aSig.laneCount > 0 && aSig.durationText !== "", 30_000)
   const signatureB = await readSignature(page)
   const storeAtB = await readStore(page)
@@ -434,7 +432,7 @@ try {
   const controlLabel = await readDropdownLabel(page)
   const controlAfter = await readStore(page)
   const controlConsole = takeConsole()
-  info(`надпись на кнопке: «${controlLabel}»`)
+  info(`бывшая надпись «Текущий файл» (выбор, selectedPath): «${controlLabel}»; ${await describeEditorStrip(page)}`)
   info(`редактор: ${signatureText(controlWait.value)}`)
   info(`стор: selectedPath=${baseName(controlAfter.selectedPath ?? "(нет)")}, displayFilePath=${baseName(controlAfter.displayFilePath ?? "(нет)")}, remoteTransportState=${controlAfter.remoteTransportState}, activePlaybackMode=${controlAfter.activePlaybackMode ?? "null"}`)
   info(`консоль за переключение: всего ${controlConsole.length}, из них ошибок/предупреждений ${noisy(controlConsole).length} — ${consoleText(controlConsole)}`)
@@ -510,7 +508,7 @@ try {
     say("")
     say("   ЗАМЕР В МОМЕНТ ПЕРЕКЛЮЧЕНИЯ:")
     info(`remoteTransportState в момент выбора: ${stateAtSwitch.remoteTransportState}`)
-    info(`НАДПИСЬ на кнопке «Текущий файл»: «${pausedLabel}»  (ждали «${baseName(fixtureB)}»)`)
+    info(`бывшая НАДПИСЬ «Текущий файл» (выбор, selectedPath): «${pausedLabel}»  (ждали «${baseName(fixtureB)}»); ${await describeEditorStrip(page)}`)
     info(`РЕДАКТОР: ${signatureText(pausedWait.value)}`)
     info(`         A выглядит как: ${signatureText(signatureA)}`)
     info(`         B выглядит как: ${signatureText(signatureB)}`)
@@ -519,7 +517,7 @@ try {
     info(`консоль за переключение: всего ${pausedConsole.length}, ошибок/предупреждений ${noisy(pausedConsole).length} — ${consoleText(pausedConsole)}`)
 
     check(
-      "НАДПИСЬ на кнопке сменилась на B (то, что видит владелец — и почему замок нельзя ставить на надпись)",
+      "бывшая НАДПИСЬ «Текущий файл» (выбор, selectedPath) сменилась на B (то, что видел владелец — и почему замок нельзя ставить на надпись)",
       pausedLabel.includes(baseName(fixtureB)),
       `«${pausedLabel}»`,
     )

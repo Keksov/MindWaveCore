@@ -43,7 +43,7 @@ import { join } from "node:path"
 
 import { chromium, type Browser, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import { pickRecentFile, preloadFixture, tracksPanel } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { countLines, logSize, logTail, startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -210,12 +210,8 @@ const wsHandle = (aExpr: string): string => `(() => {
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
 
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+// ET3.3: жест выбора файла — «+» в полосе вкладок → недавний файл (прежний список «Текущий файл»).
+const pickFromDropdown = pickRecentFile
 
 interface Waited<T> {
   readonly value: T
@@ -280,7 +276,7 @@ try {
   // Оба файла — в «недавние», чтобы работал маршрут списка. preloadFixture зовёт стор напрямую:
   // это подготовка, а не жест (тот же приём, что у probe-lc33).
   await preloadFixture(page, fixtureB)
-  await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(page).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   await preloadFixture(page, fixtureA)
   const up = await waitUntil(() => storeView(page), (aV) => aV.remoteTransportState !== NO_STORE, 60_000)
   check("наше окно поднялось (через стенд)", up.ok, `за ${up.ms} мс, transport=${up.value.remoteTransportState}`)
@@ -440,7 +436,7 @@ try {
   const foreign = await foreignContext.newPage()
   await foreign.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await preloadFixture(foreign, fixtureF)
-  await foreign.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(foreign).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   const foreignUp = await waitUntil(() => storeView(foreign), (aV) => aV.remoteTransportState !== NO_STORE, 60_000)
   check("чужое окно поднялось (напрямую к серверу)", foreignUp.ok, `за ${foreignUp.ms} мс`)
   await transportButton(foreign, "play_arrow").click({ timeout: 30_000 })

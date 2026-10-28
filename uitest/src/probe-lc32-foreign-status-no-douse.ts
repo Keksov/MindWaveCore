@@ -33,7 +33,7 @@ import { join } from "node:path"
 
 import { chromium, type Browser, type Page } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
+import { pickRecentFile, preloadFixture, tracksPanel } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { startWsBreakStand, type WsBreakStand } from "./ws-break-stand.ts"
 import { withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -167,12 +167,8 @@ async function waitUntil<T>(
 const transportButton = (aPage: Page, aIcon: string) =>
   aPage.locator(`.gnaural-transport-controls button:has(i:text-is("${aIcon}"))`).first()
 
-async function pickFromDropdown(aPage: Page, aPath: string): Promise<void> {
-  await aPage.locator(".audio-page__file-dropdown").first().click({ timeout: 15_000 })
-  const list = aPage.locator(".audio-page__recent-list")
-  await list.waitFor({ timeout: 15_000 })
-  await list.locator(".q-item").filter({ hasText: aPath }).first().click({ timeout: 15_000 })
-}
+// ET3.3: жест выбора файла — «+» в полосе вкладок → недавний файл (прежний список «Текущий файл»).
+const pickFromDropdown = pickRecentFile
 
 // ── прогон ────────────────────────────────────────────────────────────────────────────────────
 
@@ -216,7 +212,7 @@ try {
   pageA.on("pageerror", (aError) => pageErrors.push(String(aError)))
   await pageA.goto(`${stand.baseUrl}/#/audio`, { waitUntil: "load" })
   await preloadFixture(pageA, fixtureB)
-  await pageA.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
+  await tracksPanel(pageA).locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 90_000 })
   await preloadFixture(pageA, fixtureA)
 
   // ── окно A играет ───────────────────────────────────────────────────────────────────────────
