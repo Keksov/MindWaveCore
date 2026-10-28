@@ -839,25 +839,41 @@
       "id": "ET5.1",
       "phase": "5. Замки",
       "title": "Черновики сценариев-замков (ET-D11) на хосте gnauralcity: вкладки и история, звук, перезапуск, жизнь вкладки, режимы фона, F-0106 во вкладках; ожидание по условиям, у каждого контроль",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET4.4"
       ],
       "artifacts": [
-        "MindWaveCore/uitest/src"
+        "MindWaveCore/uitest/src/et-scenario-kit.ts",
+        "MindWaveCore/uitest/src/scenario-et-tabs-history.ts",
+        "MindWaveCore/uitest/src/scenario-et-tab-sound.ts",
+        "MindWaveCore/uitest/src/scenario-et-restart.ts",
+        "MindWaveCore/uitest/src/scenario-et-tab-life.ts",
+        "MindWaveCore/uitest/src/scenario-et-background-modes.ts",
+        "MindWaveCore/uitest/src/scenario-et-f0106-tabs.ts",
+        "MindWaveCore/uitest/src/scenario-et-layout-per-tab.ts",
+        "GnauralCore/ui/stores/audio.ts",
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/ui/stores/et32-tab-life.test.ts",
+        "GnauralCore/server/spectrogram-session-render-demand.test.ts"
       ],
       "verify": "сценарии зелёные на текущем коде (каждый — один прогон, не больше двух одновременно)",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитаны шапки, контроли и опасные места всех 7 сценариев и набора помощников et-scenario-kit.ts (removeOwnSandbox удаляет только каталог прямо в %TEMP%/mindwave-uitest с префиксом сценария; процессы Gnaural.exe отбираются по каталогу песочницы в командной строке, никто не гасится по имени); tsc временным конфигом — exit 0. Покрытие ET-D11: вкладки и история (журнал не принимается заново — 0 запросов цепочки; Ctrl+Z правит только свою вкладку); звук (сверх T-67: пометка играющей, плейхеда транспорта в неиграющей нет по пикселям, клик по графику B ставит локальный плейхед без audio_seek, закрытие играющей — ровно один audio_stop); перезапуск окна (те же вкладки и активная, рендера фоновых до активации нет по следу, удалённый файл — плашка); жизнь вкладки (переименование, внешняя правка фоновой без правок — молча, с незаписанными — значок, диалог только при активации, активная не прервана); режимы фона (все три + бюджет: откат давней фоновой); F-0106 во вкладках (класс процессов Idle/Normal, активная рисуется раньше конца фоновых, доходят до кэша, активация — обычный приоритет, обрыв третьего брошенного); раскладка по вкладке (своя раскладка, равное дерево не перестраивается).",
+        "Сценарии нашли два ДЕФЕКТА продукта (красные у исполнителя, исправлены Opus, GnauralCore b11b5c8): (1) после «Переименовать» активной вкладки в полосе оставалась вкладка прежнего, уже несуществующего пути — renameTab не переносил выбор, и следующий rememberOpenTab записывал неявную вкладку выбора в список (регрессия ET3.2); (2) возврат на вкладку, чей рендер ещё идёт, не возвращал обычный приоритет: открытие ждало в цепочке своего ключа за рендером, а «живой» спрос ставил только acquire — после конца рендера (недочёт ET4.3/ET4.4); теперь показ файла в сессии сразу ставит спрос «active». Юниты: et32-tab-life «переименование активной…», render-demand «возврат при идущем рендере…» — красные на HEAD-копиях (3 fail вместе с обновлённым ожиданием списка), зелёные после.",
+        "Прогон Opus после исправлений и пересборки обоих UI (по одному, gnauralcity): tabs-history — exit 0, 20 ПРОШЛО, 6 с; tab-sound — 0, 16, 13 с; restart — 0, 13, 9 с; tab-life — 0, 19, 12 с; background-modes — 0, 22, 66 с (бюджет: 3 файла по 3600 с; свободно 9.3–10.5 ГБ по замеру исполнителя); f0106-tabs — 0, 20, 88 с; layout-per-tab — 0, 14, 20 с. Исполнитель прогнал набор дважды (до исправлений: 5 зелёных, 2 красных — дефекты выше). Найдено исполнителем: копия звука — на файл И канал (стерео 3600 с ≈ 1.27 ГБ); вытеснение по бюджету уносит все анализы давнейшего файла. Первые прогоны F-0106 без уборки оставили ~9 ГБ WAV на прогон в %TEMP%/mindwave-uitest — исполнитель удалил свои 41 каталог, тяжёлые сценарии теперь убирают за собой.",
+        "GnauralCore `bun run test`: 2664 pass / 9 skip / 0 fail, 2673 теста в 206 файлах (193 с). MindWaveCore/server `bun run test` — 111 / 0, typecheck — exit 0. MindWaveCore/ui и Gnauralcity/ui typecheck — exit 0, build по очереди — exit 0. Коммиты: GnauralCore b11b5c8, MindWaveCore e0a2695."
+      ]
     },
     {
       "id": "ET5.2",
       "phase": "5. Замки",
       "title": "Замки в реестр: каждый сценарий красный на коде до фазы 3 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; инварианты в qa-knowledge.md, записи в tests.json (host, профиль full); весь full зелёный",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ET5.1"
@@ -868,7 +884,7 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "/qa run full зелёный; validate-qa.js",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -1020,6 +1036,11 @@
       "at": "2026-10-28",
       "step": "ET4.4",
       "note": "ET4.4 done: «Держит всё» — предел числа анализов по файлу, жертва бюджета — давняя фоновая, показанный не вытесняется; часы простоя и подготовка звука по файлу; тёплое переоткрытие держит тайлы (GnauralCore 823d866). ET5.1 active (Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET5.1",
+      "note": "ET5.1 done: 7 сценариев-замков ET-D11 (MindWaveCore e0a2695), найдены и исправлены 2 дефекта (GnauralCore b11b5c8). ET5.2 active (Opus)."
     }
   ]
 }
