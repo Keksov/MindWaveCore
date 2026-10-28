@@ -14,7 +14,7 @@
 //                               возврат к откатанной переоткрывает её анализы.
 //
 // Режим «Модель и картинка» — умолчание продукта (окно без засева); «Выгружать» засеян в хранилище окна;
-// «Держит всё» включается НАСТОЯЩИМ жестом — Меню → Настройки → переключатель (`data-background-mode-option`),
+// «Держит всё» включается НАСТОЯЩИМ жестом — Меню → Настройки → «Внешний вид» → «Вкладки» → переключатель (`data-background-mode-option`),
 // смена действует сразу и сохраняется (контроль: переключатель показывал умолчание до жеста, ключ хранилища
 // стал `keep-all` после).
 //
@@ -174,6 +174,9 @@ try {
   const openSettings = async (): Promise<void> => {
     await win.page.locator('button:has-text("Меню")').first().click({ timeout: 15_000 })
     await win.page.locator('.q-item:has-text("Настройки")').first().click({ timeout: 15_000 })
+    // ET5.4 (ET-D28, владелец п. 26): режим фона — в разделе «Внешний вид», подраздел «Вкладки».
+    await win.page.locator('.q-item:has-text("Внешний вид")').first().click({ timeout: 15_000 })
+    await win.page.locator('[data-settings-subsection="tabs"]').first().waitFor({ timeout: 15_000 })
     await win.page.locator("[data-background-mode-option]").first().waitFor({ timeout: 15_000 })
   }
   {
