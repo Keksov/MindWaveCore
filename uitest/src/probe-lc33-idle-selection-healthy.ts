@@ -468,14 +468,17 @@ try {
   await sandbox.stop()
   try {
     const full = readFileSync(sandbox.serverLogPath, "utf8").split("\n").filter((aLine) => aLine.includes("[ui:ws] "))
-    const audio = full.filter((aLine) => aLine.includes("[ui:ws] audio_") && !aLine.includes("audio_subscribe_schedule"))
+    // editor-tabs ET1.1 (ET-D23): подписка на внешние правки — пара audio_subscribe_schedule /
+    // audio_unsubscribe_schedule (смена файла отписывает прежний путь). Обе — подписка сокета, не команда
+    // движку; до ET1.1 отписки не было, и фильтр знал только подписку (F-0110).
+    const audio = full.filter((aLine) => aLine.includes("[ui:ws] audio_") && !/audio_(un)?subscribe_schedule/.test(aLine))
     say("")
     say(`── лог песочницы ЦЕЛИКОМ после прогона: строки «[ui:ws] », всего ${full.length} ──`)
     for (const [index, line] of full.entries()) say(`  ${String(index + 1).padStart(3, " ")} ${line.trim()}`)
     say("")
     say("── ЧТО УШЛО ДВИЖКУ (весь лог, не срез) ──")
     say(
-      `  команд движку (audio_* кроме подписки на расписание): ${audio.length}` +
+      `  команд движку (audio_* кроме подписки и отписки на расписание): ${audio.length}` +
         (audio.length === 0
           ? " — НИ ОДНОЙ, и это главное: выбор файла в подтверждённом простое движка не касается (LC-D13)"
           : ` — ${audio.map((aLine) => aLine.trim()).join(" | ")}`),
