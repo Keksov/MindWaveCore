@@ -740,7 +740,7 @@
       "id": "ET4.2",
       "phase": "4. Режимы фона",
       "title": "Настройка режима фона (три режима, по умолчанию «Модель и картинка», смена действует сразу); конфликт в фоне (ET-D16): без правок — молчаливая перезагрузка, с правками — значок на вкладке и плашка при активации",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": [
         "ET4.1"
@@ -748,19 +748,35 @@
       "artifacts": [
         "GnauralCore/ui/settings/GnauralSettingsTab.vue",
         "GnauralCore/ui/pages/AudioPage.vue",
-        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/background-tab-mode.ts",
+        "GnauralCore/ui/composables/editor-tab-conflict.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/EditorTabStrip.vue",
+        "GnauralCore/ui/composables/editor-tab-strip-rules.ts",
+        "GnauralCore/ui/view-keys.ts",
+        "GnauralCore/ui/view-keys.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/settings/settings-tab-actions.test.ts",
+        "GnauralCore/ui/composables/et42-background-mode.test.ts"
       ],
       "verify": "юниты настройки и конфликта; GnauralCore bun run test; typecheck и сборка обоих хостов",
       "startedAt": "2026-10-28",
-      "finishedAt": null,
+      "finishedAt": "2026-10-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff (12 файлов + 2 новых). Настройка: useBackgroundTabMode — ленивое чтение localStorage viewKey('editor-background-mode') (новый ключ в VIEW_KEY_NAMES и в замке view-keys KEYS_ADDED_AFTER_4BB93A2), запись — наблюдателем в отсоединённой области после подгрузки; негодное значение — умолчание «Модель и картинка»; реестр слоёв подгружает режим до первой сверки; выбор — три q-radio с подсказками в разделе «Проекты» Настроек. Конфликт (ET-D16): editor-tab-conflict.ts — tabPathsWithConflict (значок полосы `data-editor-tab-conflict`, q-icon warning с подсказкой) и watchFileConflictPrompt: диалог файла (прежний: «Перечитать файл»/«Оставить моё») открывает только АКТИВНАЯ панель; конфликт, возникший в фоне, ждёт активации, один конфликт — один диалог. Молчаливая перезагрузка без правок — поведение слоя (buildModel); исполнитель нашёл, что файлы фоновых вкладок НЕ были подписаны на внешние изменения (страница держала одну подписку — выбранного файла), и ввёл набор подписок scheduleSubscriptionPaths (показанный + фоновые вкладки в режимах, кроме «Выгружать»; пересылка всего набора на каждом подключении). Поправка Opus: фоновые подписки — только вкладки СО СЛОЕМ (восстановленные, но не открытые вкладки слоя не держат, ET-D6).",
+        "Юниты (исполнитель, проверено Opus): et42-background-mode.test.ts (7) — умолчание, запись ref и localStorage, чтение сохранённого, мусор → умолчание, реестр подгружает режим до сверки и сразу выбрасывает фоновый слой на «Выгружать», scheduleSubscriptionPaths, конфликт на настоящих слоях: фоновый слой с правками поднимает fileConflict и держит правку, чистый фоновый слой перестраивается молча, значок только у этой вкладки, у фоновой панели диалога нет, при активации — ровно один, «перечитать» снимает конфликт и значок. Красный до правки (копиями HEAD, cmp при возврате): background-tab-mode.ts — 0/1 (нет экспорта), use-gtrack-lanes.ts — 1 fail, editor-tab-strip-rules.ts — 1 fail, без editor-tab-conflict.ts — модуль не найден. Прогон Opus: et42 + view-keys + editor-tabs-lanes + editor-tab-strip-rules + settings-tab-actions — 37 pass / 0 fail.",
+        "Живая проба Opus (скретч probe-et42-silent.ts, песочница gnauralcity): A открыт, затем B (A в фоне) — подписка на файл A не снята (subscribe 1, unsubscribe 0); A переписан снаружи; значка конфликта нет; возврат на A — внешняя правка уже применена, диалога нет — ЗЕЛЁНО. Сценарии T-79 (подписки не команды движку), T-22, T-67 — OK.",
+        "GnauralCore `bun run test`: 2634 pass / 9 skip / 0 fail, 2643 теста в 202 файлах (190 с). MindWaveCore/ui и Gnauralcity/ui typecheck — exit 0; build обоих по очереди — exit 0. Не закоммичено и не наше: Gnauralcity/ui/bun.lock (caniuse-lite 1.0.30001787 → …819) — изменён не шагом. Коммит GnauralCore 98e7523."
+      ]
     },
     {
       "id": "ET4.3",
       "phase": "4. Режимы фона",
       "title": "Приоритет рендера (ET-D8, бывший SWR1.3): учёт спроса в едином пропуске (audio-render.ts), PID из defaultRenderGnaural; фоновая вкладка — idle, активация — обычный; закрытая / без спроса — брошенный, не больше двух, третий обрывает старейший (дерево по PID, временный WAV удалён, кэш не тронут); строки следа",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": [
         "ET4.2"
@@ -771,7 +787,7 @@
         "GnauralCore/server/spectrogram-session.ts"
       ],
       "verify": "юниты единого пропуска с подставленными setPriority/обрывом (idle, обычный при спросе, обрыв старейшего, спрос проигрывателя держит обычный); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck; проба probe-quick-file-switch-graphs.ts --chain; ревью Opus — учёт спроса проигрывателя и обрыв дерева",
-      "startedAt": null,
+      "startedAt": "2026-10-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -964,6 +980,11 @@
       "at": "2026-10-28",
       "step": "ET4.1",
       "note": "ET4.1 done: «Модель и картинка» — фоновые панели в KeepAlive вне документа, анализы освобождаются, возврат с кадром (GnauralCore 4f36228, MindWaveCore f34b6c6); гейт R-2026-10-28-04 — корпус 83/83. Следующий — ET4.2 (pending, Sonnet)."
+    },
+    {
+      "at": "2026-10-28",
+      "step": "ET4.2",
+      "note": "ET4.2 done: настройка режима фона, конфликт в фоне (значок, диалог при активации), подписка фоновых файлов (GnauralCore 98e7523). ET4.3 active (Sonnet)."
     }
   ]
 }
