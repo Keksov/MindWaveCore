@@ -1,0 +1,357 @@
+{
+  "schemaVersion": 1,
+  "plan": "pcm-viz",
+  "planDoc": "docs/pcm-viz/pcm-viz-plan.md",
+  "title": "Визуализация PCM-голосов помимо волны и спектра: сводка клипа по выходу движка, капсулы клипов на дорожке громкости (огибающая звучит/тишина, обрезки, тембр), затем общие графики — партитура, громкость по голосам, стерео-карта",
+  "status": "active",
+  "createdAt": "2026-10-30",
+  "updatedAt": "2026-10-30",
+  "decisions": [
+    {
+      "id": "PCV-D1",
+      "title": "Семантика движка не меняется (клип стартует в каждой точке, играет один раз, обрывается концом отрезка); модель клиента повторяет её правила",
+      "decidedAt": "2026-10-29",
+      "by": "owner",
+      "rationale": "П. 3 плана: «Задумано, только рисуем»."
+    },
+    {
+      "id": "PCV-D2",
+      "title": "Порядок: данные клипа → дорожка (1+2+3, затем 7) → PAUSE → партитура, громкость по голосам, стерео-карта → PAUSE; исполнитель по образцу ET-D19",
+      "decidedAt": "2026-10-29",
+      "by": "owner",
+      "rationale": "Пп. 2, 4 плана («Пиши план» в ответ на предложенный порядок). Схема исполнителей — решение Claude по образцу editor-tabs."
+    },
+    {
+      "id": "PCV-D3",
+      "title": "Сводка клипа на сервере по выходу движка: GET /api/audio/clip-summary через convertAudioFile (декодер движка), вёдра min/max/RMS, общий RMS, центроид; отказ — {ok:false, reason}; центральный кэш cache/clip-summary с манифестом",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Второй декодер разошёлся бы с воспроизведением (ресемплинг, моно, отказы на 24-битном wav). Размер ведра и окно БПФ выводятся в шаге. Подтвердить на PAUSE PCV2.5."
+    },
+    {
+      "id": "PCV-D4",
+      "title": "Модель событий клипа — чистая функция pcm-clip-events.ts, заперта замком соответствия на рендере движка с выведенным допуском",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Правила движка продублированы в TS; замок делает то же движение, что продакшен (AGENTS.md QA п. 8)."
+    },
+    {
+      "id": "PCV-D5",
+      "title": "Переключатель «Клипы» (clipBand) на строке «Громкость»; отсутствие поля = включено при PCM-голосе на дорожке; вершины и коридор баланса правятся как в «Громкости»",
+      "decidedAt": "2026-10-30",
+      "by": "owner",
+      "rationale": "Пп. 6, 7 плана. Санитайз хранит только явное значение — в отличие от balanceBand (use-gtrack-lanes.ts:508)."
+    },
+    {
+      "id": "PCV-D6",
+      "title": "Капсула: зеркальная миниатюра пиков × огибающая на оси 0..1; кривая сплошная где звучит, пунктир где тишина; рваный край обрезки; штриховка незагружаемого; обводка цветом голоса; подсказка",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Пп. 2, 5 плана; детали рисунка — решение Claude, подтвердить на PAUSE PCV2.5."
+    },
+    {
+      "id": "PCV-D7",
+      "title": "Обрезки — только на графике; в «Проблемы» — правило clip-unloadable (ошибка) отдельным асинхронным источником",
+      "decidedAt": "2026-10-30",
+      "by": "owner",
+      "rationale": "П. 5 плана. Асинхронный источник — решение Claude: линт синхронный, сводки приходят позже."
+    },
+    {
+      "id": "PCV-D8",
+      "title": "Тембр — оттенок заливки по центроиду в логарифмической шкале на диапазоне клипов проекта; тот же оттенок в партитуре и стерео-карте",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Вариант 7 (п. 2); шкала по проекту вместо констант. Подтвердить на PAUSE PCV2.5."
+    },
+    {
+      "id": "PCV-D9",
+      "title": "Общие графики через реестр описателей (волна и спектр переводятся без изменения поведения); новые — только при PCM-голосах, скрыты по умолчанию, включаются из списка скрытых",
+      "decidedAt": "2026-10-30",
+      "by": "owner",
+      "rationale": "П. 8 плана. Реестр — решение Claude (сегодня третий график — правка в десяти местах TracksPanel.vue), подтвердить на PAUSE PCV3.7."
+    },
+    {
+      "id": "PCV-D10",
+      "title": "Партитура: строка на PCM-голос (яркость — громкость, оттенок — тембр), кривая одновременности; PCM-слой против остальных — два соло-рендера движка; клик → точка",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Вариант 4 (п. 2); сравнение слоёв по настоящему звуку, а не по модели."
+    },
+    {
+      "id": "PCV-D11",
+      "title": "Громкость по голосам: поток — верх = суммарный уровень PCM-слоя в dBFS, слои по доле мощности; уровни из модели PCV-D4",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Вариант 6 (п. 2). Нижняя граница шкалы — вывод шага, подтвердить на PAUSE PCV3.7."
+    },
+    {
+      "id": "PCV-D12",
+      "title": "Стерео-карта: время × фактический баланс запуска (RMS каналов клипа × громкости L/R), площадь — уровень, заливка — тембр, обводка — голос",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Вариант 5 (п. 2). Подтвердить на PAUSE PCV3.7."
+    },
+    {
+      "id": "PCV-D13",
+      "title": "Старый сервер: хвост «API route not found» у AudioApiError выключает клипы и новые графики одной подсказкой, редактор работает",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Урок «новая ручка ломает mounted»."
+    },
+    {
+      "id": "PCV-D14",
+      "title": "Сводки — лениво (видимые дорожки с «Клипами», включённые графики), с ограничением параллельности, кэш клиента на сессию по пути и ревизии",
+      "decidedAt": "2026-10-30",
+      "by": "claude",
+      "rationale": "Партитура Forest — 30 конвертаций при первом открытии."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PCV1.1",
+      "phase": "1. Данные клипа",
+      "title": "Маршрут GET /api/audio/clip-summary (PCV-D3): корни доступа и loopback-охрана; источник convertAudioFile; читатель 44100/16/стерео; вёдра min/max/RMS, общий RMS, центроид; кэш cache/clip-summary с манифестом; отказ движка {ok:false, reason}; тип ответа в ui/protocol/audio.ts",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/server-routes.ts",
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/ui/protocol/audio.ts"
+      ],
+      "verify": "юниты: синус известной частоты и амплитуды (RMS и центроид по формуле), моно → два равных канала, хвост неполного ведра, отказ на 24-битном wav настоящим движком (exe-замок), повтор из кэша без запуска движка, LAN-адрес → 403; красные до правки; GnauralCore GNAURAL_AUDIO_TESTS=1 bun run test; MindWaveCore/server bun run test + bun run typecheck; typecheck и сборка обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV1.2",
+      "phase": "1. Данные клипа",
+      "title": "Клиент сводок (PCV-D13, PCV-D14): audioApi.fetchClipSummary, распознавание старого сервера, кэш на сессию по пути и ревизии, ограничение параллельности, ленивый запрос",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV1.1"],
+      "artifacts": [
+        "GnauralCore/ui/audio-api.ts"
+      ],
+      "verify": "юниты: старый сервер → признак «нет функции» и одна подсказка; повтор пути без сети; смена ревизии — новый запрос; предел одновременных запросов (число выводится в шаге); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV1.3",
+      "phase": "1. Данные клипа",
+      "title": "Модель событий pcm-clip-events.ts (PCV-D1, PCV-D4) и замок соответствия с рендером движка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV1.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/pcm-clip-events.ts"
+      ],
+      "verify": "юниты по правилам движка (нулевые точки, isStatic, цикличное и нецикличное, конец голоса, обрезка, клип длиннее голоса); замок соответствия: рендер одного неприглушённого PCM-голоса Forest движком в файл против модели в выведенном допуске, красный на модели с намеренно сдвинутым стартом; число обрезок Forest в evidence; GnauralCore GNAURAL_AUDIO_TESTS=1 bun run test; MindWaveCore/server bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.1",
+      "phase": "2. Дорожка",
+      "title": "Переключатель «Клипы» и капсулы (PCV-D5, PCV-D6): clipBand с умолчанием «есть PCM», строка меню только у PCM-дорожки, капсулы и сплошная/пунктирная кривая; правка вершин и коридор баланса без изменений",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV1.2", "PCV1.3"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/LaneViewDropdown.vue",
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "юниты: санитайз хранит отсутствие поля, разрешение умолчания (PCM / не PCM / явное false), строка меню по составу дорожки; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Gnauralcity на Forest: 21Nature на дорожке — пиксели капсулы в окне звучания и пусто после, тяга вершины меняет точку",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.2",
+      "phase": "2. Дорожка",
+      "title": "Рваный край обрезки, штриховка незагружаемого, правило clip-unloadable асинхронным источником (PCV-D7), подсказка капсулы",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV2.1"],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-lint.ts",
+        "GnauralCore/ui/components/GTrackView.vue"
+      ],
+      "verify": "юниты правила и слияния источников (синхронные правила не пересчитываются); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба: 26Nature — рваные края в точках обрезки по модели; 24-битный wav в песочнице — штриховка и строка в «Проблемах»",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.3",
+      "phase": "2. Дорожка",
+      "title": "Тембр (PCV-D8): оттенок заливки по центроиду в шкале проекта, обводка цветом голоса, центроид в подсказке",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV2.2"],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue"
+      ],
+      "verify": "юниты шкалы (диапазон проекта, один клип, равные центроиды); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; снимок дорожки с тремя голосами Forest — оттенки измерены по пикселям",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.4",
+      "phase": "2. Дорожка",
+      "title": "Замки дорожки: сценарии на gnauralcity (капсулы по умолчанию и выключение, выключение переживает перезапуск, обрезка, незагружаемый файл, старый сервер), id в tests.json, инварианты в qa-knowledge.md",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.3"],
+      "artifacts": [
+        "MindWaveCore/uitest",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "каждый сценарий красный на коде до PCV2.1 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.5",
+      "phase": "2. Дорожка",
+      "title": "PAUSE — приёмка дорожки владельцем в Gnauralcity и MindWave на Forest: капсулы, сплошная/пунктирная кривая, обрезки, тембр, правка вершин, умолчание переключателя; подтверждение решений Claude в PCV-D3, PCV-D6, PCV-D8",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.4"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов (AGENTS.md п. 6a); слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.1",
+      "phase": "3. Общие графики",
+      "title": "Реестр общих графиков (PCV-D9) при неизменном поведении: описатели волны и спектра, порядок, фокус, список скрытых, свёрнутость; чтение старого состояния и перевод в новое",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.5"],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/graph-order.ts",
+        "GnauralCore/ui/composables/overall-graphs-state.ts",
+        "GnauralCore/ui/composables/use-overall-graphs.ts"
+      ],
+      "verify": "юниты: старое состояние читается без потерь, неизвестные записи не ломают разбор; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарии общих графиков, фокуса и списка скрытых зелёные в прежней редакции",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.2",
+      "phase": "3. Общие графики",
+      "title": "Партитура (PCV-D10, без сравнения слоёв): строки голосов, яркость, оттенок, кривая одновременности, клик → точка; только при PCM-голосах, скрыта по умолчанию",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV3.1"],
+      "artifacts": [],
+      "verify": "юниты строк и кривой одновременности; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: включение из списка скрытых, 30 строк, переживает перезапуск; проект без PCM — графика нет в списке",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.3",
+      "phase": "3. Общие графики",
+      "title": "Сравнение слоёв в партитуре (PCV-D10): два соло-рендера (PCM / остальные голоса микса), кривые rms, учёт приглушённых и исключённых",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV3.2"],
+      "artifacts": [],
+      "verify": "юниты наборов голосов (приглушённый и исключённый не входят, пустой набор — нет кривой); замер числа открытых анализов на сокете при Forest с партитурой и соло-волнами — в пределе сессии (иначе стоп и вопрос владельцу); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.4",
+      "phase": "3. Общие графики",
+      "title": "Громкость по голосам (PCV-D11): поток уровней PCM-голосов в dBFS, подсказка голоса",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV3.3"],
+      "artifacts": [],
+      "verify": "юниты: сумма мощностей, доли, вывод нижней границы шкалы; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: верхний контур совпадает с RMS соло-рендера всех PCM-голосов (PCV3.3) в допуске PCV1.3",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.5",
+      "phase": "3. Общие графики",
+      "title": "Стерео-карта (PCV-D12): кружки запусков, фактический баланс, подсказка и клик",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV3.2"],
+      "artifacts": [],
+      "verify": "юниты баланса (моно-клип = баланс точки; стерео-клип с тихим каналом смещает кружок); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: включение, клик → выделенная точка",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.6",
+      "phase": "3. Общие графики",
+      "title": "Замки общих графиков: сценарии на gnauralcity (только при PCM, скрыты по умолчанию, включение и перезапуск, клик → точка, старый сервер), id в tests.json, инварианты",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV3.4", "PCV3.5"],
+      "artifacts": [
+        "MindWaveCore/uitest",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "каждый сценарий красный на коде до PCV3.1 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; validate-qa.js; /qa run full без новых красных",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV3.7",
+      "phase": "3. Общие графики",
+      "title": "PAUSE — приёмка владельцем трёх общих графиков на Forest в обоих хостах; подтверждение PCV-D9 (реестр), PCV-D11 (нижняя граница), PCV-D12",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV3.6"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов; слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-10-30",
+      "step": "PCV1.1",
+      "note": "План написан по просьбе владельца («Пиши план», 2026-10-29) после обсуждения вариантов и двух блоков вопросов (2026-10-29, 2026-10-30; все ответы — рекомендованные варианты). Контекст сверен с кодом двумя обзорами и выборочной перепроверкой. Исполнение — /fix pcm-viz в новой сессии."
+    }
+  ]
+}
