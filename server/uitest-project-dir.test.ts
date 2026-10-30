@@ -208,6 +208,8 @@ describe("NP4.4: страховочный слой — позиционного 
       "probe-f0024-journal-lag.ts",
       "probe-sm0-edges.ts",
       "scenario-delete-project-journal.ts",
+      // T-169 (F-0111, d6c801b): секцию waveform проекта читает из его каталога (`projectDirFor`).
+      "scenario-et-waveform-prefs-mount.ts",
       "scenario-f0024-unlogged-attribution.ts",
       "scenario-journal-cursor.ts",
       "scenario-journal-root-identity.ts",
