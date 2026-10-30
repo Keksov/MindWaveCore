@@ -278,15 +278,17 @@
       "id": "PCV2.5",
       "phase": "2. Дорожка",
       "title": "PAUSE — приёмка дорожки владельцем в Gnauralcity и MindWave на Forest: капсулы, сплошная/пунктирная кривая, обрезки, тембр, правка вершин, умолчание переключателя; подтверждение решений Claude в PCV-D3, PCV-D6, PCV-D8",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.4"],
       "artifacts": [],
       "verify": "полная цепочка наборов (AGENTS.md п. 6a); слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-30",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед PAUSE (2026-10-30, после GnauralCore 4f99cf4): GnauralCore bun run test — 2777 pass / 9 skip (звуковые замки без GNAURAL_AUDIO_TESTS, AGENTS.md п. 6b) / 0 fail, 214 файлов, 204 с; MindWaveCore/server bun run test — 111 pass / 0 fail; HostKitCore bun test — 190 pass / 0 fail; typecheck MindWaveCore/ui, Gnauralcity/ui (app + tests), MindWaveCore/server — чисто (PCV2.4); сборка MindWaveCore/ui и Gnauralcity/ui — Build succeeded; SpectrumCore не тронут — его суиты условные, не гонялись. Ждёт слова владельца."
+      ]
     },
     {
       "id": "PCV3.1",
