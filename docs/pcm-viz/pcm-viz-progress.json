@@ -413,7 +413,7 @@
       "id": "PCV2.10",
       "phase": "2. Дорожка",
       "title": "Замки видов клипа: сценарии на gnauralcity (частотный режим смешанной дорожки без PCM-линии; новая PCM-дорожка из панели голосов — в «Клипах», блоки и пусто после клипа; полоса на смешанной дорожке по умолчанию, выключение переживает перезапуск), id в tests.json, инварианты",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.9"],
       "artifacts": [
@@ -422,7 +422,7 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "каждый сценарий красный на коде до PCV2.6 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; T-170..T-172 зелёные; validate-qa.js",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
