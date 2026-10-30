@@ -367,7 +367,7 @@
       "id": "PCV2.8",
       "phase": "2. Дорожка",
       "title": "Умолчание вида для PCM-голоса (PCV-D16): новые дорожки PCM-голоса — «Клипы», массовые раскладки «все режимы» — без частотных для PCM, сохранённые раскладки не трогаются",
-      "status": "active",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": ["PCV2.7"],
       "artifacts": [
@@ -375,9 +375,14 @@
       ],
       "verify": "юниты на каждый путь создания дорожки (показ из панели голосов, «по дорожке на голос», «все режимы» двумя способами) и на неизменность сохранённой PCM-дорожки в «Громкости»; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
       "startedAt": "2026-10-31",
-      "finishedAt": null,
+      "finishedAt": "2026-10-31",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 0dba229. исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff use-gtrack-lanes.ts — сверен с PCV-D16. defaultModeForVoices (только PCM → «Клипы», иначе прежнее: первый голос тональный → «База», прочее → «Громкость»; пусто/устаревший id → «Громкость») — в laneForVoice (через него spreadPerVoiceLanes и defaultLanes), defaultModeForVoice (setVoiceVisible), defaultLaneConfig (расписание из одних PCM — «Клипы», шум+PCM — «Громкость»; через него addLane и mergeAllIntoOneLane в фолбэке), повторный засев при показе дорожки без режимов (все голоса PCM → «Клипы»; смешанная — «Громкость», т.к. «Клипы» не нарисуют не-PCM — чуть шире буквы PCV-D16, принято). allModesForVoice = GTRACK_MODES ∩ voicePlottedInMode: showAllModesPerVoice и allModesOneLanePerVoice — PCM «Клипы/Громкость/Баланс», остальным четыре режима без «Клипов» (после PCV2.7 тональный голос получал там пятую, пустую дорожку «Клипы» — закрыто). Неизменны: setVoiceMode/setLaneMode/toggleLaneMode/setAllLanesMode (явный выбор), toggleLaneVoice (добавление на дорожку режимов не меняет), mapStoredLane/toMode/toModes.",
+        "Поправлено Opus по сомнению исполнителя: диалог «Добавить голос…» (AudioPage.handleVoiceCreate) отдавал любому голосу NEW_VOICE_LANE base+beat (NP-D9) — у PCM-голоса после PCV-D17 это пустой график, а слово владельца п. 14 — «Новая дорожка с PCM-голосом открывается сразу блоками-клипами». Добавлены NEW_PCM_VOICE_LANE {clips, соло выкл} и newVoiceLaneFor (voice-actions.ts); NP-D9 для остальных типов не тронут (тот же объект). Структурный замок NP5.1 (voice-create-model.test.ts, «значимые импорты черновика») покраснел на новом импорте ./voice-types в voice-actions.ts — замок требует явного решения: перечень дополнен с пояснением, и добавлена проверка, что voice-types.ts без импортов.",
+        "Юниты: pcm-lane-defaults.test.ts (15, свой экземпляр композабла в effectScope, fetch подменён и возвращён) — показ из панели голосов (PCM → clips, тональный → base, шум → volume), «по дорожке на голос», обе «все режимы», расписание из одних PCM, шум+PCM, добавление PCM на тональную дорожку, засев при показе, сохранённая PCM-дорожка в «Громкости» остаётся. Красный у исполнителя (копия файла с возвращёнными шестью местами, хелперы на месте; восстановлено копией, cmp): 6 падают (показ из панели, по дорожке на голос, обе «все режимы», расписание из одних PCM, засев), 9 зелёные по смыслу (чистые хелперы, неизменные пути, сохранённые раскладки). voice-actions.test.ts — +2: PCM → clips, прочие типы → тот же NEW_VOICE_LANE.",
+        "verify (Opus): GnauralCore bun test ui — 2119 pass / 0 fail, 158 файлов (первый прогон — 1 fail, замок NP5.1, см. выше); typecheck MindWaveCore/ui, Gnauralcity/ui (app + tests), MindWaveCore/server — чисто; сборка Gnauralcity/ui и MindWaveCore/ui — Build succeeded."
+      ]
     },
     {
       "id": "PCV2.9",
@@ -597,6 +602,11 @@
       "at": "2026-10-31",
       "step": "PCV2.7",
       "note": "PCV2.7 done: режим «Клипы» — клиповая дорожка (GnauralCore eaa8696), проба 17/17, T-170 зелёный после переименования переключателя капсул в «Капсулы». Дальше — PCV2.8 (умолчания, Sonnet)."
+    },
+    {
+      "at": "2026-10-31",
+      "step": "PCV2.8",
+      "note": "PCV2.8 done: умолчание «Клипы» для дорожек, которые редактор создаёт PCM-голосу, включая диалог «Добавить голос…» (GnauralCore 0dba229; исполнитель Sonnet, ревью и verify Opus). Дальше — PCV2.9, «Полоса клипов» (Sonnet)."
     }
   ]
 }
