@@ -209,7 +209,7 @@
       "id": "PCV2.2",
       "phase": "2. Дорожка",
       "title": "Рваный край обрезки, штриховка незагружаемого, правило clip-unloadable асинхронным источником (PCV-D7), подсказка капсулы",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": ["PCV2.1"],
       "artifacts": [
@@ -217,7 +217,7 @@
         "GnauralCore/ui/components/GTrackView.vue"
       ],
       "verify": "юниты правила и слияния источников (синхронные правила не пересчитываются); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба: 26Nature — рваные края в точках обрезки по модели; 24-битный wav в песочнице — штриховка и строка в «Проблемах»",
-      "startedAt": null,
+      "startedAt": "2026-10-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
