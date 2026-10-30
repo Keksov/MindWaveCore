@@ -136,17 +136,23 @@
       "id": "PCV1.2",
       "phase": "1. Данные клипа",
       "title": "Клиент сводок (PCV-D13, PCV-D14): audioApi.fetchClipSummary, распознавание старого сервера, кэш на сессию по пути и ревизии, ограничение параллельности, ленивый запрос",
-      "status": "pending",
+      "status": "done",
       "executor": "sonnet",
       "dependsOn": ["PCV1.1"],
       "artifacts": [
         "GnauralCore/ui/audio-api.ts"
       ],
       "verify": "юниты: старый сервер → признак «нет функции» и одна подсказка; повтор пути без сети; смена ревизии — новый запрос; предел одновременных запросов (число выводится в шаге); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-10-30",
+      "finishedAt": "2026-10-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 90c63ba. audioApi.fetchClipSummary (longWork(CALLER_TELLS): холодный приход — процесс --convert-audio, как fetchSchedule; о сбое говорит стор); isAudioApiRouteMissingError — двойник isApiRouteMissingError, литерал «API route not found» один (экспорт API_ROUTE_NOT_FOUND_MESSAGE из project-api.ts, цикла импорта нет); composables/clip-summary-store.ts — createClipSummaryStore + ленивый getClipSummaryStore (ничего при импорте), записи loading/ready/refused/failed неизменными объектами в shallowReactive-карте, request лениво, refresh с тождеством записи при той же ревизии и повтором, если refresh пришёл во время запроса; ключ audio.clipSummaryRouteMissing в ru/en через статический t(…) (clipSummaryRouteMissingMessage); строки описей request-idempotency (long) и request-failure-voice (silent + место вызова).",
+        "Предел одновременных запросов N = 3 выведен замером (проба через настоящую серверную службу, холодная сводка всех 30 клипов Forest, два прогона): N=1 — 3044/2661 мс, N=2 — 2060/1893, N=3 — 1675/1733, N=6 — 1640/1616. Насыщение на 3 (дальше — в пределах разброса: расчёт на сервере в одном JS-потоке, параллелится только процесс движка); 3 — половина из 6 соединений HTTP/1.1 Chromium на хост, остальные остаются редактору.",
+        "Юниты clip-summary-store.test.ts (17) и audio-api.test.ts (+4): старый сервер — несколько запросов, один 404 «API route not found» → routeMissing, onRouteMissing ровно один раз, дальше сети нет, опоздавший 404 подсказку не повторяет; 404 с другим текстом и ProjectApiError — обычный сбой; повтор пути без сети; refresh: та же ревизия — прежний объект, новая — замена; refused → ready при той же ревизии — замена; не больше 3 из 10 одновременно, слот освобождает и сбой; failed повторяется следующим request; реактивность через watch; сквозной тест через настоящий audioApi со стабом fetch.",
+        "verify (прогнан Opus): GnauralCore bun test ui — 2000 pass / 0 fail, 149 файлов, 102,6 с; typecheck MindWaveCore/ui и Gnauralcity/ui (app + tests) — чисто; MindWaveCore/server bun run typecheck — чисто; сборка MindWaveCore/ui и Gnauralcity/ui — Build succeeded.",
+        "Исполнитель: Sonnet 5.5 High; ревью Opus: прочитан весь diff (audio-api.ts — CRLF сохранён, правки Edit; project-api.ts — только export константы; стор целиком: очередь, stale-повтор refresh, объявление старого сервера, toEntry отбраковывает ответ не той формы; описи). Поправок не потребовалось. Оставлено на PCV2.1 (сомнения исполнителя, приняты как есть): ключ записи — путь как спросил вызывающий (холст отдаёт audioFilePath расписания, одна форма); сбой refresh делает запись failed, прежняя сводка не показывается; request/refresh пишут в реактивную карту — звать из watch/onMounted."
+      ]
     },
     {
       "id": "PCV1.3",
@@ -364,6 +370,11 @@
       "at": "2026-10-30",
       "step": "PCV1.1",
       "note": "PCV1.1 done (GnauralCore 21f6109). Два вопроса владельцу на шаге, оба — рекомендованный вариант: ведро 50 мс / БПФ 8192 вместо невыполнимого правила «не крупнее пикселя на самом узком окне»; уровень и тембр — только слышимое (сдвиг нуля в клипах Forest). Записано в план (пп. 9, 10; PCV-D3, PCV-D4, риск «кэш конвертаций»). Чужой красный в MindWaveCore/server (NP4.4, после d6c801b) — доложен владельцу."
+    },
+    {
+      "at": "2026-10-30",
+      "step": "PCV1.2",
+      "note": "PCV1.2 done (GnauralCore 90c63ba): исполнитель Sonnet 5.5 High, ревью и verify — Opus. Предел параллельности 3 — по замеру Forest."
     }
   ]
 }
