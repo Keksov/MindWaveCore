@@ -435,15 +435,17 @@
       "id": "PCV2.11",
       "phase": "2. Дорожка",
       "title": "PAUSE — приёмка дорожки владельцем в Gnauralcity и MindWave на Forest: три вида на дорожке («Клипы», полоса, капсулы), частотные режимы без PCM, умолчания; подтверждение PCV-D3, PCV-D6, PCV-D8, деталей PCV-D15–D17; открытые вопросы PCV2.5 (рваный край на широком окне, шкала тембра Forest, кэш конвертаций, обновление сводки при замене wav)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.10"],
       "artifacts": [],
       "verify": "полная цепочка наборов (AGENTS.md п. 6a); слово владельца в log",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед PAUSE (2026-10-31, после GnauralCore 733f540 и MindWaveCore b72958b): GnauralCore bun run test — 2845 pass / 9 skip (звуковые замки без GNAURAL_AUDIO_TESTS, AGENTS.md п. 6b) / 0 fail, 219 файлов, 222 с; MindWaveCore/server bun run test — 111 pass / 0 fail; HostKitCore bun test — 190 pass / 0 fail; typecheck MindWaveCore/ui, Gnauralcity/ui (app + tests), MindWaveCore/server — 0 ошибок (PCV2.9); сборка MindWaveCore/ui и Gnauralcity/ui — свежие (после PCV2.9; Gnauralcity пересобран после возврата красного прогона PCV2.10); сценарии pcm-viz T-170..T-175 зелёные (PCV2.10). SpectrumCore не тронут — суиты условные, не гонялись. Ждёт слова владельца."
+      ]
     },
     {
       "id": "PCV3.1",
