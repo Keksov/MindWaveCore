@@ -104,6 +104,27 @@
       "decidedAt": "2026-10-30",
       "by": "claude",
       "rationale": "Партитура Forest — 30 конвертаций при первом открытии. Уточнено владельцем на PCV2.3 (2026-10-30, п. 11 плана, рекомендованный вариант): как только хоть одна дорожка показывает клипы, запрашиваются сводки всех PCM-голосов проекта (по 3 одновременно) — шкала тембра PCV-D8 растянута на диапазон проекта, и цвет клипа не должен зависеть от набора открытых дорожек."
+    },
+    {
+      "id": "PCV-D15",
+      "title": "Вид клипа выбирает пользователь в меню вида дорожки: режим «Клипы» (клиповая дорожка), переключатель «Полоса клипов» (clipStrip), капсулы под «Громкостью» (clipBand), секвенсор — партитура с правкой по времени",
+      "decidedAt": "2026-10-30",
+      "by": "owner",
+      "rationale": "PAUSE PCV2.5, пп. 12–14 плана: «Это должен решать пользователь»; выбор — в меню вида дорожки (рекомендованный вариант). Детали (ось и правка «Клипов» = «Громкость», нормированная миниатюра, умолчание полосы «смешанная дорожка с PCM», высота строки полосы из строки текста) — решение Claude, подтверждение на PAUSE PCV2.11."
+    },
+    {
+      "id": "PCV-D16",
+      "title": "Дорожка, которую редактор создаёт для PCM-голоса, — в «Клипах»; добавление PCM-голоса на дорожку с другими голосами режимы не меняет (появляется полоса); «все режимы» дают PCM-голосу «Клипы», «Громкость», «Баланс»; сохранённые раскладки не переписываются",
+      "decidedAt": "2026-10-30",
+      "by": "owner",
+      "rationale": "П. 14 плана, вариант «Клиповая дорожка (Recommended)»."
+    },
+    {
+      "id": "PCV-D17",
+      "title": "PCM-голос в режимах «Базовая частота» и «Частота биений» не рисуется и не попадается мышью; пустой график — подпись «у клипов нет частоты»",
+      "decidedAt": "2026-10-30",
+      "by": "owner",
+      "rationale": "П. 12 (линия у нижнего края непонятна) и п. 14, «Убрать всегда (Recommended)»."
     }
   ],
   "steps": [
@@ -278,17 +299,125 @@
       "id": "PCV2.5",
       "phase": "2. Дорожка",
       "title": "PAUSE — приёмка дорожки владельцем в Gnauralcity и MindWave на Forest: капсулы, сплошная/пунктирная кривая, обрезки, тембр, правка вершин, умолчание переключателя; подтверждение решений Claude в PCV-D3, PCV-D6, PCV-D8",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["PCV2.4"],
       "artifacts": [],
       "verify": "полная цепочка наборов (AGENTS.md п. 6a); слово владельца в log",
       "startedAt": "2026-10-30",
-      "finishedAt": null,
+      "finishedAt": "2026-10-30",
       "blockedReason": null,
       "evidence": [
-        "Полная цепочка наборов перед PAUSE (2026-10-30, после GnauralCore 4f99cf4): GnauralCore bun run test — 2777 pass / 9 skip (звуковые замки без GNAURAL_AUDIO_TESTS, AGENTS.md п. 6b) / 0 fail, 214 файлов, 204 с; MindWaveCore/server bun run test — 111 pass / 0 fail; HostKitCore bun test — 190 pass / 0 fail; typecheck MindWaveCore/ui, Gnauralcity/ui (app + tests), MindWaveCore/server — чисто (PCV2.4); сборка MindWaveCore/ui и Gnauralcity/ui — Build succeeded; SpectrumCore не тронут — его суиты условные, не гонялись. Ждёт слова владельца."
+        "Полная цепочка наборов перед PAUSE (2026-10-30, после GnauralCore 4f99cf4): GnauralCore bun run test — 2777 pass / 9 skip (звуковые замки без GNAURAL_AUDIO_TESTS, AGENTS.md п. 6b) / 0 fail, 214 файлов, 204 с; MindWaveCore/server bun run test — 111 pass / 0 fail; HostKitCore bun test — 190 pass / 0 fail; typecheck MindWaveCore/ui, Gnauralcity/ui (app + tests), MindWaveCore/server — чисто (PCV2.4); сборка MindWaveCore/ui и Gnauralcity/ui — Build succeeded; SpectrumCore не тронут — его суиты условные, не гонялись. Ждёт слова владельца.",
+        "Слово владельца (2026-10-30, пп. 12–14 плана): дорожка в виде PCV2.1–2.4 НЕ принята. Снимок дорожки «Базовая частота + Частота биений · Meditative voice, 26Nature.wav»: «Я вижу только непонятную линию внизу графика с непонятными точками ан ней» — 26Nature без несущей, ось его пропускает, а линия прижата к низу (поведение до плана). Затем: «Это всё очень непонятно и непрозарчно для пользователя. Сейчас график PCM файлов не отличается от других графиков, хотя ожидания пользователя какие-то другие.» На четыре предложенных вида (клиповая дорожка, полоса клипов, секвенсор, капсулы + починка): «Думаю, что могут пригодиться все перечисленные тобой варианты отображения. Это должен решать пользователь.» Уточнения — все рекомендованные: выбор в меню вида дорожки, умолчание новой PCM-дорожки — «Клипы», линию PCM в частотных режимах убрать всегда, секвенсор — общий график с правкой по времени. Решения PCV-D15–D17, шаги PCV2.6–2.11; вопросы PCV2.5 (PCV-D3/D6/D8, рваный край, шкала тембра, кэш конвертаций, обновление сводки) переходят на PAUSE PCV2.11."
       ]
+    },
+    {
+      "id": "PCV2.6",
+      "phase": "2. Дорожка",
+      "title": "PCM-голос не рисуется в частотных режимах (PCV-D17): линия, точки, попадание мышью, выделение рамкой; подпись «у клипов нет частоты» на пустом графике",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.5"],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/composables/gtrack-render.ts"
+      ],
+      "verify": "юниты: набор рисуемых и попадаемых голосов по режиму (PCM исключён в «База»/«Биения», остаётся в «Громкости»/«Балансе»), подпись только когда рисовать нечего; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: дорожка «Meditative voice + 26Nature» в «Базе» — у нижнего края пусто по пикселям, кривая Meditative на месте",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.7",
+      "phase": "2. Дорожка",
+      "title": "Режим «Клипы» (PCV-D15): clips в модели режимов, персисте, меню вида, списке режимов панели голосов и порядке графиков; значение и правка как у «Громкости»; блоки во всю высоту, нормированная миниатюра, подпись файла, кривая поверх; не-PCM голоса не рисуются",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.6"],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-render.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/graph-order.ts",
+        "GnauralCore/ui/components/LaneViewDropdown.vue",
+        "GnauralCore/ui/components/TrackListView.vue",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/pcm-clip-capsules.ts"
+      ],
+      "verify": "перечень мест, ветвящихся по volume и GTRACK_MODES, — в evidence; юниты: режим предлагается только PCM-дорожке, старые раскладки без clips читаются без изменений, значение точки = громкость, порядок графиков; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: 26Nature в «Клипах» — блок во всю высоту в окне звучания, пусто после, рваный край в точках обрезки по дампу, тяга вершины меняет громкость точки",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.8",
+      "phase": "2. Дорожка",
+      "title": "Умолчание вида для PCM-голоса (PCV-D16): новые дорожки PCM-голоса — «Клипы», массовые раскладки «все режимы» — без частотных для PCM, сохранённые раскладки не трогаются",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV2.7"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "юниты на каждый путь создания дорожки (показ из панели голосов, «по дорожке на голос», «все режимы» двумя способами) и на неизменность сохранённой PCM-дорожки в «Громкости»; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.9",
+      "phase": "2. Дорожка",
+      "title": "«Полоса клипов» (PCV-D15): поле clipStrip с умолчанием «смешанная дорожка с PCM», строка меню, полоса над стеком графиков по строке на PCM-голос, подсказка, клик → выделенная точка",
+      "status": "pending",
+      "executor": "sonnet",
+      "dependsOn": ["PCV2.8"],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-view-bands.ts",
+        "GnauralCore/ui/components/LaneViewDropdown.vue",
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "юниты: санитайз хранит отсутствие, разрешение умолчания (смешанная с PCM / только PCM / без PCM / явное значение), строка меню по составу дорожки; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: «Meditative voice + 26Nature» в «Базе» — полоса с блоками над графиком, клик → выделенная точка 26Nature",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.10",
+      "phase": "2. Дорожка",
+      "title": "Замки видов клипа: сценарии на gnauralcity (частотный режим смешанной дорожки без PCM-линии; новая PCM-дорожка из панели голосов — в «Клипах», блоки и пусто после клипа; полоса на смешанной дорожке по умолчанию, выключение переживает перезапуск), id в tests.json, инварианты",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.9"],
+      "artifacts": [
+        "MindWaveCore/uitest/src/",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "каждый сценарий красный на коде до PCV2.6 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; T-170..T-172 зелёные; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.11",
+      "phase": "2. Дорожка",
+      "title": "PAUSE — приёмка дорожки владельцем в Gnauralcity и MindWave на Forest: три вида на дорожке («Клипы», полоса, капсулы), частотные режимы без PCM, умолчания; подтверждение PCV-D3, PCV-D6, PCV-D8, деталей PCV-D15–D17; открытые вопросы PCV2.5 (рваный край на широком окне, шкала тембра Forest, кэш конвертаций, обновление сводки при замене wav)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.10"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов (AGENTS.md п. 6a); слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
     },
     {
       "id": "PCV3.1",
@@ -296,7 +425,7 @@
       "title": "Реестр общих графиков (PCV-D9) при неизменном поведении: описатели волны и спектра, порядок, фокус, список скрытых, свёрнутость; чтение старого состояния и перевод в новое",
       "status": "pending",
       "executor": "opus",
-      "dependsOn": ["PCV2.5"],
+      "dependsOn": ["PCV2.11"],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue",
         "GnauralCore/ui/composables/graph-order.ts",
@@ -312,12 +441,12 @@
     {
       "id": "PCV3.2",
       "phase": "3. Общие графики",
-      "title": "Партитура (PCV-D10, без сравнения слоёв): строки голосов, яркость, оттенок, кривая одновременности, клик → точка; только при PCM-голосах, скрыта по умолчанию",
+      "title": "Партитура (PCV-D10, без сравнения слоёв): строки голосов, яркость, оттенок, кривая одновременности, клик → точка, перетаскивание блока по времени → setPointTime (п. 14); только при PCM-голосах, скрыта по умолчанию",
       "status": "pending",
       "executor": "sonnet",
       "dependsOn": ["PCV3.1"],
       "artifacts": [],
-      "verify": "юниты строк и кривой одновременности; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: включение из списка скрытых, 30 строк, переживает перезапуск; проект без PCM — графика нет в списке",
+      "verify": "юниты строк и кривой одновременности; тяга блока зовёт setPointTime с ограничениями соседей, Ctrl+Z возвращает время; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: включение из списка скрытых, 30 строк, переживает перезапуск; проект без PCM — графика нет в списке",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -368,7 +497,7 @@
     {
       "id": "PCV3.6",
       "phase": "3. Общие графики",
-      "title": "Замки общих графиков: сценарии на gnauralcity (только при PCM, скрыты по умолчанию, включение и перезапуск, клик → точка, старый сервер), id в tests.json, инварианты",
+      "title": "Замки общих графиков: сценарии на gnauralcity (только при PCM, скрыты по умолчанию, включение и перезапуск, клик → точка, тяга блока партитуры по времени и её отмена, старый сервер), id в tests.json, инварианты",
       "status": "pending",
       "executor": "opus",
       "dependsOn": ["PCV3.4", "PCV3.5"],
@@ -442,6 +571,11 @@
       "at": "2026-10-30",
       "step": "PCV2.4",
       "note": "PCV2.4 done: замки T-170..T-172 (QA-I94, QA-I95), каждый красный на коде до PCV2.1 и зелёный дважды. T-170 нашёл дефект PCV2.1 — выключение «Клипов» не писалось на диск; исправлено (GnauralCore 4f99cf4). Дальше — PAUSE PCV2.5."
+    },
+    {
+      "at": "2026-10-30",
+      "step": "PCV2.5",
+      "note": "PCV2.5 done: дорожка в виде PCV2.1–2.4 не принята владельцем — линия PCM-голоса у низа частотного графика непонятна, вид клипа не отличается от прочих кривых. Слово владельца: все четыре вида нужны, выбирает пользователь (пп. 12–14). Поправка плана: PCV-D15–D17, шаги PCV2.6–2.11 (PAUSE PCV2.11 — приёмка дорожки), правка по времени в партитуре (PCV-D10, PCV3.2). PCV3.1 зависит от PCV2.11."
     }
   ]
 }
