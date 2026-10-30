@@ -316,7 +316,7 @@
       "id": "PCV2.6",
       "phase": "2. Дорожка",
       "title": "PCM-голос не рисуется в частотных режимах (PCV-D17): линия, точки, попадание мышью, выделение рамкой; подпись «у клипов нет частоты» на пустом графике",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.5"],
       "artifacts": [
@@ -324,7 +324,7 @@
         "GnauralCore/ui/composables/gtrack-render.ts"
       ],
       "verify": "юниты: набор рисуемых и попадаемых голосов по режиму (PCM исключён в «База»/«Биения», остаётся в «Громкости»/«Балансе»), подпись только когда рисовать нечего; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: дорожка «Meditative voice + 26Nature» в «Базе» — у нижнего края пусто по пикселям, кривая Meditative на месте",
-      "startedAt": null,
+      "startedAt": "2026-10-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
