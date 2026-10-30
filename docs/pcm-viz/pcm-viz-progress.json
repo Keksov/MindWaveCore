@@ -388,7 +388,7 @@
       "id": "PCV2.9",
       "phase": "2. Дорожка",
       "title": "«Полоса клипов» (PCV-D15): поле clipStrip с умолчанием «смешанная дорожка с PCM», строка меню, полоса над стеком графиков по строке на PCM-голос, подсказка, клик → выделенная точка",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": ["PCV2.8"],
       "artifacts": [
@@ -398,7 +398,7 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "юниты: санитайз хранит отсутствие, разрешение умолчания (смешанная с PCM / только PCM / без PCM / явное значение), строка меню по составу дорожки; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: «Meditative voice + 26Nature» в «Базе» — полоса с блоками над графиком, клик → выделенная точка 26Nature",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
