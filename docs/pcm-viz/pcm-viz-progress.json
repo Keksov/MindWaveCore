@@ -367,14 +367,14 @@
       "id": "PCV2.8",
       "phase": "2. Дорожка",
       "title": "Умолчание вида для PCM-голоса (PCV-D16): новые дорожки PCM-голоса — «Клипы», массовые раскладки «все режимы» — без частотных для PCM, сохранённые раскладки не трогаются",
-      "status": "pending",
+      "status": "active",
       "executor": "sonnet",
       "dependsOn": ["PCV2.7"],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юниты на каждый путь создания дорожки (показ из панели голосов, «по дорожке на голос», «все режимы» двумя способами) и на неизменность сохранённой PCM-дорожки в «Громкости»; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
