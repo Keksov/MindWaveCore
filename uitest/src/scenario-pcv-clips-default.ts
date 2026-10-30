@@ -116,7 +116,8 @@ try {
 
   await clipsToggle(page, 1)
   const bands = await page.locator(".lane-view__menu .lane-view__band").allTextContents()
-  check("[4] в меню PCM-дорожки есть «Клипы»", bands.some((aT) => aT.includes("Клипы")), bands.join(" | "))
+  // PCV2.7 (PCV-D15): переключатель капсул на «Громкости» подписан «Капсулы» — «Клипы» теперь имя режима.
+  check("[4] в меню PCM-дорожки есть переключатель «Капсулы»", bands.some((aT) => aT.includes("Капсулы")), bands.join(" | "))
   await closeMenu(page)
   await page.mouse.move(2, 2)
   await page.locator(".lane-view__caret").nth(0).click()
