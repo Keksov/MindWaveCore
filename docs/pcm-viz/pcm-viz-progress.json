@@ -183,7 +183,7 @@
       "id": "PCV2.1",
       "phase": "2. Дорожка",
       "title": "Переключатель «Клипы» и капсулы (PCV-D5, PCV-D6): clipBand с умолчанием «есть PCM», строка меню только у PCM-дорожки, капсулы и сплошная/пунктирная кривая; правка вершин и коридор баланса без изменений",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV1.2", "PCV1.3"],
       "artifacts": [
@@ -193,7 +193,7 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "юниты: санитайз хранит отсутствие поля, разрешение умолчания (PCM / не PCM / явное false), строка меню по составу дорожки; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Gnauralcity на Forest: 21Nature на дорожке — пиксели капсулы в окне звучания и пусто после, тяга вершины меняет точку",
-      "startedAt": null,
+      "startedAt": "2026-10-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
