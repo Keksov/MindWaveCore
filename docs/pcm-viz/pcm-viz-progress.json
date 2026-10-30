@@ -338,7 +338,7 @@
       "id": "PCV2.7",
       "phase": "2. Дорожка",
       "title": "Режим «Клипы» (PCV-D15): clips в модели режимов, персисте, меню вида, списке режимов панели голосов и порядке графиков; значение и правка как у «Громкости»; блоки во всю высоту, нормированная миниатюра, подпись файла, кривая поверх; не-PCM голоса не рисуются",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.6"],
       "artifacts": [
@@ -352,7 +352,7 @@
         "GnauralCore/ui/composables/pcm-clip-capsules.ts"
       ],
       "verify": "перечень мест, ветвящихся по volume и GTRACK_MODES, — в evidence; юниты: режим предлагается только PCM-дорожке, старые раскладки без clips читаются без изменений, значение точки = громкость, порядок графиков; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: 26Nature в «Клипах» — блок во всю высоту в окне звучания, пусто после, рваный край в точках обрезки по дампу, тяга вершины меняет громкость точки",
-      "startedAt": null,
+      "startedAt": "2026-10-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
