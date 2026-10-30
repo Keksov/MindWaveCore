@@ -255,7 +255,7 @@
       "id": "PCV2.4",
       "phase": "2. Дорожка",
       "title": "Замки дорожки: сценарии на gnauralcity (капсулы по умолчанию и выключение, выключение переживает перезапуск, обрезка, незагружаемый файл, старый сервер), id в tests.json, инварианты в qa-knowledge.md",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.3"],
       "artifacts": [
@@ -263,7 +263,7 @@
         "MindWaveCore/docs/qa/tests.json"
       ],
       "verify": "каждый сценарий красный на коде до PCV2.1 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; validate-qa.js",
-      "startedAt": null,
+      "startedAt": "2026-10-30",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
