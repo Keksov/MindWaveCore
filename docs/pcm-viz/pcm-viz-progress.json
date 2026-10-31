@@ -570,7 +570,7 @@
       "id": "PCV2.15",
       "phase": "2. Дорожка",
       "title": "Свой набор полей у точки клипа (PCV-D20): форма без частот, строка-сведение (файл, длина клипа, сколько звучит, обрезан ли) по pcmClipLaunches; черновик диалога для типа PCM; таблица — ячейки частот строк PCM без поля",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["PCV2.14"],
       "artifacts": [
@@ -583,15 +583,19 @@
       ],
       "verify": "юниты сведения (обрезан / звучит целиком / нулевой отрезок / без сводки / последняя точка), правка формы клипа не меняет частоты точки; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: 26Nature — полей частот нет, сведение совпадает с моделью; тональная точка — форма прежняя",
       "startedAt": "2026-10-31",
-      "finishedAt": null,
+      "finishedAt": "2026-10-31",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сделано (GnauralCore 736c726): контракт — PointInspectorSnapshot.clip: PointClipInfo | null (sounds {file, clipSec, playSec, entrySec|null, truncated} / no-launch / unknown / refused / no-file; null — тональная точка), PointTableGroup.pcm; pcmClipPointInfo (pcm-clip-point-info.ts) — по pcmClipLaunches, той же модели, что рисует блоки и подсказку; сборщик снимка ставит clip у точки PCM-голоса и запрашивает сводку наблюдателем (не из computed); форма: пара «Базовая частота / Биения» скрыта при clip ≠ null, над полями строка-сведение (data-point-clip-info, числа — formatClipSec, как подсказка): «звучит X с из Y с — обрезан следующей точкой» / «звучит целиком, Y с[; до следующей точки — Z с тишины]» / «не запускается: нулевой отрезок» / «длина клипа неизвестна» / «движок не загрузит файл: …» / «Файл клипа не назначен»; частоты остаются в буфере формы и уходят в правку как есть; черновик диалога для типа PCM — clip {no-file}; таблица (инспектор и редактор трека) — у строк PCM ячейки частот «—» без поля, стрелки, общее поле и его живая правка частот строки PCM не задевают. Локали ru/en — 7 ключей pointClipInfo*.",
+        "Юниты: pcm-clip-point-info.test.ts — 9 (имя файла; обрезан — числа модели запусков; целиком с тишиной до следующей точки; нулевой отрезок — и без сводки; последняя точка — как скажет модель; статичный голос — entrySec null и переживает JSON; без сводки (нет/loading/failed) — unknown; refused с причиной; без файла); voice-create-model.test.ts — +1 (черновик PCM — clip no-file, тональный — null, частоты формы на месте). GnauralCore bun test ui — 2186 pass / 0 fail, 163 файла. typecheck MindWaveCore/ui и Gnauralcity/ui (app + tests; поймал узкий тип параметра в тестовой программе — сужен до PcmClipPoint), MindWaveCore/server — 0 ошибок; сборка обоих хостов — Build succeeded.",
+        "Проба MindWaveCore/uitest/src/probe-pcv215-clip-fields.ts (gnauralcity, копия Forest с подменой: 4-й точке 26Nature в копии база 123,5 и биения 7,25 — иначе проверка частот прошла бы сама, у клипов Forest они нулевые; порт 3441): [1] клик по блоку 26Nature — точка 4, полей базы и биений 0/0, время/L/R есть; сведение sounds «26Nature.wav · звучит 67.37 с из 158.9 с — обрезан следующей точкой» — числа модели (min(клип 158,903; отрезок 67,370)); [2] контроль: частоты точки в копии 123,5 / 3,625; ввод времени 124.968 и уход фокуса — расписание перечитано после записи: время 123,968 → 124,968, база 123,5 → 123,5, биения/2 3,625 → 3,625; [3] тональная вершина — поля базы и биений есть, сведения нет (1/1/0); [4] Shift+клик по следующей вершине 26Nature — таблица: «—» 4 на 2 строки, полей частот 0, громкость — поля."
+      ]
     },
     {
       "id": "PCV2.16",
       "phase": "2. Дорожка",
       "title": "Замки клика по клипу и полей клипа: сценарий на gnauralcity, id в tests.json, инвариант",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.15"],
       "artifacts": [
@@ -600,7 +604,7 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "сценарий красный на коде до PCV2.14 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; T-170..T-176 зелёные; validate-qa.js",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -798,6 +802,11 @@
       "at": "2026-10-31",
       "step": "PCV2.14",
       "note": "PCV2.14 done: клик по клипу (блок «Клипов», капсула, полоса) открывает поля точки запуска, тишина перематывает (GnauralCore cf7c181, проба probe-pcv214-clip-click зелёная). PCV2.15 active — свой набор полей у точки клипа."
+    },
+    {
+      "at": "2026-10-31",
+      "step": "PCV2.15",
+      "note": "PCV2.15 done: свой набор полей у точки клипа и сведение (GnauralCore 736c726), проба probe-pcv215-clip-fields зелёная. PCV2.16 active — замки."
     }
   ]
 }
