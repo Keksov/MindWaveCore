@@ -156,7 +156,10 @@ try {
       const box = (await canvas.boundingBox())!
       const rows = Number(await page.locator(SCORE).first().getAttribute("data-score-rows"))
       const max = await scoreMax(page)
-      const rowH = box.height / (rows + max)
+      // PCV3.3: под кривой — полоса уровней слоёв, строка на 10 дБ (data-score-levels-floor; нет — полосы нет).
+      const floorAttr = await page.locator(SCORE).first().getAttribute("data-score-levels-floor")
+      const levelRows = floorAttr === null ? 0 : -Number(floorAttr) / 10
+      const rowH = box.height / (rows + max + levelRows)
       const plotW = Math.floor(box.width) - PLOT_LEFT - PLOT_RIGHT
       return { x: box.x + PLOT_LEFT + ((aSec - WIN.startSec) / (WIN.endSec - WIN.startSec)) * plotW, y: box.y + (aRow + 0.5) * rowH }
     }
