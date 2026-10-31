@@ -546,7 +546,7 @@
       "id": "PCV2.14",
       "phase": "2. Дорожка",
       "title": "Клик по клипу открывает поля точки запуска (PCV-D19): режим «Клипы», капсулы под «Громкостью», «Полоса клипов»; попадание как у подсказки; перемотка — по тишине",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV3.1"],
       "artifacts": [
@@ -557,7 +557,7 @@
         "GnauralCore/ui/composables/clip-strip.ts"
       ],
       "verify": "юниты попадания (блок, штриховка, тишина, вершина старше блока); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: клик по блоку 26Nature в «Клипах», по капсуле и по полосе — «Свойства точки» на точке запуска; клик по тишине — курсор воспроизведения переехал, полей нет",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
