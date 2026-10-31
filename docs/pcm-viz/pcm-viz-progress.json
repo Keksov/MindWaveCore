@@ -132,6 +132,20 @@
       "decidedAt": "2026-10-31",
       "by": "owner",
       "rationale": "П. 15 плана (замечание на PAUSE PCV2.11). Механизм — решение Claude: транзакция по образцу beginPointDrag/dragPoint/endPointDrag, правка пересчитывается от состояния до неё (результат не зависит от промежуточного ввода), возврат к прежнему — шага нет, незаконченный ввод в модель не идёт; другой жест, смена цели, закрытие окна сначала закрывают транзакцию поля; отложенная запись не пишет середину. Подтверждение — на PAUSE PCV3.7."
+    },
+    {
+      "id": "PCV-D19",
+      "title": "Одиночный клик по блоку клипа (режим «Клипы», капсула под «Громкостью», «Полоса клипов») выделяет точку запуска и открывает «Свойства точки»; перемотка — по тишине, шкале и другим графикам",
+      "decidedAt": "2026-10-31",
+      "by": "owner",
+      "rationale": "П. 16–17 плана, «Открывает поля точки (Recommended)». Попадание — как у подсказки клипа; вершина и Ctrl/Shift-жесты старше блока."
+    },
+    {
+      "id": "PCV-D20",
+      "title": "У точки PCM-голоса свой набор полей: время запуска, громкость, L, R, баланс, без частот; строка-сведение только для чтения (файл, длина клипа, сколько звучит, обрезан ли) по pcmClipLaunches",
+      "decidedAt": "2026-10-31",
+      "by": "owner",
+      "rationale": "П. 16–17 плана, «Свой набор для клипа (Recommended)» и «Только показывать (Recommended)»; движок у vtPCM читает только время и громкость L/R (GnauralSynth.pas). Детали (частоты при правке берутся из точки как есть; черновик диалога; ячейки частот строк PCM в таблице — «—») — решение Claude, подтверждение на PAUSE PCV3.7."
     }
   ],
   "steps": [
@@ -529,12 +543,71 @@
       ]
     },
     {
+      "id": "PCV2.14",
+      "phase": "2. Дорожка",
+      "title": "Клик по клипу открывает поля точки запуска (PCV-D19): режим «Клипы», капсулы под «Громкостью», «Полоса клипов»; попадание как у подсказки; перемотка — по тишине",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV3.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/ClipStripView.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/pcm-clip-capsules.ts",
+        "GnauralCore/ui/composables/clip-strip.ts"
+      ],
+      "verify": "юниты попадания (блок, штриховка, тишина, вершина старше блока); GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: клик по блоку 26Nature в «Клипах», по капсуле и по полосе — «Свойства точки» на точке запуска; клик по тишине — курсор воспроизведения переехал, полей нет",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.15",
+      "phase": "2. Дорожка",
+      "title": "Свой набор полей у точки клипа (PCV-D20): форма без частот, строка-сведение (файл, длина клипа, сколько звучит, обрезан ли) по pcmClipLaunches; черновик диалога для типа PCM; таблица — ячейки частот строк PCM без поля",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.14"],
+      "artifacts": [
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/components/PointTableView.vue",
+        "GnauralCore/ui/composables/point-inspector-model.ts",
+        "GnauralCore/ui/composables/use-point-inspector-snapshot.ts",
+        "GnauralCore/ui/composables/voice-create-model.ts",
+        "GnauralCore/ui/i18n"
+      ],
+      "verify": "юниты сведения (обрезан / звучит целиком / нулевой отрезок / без сводки / последняя точка), правка формы клипа не меняет частоты точки; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: 26Nature — полей частот нет, сведение совпадает с моделью; тональная точка — форма прежняя",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PCV2.16",
+      "phase": "2. Дорожка",
+      "title": "Замки клика по клипу и полей клипа: сценарий на gnauralcity, id в tests.json, инвариант",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["PCV2.15"],
+      "artifacts": [
+        "MindWaveCore/uitest/src",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "сценарий красный на коде до PCV2.14 (копией), зелёный дважды; ревью «не проходит ли сам по себе»; T-170..T-176 зелёные; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
       "id": "PCV3.2",
       "phase": "3. Общие графики",
       "title": "Партитура (PCV-D10, без сравнения слоёв): строки голосов, яркость, оттенок, кривая одновременности, клик → точка, перетаскивание блока по времени → setPointTime (п. 14); только при PCM-голосах, скрыта по умолчанию",
       "status": "pending",
       "executor": "sonnet",
-      "dependsOn": ["PCV3.1"],
+      "dependsOn": ["PCV2.16"],
       "artifacts": [],
       "verify": "юниты строк и кривой одновременности; тяга блока зовёт setPointTime с ограничениями соседей, Ctrl+Z возвращает время; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: включение из списка скрытых, 30 строк, переживает перезапуск; проект без PCM — графика нет в списке",
       "startedAt": null,
@@ -604,7 +677,7 @@
     {
       "id": "PCV3.7",
       "phase": "3. Общие графики",
-      "title": "PAUSE — приёмка владельцем трёх общих графиков на Forest в обоих хостах и живой правки полей точки (PCV-D18); подтверждение PCV-D9 (реестр), PCV-D11 (нижняя граница), PCV-D12, PCV-D18",
+      "title": "PAUSE — приёмка владельцем трёх общих графиков на Forest в обоих хостах, живой правки полей точки (PCV-D18), клика по клипу и полей клипа (PCV-D19, PCV-D20); подтверждение PCV-D9 (реестр), PCV-D11 (нижняя граница), PCV-D12, PCV-D18, деталей PCV-D20",
       "status": "pending",
       "executor": "opus",
       "dependsOn": ["PCV3.6"],
@@ -711,6 +784,11 @@
       "at": "2026-10-31",
       "step": "PCV3.1",
       "note": "PCV3.1 done: реестр общих графиков при неизменном поведении (GnauralCore b6c76b3); прежние пробы и сценарии общих графиков зелёные, кроме двух красных, существовавших до шага (graph-dragbars — автопрокрутка; T-93 — красный и до pcm-viz). Дальше — PCV3.2 (партитура)."
+    },
+    {
+      "at": "2026-10-31",
+      "step": "PCV3.1",
+      "note": "Слово владельца после PCV3.1: «сейчас поля в свойствах точки появляются только при клике по точке на графике, а клик по клипу не показывается эти поля. это нужно изменить.кстати, все ли поля в редакторе точки меют смысл для редактирования клипа, может нужен свой набор полей?» Три вопроса — все рекомендованные: клик по блоку открывает поля точки, свой набор полей клипа, длительность — только показывать (пп. 16–17 плана). Решения PCV-D19, PCV-D20, шаги PCV2.14–2.16; PCV3.2 ждёт PCV2.16; приёмка — на PAUSE PCV3.7."
     }
   ]
 }
