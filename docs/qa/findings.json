@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-31",
-  "nextId": 114,
+  "updatedAt": "2026-11-01",
+  "nextId": 115,
   "findings": [
     {
       "id": "F-0017",
@@ -4248,6 +4248,28 @@
         "Починено в uitest/src/model-fuzz.ts: смена маршрута — опросом в assertInvariants вместо waitForTimeout(300); сверка маршрута — тем же pollUntil, что панели и значение; потолок опроса 2 с → POLL_CEILING_MS 10 с; лимиты действий 5 с → ACTION_TIMEOUT_MS 30 с; в отчёт идут 14 строк ошибки, а ошибка подготовки страницы печатается как [setup-error] (раньше контрпример [] был немым). Паузы 400 мс после EditPoint/Undo оставлены сознательно: значение поля после fill совпадает с моделью само собой, и опрос их не заменяет."
       ],
       "updatedAt": "2026-10-31"
+    },
+    {
+      "id": "F-0114",
+      "title": "T-94 (шаг verify spectrum-parity-contract) красный в полном прогоне: «worker build failed (exit 1)» — сборщик не переписал SpectrumCoreFftwWorkerProbe.exe в Gnauralcity/server/vendor/spectrumcore/win64 («файл используется другим процессом»)",
+      "area": "SpectrumCore/scripts/bundle-worker.ps1",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-11-01",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-01-01",
+        "detail": "node src/night-run.ts --profile=full. Шаг spectrum-parity-contract: «Bundling into host gnauralcity … FAILED: … файл используется другим процессом»; «bundle sync failed for: host gnauralcity … (a running server of that host may hold the worker exe - stop it and re-run)»; итог сьюты «contract fail 1/3 — worker build failed (exit 1); block accounting: declared but never executed: S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2». При проверке после прогона порт 3310 (сервер Gnauralcity) слушал процесс 34568. Артефакты: uitest/artifacts/night-2026-10-31-22-18-55/spectrum-parity-contract.log, SpectrumCore/build/parity/20261101-012503."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-01"
     }
   ]
 }
