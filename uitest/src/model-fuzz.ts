@@ -47,6 +47,15 @@ const SHELL_TABS = [
 /** UF4.1: безопасные целые значения baseFreq (квантование JF1.1 целых не трогает). */
 const EDIT_VALUES = [120, 180, 240, 310, 420] as const
 
+// F-0113: в конце часового soak (три рендера Gnaural.exe подряд, append журнала 4.4 с вместо 20 мс)
+// клик по вкладке не дождался актуабельности за 5 с, а маршрут — за фиксированные 300 мс; под
+// искусственной нагрузкой воспроизведено, без неё сид зелёный 15/15. Ожидания — условием, потолки —
+// с запасом на нагрузку: на зелёном прогоне они не стоят ничего.
+/** Потолок ожидания действий Playwright (актуабельность клика, поле, атрибут). */
+const ACTION_TIMEOUT_MS = 30_000
+/** Потолок опроса реального состояния до совпадения с моделью. */
+const POLL_CEILING_MS = 10_000
+
 interface Model {
   route: string
   panels: Record<PanelIcon, boolean>
@@ -90,17 +99,21 @@ async function assertInvariants(aModel: Model, aReal: Real, aAfter: string): Pro
   if (aReal.errors.length > 0) {
     throw new Error(`ошибки страницы после «${aAfter}»: ${aReal.errors.join(" | ")}`)
   }
-  const hash = new URL(aReal.page.url()).hash || "#/"
+  const hash = await pollUntil(
+    async () => new URL(aReal.page.url()).hash || "#/",
+    (aHash) => aHash.startsWith(aModel.route),
+    aReal,
+  )
   if (!hash.startsWith(aModel.route)) {
     fail(`маршрут после «${aAfter}»: модель ${aModel.route}, реально ${hash}`)
   }
   if (aModel.route === "#/audio") {
-    // Реальное состояние поллим до 2с: Vue-патчи и реконсиляция после undo асинхронны (под
+    // Реальное состояние поллим до POLL_CEILING_MS: Vue-патчи и реконсиляция после undo асинхронны (под
     // нагрузкой прод-сборка отвечает не мгновенно) — обычная задержка не баг; устойчивое
     // расхождение — баг.
     for (const icon of PANEL_ICONS) {
       const expanded = await pollUntil(
-        async () => (await panelButton(aReal, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true",
+        async () => (await panelButton(aReal, icon).getAttribute("aria-expanded", { timeout: ACTION_TIMEOUT_MS })) === "true",
         (aShown) => aShown === aModel.panels[icon],
         aReal,
       )
@@ -110,7 +123,7 @@ async function assertInvariants(aModel: Model, aReal: Real, aAfter: string): Pro
     }
     // UF4.1: значение целевой ячейки = модель (инвариант журнала: undo/redo ходят по значениям).
     const shown = await pollUntil(
-      async () => Number(await editCell(aReal).inputValue({ timeout: 5000 })),
+      async () => Number(await editCell(aReal).inputValue({ timeout: ACTION_TIMEOUT_MS })),
       (aValue) => aValue === aModel.editValue,
       aReal,
     )
@@ -120,9 +133,9 @@ async function assertInvariants(aModel: Model, aReal: Real, aAfter: string): Pro
   }
 }
 
-/** Перечитывает реальное состояние до совпадения с ожиданием, максимум 2с; возвращает последнее. */
+/** Перечитывает реальное состояние до совпадения с ожиданием, максимум POLL_CEILING_MS; возвращает последнее. */
 async function pollUntil<T>(aRead: () => Promise<T>, aMatches: (aValue: T) => boolean, aReal: Real): Promise<T> {
-  const deadline = Date.now() + 2000
+  const deadline = Date.now() + POLL_CEILING_MS
   for (;;) {
     const value = await aRead()
     if (aMatches(value) || Date.now() >= deadline) {
@@ -153,7 +166,7 @@ class TogglePanelCommand implements Command {
     return aModel.route === "#/audio"
   }
   public async run(aModel: Model, aReal: Real): Promise<void> {
-    await panelButton(aReal, this.icon).click({ timeout: 5000 })
+    await panelButton(aReal, this.icon).click({ timeout: ACTION_TIMEOUT_MS })
     aModel.panels[this.icon] = !aModel.panels[this.icon]
     await aReal.page.waitForTimeout(200)
     await assertInvariants(aModel, aReal, this.toString())
@@ -172,9 +185,9 @@ class SwitchTabCommand implements Command {
     return aModel.route !== this.tab.hash
   }
   public async run(aModel: Model, aReal: Real): Promise<void> {
-    await aReal.page.getByRole("tab", { name: this.tab.label }).click({ timeout: 5000 })
+    await aReal.page.getByRole("tab", { name: this.tab.label }).click({ timeout: ACTION_TIMEOUT_MS })
     aModel.route = this.tab.hash
-    await aReal.page.waitForTimeout(300)
+    // Смену маршрута ждёт сверка маршрута в assertInvariants (опрос), а не фиксированная пауза.
     await assertInvariants(aModel, aReal, this.toString())
   }
   public toString(): string {
@@ -194,7 +207,7 @@ class EditPointCommand implements Command {
   }
   public async run(aModel: Model, aReal: Real): Promise<void> {
     const cell = editCell(aReal)
-    await cell.fill(String(this.value), { timeout: 5000 })
+    await cell.fill(String(this.value), { timeout: ACTION_TIMEOUT_MS })
     await cell.press("Enter")
     // Селфтест UF4.1: модель значения нарочно не обновляем — инвариант обязан упасть,
     // а fast-check — свести последовательность к одной команде правки.
@@ -307,6 +320,8 @@ try {
           real.errors.push(`console.error: ${aMessage.text()}`)
         }
       })
+      // F-0113: ошибка подготовки страницы роняет свойство (контрпример `[]`) молча — печатаем и её.
+      let stage = "setup"
       try {
         await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
         await page.waitForTimeout(1000)
@@ -314,9 +329,9 @@ try {
         await page.waitForTimeout(1500)
 
         // UF4.1: открываем «Редактор трека» первой дорожки и берём первую строку как цель правок.
-        await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 5000 })
+        await page.locator('button:has(i:text-is("edit_note"))').first().click({ timeout: ACTION_TIMEOUT_MS })
         const firstCell = page.locator('td[data-step-field="baseFreq"][data-step-row]').first()
-        const targetRow = await firstCell.getAttribute("data-step-row", { timeout: 10_000 })
+        const targetRow = await firstCell.getAttribute("data-step-row", { timeout: ACTION_TIMEOUT_MS })
         if (targetRow === null) {
           throw new Error("таблица «Редактор трека» не открылась (нет data-step-row)")
         }
@@ -325,25 +340,25 @@ try {
         const model: Model = {
           route: "#/audio",
           panels: { tune: false, history: false, queue_music: false },
-          editValue: Number(await editCell(real).inputValue({ timeout: 5000 })),
+          editValue: Number(await editCell(real).inputValue({ timeout: ACTION_TIMEOUT_MS })),
           undoStack: [],
           redoStack: [],
         }
         for (const icon of PANEL_ICONS) {
-          model.panels[icon] = (await panelButton(real, icon).getAttribute("aria-expanded", { timeout: 5000 })) === "true"
+          model.panels[icon] = (await panelButton(real, icon).getAttribute("aria-expanded", { timeout: ACTION_TIMEOUT_MS })) === "true"
         }
 
-        try {
-          await fc.asyncModelRun(() => ({ model, real }), aCommands)
-        } catch (error) {
-          // fast-check в отчёте прячет текст исключения — дублируем его в консоль/отчёт сами.
-          const message = String(error instanceof Error ? error.message : error).split("\n").slice(0, 4).join(" | ")
-          if (!invariantFailures.includes(message)) {
-            invariantFailures.push(message)
-          }
-          console.log(`[command-error] ${message}`)
-          throw error
+        stage = "command"
+        await fc.asyncModelRun(() => ({ model, real }), aCommands)
+      } catch (error) {
+        // fast-check в отчёте прячет текст исключения — дублируем его в консоль/отчёт сами.
+        // F-0113: 4 строк мало — причина ожидания клика (перекрытие, «not stable») стоит в call log ниже.
+        const message = String(error instanceof Error ? error.message : error).split("\n").slice(0, 14).join(" | ")
+        if (!invariantFailures.includes(message)) {
+          invariantFailures.push(message)
         }
+        console.log(`[${stage}-error] ${message}`)
+        throw error
       } finally {
         await context.close()
       }

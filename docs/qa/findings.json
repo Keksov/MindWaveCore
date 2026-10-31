@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-28",
+  "updatedAt": "2026-10-31",
   "nextId": 114,
   "findings": [
     {
@@ -4224,7 +4224,7 @@
       "title": "T-05 (soak) красный: model-based seed=1857552802 — «Property failed after 9 tests», в invariantFailures два таймаута клика по вкладке («ЛОГ», «НАСТРОЙКИ»)",
       "area": "MindWaveCore/uitest/src/model-fuzz.ts",
       "severity": "medium",
-      "status": "new",
+      "status": "rejected",
       "discoveredAt": "2026-10-28",
       "source": {
         "layer": "model",
@@ -4232,15 +4232,22 @@
         "seed": 1857552802,
         "detail": "T-05: soak 16 прогонов (15 фазз × 180 с — 0 находок; model-based 15 прогонов свойства) — 1 упавший: model seed=1857552802 exit=1. failure: «Property failed after 9 tests { seed: 1857552802, path: \"8:15:0\", endOnFailure: true } Counterexample: [ /*replayPath=\"AAAABDCADAALBI:VVB\"*/] Shrunk 2 time(s)». invariantFailures: «locator.click: Timeout 5000ms exceeded — waiting for getByRole('tab', { name: 'ЛОГ' }) — locator resolved to <div role=\"tab\" … q-tab--inactive …>» и то же для 'НАСТРОЙКИ'. Артефакты: uitest/artifacts/model-2026-10-28-21-35-24-seed1857552802/report.json, uitest/artifacts/soak-2026-10-28-20-49-06/summary.json, uitest/artifacts/forest-2026-10-28-20-48-57/T-05.log (+ .server.log, .ui-diag.log, .rollback.log)."
       },
-      "repro": [],
-      "expected": null,
-      "actual": null,
+      "repro": [
+        "node src/model-fuzz.ts --seed=1857552802 --runs=15 (временная песочница, MindWave UI пересобран, MindWaveCore fa3f010 / GnauralCore b6c76b3), без нагрузки — 15/15 зелёный, ни одной ошибки команды (artifacts/model-2026-10-31-07-15-15-seed1857552802).",
+        "Тот же сид под искусственной нагрузкой (32 busy-потока node на 16 ядрах) — красный на 2-м прогоне: «маршрут после SwitchTab(НАСТРОЙКИ): модель #/settings, реально #/audio» (фиксированные 300 мс после клика), сжатие снова дошло до пустого [] (упала подготовка страницы) — та же картина, что в R-2026-10-28-06 (artifacts/model-2026-10-31-07-19-01-seed1857552802).",
+        "Исправленный тест под той же нагрузкой — 15/15 зелёный (artifacts/model-2026-10-31-07-24-40-seed1857552802); --selftest по-прежнему красный и сводится к [EditPoint(420)]."
+      ],
+      "expected": "Model-based свойство падает только на расхождении модели и приложения, а не на скорости машины.",
+      "actual": "Тест ждал фиксированно: клик — не дольше 5 с, смену маршрута — 300 мс, опрос состояния — 2 с; в конце часового soak (три рендера Gnaural.exe подряд по 15–100 с, append журнала 4.4 с вместо ~20 мс) этого не хватило.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-10-28"
+      "notes": [
+        "Отклонено: дефект теста, не программы. Признаки по логам R-2026-10-28-06: при сжатии та же последовательность и её подпоследовательности прошли 20+ раз, затем упали [EditPoint(120),SwitchTab(НАСТРОЙКИ)] и пустой [] — падение не зависит от последовательности, зависит от времени; следов разрыва ws и оверлея оболочки нет. Воспроизведено нагрузкой и снято починкой (repro). Причину 5-секундного ожидания клика в исходном прогоне установить нельзя: отчёт хранил 4 строки ошибки Playwright, call log обрезался до строки «locator resolved».",
+        "Починено в uitest/src/model-fuzz.ts: смена маршрута — опросом в assertInvariants вместо waitForTimeout(300); сверка маршрута — тем же pollUntil, что панели и значение; потолок опроса 2 с → POLL_CEILING_MS 10 с; лимиты действий 5 с → ACTION_TIMEOUT_MS 30 с; в отчёт идут 14 строк ошибки, а ошибка подготовки страницы печатается как [setup-error] (раньше контрпример [] был немым). Паузы 400 мс после EditPoint/Undo оставлены сознательно: значение поля после fill совпадает с моделью само собой, и опрос их не заменяет."
+      ],
+      "updatedAt": "2026-10-31"
     }
   ]
 }
