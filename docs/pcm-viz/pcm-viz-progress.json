@@ -508,7 +508,7 @@
       "id": "PCV3.1",
       "phase": "3. Общие графики",
       "title": "Реестр общих графиков (PCV-D9) при неизменном поведении: описатели волны и спектра, порядок, фокус, список скрытых, свёрнутость; чтение старого состояния и перевод в новое",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV2.13"],
       "artifacts": [
@@ -518,7 +518,7 @@
         "GnauralCore/ui/composables/use-overall-graphs.ts"
       ],
       "verify": "юниты: старое состояние читается без потерь, неизвестные записи не ломают разбор; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарии общих графиков, фокуса и списка скрытых зелёные в прежней редакции",
-      "startedAt": null,
+      "startedAt": "2026-10-31",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
