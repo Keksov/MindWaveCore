@@ -508,7 +508,7 @@
       "id": "PCV3.1",
       "phase": "3. Общие графики",
       "title": "Реестр общих графиков (PCV-D9) при неизменном поведении: описатели волны и спектра, порядок, фокус, список скрытых, свёрнутость; чтение старого состояния и перевод в новое",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["PCV2.13"],
       "artifacts": [
@@ -519,9 +519,14 @@
       ],
       "verify": "юниты: старое состояние читается без потерь, неизвестные записи не ломают разбор; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; HK_UITEST_HOST=gnauralcity node src/probe-panel-dock.ts; сценарии общих графиков, фокуса и списка скрытых зелёные в прежней редакции",
       "startedAt": "2026-10-31",
-      "finishedAt": null,
+      "finishedAt": "2026-10-31",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сделано (GnauralCore b6c76b3): реестр composables/overall-graph-registry.ts — записи OVERALL_WAVE_GRAPH и OVERALL_SPECTRUM_GRAPH (id, блок стопки graph-order, точка фокуса AH2.4 — она же ключ строки выпадашки скрытых, ключ подписи, умолчание скрытости), overallGraphByBlock/ById, overallGraphFlags/withOverallGraphFlags. В TracksPanel реестр читают: порядок блоков (blockOrderIds), точки фокуса (focusStops — по видимости каждого графика), выпадашка скрытых (строка на запись, прежние ключи overall:wave/overall:spectrum и подписи), «свернуть всё» (Ctrl+Shift+C/X, setAllRowsFolded). Разметка блоков волны и спектра не тронута (решение шага: у них своя разметка каналов и ручек; новые графики получат общий вид блока). «Список треков» (две явные строки и действия set-wave-hidden/set-spectrum-hidden) не тронут: новые графики по PCV-D9 включаются из выпадашки скрытых TracksPanel.",
+        "Состояние: четыре булевых PW5.4/PW5.8 (wave/spectrum/waveHidden/spectrumHidden) остаются полями снимка — старая запись проекта и localStorage читается как есть, без перевода и без потерь; прочие графики — необязательная карта graphs {id: {folded, hidden}}; неизвестные id сохраняются (их могла записать более новая сборка), запись не того вида пропускается одна, пустая карта = «карты нет»; без прочих графиков секция overallGraphs побайтно прежняя. useOverallGraphs: прежние четыре ref и действия + isFolded/isHidden/setFolded/setHidden по id (волна и спектр — в те же ref); карта участвует в записи и в окне ожидания восстановления (QF13).",
+        "Юниты: overall-graph-registry.test.ts — 7 (записи называют прежние блоки, точки фокуса, подписи и порядок; старое состояние без поля graphs и флаги из четырёх полей; запись флагов волны/спектра — те же поля без карты; прочий график — умолчание реестра и запись в карту; неизвестные записи сохраняются, не того вида — пропускаются одна; карта-массив/строка/пустая — «карты нет»; секция с картой переносится решением); use-overall-graphs.test.ts — +3 (правка по id идёт в прежние ref и пишет секцию без graphs; неизвестный id не пишет ничего; чужая карта из секции переживает правку волны). GnauralCore bun test ui — 2176 pass / 0 fail, 162 файла. typecheck MindWaveCore/ui, Gnauralcity/ui (app + tests), MindWaveCore/server — 0 ошибок; сборка обоих хостов — Build succeeded.",
+        "Прежняя редакция uitest на свежей сборке Gnauralcity: probe-panel-dock 57/57 (дважды — до и после базовой проверки); scenario-np56-noname-lanes (T-120: общий спектр открыт, волна свёрнута у заготовки) OK; scenario-channel-height-startup (T-61) OK; scenario-reconfigure-after-edit (T-153) OK; scenario-f0039-hotkey-surface OK. Две красные проверки — НЕ от шага, проверено базой: probe-graph-dragbars 15/16 («автопрокрутка тянет жест за пределы экрана», scrollTop 0 → 0) — та же на HEAD до PCV3.1 (правки шага подменены копиями из HEAD, пересборка); probe-sa22-auto-range-toggle (T-93) 17/19 («выключение записало spectrumAutoRange:false» — absent, и тот же круг из ребёнка) — та же на HEAD до PCV3.1 и на коде ДО pcm-viz (GnauralCore/ui подменён копиями из 300b835, родителя PCV2.1; пересборка) — регрессия старше этого плана; файлы возвращены, cmp побайтно, git status как до подмены. Доложено владельцу: T-93 в реестре pass от 2026-10-28 — нужна находка через /qa."
+      ]
     },
     {
       "id": "PCV3.2",
@@ -701,6 +706,11 @@
       "at": "2026-10-31",
       "step": "PCV2.13",
       "note": "PCV2.13 done: замок живой правки T-176 (QA-I97), красный на коде до PCV2.12, зелёный дважды; T-170..T-175 зелёные. Фаза 2 закрыта; дальше — PCV3.1 (реестр общих графиков)."
+    },
+    {
+      "at": "2026-10-31",
+      "step": "PCV3.1",
+      "note": "PCV3.1 done: реестр общих графиков при неизменном поведении (GnauralCore b6c76b3); прежние пробы и сценарии общих графиков зелёные, кроме двух красных, существовавших до шага (graph-dragbars — автопрокрутка; T-93 — красный и до pcm-viz). Дальше — PCV3.2 (партитура)."
     }
   ]
 }
