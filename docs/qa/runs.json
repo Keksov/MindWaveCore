@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-28",
+  "updatedAt": "2026-10-31",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -9126,6 +9126,22 @@
           "artifacts": "uitest/artifacts/forest-2026-10-28-20-48-57/T-05.log"
         }
       ]
+    },
+    {
+      "id": "R-2026-10-31-01",
+      "startedAt": "2026-10-31",
+      "finishedAt": "2026-10-31",
+      "profile": "targeted",
+      "build": "Точечный прогон T-93 по запросу владельца (/qa T-093): node src/corpus-runner.ts --only=T-93 (корпус gnauralcity-forest, порт 3377), UI Gnauralcity пересобран перед прогоном. HEAD MindWaveCore fa3f010, GnauralCore b6c76b3, BodyMonitorCore de92e6b, HostKitCore 395441e, Gnauralcity 5b3fb7b. Verify не запускался. Пре-ролл и откат после теста сошлись (sha посева 4b9b5c72d516, persistOk).",
+      "results": [
+        {
+          "test": "T-93",
+          "result": "pass",
+          "detail": "19/19, тест exit 0, откат 0, 16 с",
+          "artifacts": "uitest/artifacts/forest-2026-10-31-06-59-33/T-93.log"
+        }
+      ],
+      "findings": []
     }
   ]
 }
