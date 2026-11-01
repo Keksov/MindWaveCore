@@ -99,6 +99,18 @@ try {
         intercepted += 1
         await aRoute.fulfill({ status: 404, contentType: "application/json", body: notFound })
       })
+      // Подсказка живёт 10 с, а ожидание «Громкости по голосам» под нагрузкой дольше — счёт на экране в конце
+      // промахивался (0 подсказок в прогоне по два, PCV3.9). Страница сама запоминает каждую показанную подсказку.
+      await aPage.addInitScript((aHint) => {
+        const seen = new WeakSet<Element>()
+        const w = window as unknown as { __levelsHints: number }
+        w.__levelsHints = 0
+        setInterval(() => {
+          for (const el of document.querySelectorAll(".q-notification")) {
+            if (!seen.has(el) && (el.textContent ?? "").includes(aHint)) { seen.add(el); w.__levelsHints += 1 }
+          }
+        }, 200)
+      }, LEVELS_HINT)
     })
     const score = page.locator("[data-overall-score]")
     await score.waitFor({ timeout: 60_000 })
@@ -108,7 +120,7 @@ try {
     check("(б) запросы уровней были и получили «нет ручки», не больше одного на слой", intercepted >= 1 && intercepted <= 2, `перехвачено ${intercepted}`)
     check("(б) партитура на месте со всеми строками", (await score.getAttribute("data-score-rows")) === "30")
     check("(б) кривых слоёв нет", (await score.getAttribute("data-score-levels")) === "none", String(await score.getAttribute("data-score-levels")))
-    const hints = await page.locator(".q-notification", { hasText: LEVELS_HINT }).count()
+    const hints = await page.evaluate(() => (window as unknown as { __levelsHints: number }).__levelsHints)
     check("(б) подсказка «кривые слоёв недоступны» — ровно одна", hints === 1, `подсказок ${hints}`)
     check("(б) «Громкость по голосам» работает (ей нужны только сводки): 30 голосов", voicesReady === 30, String(voicesReady))
     await page.close()
