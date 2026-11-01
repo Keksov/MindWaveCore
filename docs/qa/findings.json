@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-01",
+  "updatedAt": "2026-11-02",
   "nextId": 115,
   "findings": [
     {
@@ -4252,24 +4252,33 @@
     {
       "id": "F-0114",
       "title": "T-94 (шаг verify spectrum-parity-contract) красный в полном прогоне: «worker build failed (exit 1)» — сборщик не переписал SpectrumCoreFftwWorkerProbe.exe в Gnauralcity/server/vendor/spectrumcore/win64 («файл используется другим процессом»)",
-      "area": "SpectrumCore/scripts/bundle-worker.ps1",
+      "area": "SpectrumCore/scripts/run-parity-tests.ps1 (-Suite contract) + build_fftw_worker_probe_x64.bat → bundle-worker.ps1",
       "severity": "low",
-      "status": "new",
+      "status": "triage",
       "discoveredAt": "2026-11-01",
       "source": {
         "layer": "scenario",
         "run": "R-2026-11-01-01",
         "detail": "node src/night-run.ts --profile=full. Шаг spectrum-parity-contract: «Bundling into host gnauralcity … FAILED: … файл используется другим процессом»; «bundle sync failed for: host gnauralcity … (a running server of that host may hold the worker exe - stop it and re-run)»; итог сьюты «contract fail 1/3 — worker build failed (exit 1); block accounting: declared but never executed: S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2». При проверке после прогона порт 3310 (сервер Gnauralcity) слушал процесс 34568. Артефакты: uitest/artifacts/night-2026-10-31-22-18-55/spectrum-parity-contract.log, SpectrumCore/build/parity/20261101-012503."
       },
-      "repro": [],
-      "expected": null,
-      "actual": null,
+      "repro": [
+        "Запустить Gnauralcity (или MindWave) и открыть на странице Audio спектрограмму — сервер хоста держит процесс воркера из СВОЕЙ копии <host>/server/vendor/spectrumcore/win64/SpectrumCoreFftwWorkerProbe.exe, пока жив сеанс спектрограммы.",
+        "Запустить pwsh -NoProfile -File SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract (в ночном прогоне — шаг spectrum-parity-contract).",
+        "Сьюта сама пересобирает воркер (build_fftw_worker_probe_x64.bat); сборка в SpectrumCore/build/win64 проходит, затем батник зовёт bundle-worker.ps1, который раскладывает копии во ВСЕ хосты hosts.json; копирование exe в папку хоста с живым воркером падает «файл используется другим процессом», батник выходит с 1, сьюта пишет «worker build failed (exit 1)» и не исполняет ни одного из 10 чек-блоков.",
+        "Инструментально (2026-11-02, scratchpad f0114-bundle-locked.ps1): НАСТОЯЩИЙ bundle-worker.ps1 -DestDir <копия в scratchpad>: (A) папка свободна — Done; (B) из неё запущен воркер — «FAILED: The process cannot access the file …SpectrumCoreFftwWorkerProbe.exe because it is being used by another process» + «bundle sync failed for: explicit -DestDir»; (C) воркер остановлен — снова Done. Детерминировано: 3/3 по условию «воркер запущен из папки назначения».",
+        "Проба f0114-idle-server.ps1: сервер Gnauralcity в песочнице (HK_RUNTIME_DIR/HK_WRITE_FENCE, порт 3399) БЕЗ клиента — проверка здоровья при старте («spectrogram worker OK») воркер закрывает, через 2/6/15 с у сервера нет дочернего воркера. Значит, exe держит не простаивающий сервер, а открытый в UI сеанс спектрограммы.",
+        "Сейчас (2026-11-02) условие снова выполнено: сервер Gnauralcity PID 29652 (порт 3310, запущен 0:13) держит воркер PID 4220 из Gnauralcity/server/vendor/spectrumcore/win64 — сьюта contract, запущенная сейчас, покраснела бы так же."
+      ],
+      "expected": "Сьюта contract проверяет воркер из SpectrumCore/build/win64 (так задан $exe в run-parity-tests.ps1) — её вердикт зависит от этого бинарника, а не от того, удалось ли обновить копии в хостах.",
+      "actual": "Неудача раскладки копии в один хост (его сервер с открытой спектрограммой держит exe) красит сьюту как «worker build failed (exit 1)» и снимает все 10 чек-блоков (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2) — ночь остаётся без покрытия контракта воркера, хотя сам воркер собран. Сообщение сборщика при этом точное («a running server of that host may hold the worker exe - stop it and re-run»), неточно только итоговое «worker build failed» сьюты.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "notes": [],
-      "updatedAt": "2026-11-01"
+      "notes": [
+        "Триаж 2026-11-02: воспроизведено инструментально (repro). Программа (сервер, воркер) ведёт себя исправно; краснота — от столкновения ночного прогона с открытым приложением владельца. До GCY5.3 то же случилось бы с открытым MindWave; с GCY5.3 (GCY-D36) копий две, и столкновение вероятнее. Вопрос владельцу: баг (сьюта не должна краснеть от неудачной раскладки в хост) или так и задумано (ночной прогон требует закрытых хостов)."
+      ],
+      "updatedAt": "2026-11-02"
     }
   ]
 }
