@@ -726,7 +726,7 @@
       "id": "PCV3.8",
       "phase": "3. Общие графики",
       "title": "Ctrl-тяга клипа и Ctrl+стрелки для узлов (PCV-D22): Ctrl-тяга тела блока («Клипы», капсула, полоса) — время запуска; Ctrl+стрелки — сдвиг выделенных точек на пиксель (Ctrl+Alt — 10) по оси их графика, одна живая правка на удержание Ctrl, групповой сдвиг",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["PCV3.6"],
       "artifacts": [
@@ -736,7 +736,7 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "юниты: шаг в пикселях → время и значение по оси (линейной и логарифмической), групповой сдвиг, зажим/перескок по настройке тяги, одна правка на удержание (отпускание Ctrl — один шаг, Ctrl+Z — всё), в поле ввода — не срабатывает; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck; проба Forest: Ctrl-тяга блока 26Nature — время точки сдвинулось, громкость нет; Ctrl-клик вершины + Ctrl+→ ×5 + Ctrl+↑ ×3 — время и частота сдвинулись на 5 и 3 пикселя оси, отпускание Ctrl — один шаг журнала; две выделенные вершины двигаются вместе",
-      "startedAt": null,
+      "startedAt": "2026-11-01",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
