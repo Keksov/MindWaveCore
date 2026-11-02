@@ -4254,7 +4254,7 @@
       "title": "T-94 (шаг verify spectrum-parity-contract) красный в полном прогоне: «worker build failed (exit 1)» — сборщик не переписал SpectrumCoreFftwWorkerProbe.exe в Gnauralcity/server/vendor/spectrumcore/win64 («файл используется другим процессом»)",
       "area": "SpectrumCore/scripts/run-parity-tests.ps1 (-Suite contract) + build_fftw_worker_probe_x64.bat → bundle-worker.ps1",
       "severity": "low",
-      "status": "confirmed",
+      "status": "planned",
       "discoveredAt": "2026-11-01",
       "source": {
         "layer": "scenario",
@@ -4272,7 +4272,7 @@
       "expected": "Сьюта contract проверяет воркер из SpectrumCore/build/win64 (так задан $exe в run-parity-tests.ps1) — её вердикт зависит от этого бинарника, а не от того, удалось ли обновить копии в хостах.",
       "actual": "Неудача раскладки копии в один хост (его сервер с открытой спектрограммой держит exe) красит сьюту как «worker build failed (exit 1)» и снимает все 10 чек-блоков (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2) — ночь остаётся без покрытия контракта воркера, хотя сам воркер собран. Сообщение сборщика при этом точное («a running server of that host may hold the worker exe - stop it and re-run»), неточно только итоговое «worker build failed» сьюты.",
       "invariant": "QA-I101",
-      "plan": null,
+      "plan": "docs/contract-bundle-warn",
       "regressionTest": null,
       "ownerVerdict": {
         "verdict": "bug",

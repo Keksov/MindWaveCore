@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "plan": "contract-bundle-warn",
+  "planDoc": "docs/contract-bundle-warn/contract-bundle-warn-plan.md",
+  "title": "Неудачная раскладка воркера в хост не красит сьюту contract: сборка и раздача — два исхода, WARN вместо «worker build failed» (исправление F-0114)",
+  "status": "active",
+  "createdAt": "2026-11-02",
+  "updatedAt": "2026-11-02",
+  "decisions": [
+    {
+      "id": "CBW-D1",
+      "title": "F-0114 — дефект, исправляется",
+      "decidedAt": "2026-11-02",
+      "by": "owner",
+      "rationale": "Выбор владельца в триаже F-0114 2026-11-02: «Баг (Recommended)» — «Сьюта не должна краснеть из-за того, что не удалось обновить копию в хосте. Неудачную раскладку — предупреждением или отдельной строкой, а чек-блоки — гонять по свежей сборке.» Инвариант QA-I101."
+    },
+    {
+      "id": "CBW-D2",
+      "title": "Сборка и раздача — два исхода сьюты: батник с SPECTRUMCORE_SKIP_BUNDLE=1 только собирает, раздачу сьюта зовёт сама; неудача раздачи → строка WARN в итоговом блоке (попадает в сводку ночи), не $fail; блоки — по build\\win64; ручной батник без переменной — как прежде",
+      "decidedAt": "2026-11-02",
+      "by": "owner",
+      "rationale": "Текст варианта владельца (CBW-D1). Разрез на два вызова — решение Claude: коды выхода батника не перегружаем, он пробрасывает код FPC (exit /b %ERRORLEVEL%), и тот может совпасть с любым «особым» кодом."
+    },
+    {
+      "id": "CBW-D3",
+      "title": "bundle-worker.ps1 без -DestDir при заданной SPECTRUMCORE_BUNDLE_DESTDIR раскладывает только в неё и hosts.json не читает; -DestDir важнее; пустое — не задано; строка о переопределении в выводе",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "Без переопределения замок раскладывал бы в настоящие копии хостов; переменную видят и батник, и сьюта. Подтвердить на PAUSE CBW2.2."
+    },
+    {
+      "id": "CBW-D4",
+      "title": "Замок — uitest/src/scenario-contract-busy-bundle.ts: воркер запущен из временной папки назначения (контроль — exe занят), сьюта contract с SPECTRUMCORE_BUNDLE_DESTDIR → exit 0, 10/10 блоков, WARN с папкой; повтор со свободной папкой — без WARN; копии хостов не изменились; красный на коде CBW1.1 копией, зелёный дважды; guards QA-I101, профиль fast",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "Правило QA-контура: регрессионный замок обязателен, проверка ловкости — красный до исправления; контроль занятости и прогон без WARN — чтобы зелёный не был зелёным сам по себе. Подтвердить на PAUSE CBW2.2."
+    },
+    {
+      "id": "CBW-D5",
+      "title": "Исполнение — /fix contract-bundle-warn в новой сессии; шаги трогают SpectrumCore — пять pwsh-суит; после замка — /qa close F-0114",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "Правила QA-контура (/qa plan) и AGENTS.md п. 6 (суиты SpectrumCore — условно, для шагов, трогающих SpectrumCore/)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "CBW1.1",
+      "phase": "1. Раздача отдельно от сборки",
+      "title": "bundle-worker.ps1: переменная SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3) — одна папка вместо хостов hosts.json; -DestDir важнее; пустое — не задано; шапка скрипта дополнена",
+      "status": "pending",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/scripts/bundle-worker.ps1"
+      ],
+      "verify": "ручной прогон в scratchpad: с переменной — раскладка только в неё, строки Host registry нет, копии хостов не изменились (хэши до/после); без переменной — прежний вывод; -DestDir при заданной переменной побеждает; пять суит SpectrumCore (unit, golden, contract, run-ensure-range-locks.ps1, run-kernel-locks.ps1 через cmd /c \"chcp 866 && …\") зелёные при свободных хостах",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CBW1.2",
+      "phase": "1. Раздача отдельно от сборки",
+      "title": "Сьюта contract (CBW-D2): батник с SPECTRUMCORE_SKIP_BUNDLE=1 (пропуск раздачи со строкой bundle skipped), затем сьюта сама зовёт bundle-worker.ps1; неудача раздачи → строка WARN bundle sync failed в итоговом блоке рядом с results:, не $fail; блоки — по build\\win64",
+      "status": "pending",
+      "dependsOn": [
+        "CBW1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/run-parity-tests.ps1",
+        "SpectrumCore/scripts/build_fftw_worker_probe_x64.bat"
+      ],
+      "verify": "ручной прогон: занятая папка (SPECTRUMCORE_BUNDLE_DESTDIR + воркер из неё) → contract pass, blocks executed: 10/10 declared, строка WARN; свободная → без WARN; батник руками без переменной при занятой папке — BUNDLE SYNC FAILED, exit 1; пять суит SpectrumCore зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CBW2.1",
+      "phase": "2. Замок",
+      "title": "Регрессионный замок F-0114 — uitest/src/scenario-contract-busy-bundle.ts (CBW-D4): красный на коде CBW1.1 (копией), зелёный дважды после CBW1.2; tests.json (guards QA-I101, профиль fast), «Стережёт» у QA-I101; T-94 зелёный; /qa close F-0114",
+      "status": "pending",
+      "dependsOn": [
+        "CBW1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-contract-busy-bundle.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/findings.json"
+      ],
+      "verify": "новый сценарий зелёный дважды, копии хостов не тронуты; T-94 (-Suite contract) зелёный; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "CBW2.2",
+      "phase": "2. Замок",
+      "title": "PAUSE — приёмка владельцем: при открытом Gnauralcity (или MindWave) со спектрограммой сьюта contract (руками или в ночном прогоне) зелёная, 10/10 блоков, в сводке строка WARN с хостом; после закрытия приложения повтор — без WARN, копия хоста обновлена; подтверждение CBW-D3 и CBW-D4",
+      "status": "pending",
+      "dependsOn": [
+        "CBW2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-02",
+      "step": "CBW1.1",
+      "note": "План написан по /qa plan F-0114 (триаж 2026-11-02, вердикт владельца «баг»: сьюта не краснеет от неудачной раскладки в хост, WARN, блоки по свежей сборке). Исполнение — /fix contract-bundle-warn в новой сессии."
+    }
+  ]
+}
