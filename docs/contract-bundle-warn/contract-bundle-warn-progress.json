@@ -67,7 +67,7 @@
       "id": "CBW1.2",
       "phase": "1. Раздача отдельно от сборки",
       "title": "Сьюта contract (CBW-D2): батник с SPECTRUMCORE_SKIP_BUNDLE=1 (пропуск раздачи со строкой bundle skipped), затем сьюта сама зовёт bundle-worker.ps1; неудача раздачи → строка WARN bundle sync failed в итоговом блоке рядом с results:, не $fail; блоки — по build\\win64",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CBW1.1"
       ],
@@ -76,10 +76,14 @@
         "SpectrumCore/scripts/build_fftw_worker_probe_x64.bat"
       ],
       "verify": "ручной прогон: занятая папка (SPECTRUMCORE_BUNDLE_DESTDIR + воркер из неё) → contract pass, blocks executed: 10/10 declared, строка WARN; свободная → без WARN; батник руками без переменной при занятой папке — BUNDLE SYNC FAILED, exit 1; пять суит SpectrumCore зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-02",
+      "finishedAt": "2026-11-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правка: батник (+9, CRLF сохранён — 100 \\r на 100 \\n) после «Build succeeded» при SPECTRUMCORE_SKIP_BUNDLE=1 печатает «bundle skipped (SPECTRUMCORE_SKIP_BUNDLE=1)» и выходит 0, без переменной раздаёт как прежде. run-parity-tests.ps1: Invoke-ContractSuite ставит SPECTRUMCORE_SKIP_BUNDLE=1 только на вызов батника (try/finally возвращает прежнее значение); батник ≠ 0 → «worker build failed (exit N)» как прежде; иначе сама зовёт bundle-worker.ps1 в try/catch, отказ → $warnings «WARN bundle sync failed: <метка> (<папка>) (… stop it and re-run)» — сообщение bundle-worker.ps1 дословно, без дублирующей приставки; предупреждения уходят в extra.warnings результата; итоговый блок дописывает их в сводку (и в summary.txt харнесса) ВМЕСТО пустой строки перед results: — хвост ночи (night-run.ts:88, последние 3 строки) = «contract pass | WARN … | results: …». Блоки по-прежнему по $BuildDir\\SpectrumCoreFftwWorkerProbe.exe.",
+        "Проба scratchpad cbw12-probe.ps1 (cmd /c \"chcp 866 >nul && …\", SPECTRUMCORE_BUNDLE_DESTDIR = временная папка с копией воркера+DLL из build\\win64; воркер запущен ИЗ неё, остановлен по записанному PID): КОНТРОЛЬ — exe открыть на запись нельзя, пока воркер жив, и можно после остановки. Занятая: exit 0, «contract pass 41/41», «blocks executed: 10/10 declared», «bundle skipped», хвост-3 «contract pass 41/41 | WARN bundle sync failed: SPECTRUMCORE_BUNDLE_DESTDIR (<папка>) (a running server of that host may hold the worker exe - stop it and re-run) | results: …», «worker build failed» нет. Батник руками без SKIP при занятой папке: «BUNDLE SYNC FAILED», exit 1 (заодно: powershell 5.1 батника читает переменную CBW-D3). Свободная: exit 0, 41/41, 10/10, «Done. Synced 1 destination», WARN нет, хвост «contract pass 41/41 |  | results: …». SHA-256+mtime 14 файлов копий обоих хостов до/после совпали. Первый прогон пробы: батник по короткому имени cmd не нашёл — дефект пробы, дан полный путь.",
+        "Пять суит SpectrumCore на итоговом коде, cmd /c \"chcp 866 && pwsh -NoProfile -File …\", хосты свободны: run-kernel-locks exit 0 «KERNEL LOCKS: OK (default + native-link)»; unit exit 0 «5/5»; golden exit 0 «56/56»; contract exit 0 «41/41», «blocks executed: 10/10 declared», «bundle skipped (SPECTRUMCORE_SKIP_BUNDLE=1)» и раздача сьютой в host mindwave + host gnauralcity, «Done. Synced 2 destination(s)», WARN нет; run-ensure-range-locks exit 0 «green»."
+      ]
     },
     {
       "id": "CBW2.1",
@@ -127,6 +131,11 @@
       "at": "2026-11-02",
       "step": "CBW1.1",
       "note": "done: bundle-worker.ps1 понимает SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3); проба 4/4, пять суит SpectrumCore зелёные."
+    },
+    {
+      "at": "2026-11-02",
+      "step": "CBW1.2",
+      "note": "done: сьюта contract собирает батником с SPECTRUMCORE_SKIP_BUNDLE=1 и раздаёт сама; занятая копия → pass 10/10 + WARN в хвосте; пять суит зелёные."
     }
   ]
 }
