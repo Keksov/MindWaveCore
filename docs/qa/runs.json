@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-31",
+  "updatedAt": "2026-11-03",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -9831,6 +9831,39 @@
       ],
       "findings": [
         "F-0114"
+      ]
+    },
+    {
+      "id": "R-2026-11-03-01",
+      "startedAt": "2026-11-02",
+      "finishedAt": "2026-11-03",
+      "profile": "targeted",
+      "build": "Ввод замков QA-I86/I87/I88/I92 в fast: node src/corpus-runner.ts --only=T-155,T-156,T-157,T-161; Gnauralcity пересобран; MindWaveCore 3c97e94, GnauralCore c7367fb. 3/4 OK — T-155 красный (F-0116, дефект теста, отклонена); после починки сценария T-155 — 3/3 OK одиночно. Артефакты: uitest/artifacts/forest-2026-11-02-20-52-20 (+ последующие forest-2026-11-02-2*).",
+      "results": [
+        {
+          "test": "T-155",
+          "result": "fail",
+          "detail": "корпус-раннер: тест=1, откат=0, 15 с — F-0116 (счёт поймал опоздавший запрос журнала D); после починки — 3/3 зелёных, 16 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-02-20-52-20/T-155.log"
+        },
+        {
+          "test": "T-156",
+          "result": "pass",
+          "detail": "корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-02-20-52-20/T-156.log"
+        },
+        {
+          "test": "T-157",
+          "result": "pass",
+          "detail": "корпус-раннер: тест=0, откат=0, 19 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-02-20-52-20/T-157.log"
+        },
+        {
+          "test": "T-161",
+          "result": "pass",
+          "detail": "корпус-раннер: тест=0, откат=0, 28 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-02-20-52-20/T-161.log"
+        }
       ]
     }
   ]
