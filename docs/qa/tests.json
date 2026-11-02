@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-11-02",
-  "nextId": 186,
+  "nextId": 187,
   "profiles": {
     "fast": [
       "T-85",
@@ -79,7 +79,8 @@
       "T-179",
       "T-183",
       "T-184",
-      "T-185"
+      "T-185",
+      "T-186"
     ],
     "full": [
       "T-85",
@@ -196,7 +197,8 @@
       "T-182",
       "T-183",
       "T-184",
-      "T-185"
+      "T-185",
+      "T-186"
     ],
     "soak": [
       "T-05",
@@ -319,7 +321,8 @@
       "T-182",
       "T-183",
       "T-184",
-      "T-185"
+      "T-185",
+      "T-186"
     ]
   },
   "tests": [
@@ -3642,6 +3645,23 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён шагом CBW2.1 плана docs/contract-bundle-warn (CBW-D4) на /qa close F-0114. Сервер и UI не нужны: замок зовёт сьюту так же, как ночь (pwsh -NoProfile -File run-parity-tests.ps1 -Suite contract из SpectrumCore/scripts), с SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3) = временная папка %TEMP%/mindwave-uitest/contract-busy-bundle-* только у дочернего процесса; воркер запущен ИЗ неё и остановлен по записанному PID; копии хостов хэшируются (SHA-256 + mtime) до и после. corpusSafe:false — корпус не трогается; host — умолчание D31, хост не поднимается. 15 проверок, ~5-6 с. Красный на коде до CBW1.2 (run-parity-tests.ps1 и батник подменены копиями из SpectrumCore 3c16d0c, bundle-worker.ps1 с CBW-D3 на месте, файлы возвращены байт в байт): 6 непрошедших — сьюта exit 1, «worker build failed», «declared but never executed» на всех 10 блоках, WARN нет; свободная папка на том же коде — exit 0, то есть краснит именно занятость. Зелёный на текущем трижды (15/15). Нужна сборочная среда SpectrumCore (FPC из VendorsCore), как у T-94."
+    },
+    {
+      "id": "T-186",
+      "title": "Песочница прогона uitest не переживает его: удалить можно только прямого ребёнка %TEMP%\\mindwave-uitest; сметание — старше 72 ч, кроме названного; уборка выхода в настоящем процессе node — код 0: держатель файла погашен, каталог удалён; код 1: оставлен, путь напечатан; HK_UITEST_KEEP_SANDBOX=1 — оставлен; контроль: без PID занятый каталог не удаляется (юнит F-0115, sandbox-cleanup.ts)",
+      "file": "server/uitest-sandbox-cleanup.test.ts",
+      "cmd": "bun run test (в MindWaveCore/server; подхватывается без флагов)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I102"
+      ],
+      "costSec": 8,
+      "state": "enabled",
+      "lastRun": "2026-11-02",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Замок F-0115 (шаг SAC1.2 плана docs/sandbox-autoclean, MindWaveCore bd5c6dd). Красный: мутант без гашения сервера — красит «код 0: … удалена»; мутант, не читающий keep, — красит «keep …» (копиями модуля, не git checkout). Живой прогон до SAC1.1 (копия sandbox.ts из bd5c6dd~1): зелёный T-175 оставил свой каталог; после — убрал. Контроль появился, когда первый вариант с держателем-node проходил сам: node открывает файлы с разрешением на удаление — держатель теперь PowerShell с FileShare.None. Зелёный дважды в bun run test сервера (118/0)."
     }
   ]
 }
