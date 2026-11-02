@@ -48,16 +48,20 @@
       "id": "CBW1.1",
       "phase": "1. Раздача отдельно от сборки",
       "title": "bundle-worker.ps1: переменная SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3) — одна папка вместо хостов hosts.json; -DestDir важнее; пустое — не задано; шапка скрипта дополнена",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [],
       "artifacts": [
         "SpectrumCore/scripts/bundle-worker.ps1"
       ],
       "verify": "ручной прогон в scratchpad: с переменной — раскладка только в неё, строки Host registry нет, копии хостов не изменились (хэши до/после); без переменной — прежний вывод; -DestDir при заданной переменной побеждает; пять суит SpectrumCore (unit, golden, contract, run-ensure-range-locks.ps1, run-kernel-locks.ps1 через cmd /c \"chcp 866 && …\") зелёные при свободных хостах",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-02",
+      "finishedAt": "2026-11-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правка: bundle-worker.ps1 +9 строк — ветка elseif ($env:SPECTRUMCORE_BUNDLE_DESTDIR) между -DestDir и реестром: одна цель с меткой SPECTRUMCORE_BUNDLE_DESTDIR, строка «NOTE: SPECTRUMCORE_BUNDLE_DESTDIR is set - syncing only into <dir>; the host registry is not read»; пустое значение ложно в PowerShell — идёт по реестру; шапка дополнена. Ветки -DestDir и реестра не тронуты (diff — только вставка).",
+        "Проба scratchpad cbw11-probe.ps1 (отдельный pwsh на каждый случай, переменная — только в окружение дочернего процесса), 4/4 True: (1) переменная → exit 0, нет строки ^Host registry:, есть NOTE и «Bundling into SPECTRUMCORE_BUNDLE_DESTDIR», в папке 7 файлов (6 + manifest.json), SHA-256+mtime 14 файлов копий обоих хостов до/после совпали; (2) -DestDir + переменная → «Bundling into explicit -DestDir», имени переменной в выводе нет, папка переменной не создана, хосты не изменились; (3) переменная = '' → «Host registry: … (2 host(s))», раскладка в host mindwave и host gnauralcity; (4) без переменной → то же, прежний вывод. Первый прогон пробы дал ложный False на (1): -match 'Host registry' без учёта регистра ловил «the host registry is not read» из NOTE — проверка сужена до -cnotmatch '(?m)^Host registry:'.",
+        "Пять суит SpectrumCore последовательно, cmd /c \"chcp 866 && pwsh -NoProfile -File …\", порядок ночи, хосты свободны (процессов SpectrumCoreFftwWorkerProbe нет): run-kernel-locks exit 0 «KERNEL LOCKS: OK (default + native-link)»; unit exit 0 «unit pass 5/5»; golden exit 0 «golden pass 56/56»; contract exit 0 «contract pass 41/41», «blocks executed: 10/10 declared», раздача батником по реестру в оба хоста; run-ensure-range-locks exit 0 «ensure-range locks: green»."
+      ]
     },
     {
       "id": "CBW1.2",
@@ -118,6 +122,11 @@
       "at": "2026-11-02",
       "step": "CBW1.1",
       "note": "План написан по /qa plan F-0114 (триаж 2026-11-02, вердикт владельца «баг»: сьюта не краснеет от неудачной раскладки в хост, WARN, блоки по свежей сборке). Исполнение — /fix contract-bundle-warn в новой сессии."
+    },
+    {
+      "at": "2026-11-02",
+      "step": "CBW1.1",
+      "note": "done: bundle-worker.ps1 понимает SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3); проба 4/4, пять суит SpectrumCore зелёные."
     }
   ]
 }
