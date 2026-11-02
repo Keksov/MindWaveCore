@@ -61,9 +61,31 @@ try {
   const { page, errors } = await openAppWindow(browser, sandbox)
   /** Запросы цепочки журнала проекта (приём журнала с диска) — свидетель «журнал принимался заново». */
   const undoGets: string[] = []
+  let undoInFlight = 0
+  const isUndoGet = (aReq: { method(): string; url(): string }): boolean =>
+    aReq.method() === "GET" && aReq.url().includes("/api/projects/undo-log")
   page.on("request", (aReq) => {
-    if (aReq.method() === "GET" && aReq.url().includes("/api/projects/undo-log")) undoGets.push(aReq.url())
+    if (!isUndoGet(aReq)) return
+    undoGets.push(aReq.url())
+    undoInFlight += 1
   })
+  page.on("requestfinished", (aReq) => { if (isUndoGet(aReq)) undoInFlight -= 1 })
+  page.on("requestfailed", (aReq) => { if (isUndoGet(aReq)) undoInFlight -= 1 })
+  /**
+   * Приём журнала открытого файла закончился: запрос его цепочки УШЁЛ (счёт вырос с `aFrom`), ответов не ждёт
+   * ни один, и новых не было `aQuietMs`. Дорожки нового файла показываются РАНЬШЕ, чем уходит запрос его
+   * журнала: счёт, снятый сразу по показу, на холодном прогоне ловил опоздавший запрос ЭТОГО файла как чужой
+   * (R 2026-11-02, T-155 «новых запросов: 1» — первый прогон после сборки, одиночные — 13/13 зелёных).
+   */
+  const journalSettled = async (aFrom: number, aQuietMs = 600): Promise<boolean> => {
+    let seen = undoGets.length
+    let quietSince = Date.now()
+    const waited = await waitUntil(async () => {
+      if (undoGets.length !== seen) { seen = undoGets.length; quietSince = Date.now() }
+      return undoGets.length > aFrom && undoInFlight === 0 && Date.now() - quietSince >= aQuietMs
+    }, (aOk) => aOk, 30_000)
+    return waited.ok
+  }
 
   const shown = async (aFixture: Fixture, aOthers: readonly Fixture[]): Promise<boolean> => {
     const titles = await laneTitles(page)
@@ -147,11 +169,15 @@ try {
 
   // ── 4. повторное открытие активирует вкладку, а не плодит ──────────────────────────────────────
   say("── 4. повторное открытие файла активирует его вкладку")
+  const getsBeforeD = undoGets.length
   await preloadFixture(page, D.path)
   await waitUntil(() => showsMark(page, D.mark), (aOk) => aOk, 60_000)
+  info(`дорожки D показаны; запросов журнала D к этому моменту: ${undoGets.length - getsBeforeD}`)
   const withD = await ownTabs(page, [A.path, B.path, C.path, D.path])
   check("КОНТРОЛЬ: открытие четвёртого файла ДОБАВИЛО вкладку (3 → 4) — счёт вкладок способен расти",
     withD.length === 4, `вкладок: ${withD.length}`)
+  check("открытие D: журнал нового файла принят и приём закончился (иначе его опоздавший запрос лёг бы в счёт A)",
+    await journalSettled(getsBeforeD), `запросов журнала с открытия D: ${undoGets.length - getsBeforeD}; в полёте: ${undoInFlight}`)
   const getsBeforeReopen = undoGets.length
   await pickRecentFile(page, A.path)
   const reopened = await waitUntil(() => shown(A, [B, C, D]), (aOk) => aOk, 30_000)
@@ -160,7 +186,7 @@ try {
     reopened.ok && afterReopen.length === 4 && (await tabOf(page, A.path))?.active === true,
     `показ A за ${reopened.ms} мс; вкладки: ${JSON.stringify(afterReopen.map((aTab) => aTab.name + (aTab.active ? "*" : "")))}`)
   check("повторное открытие A: журнал не принимался заново", undoGets.length === getsBeforeReopen,
-    `новых запросов: ${undoGets.length - getsBeforeReopen}`)
+    `новых запросов: ${undoGets.length - getsBeforeReopen}${undoGets.length > getsBeforeReopen ? ` — ${undoGets.slice(getsBeforeReopen).join(" ; ")}` : ""}`)
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } finally {
