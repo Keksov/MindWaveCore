@@ -64,3 +64,13 @@ export function withdrawSandboxDirEnv(): boolean {
   delete process.env[SANDBOX_DIR_ENV]
   return wasSet
 }
+
+/**
+ * sandbox-autoclean (SAC-D3): своя песочница удаляется при успешном выходе процесса; `HK_UITEST_KEEP_SANDBOX=1`
+ * оставляет её — для разбора зелёного прогона руками. Старого имени нет: переменная родилась под нейтральным.
+ */
+export const KEEP_SANDBOX_ENV = "HK_UITEST_KEEP_SANDBOX"
+
+export function keepSandboxFromEnv(): boolean {
+  return readHostEnv(KEEP_SANDBOX_ENV) === "1"
+}

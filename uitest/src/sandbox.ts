@@ -10,7 +10,6 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { createWriteStream, existsSync } from "node:fs"
 import { copyFile, mkdir, readdir } from "node:fs/promises"
-import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -20,8 +19,9 @@ import { fileURLToPath } from "node:url"
 // и правило падения — в самом console-gate.ts.
 import "./console-gate.ts"
 import { processHost, uiDiagTrailFor, type UitestHost } from "./hosts.ts"
+import { installSandboxCleanup, SANDBOX_ROOT } from "./sandbox-cleanup.ts"
 import type { UiDiagTrail } from "./ui-diag-trail.ts"
-import { sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
+import { keepSandboxFromEnv, sandboxDirFromEnv, uitestPort } from "./uitest-env.ts"
 
 const uitestDir = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 /** Хост процесса — тот, чей сервер поднимает песочница. Неизвестный `HK_UITEST_HOST` — отказ при импорте. */
@@ -165,7 +165,11 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   // ложится на тот же каталог без изменений.
   const envSandboxDir = sandboxDirFromEnv()
   const sandboxDir = envSandboxDir ?? aOptions.sandboxDir ??
-    join(tmpdir(), "mindwave-uitest", `sbx-${Date.now()}-${process.pid}`)
+    join(SANDBOX_ROOT, `sbx-${Date.now()}-${process.pid}`)
+  // sandbox-autoclean (F-0115, QA-I102): первый старт в процессе сметает застарелое под корнем (кроме того, что
+  // процесс сейчас возьмёт, и корпуса) и ставит уборку выхода; свою песочницу процесс регистрирует ниже, после
+  // запуска сервера — уборке нужен его PID.
+  const cleanup = installSandboxCleanup({ root: SANDBOX_ROOT, keep: keepSandboxFromEnv(), log }, [sandboxDir, ...(envSandboxDir === undefined ? [] : [envSandboxDir])])
   const runtimeDir = join(sandboxDir, "runtime")
   const localAppDataDir = join(sandboxDir, "localappdata")
   const filesDir = join(sandboxDir, "files")
@@ -203,6 +207,9 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   child.on("exit", () => {
     exited = true
   })
+  // Своя — не из HK_SANDBOX_DIR и прямо под корнем (иначе register откажет): на выходе процесса уборка погасит
+  // этот сервер, если он ещё жив, и удалит каталог при коде 0 (SAC-D2, SAC-D3).
+  if (envSandboxDir === undefined) cleanup.register(sandboxDir, () => (exited ? undefined : child.pid))
 
   const baseUrl = `http://127.0.0.1:${port}`
   const deadline = Date.now() + 30_000
