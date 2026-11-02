@@ -4254,7 +4254,7 @@
       "title": "T-94 (шаг verify spectrum-parity-contract) красный в полном прогоне: «worker build failed (exit 1)» — сборщик не переписал SpectrumCoreFftwWorkerProbe.exe в Gnauralcity/server/vendor/spectrumcore/win64 («файл используется другим процессом»)",
       "area": "SpectrumCore/scripts/run-parity-tests.ps1 (-Suite contract) + build_fftw_worker_probe_x64.bat → bundle-worker.ps1",
       "severity": "low",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-11-01",
       "source": {
         "layer": "scenario",
@@ -4273,7 +4273,7 @@
       "actual": "Неудача раскладки копии в один хост (его сервер с открытой спектрограммой держит exe) красит сьюту как «worker build failed (exit 1)» и снимает все 10 чек-блоков (S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2) — ночь остаётся без покрытия контракта воркера, хотя сам воркер собран. Сообщение сборщика при этом точное («a running server of that host may hold the worker exe - stop it and re-run»), неточно только итоговое «worker build failed» сьюты.",
       "invariant": "QA-I101",
       "plan": "docs/contract-bundle-warn",
-      "regressionTest": null,
+      "regressionTest": "T-185",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-11-02",
@@ -4282,7 +4282,8 @@
       },
       "notes": [
         "Триаж 2026-11-02: воспроизведено инструментально (repro). Программа (сервер, воркер) ведёт себя исправно; краснота — от столкновения ночного прогона с открытым приложением владельца. До GCY5.3 то же случилось бы с открытым MindWave; с GCY5.3 (GCY-D36) копий две, и столкновение вероятнее. Вопрос владельцу: баг (сьюта не должна краснеть от неудачной раскладки в хост) или так и задумано (ночной прогон требует закрытых хостов).",
-        "Вердикт владельца 2026-11-02: bug. Выбран предложенный вариант: «Сьюта не должна краснеть из-за того, что не удалось обновить копию в хосте. Неудачную раскладку — предупреждением или отдельной строкой, а чек-блоки — гонять по свежей сборке.» Правило — QA-I101."
+        "Вердикт владельца 2026-11-02: bug. Выбран предложенный вариант: «Сьюта не должна краснеть из-за того, что не удалось обновить копию в хосте. Неудачную раскладку — предупреждением или отдельной строкой, а чек-блоки — гонять по свежей сборке.» Правило — QA-I101.",
+        "Закрыта 2026-11-02 (/qa close по шагу CBW2.1 плана docs/contract-bundle-warn). Исправление: SpectrumCore 3c16d0c (CBW1.1 — bundle-worker.ps1 понимает SPECTRUMCORE_BUNDLE_DESTDIR) и c8d66ed (CBW1.2 — сьюта contract собирает батником с SPECTRUMCORE_SKIP_BUNDLE=1 и раздаёт сама; отказ раздачи — строка «WARN bundle sync failed: …» вместо пустой строки перед results:, попадает в хвост ночной сводки; блоки по build\\win64). Замок T-185 (uitest/src/scenario-contract-busy-bundle.ts): красный на коде до CBW1.2 (копией), зелёный трижды. T-94 зелёный: contract pass 41/41, 10/10 блоков. Приёмка владельцем на живом приложении — PAUSE CBW2.2."
       ],
       "updatedAt": "2026-11-02"
     }

@@ -2998,7 +2998,8 @@ Ctrl-тяга тела блока клипа двигает его точку з
   собирает воркер и проверяет `build\win64\SpectrumCoreFftwWorkerProbe.exe`),
   `scripts/build_fftw_worker_probe_x64.bat` → `scripts/bundle-worker.ps1` (копии во все хосты
   `hosts.json`, GCY-D36); шаг `spectrum-parity-contract` в `night-run.ts`
-- **Стережёт:** нет замка (F-0114 запланирована — `docs/contract-bundle-warn`, замок шагом CBW2.1)
+- **Стережёт:** T-185 (`uitest/src/scenario-contract-busy-bundle.ts`: воркер запущен из папки
+  назначения `SPECTRUMCORE_BUNDLE_DESTDIR` → сьюта contract зелёная, 10/10 блоков, строка WARN в хвосте)
 - **Происхождение:** F-0114 (R-2026-11-01-01); вердикт владельца 2026-11-02 — bug
 
 Сьюта проверяет свежую сборку в `SpectrumCore/build/win64`; копии воркера в

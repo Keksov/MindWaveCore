@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-11-02",
-  "nextId": 185,
+  "nextId": 186,
   "profiles": {
     "fast": [
       "T-85",
@@ -78,7 +78,8 @@
       "T-178",
       "T-179",
       "T-183",
-      "T-184"
+      "T-184",
+      "T-185"
     ],
     "full": [
       "T-85",
@@ -194,7 +195,8 @@
       "T-181",
       "T-182",
       "T-183",
-      "T-184"
+      "T-184",
+      "T-185"
     ],
     "soak": [
       "T-05",
@@ -316,7 +318,8 @@
       "T-181",
       "T-182",
       "T-183",
-      "T-184"
+      "T-184",
+      "T-185"
     ]
   },
   "tests": [
@@ -2047,8 +2050,8 @@
       ],
       "costSec": 3,
       "state": "enabled",
-      "lastRun": "2026-11-01",
-      "lastResult": "fail",
+      "lastRun": "2026-11-02",
+      "lastResult": "pass",
       "flaky": 1,
       "notes": "С 2026-09-06 исполняется шагом spectrum-parity-contract ночного прогона (все профили, куда входит); до того не запускался ничем (F-0059). costSec замерен конвейером (3 с тёплым; до замера стоял 60). Заведён на /qa close F-0053 + F-0057 по плану docs/contract-tile-crosschecks (CT-D6). 41 проверка, «blocks executed: 10/10 declared», 2,8 с (для сравнения: -Suite unit с замком T-90 — 2,0-2,5 с; отсюда профиль fast по критерию владельца §7.3 «сравнимо с T-90»). Суита сама собирает оба FPC-exe (воркер + one-shot), поэтому измеряет ЖИВОЙ код, а не вчерашний бинарник. КРАСНОТА ДОКАЗАНА ТРЕМЯ НЕЗАВИСИМЫМИ СПОСОБАМИ, артефакты в docs/contract-tile-crosschecks/: (1) реплей ct4.1-replay-red.txt — воркер, собранный от 0c9de42^ (до починки F-0052), под нынешним харнессом даёт contract fail 35/41, Z2 краснеет шестью строками, в т.ч. тон 440 Гц на 882,861 Гц и binCount 1025 вместо 2049; (2) возмущение ct4.1-perturb-red.txt — порча ОДНОГО декодированного значения в S1.3 и Z2(c) даёт fail 37/41, max diff 1,0000005 > 1e-4; (3) мутация ct4.1-mutation-red.txt — переименование читаемого поля binsB64->binsB64x даёт fail 24/38, 12 чеков «tile response missing» плюс «declared but never executed: S1.3, W2a, W2b». Плюс ct1.1-before.txt: на харнесе ДО починки суита не отдавала fail, а обрывалась исключением StrictMode, не выполнив ни одного чека. Проба ловкости учёта блоков — ct1.5-block-accounting-probe.txt (выключенный блок B2.2 -> fail 33/34)."
     },
@@ -3620,6 +3623,25 @@
       ],
       "costSec": 80,
       "notes": "Заведён шагом PCV3.9 плана docs/pcm-viz из пробы PCV3.8 (probe-pcv38-ctrl-nudge.ts). Красный на коде до PCV3.8 (GnauralCore/ui подменён копиями из 1e5a2d5, сборка Gnauralcity): 9 из 10 проверок не прошли — блок не двигается, Ctrl+стрелки ничего не делают; прошла только [4] (отрицательная, верна и без сдвига — смысл у неё рядом с [2]). Первый красный прогон показал, что «громкость та же» и «Ctrl+Z вернул» проходили сами (waitFor по сроку отдаёт последнее значение) — теперь они засчитываются только при сдвиге. Потерю цели после перескока (найдена пробой PCV3.8 до коммита: удержание двигало точку на 1 px) ловит [2]. Зелёный дважды (12/12, 79 и 80 с). Порт 3454."
+    },
+    {
+      "id": "T-185",
+      "title": "Неудачная раскладка воркера в хост не красит сьюту contract: копия в назначении занята запущенным воркером (контроль — exe не открывается на запись) → сьюта exit 0, 10/10 блоков по build\\win64, строка «WARN bundle sync failed: …» с папкой назначения в хвосте из трёх строк (сводка ночи), нет «worker build failed»; после остановки воркера — exit 0 без WARN; копии хостов hosts.json не тронуты (замок F-0114)",
+      "file": "uitest/src/scenario-contract-busy-bundle.ts",
+      "cmd": "node src/scenario-contract-busy-bundle.ts",
+      "kind": "scenario",
+      "host": "mindwave",
+      "corpusSafe": false,
+      "corpusUnsafeReason": "замок оснастки SpectrumCore, а не программы: сервер хоста не поднимается и корпус ему не нужен — посев и откат корпуса были бы пустой работой",
+      "guards": [
+        "QA-I101"
+      ],
+      "costSec": 6,
+      "state": "enabled",
+      "lastRun": "2026-11-02",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом CBW2.1 плана docs/contract-bundle-warn (CBW-D4) на /qa close F-0114. Сервер и UI не нужны: замок зовёт сьюту так же, как ночь (pwsh -NoProfile -File run-parity-tests.ps1 -Suite contract из SpectrumCore/scripts), с SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3) = временная папка %TEMP%/mindwave-uitest/contract-busy-bundle-* только у дочернего процесса; воркер запущен ИЗ неё и остановлен по записанному PID; копии хостов хэшируются (SHA-256 + mtime) до и после. corpusSafe:false — корпус не трогается; host — умолчание D31, хост не поднимается. 15 проверок, ~5-6 с. Красный на коде до CBW1.2 (run-parity-tests.ps1 и батник подменены копиями из SpectrumCore 3c16d0c, bundle-worker.ps1 с CBW-D3 на месте, файлы возвращены байт в байт): 6 непрошедших — сьюта exit 1, «worker build failed», «declared but never executed» на всех 10 блоках, WARN нет; свободная папка на том же коде — exit 0, то есть краснит именно занятость. Зелёный на текущем трижды (15/15). Нужна сборочная среда SpectrumCore (FPC из VendorsCore), как у T-94."
     }
   ]
 }

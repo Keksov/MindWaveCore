@@ -89,7 +89,7 @@
       "id": "CBW2.1",
       "phase": "2. Замок",
       "title": "Регрессионный замок F-0114 — uitest/src/scenario-contract-busy-bundle.ts (CBW-D4): красный на коде CBW1.1 (копией), зелёный дважды после CBW1.2; tests.json (guards QA-I101, профиль fast), «Стережёт» у QA-I101; T-94 зелёный; /qa close F-0114",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CBW1.2"
       ],
@@ -100,10 +100,16 @@
         "MindWaveCore/docs/qa/findings.json"
       ],
       "verify": "новый сценарий зелёный дважды, копии хостов не тронуты; T-94 (-Suite contract) зелёный; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-02",
+      "finishedAt": "2026-11-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Замок T-185 — uitest/src/scenario-contract-busy-bundle.ts (node, сервер/UI не нужны; kind scenario, host mindwave — умолчание D31, corpusSafe:false с причиной). Ход: копии хостов hosts.json хэшируются (14 файлов, SHA-256 + mtime); если build\\win64 без воркера — батник с SPECTRUMCORE_SKIP_BUNDLE=1; временная папка %TEMP%/mindwave-uitest/contract-busy-bundle-<время>-<pid> с exe+5 DLL из build\\win64; воркер запущен ИЗ неё (stdin открыт), КОНТРОЛЬ — exe не открывается на запись; прогон 1: pwsh -NoProfile -File run-parity-tests.ps1 -Suite contract из SpectrumCore/scripts (как ночь), SPECTRUMCORE_BUNDLE_DESTDIR только в env дочернего процесса → exit 0, «blocks executed: 10/10 declared», нет «worker build failed», строка «WARN bundle sync failed:» называет папку и содержит «stop it and re-run», WARN в хвосте из 3 строк (как night-run.ts); воркер стоп (конец ввода, иначе kill по записанному PID), КОНТРОЛЬ — exe свободен; прогон 2 → exit 0, 10/10, строки ^WARN нет, «Bundling into SPECTRUMCORE_BUNDLE_DESTDIR» + manifest.json; копии хостов не изменились; папка удаляется только под своим литеральным префиксом, в finally. 15 проверок.",
+        "КРАСНЫЙ ДО ПРАВКИ (копией, не git checkout): run-parity-tests.ps1 и build_fftw_worker_probe_x64.bat заменены версиями из SpectrumCore 3c16d0c (CBW1.1; CRLF батника цел — 91/91), bundle-worker.ps1 с CBW-D3 на месте → реальные хосты не задеты; текущие файлы сохранены в scratchpad и возвращены, cmp — идентичны, git status SpectrumCore чист. Итог: 6 НЕ ПРОШЛО — сьюта exit 1, хвост «- block accounting: declared but never executed: S1.3, W2a, W2b, W3, W1, B1.2, B2.2, B3.2, B4, Z2 |  | results: …», «worker build failed» есть, WARN нет; при этом свободная папка на старом коде — exit 0, 41/41 (краснит именно занятость), копии хостов не изменились.",
+        "ЗЕЛЁНЫЙ на текущем коде трижды: отладочный прогон 15/15 (5 с) и два прогона подряд 15/15, exit 0, 5 с и 6 с; хвост занятого прогона «contract pass 41/41 | WARN bundle sync failed: SPECTRUMCORE_BUNDLE_DESTDIR (C:\\Users\\1\\AppData\\Local\\Temp\\mindwave-uitest\\contract-busy-bundle-…) (a running server of that host may hold the worker exe - stop it and re-run) | results: …».",
+        "T-94 своей командой реестра (pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract из MindWaveCore): exit 0, «contract pass 41/41», «blocks executed: 10/10 declared», «bundle skipped (SPECTRUMCORE_SKIP_BUNDLE=1)», «Done. Synced 2 destination(s)».",
+        "/qa close F-0114: tests.json — T-185 (guards QA-I101, профили fast, full, night — QA-D2 fast ⊆ full ⊆ night), T-94 lastRun 2026-11-02 pass; findings.json — F-0114 fixed, regressionTest T-185, нота о закрытии; qa-knowledge.md — у QA-I101 «Стережёт: T-185». validate-qa.js: OK (101 инвариант, 185 тестов, 114 находок: fixed 89, rejected 25; 0 ждут исправления). Первый прогон валидатора: «T-185: corpusSafe:false needs corpusUnsafeReason» — причина дописана."
+      ]
     },
     {
       "id": "CBW2.2",
@@ -136,6 +142,11 @@
       "at": "2026-11-02",
       "step": "CBW1.2",
       "note": "done: сьюта contract собирает батником с SPECTRUMCORE_SKIP_BUNDLE=1 и раздаёт сама; занятая копия → pass 10/10 + WARN в хвосте; пять суит зелёные."
+    },
+    {
+      "at": "2026-11-02",
+      "step": "CBW2.1",
+      "note": "done: замок T-185 красный на коде CBW1.1 (6 провалов), зелёный трижды; T-94 зелёный; F-0114 fixed (/qa close). Дальше — PAUSE CBW2.2, приёмка владельцем."
     }
   ]
 }
