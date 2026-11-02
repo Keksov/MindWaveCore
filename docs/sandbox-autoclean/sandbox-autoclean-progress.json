@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "plan": "sandbox-autoclean",
+  "planDoc": "docs/sandbox-autoclean/sandbox-autoclean-plan.md",
+  "title": "Песочница прогона uitest не переживает его: своя удаляется при успехе, упавшая оставляется для разбора и сметается через 3 суток (исправление F-0115)",
+  "status": "active",
+  "createdAt": "2026-11-02",
+  "updatedAt": "2026-11-02",
+  "decisions": [
+    {
+      "id": "SAC-D1",
+      "title": "F-0115 — дефект, исправляется",
+      "decidedAt": "2026-11-02",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-02 на доклад статуса (294 каталога песочниц, 113 ГБ, автоочистки нет): «Почисти сейчас и заведи автоочистку». Инвариант QA-I102."
+    },
+    {
+      "id": "SAC-D2",
+      "title": "Убирает создавший процесс, при своём выходе: свой каталог — не из HK_SANDBOX_DIR и прямо под %TEMP%\\mindwave-uitest; сначала гасятся живые серверы деревом по записанному PID, затем rmSync",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "Удаление в stop() невозможно: перезапуск поднимает сервер в том же каталоге после stop(). Каталог под %TEMP%\\mindwave-uitest использует только создавший процесс (корпус — uitest/corpus через HK_SANDBOX_DIR)."
+    },
+    {
+      "id": "SAC-D3",
+      "title": "Успех — удалить, падение — оставить и назвать путь; HK_UITEST_KEEP_SANDBOX=1 оставляет всегда",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "Песочница упавшего прогона — материал триажа (server.log, файлы, журнал). Подтвердить на PAUSE SAC1.3."
+    },
+    {
+      "id": "SAC-D4",
+      "title": "Первый старт песочницы в процессе сметает каталоги прямо под корнем старше 72 ч",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "Оставленное падением или убитым извне процессом не должно жить вечно; трое суток хватает на триаж. Подтвердить на PAUSE SAC1.3."
+    },
+    {
+      "id": "SAC-D5",
+      "title": "Замок — юниты MindWaveCore/server/uitest-sandbox-cleanup.test.ts над временным корнем, с настоящим дочерним процессом для уборки на выходе; живой прогон до/после — в evidence",
+      "decidedAt": "2026-11-02",
+      "by": "claude",
+      "rationale": "По uitest не проходит ни одна команда verify (F-0012) — модуль гоняется bun run test сервера, как uitest-ui-diag-trail.test.ts."
+    },
+    {
+      "id": "SAC-D6",
+      "title": "Исполнение — в этой сессии, по прямой просьбе владельца",
+      "decidedAt": "2026-11-02",
+      "by": "owner",
+      "rationale": "«Почисти сейчас и заведи автоочистку»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SAC1.1",
+      "phase": "1. Уборка",
+      "title": "uitest/src/sandbox-cleanup.ts (сверка пути, сметание старше 72 ч, уборка на выходе) и проводка в startSandboxServer; HK_UITEST_KEEP_SANDBOX в uitest-env.ts",
+      "status": "active",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/sandbox-cleanup.ts",
+        "MindWaveCore/uitest/src/sandbox.ts",
+        "MindWaveCore/uitest/src/uitest-env.ts"
+      ],
+      "verify": "живой прогон: зелёный сценарий своей песочницей — каталога после выхода нет; падающий — каталог на месте, путь напечатан; MindWaveCore/server bun run test и bun run typecheck; validate-qa.js",
+      "startedAt": "2026-11-02",
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAC1.2",
+      "phase": "1. Уборка",
+      "title": "Замок F-0115 (SAC-D5): MindWaveCore/server/uitest-sandbox-cleanup.test.ts; красный до SAC1.1 (живой прогон копией sandbox.ts), зелёный дважды; tests.json, «Стережёт» у QA-I102, F-0115 → fixed",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["SAC1.1"],
+      "artifacts": [
+        "MindWaveCore/server/uitest-sandbox-cleanup.test.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/findings.json"
+      ],
+      "verify": "юниты зелёные дважды в bun run test сервера; на коде до SAC1.1 живой прогон оставляет каталог; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAC1.3",
+      "phase": "1. Уборка",
+      "title": "PAUSE — приёмка владельцем: после прогонов в %TEMP%\\mindwave-uitest не копятся каталоги зелёных тестов; подтверждение SAC-D3 (падение оставляет) и SAC-D4 (3 суток)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["SAC1.2"],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-02",
+      "step": "SAC1.1",
+      "note": "План по слову владельца «Почисти сейчас и заведи автоочистку» (F-0115). Ручная чистка выполнена до плана: 292 каталога старше 2026-11-02, ≈111 ГБ, явным списком с проверкой пути; свободно 204 ГБ. SAC1.1 active."
+    }
+  ]
+}
