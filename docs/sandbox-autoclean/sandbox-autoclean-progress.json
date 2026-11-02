@@ -55,7 +55,7 @@
       "id": "SAC1.1",
       "phase": "1. Уборка",
       "title": "uitest/src/sandbox-cleanup.ts (сверка пути, сметание старше 72 ч, уборка на выходе) и проводка в startSandboxServer; HK_UITEST_KEEP_SANDBOX в uitest-env.ts",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -65,15 +65,19 @@
       ],
       "verify": "живой прогон: зелёный сценарий своей песочницей — каталога после выхода нет; падающий — каталог на месте, путь напечатан; MindWaveCore/server bun run test и bun run typecheck; validate-qa.js",
       "startedAt": "2026-11-02",
-      "finishedAt": null,
+      "finishedAt": "2026-11-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore bd5c6dd. Исполнитель: Opus.",
+        "Живой прогон (Gnauralcity, свежая сборка): зелёный сценарий T-175 (scenario-pcv-clip-strip.ts, два старта сервера в одном каталоге — перезапуск) — ЗЕЛЁНО, каталог pcv-clip-strip-1793610377553-26372 после выхода отсутствует (в корне до и после — 2 записи, сегодняшние чужие). Скрипт, поднимающий песочницу и выходящий БЕЗ stop(): код 1 — строка «[sandbox] оставлена для разбора: …sbx-1793610395600-37372», каталог на месте, порт 3461 свободен (сервер погашен уборкой); код 0 — каталог удалён, порт свободен; код 0 с HK_UITEST_KEEP_SANDBOX=1 — «оставлена (HK_UITEST_KEEP_SANDBOX=1)», каталог на месте. Оставленные проверкой два каталога удалены по литеральным путям.",
+        "MindWaveCore/server bun run test 111/0; bun run typecheck — чисто; tsc по sandbox.ts, sandbox-cleanup.ts, uitest-env.ts (strict, noUnusedLocals) — чисто; validate-qa — OK (QA-I102 пока без замка — шаг SAC1.2)."
+      ]
     },
     {
       "id": "SAC1.2",
       "phase": "1. Уборка",
       "title": "Замок F-0115 (SAC-D5): MindWaveCore/server/uitest-sandbox-cleanup.test.ts; красный до SAC1.1 (живой прогон копией sandbox.ts), зелёный дважды; tests.json, «Стережёт» у QA-I102, F-0115 → fixed",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["SAC1.1"],
       "artifacts": [
@@ -83,7 +87,7 @@
         "MindWaveCore/docs/qa/findings.json"
       ],
       "verify": "юниты зелёные дважды в bun run test сервера; на коде до SAC1.1 живой прогон оставляет каталог; validate-qa.js",
-      "startedAt": null,
+      "startedAt": "2026-11-02",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -108,6 +112,11 @@
       "at": "2026-11-02",
       "step": "SAC1.1",
       "note": "План по слову владельца «Почисти сейчас и заведи автоочистку» (F-0115). Ручная чистка выполнена до плана: 292 каталога старше 2026-11-02, ≈111 ГБ, явным списком с проверкой пути; свободно 204 ГБ. SAC1.1 active."
+    },
+    {
+      "at": "2026-11-02",
+      "step": "SAC1.1",
+      "note": "SAC1.1 done (bd5c6dd): уборка выхода и сметание; живой прогон — зелёный не оставляет каталога, падение оставляет и называет путь, брошенный сервер гасится. SAC1.2 active — замок."
     }
   ]
 }
