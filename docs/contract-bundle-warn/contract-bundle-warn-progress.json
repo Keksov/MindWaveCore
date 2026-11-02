@@ -3,7 +3,7 @@
   "plan": "contract-bundle-warn",
   "planDoc": "docs/contract-bundle-warn/contract-bundle-warn-plan.md",
   "title": "Неудачная раскладка воркера в хост не красит сьюту contract: сборка и раздача — два исхода, WARN вместо «worker build failed» (исправление F-0114)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-11-02",
   "updatedAt": "2026-11-02",
   "decisions": [
@@ -115,16 +115,20 @@
       "id": "CBW2.2",
       "phase": "2. Замок",
       "title": "PAUSE — приёмка владельцем: при открытом Gnauralcity (или MindWave) со спектрограммой сьюта contract (руками или в ночном прогоне) зелёная, 10/10 блоков, в сводке строка WARN с хостом; после закрытия приложения повтор — без WARN, копия хоста обновлена; подтверждение CBW-D3 и CBW-D4",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "CBW2.1"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-02",
+      "finishedAt": "2026-11-02",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец, Gnauralcity открыт со спектрограммой, сьюта contract руками (вывод вставлен в чат, прогон 20261102-113221): «Bundling into host gnauralcity … FAILED: The process cannot access the file …SpectrumCoreFftwWorkerProbe.exe because it is being used by another process»; копия mindwave разложена («wrote manifest»); все 10 блоков с цифрами, «blocks executed: 10/10 declared»; сводка «contract pass 41/41» + «WARN bundle sync failed: host gnauralcity (C:\\projects\\KKMindWave\\Gnauralcity\\server\\vendor\\spectrumcore\\win64) (a running server of that host may hold the worker exe - stop it and re-run)» + «results: …».",
+        "Повтор после закрытия приложения — по выбору владельца «Повтори ты»: процессов SpectrumCoreFftwWorkerProbe нет, порт 3310 никто не слушает; pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract (прогон 20261102-113352): exit 0, «contract pass 41/41», «blocks executed: 10/10 declared», строки WARN нет, «Bundling into host gnauralcity … wrote manifest», «Done. Synced 2 destination(s)»; время записи копии Gnauralcity: exe и manifest.json 11:33:05 → 11:33:53 (байты exe и до того совпадали со сборкой — сборка детерминирована, поэтому обновление видно по перезаписи).",
+        "CBW-D3 и CBW-D4 — владелец: «Подтверждаю как есть»."
+      ]
     }
   ],
   "log": [
@@ -147,6 +151,11 @@
       "at": "2026-11-02",
       "step": "CBW2.1",
       "note": "done: замок T-185 красный на коде CBW1.1 (6 провалов), зелёный трижды; T-94 зелёный; F-0114 fixed (/qa close). Дальше — PAUSE CBW2.2, приёмка владельцем."
+    },
+    {
+      "at": "2026-11-02",
+      "step": "CBW2.2",
+      "note": "PAUSE пройдена. Владелец прислал вывод сьюты contract при открытом Gnauralcity (pass 41/41, 10/10, WARN с host gnauralcity); на вопрос о повторе после закрытия — «Повтори ты» (повтор: pass, без WARN, копия Gnauralcity перезаписана); CBW-D3 и CBW-D4 — «Подтверждаю как есть». План завершён."
     }
   ]
 }
