@@ -908,7 +908,9 @@
       "startedAt": "2026-11-04",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": [],
+      "evidence": [
+        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore 7f24dea / MindWaveCore 888f6fc: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3009 pass / 0 fail / 0 skip (230 файлов); MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, сборки — exit 0 (в PCV3.13–3.14); validate-qa.js — OK. SpectrumCore не тронут."
+      ],
       "artifacts": [],
       "status": "active",
       "title": "PAUSE — приёмка владельцем: снятие тонального голоса не уносит клипы; подтверждение правила PCV-D24 (в т. ч. «Громкость» — капсулы вместо полосы)",
@@ -1116,6 +1118,11 @@
       "at": "2026-11-04",
       "step": "PCV3.15",
       "note": "PCV3.13 done (GnauralCore 7f24dea), PCV3.14 done (T-188, F-0117 fixed). PCV3.15 active — PAUSE: приёмка владельцем и правило PCV-D24."
+    },
+    {
+      "at": "2026-11-04",
+      "step": "PCV3.15",
+      "note": "Полная цепочка наборов на PAUSE — зелёная. Ждёт приёмки владельцем."
     }
   ]
 }
