@@ -871,11 +871,15 @@
       "phase": "3. Общие графики",
       "executor": "opus",
       "startedAt": "2026-11-04",
-      "finishedAt": null,
+      "finishedAt": "2026-11-04",
       "blockedReason": null,
-      "evidence": [],
+      "evidence": [
+        "GnauralCore 7f24dea. resolveLaneClipStrip(aClipStrip, aVoices, aModes, aClipBand): без поля — вкл., если есть PCM-голос И (смешанная ИЛИ нет «Клипов» и нет «Громкости» с капсулами); resolveLane считает clipBand раз и передаёт режимы. Других потребителей у резолвера нет (TracksPanel, LaneViewDropdown читают разрешённые флаги).",
+        "Юниты lane-clip-strip.test.ts — 21 (резолвер по режимам; настоящий композабл: toggleLaneVoice на «Базе» — полоса остаётся, поле не пишется, возврат галки — умолчание смешанной; на «Громкости» — капсулы, полосы нет; removeVoice — полоса остаётся). На старом правиле (копией) падают ровно 4 новых.",
+        "GnauralCore bun test ui: 2295 pass / 0 fail (170 файлов); MindWaveCore/ui и Gnauralcity/ui bun run typecheck (app + tests) — exit 0 (после правки старого вызова в тесте restore); MindWaveCore/server bun run typecheck — exit 0; сборки обоих хостов — exit 0. Проба триажа на пересобранном Gnauralcity — зелёная."
+      ],
       "artifacts": [],
-      "status": "active",
+      "status": "done",
       "title": "Умолчание полосы по PCV-D24 (F-0117): resolveLaneClipStrip получает режимы дорожки и разрешённый clipBand; resolveLane — единственный потребитель",
       "dependsOn": ["PCV3.12"],
       "verify": "юниты резолвера (смешанная — как было; только PCM в «Базе»/«Биениях»/«Балансе» — вкл.; в «Клипах» — выкл.; в «Громкости» с капсулами — выкл., без капсул — вкл.; явное значение побеждает) и resolveLane после toggleLaneVoice и removeVoice; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck"
@@ -884,12 +888,15 @@
       "id": "PCV3.14",
       "phase": "3. Общие графики",
       "executor": "opus",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-04",
+      "finishedAt": "2026-11-04",
       "blockedReason": null,
-      "evidence": [],
+      "evidence": [
+        "MindWaveCore: T-188 scenario-pcv-strip-voice-removed.ts (QA-I104; профили fast/full/night; порт 3456) — из пробы триажа: жест владельца шестерёнкой «Настройки дорожки» → «Голоса»; проверки [0] до (полоса у смешанной «Базы», нет у «Клипов»), [1] жест сработал и clipStrip не записан, [2] полоса на месте и блок запуска 26Nature закрашен, [3] контроль «Клипов».",
+        "Красный на коде до PCV3.13 (use-gtrack-lanes.ts подменён копией из 7f24dea~1, сборка Gnauralcity, возвращён из копии — git status чист, пересборка): «[2] … полоса по-прежнему показана — 0», остальное зелёное. Зелёный дважды на рабочем коде; соседние T-175, T-187 — зелёные. F-0117 → fixed (regressionTest T-188), validate-qa.js — OK (104 инварианта, 188 тестов)."
+      ],
       "artifacts": [],
-      "status": "pending",
+      "status": "done",
       "title": "Замок F-0117: сценарий на gnauralcity — смешанная дорожка в «Базе», галка бинаурального голоса снята в «Настройках дорожки» → полоса на месте с блоками 26Nature; контроль — PCM-дорожка в «Клипах» полосы не получает; id в tests.json, инвариант в qa-knowledge.md",
       "dependsOn": ["PCV3.13"],
       "verify": "сценарий красный на коде до PCV3.13 (копией), зелёный дважды; соседние T-175, T-187; validate-qa.js"
@@ -898,12 +905,12 @@
       "id": "PCV3.15",
       "phase": "3. Общие графики",
       "executor": "opus",
-      "startedAt": null,
+      "startedAt": "2026-11-04",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": [],
       "artifacts": [],
-      "status": "pending",
+      "status": "active",
       "title": "PAUSE — приёмка владельцем: снятие тонального голоса не уносит клипы; подтверждение правила PCV-D24 (в т. ч. «Громкость» — капсулы вместо полосы)",
       "dependsOn": ["PCV3.14"],
       "verify": "полная цепочка наборов; слово владельца в log"
@@ -1104,6 +1111,11 @@
       "at": "2026-11-04",
       "step": "PCV3.13",
       "note": "Поправка плана п. 23 (находка владельца F-0117, воспроизведена пробой uitest/src/probe-pcv-strip-voice-removed.ts): решение PCV-D24, шаги PCV3.13–3.15. Исполняется в этой же сессии по прямой просьбе владельца. PCV3.13 active."
+    },
+    {
+      "at": "2026-11-04",
+      "step": "PCV3.15",
+      "note": "PCV3.13 done (GnauralCore 7f24dea), PCV3.14 done (T-188, F-0117 fixed). PCV3.15 active — PAUSE: приёмка владельцем и правило PCV-D24."
     }
   ]
 }
