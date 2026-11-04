@@ -106,13 +106,14 @@ try {
     return {
       px,
       block: inkCount(px, x0, x1, 2, px.cssH - 2),
-      gutter: inkCount(px, 0, MARGIN.left - 2, 0, px.cssH),
+      // PCV-D23 (PCV3.10): в поле осей теперь имя файла [0, 41); пустым должен быть промежуток до оси [41, 46).
+      gutter: inkCount(px, MARGIN.left - 4, MARGIN.left - 1, 0, px.cssH),
       right: inkCount(px, px.cssW - MARGIN.right + 1, px.cssW, 0, px.cssH),
     }
   }
   const m = await waitFor(measure, (aM) => aM.block.ink > aM.block.total * 0.5, 60_000)
   check("[4] блок запуска 26Nature закрашен в строке полосы", m.block.total > 100 && m.block.ink > m.block.total * 0.5, `${m.block.ink}/${m.block.total}`)
-  check("[3] левее области построения (поле осей) и правее неё полоса пуста — блоки не вылезают из оси времени", m.gutter.ink === 0 && m.right.ink === 0 && m.gutter.total > 100, `слева ${m.gutter.ink}/${m.gutter.total}, справа ${m.right.ink}/${m.right.total}`)
+  check("[3] левее области построения (поле осей) и правее неё полоса пуста — блоки не вылезают из оси времени", m.gutter.ink === 0 && m.right.ink === 0 && m.gutter.total > 10, `слева ${m.gutter.ink}/${m.gutter.total}, справа ${m.right.ink}/${m.right.total}`)
   // Контроль: тишина вне звучания (если в окне есть стык без звука) — полоса там пуста; клип 26Nature длинный, чаще всего звук сплошной.
   const sounds = long.entries.map((aE) => [aE.startSec, aE.startSec + sounding(aE)] as const).filter(([aS, aT]) => aT > WIN.startSec && aS < WIN.endSec).sort((aA, aB) => aA[0] - aB[0])
   let gap: readonly [number, number] | null = null

@@ -4,7 +4,8 @@
 // Раскладка — как у владельца (п. 12): две смешанные дорожки «Meditative + клип» в «Базе» БЕЗ поля clipStrip (так
 // выглядит каждая раскладка, сохранённая до PCV2.9) и бинауральная первой. Проверки:
 //   1. полоса есть у обеих смешанных дорожек (строка на PCM-голос), у бинауральной нет (контроль);
-//   2. в полосе блоки клипа закрашены, поле осей пусто (контроль: блоки не рисуются где попало);
+//   2. в полосе блоки клипа закрашены; в поле осей — имя файла (PCV-D23, с PCV3.10), промежуток между ним и осью пуст
+//      (контроль: блоки не рисуются где попало);
 //   3. клик по блоку выделяет точку запуска 26Nature (data-selected-* полосы — пропс из хранилища);
 //   4. выключение в меню вида у дорожки 2 убирает её полосу и пишет clipStrip:false; у дорожки 3 поля нет;
 //   5. после перезапуска сервера у дорожки 2 полосы нет (переключатель «выкл»), у дорожки 3 — есть (контроль: выкл
@@ -76,12 +77,15 @@ try {
     return {
       px,
       block: inkCount(px, timeToX(px.cssW, launch.startSec) + 3, timeToX(px.cssW, launch.startSec + sounding(launch)) - 3, 2, px.cssH - 2),
-      gutter: inkCount(px, 2, MARGIN.left - 2, 0, px.cssH),
+      // PCV-D23: поле имени [0, 41) — имя прижато к оси с промежутком CLIP_NAME_GAP_PX 5; промежуток [41, 46) пуст.
+      name: inkCount(px, 1, MARGIN.left - 5, 0, px.cssH),
+      gap: inkCount(px, MARGIN.left - 4, MARGIN.left - 1, 0, px.cssH),
     }
   }
   const m = await waitFor(measure, (aM) => aM.block.ink > aM.block.total * 0.9, 30_000)
   check("[2] блок запуска 26Nature в полосе закрашен", m.block.total > 200 && m.block.ink > m.block.total * 0.9, `${m.block.ink}/${m.block.total}`)
-  check("[2] контроль: поле осей полосы пусто", m.gutter.total > 100 && m.gutter.ink === 0, `${m.gutter.ink}/${m.gutter.total}`)
+  check("[2] в поле осей полосы — имя файла (PCV-D23)", m.name.ink > 20, `${m.name.ink}/${m.name.total}`)
+  check("[2] контроль: промежуток между именем и осью пуст", m.gap.total > 10 && m.gap.ink === 0, `${m.gap.ink}/${m.gap.total}`)
 
   // --- 3. клик → точка запуска ---
   const box = (await strip.boundingBox())!
