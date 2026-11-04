@@ -846,12 +846,13 @@
       "id": "PCV3.12",
       "phase": "3. Общие графики",
       "title": "PAUSE — приёмка владельцем имён слева от оси в «Клипах», «Полосе клипов» и «Партитуре»; подтверждение деталей PCV-D23",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "startedAt": "2026-11-04",
-      "finishedAt": null,
+      "finishedAt": "2026-11-04",
       "blockedReason": null,
       "evidence": [
+        "Слово владельца 2026-11-04 на доклад PAUSE PCV3.12: «PCV3.12 проверил, принял.» Детали PCV-D23 (цвет голоса, подсказка только у обрезанного имени и «+N», строка «+N», поле 46 px) приняты как есть.",
         "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore a50d673 / MindWaveCore 960e601: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3004 pass / 0 fail / 0 skip (230 файлов); MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, build — Build succeeded; validate-qa.js — OK. SpectrumCore не тронут — его суиты условные, не гонялись."
       ],
       "dependsOn": ["PCV3.11"],
@@ -1044,6 +1045,11 @@
       "at": "2026-11-04",
       "step": "PCV3.12",
       "note": "Полная цепочка наборов на PAUSE — зелёная (evidence PCV3.12). Ждёт приёмки владельцем."
+    },
+    {
+      "at": "2026-11-04",
+      "step": "PCV3.12",
+      "note": "PAUSE принят владельцем: «PCV3.12 проверил, принял.» Тем же сообщением владелец сообщил дефект: убранный бинауральный голос уносит с собой график PCM-клипов, хотя клипы выбраны — разбирается отдельно."
     }
   ]
 }
