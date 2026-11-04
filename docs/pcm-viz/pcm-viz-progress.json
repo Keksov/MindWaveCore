@@ -174,6 +174,13 @@
       "decidedAt": "2026-11-04",
       "by": "owner",
       "rationale": "П. 23 плана, находка F-0117: снятый тональный голос оставлял PCM-дорожку в «Базе» без полосы и без клипов. Правило резолвера (зависит от того, что дорожка показывает, а не от пути) — решение Claude, подтвердить на PAUSE PCV3.15."
+    },
+    {
+      "id": "PCV-D25",
+      "title": "Показанная «Полоса клипов» остаётся при смене состава дорожки: если после галки голоса, удаления голоса или переигрывания журнала умолчание погасило бы показанную полосу, пишется явное clipStrip: true; явное значение не трогается",
+      "decidedAt": "2026-11-04",
+      "by": "owner",
+      "rationale": "П. 24 плана (PAUSE PCV3.15 не принята): на дорожке с «Громкостью» PCV-D24 гасил полосу — клипы видны капсулами. Механика (запоминание до смены, явное true, кэш разрешения для переигрывания журнала) — решение Claude, подтвердить на PAUSE PCV3.18."
     }
   ],
   "steps": [
@@ -906,16 +913,66 @@
       "phase": "3. Общие графики",
       "executor": "opus",
       "startedAt": "2026-11-04",
-      "finishedAt": null,
+      "finishedAt": "2026-11-04",
       "blockedReason": null,
       "evidence": [
-        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore 7f24dea / MindWaveCore 888f6fc: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3009 pass / 0 fail / 0 skip (230 файлов); MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, сборки — exit 0 (в PCV3.13–3.14); validate-qa.js — OK. SpectrumCore не тронут."
+        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore 7f24dea / MindWaveCore 888f6fc: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3009 pass / 0 fail / 0 skip (230 файлов); MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, сборки — exit 0 (в PCV3.13–3.14); validate-qa.js — OK. SpectrumCore не тронут.",
+        "Слово владельца 2026-11-04 (п. 24 плана): PAUSE НЕ принята — «Не исправлено. Если сейчас убрать галочку и Meditave Voice, то область с PCM графиками (верх скриншота) тоже пропадёт». Снимок: дорожка «Базовая частота + Частота биений + Громкость · 00…05Nature, 21Nature, Meditative voice». Следствие PCV-D24 («Громкость» — капсулы вместо полосы), вынесенное на PAUSE, отвергнуто. Дополнение — PCV-D25, шаги PCV3.16–3.18."
       ],
       "artifacts": [],
-      "status": "active",
+      "status": "done",
       "title": "PAUSE — приёмка владельцем: снятие тонального голоса не уносит клипы; подтверждение правила PCV-D24 (в т. ч. «Громкость» — капсулы вместо полосы)",
       "dependsOn": ["PCV3.14"],
       "verify": "полная цепочка наборов; слово владельца в log"
+    },
+    {
+      "id": "PCV3.16",
+      "phase": "3. Общие графики",
+      "executor": "opus",
+      "blockedReason": null,
+      "artifacts": [],
+      "status": "done",
+      "startedAt": "2026-11-04",
+      "finishedAt": "2026-11-04",
+      "title": "Показанная полоса остаётся при смене состава дорожки (PCV-D25): keepShownClipStrips + запоминание показанных полос до смены на трёх путях (toggleLaneVoice, removeVoice, applyLifecycleLanes)",
+      "dependsOn": ["PCV3.15"],
+      "verify": "юниты чистого правила и композабла; GnauralCore bun test ui; typecheck и сборка обоих хостов + MindWaveCore/server bun run typecheck",
+      "evidence": [
+        "GnauralCore f2a33ba. keepShownClipStrips (чистая): дорожка из множества «показана до смены» без явного поля, у которой полоса доступна, но теперь гаснет, получает clipStrip: true. clipStripsShown — до смены; для той же дорожки (тот же объект) берётся кэш последнего разрешения: applyLifecycleLanes зовётся, когда голос уже ушёл из модели. Проводка: toggleLaneVoice, removeVoice (до транзакции), applyLifecycleLanes.",
+        "Юниты lane-clip-strip.test.ts — 31: 6 на чистое правило; композабл — дорожка «База + Биения + Громкость» (явное true в раскладке и хранилище), выключенная вручную полоса остаётся выключенной, несвязанная PCM-дорожка в «Громкости» полосы не получает, удаление + отмена + повтор, повтор удаления без явного поля (только переигрывание журнала). С keepStrips-пустышкой падают ровно 3 — по одному на путь.",
+        "GnauralCore bun test ui: 2305 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui bun run typecheck (app + tests) — exit 0 (после типа Strippable в тесте); MindWaveCore/server bun run typecheck — exit 0; сборки обоих хостов — exit 0."
+      ]
+    },
+    {
+      "id": "PCV3.17",
+      "phase": "3. Общие графики",
+      "executor": "opus",
+      "blockedReason": null,
+      "artifacts": [],
+      "status": "done",
+      "startedAt": "2026-11-04",
+      "finishedAt": "2026-11-04",
+      "title": "Замок T-188 дополнен дорожкой со снимка владельца (п. 24): «База + Биения + Громкость», Meditative + 7 клипов, после снятия — полоса и строка на каждый клип; tests.json, QA-I104, F-0117",
+      "dependsOn": ["PCV3.16"],
+      "verify": "проверка [4] красная на коде PCV3.13, зелёная дважды; соседние T-175, T-187; validate-qa.js",
+      "evidence": [
+        "MindWaveCore: scenario-pcv-strip-voice-removed.ts — дорожка 3 со снимка владельца (Meditative + 00…05Nature, 21Nature; «База + Биения + Громкость»), жест шестерёнкой своей дорожки ([data-gtrack-lane-bar]); [0] полоса до; [4] после снятия — полоса на месте, строка с именем на каждый из 7 клипов.",
+        "Красный на сборке Gnauralcity с GnauralCore 7f24dea (PCV3.13): «[4] после: … полоса по-прежнему показана — 0», остальное зелёное. Зелёный дважды на f2a33ba (7/7 строк). Соседние T-175, T-187 — зелёные."
+      ]
+    },
+    {
+      "id": "PCV3.18",
+      "phase": "3. Общие графики",
+      "executor": "opus",
+      "blockedReason": null,
+      "artifacts": [],
+      "status": "active",
+      "startedAt": "2026-11-04",
+      "finishedAt": null,
+      "title": "PAUSE — приёмка владельцем: снятие тонального голоса не уносит полосу ни в каком режиме; подтверждение PCV-D25",
+      "dependsOn": ["PCV3.17"],
+      "verify": "полная цепочка наборов; слово владельца в log",
+      "evidence": []
     }
   ],
   "log": [
@@ -1123,6 +1180,11 @@
       "at": "2026-11-04",
       "step": "PCV3.15",
       "note": "Полная цепочка наборов на PAUSE — зелёная. Ждёт приёмки владельцем."
+    },
+    {
+      "at": "2026-11-04",
+      "step": "PCV3.18",
+      "note": "PAUSE PCV3.15 не принята (п. 24: на дорожке с «Громкостью» полоса пропадала). PCV-D25; PCV3.16 done (GnauralCore f2a33ba), PCV3.17 done (T-188 дополнен). PCV3.18 active — PAUSE."
     }
   ]
 }
