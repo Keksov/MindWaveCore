@@ -972,7 +972,9 @@
       "title": "PAUSE — приёмка владельцем: снятие тонального голоса не уносит полосу ни в каком режиме; подтверждение PCV-D25",
       "dependsOn": ["PCV3.17"],
       "verify": "полная цепочка наборов; слово владельца в log",
-      "evidence": []
+      "evidence": [
+        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore f2a33ba / MindWaveCore 2181ea8: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3019 pass / 0 fail / 0 skip; MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, сборки — exit 0 (PCV3.16); validate-qa.js — OK. SpectrumCore не тронут."
+      ]
     }
   ],
   "log": [
@@ -1185,6 +1187,11 @@
       "at": "2026-11-04",
       "step": "PCV3.18",
       "note": "PAUSE PCV3.15 не принята (п. 24: на дорожке с «Громкостью» полоса пропадала). PCV-D25; PCV3.16 done (GnauralCore f2a33ba), PCV3.17 done (T-188 дополнен). PCV3.18 active — PAUSE."
+    },
+    {
+      "at": "2026-11-04",
+      "step": "PCV3.18",
+      "note": "Полная цепочка наборов на PAUSE — зелёная. Ждёт приёмки владельцем."
     }
   ]
 }
