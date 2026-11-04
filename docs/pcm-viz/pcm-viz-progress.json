@@ -851,7 +851,9 @@
       "startedAt": "2026-11-04",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": [],
+      "evidence": [
+        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore a50d673 / MindWaveCore 960e601: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3004 pass / 0 fail / 0 skip (230 файлов); MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, build — Build succeeded; validate-qa.js — OK. SpectrumCore не тронут — его суиты условные, не гонялись."
+      ],
       "dependsOn": ["PCV3.11"],
       "artifacts": [],
       "verify": "полная цепочка наборов; слово владельца в log"
@@ -1037,6 +1039,11 @@
       "at": "2026-11-04",
       "step": "PCV3.12",
       "note": "PCV3.10 done (GnauralCore a50d673), PCV3.11 done (MindWaveCore f3ebfa6, T-187, QA-I103; T-175 переписан). Сессия оборвалась на фоновом прогоне соседних замков — его вывод дошёл целиком, все зелёные; песочницы закрыты, слушателей на портах нет. PCV3.12 active — PAUSE: приёмка владельцем."
+    },
+    {
+      "at": "2026-11-04",
+      "step": "PCV3.12",
+      "note": "Полная цепочка наборов на PAUSE — зелёная (evidence PCV3.12). Ждёт приёмки владельцем."
     }
   ]
 }
