@@ -3071,7 +3071,8 @@ Forest это около 1 ГБ (копия корпуса и звуковой �
 - **Область:** `GnauralCore/ui/composables/use-gtrack-lanes.ts` (`resolveLaneClipStrip` — умолчание «Полосы
   клипов», `resolveLane`); пути, меняющие состав дорожки: «Настройки дорожки» → «Голоса» (`toggleLaneVoice`),
   удаление голоса (`removeVoice` → `lanesAfterVoiceRemoved`), откат
-- **Стережёт:** нет замка (заводит шаг PCV3.14 плана pcm-viz)
+- **Стережёт:** T-188 (`scenario-pcv-strip-voice-removed.ts` — жест владельца в «Настройках дорожки»); юниты
+  `lane-clip-strip.test.ts` (правило резолвера, `toggleLaneVoice`, `removeVoice`)
 - **Происхождение:** находка F-0117 (владелец 2026-11-04: «если убрать бинуриальный голос, то вместе с ним исчезает
   график pcm клипов, если выбраны клипы, то их нужно продолжать показывать»), план pcm-viz п. 23, решение PCV-D24
 
