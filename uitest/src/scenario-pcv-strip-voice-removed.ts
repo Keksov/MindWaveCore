@@ -3,14 +3,18 @@
 // Владелец 2026-11-04: «если убрать бинуриальный голос, то вместе с ним исчезает график pcm клипов, если выбраны клипы,
 // то их нужно продолжать показывать». Раскладка на копии Forest, окно 60–130 с:
 //   дорожка 1 — смешанная «Meditative + 26Nature» в «Базе»: полоса по умолчанию;
-//   дорожка 2 — «Клипы» одного 26Nature (контроль: клипы видны режимом — полосы по умолчанию нет).
-// Жест владельца: шестерёнка «Настройки дорожки» дорожки 1 → «Голоса» → снять галку бинаурального голоса.
+//   дорожка 2 — «Клипы» одного 26Nature (контроль: клипы видны режимом — полосы по умолчанию нет);
+//   дорожка 3 — раскладка со снимка владельца 2026-11-04 (п. 24): Meditative + 00…05Nature, 21Nature в «Базовой частоте
+//   + Частоте биений + Громкости» — в «Громкости» у PCM-голосов капсулы, и PCV-D24 полосу после снятия гасил.
+// Жест владельца: шестерёнка «Настройки дорожки» → «Голоса» → снять галку бинаурального голоса (дорожки 1 и 3).
 // Проверки:
 //   [0] до: у дорожки 1 полоса есть, у дорожки 2 — нет;
 //   [1] жест сработал: в раскладке дорожка 1 — только 26Nature, поле clipStrip не записано (умолчание, а не явное «вкл»);
 //   [2] после: у дорожки 1 полоса на месте, и на ней блок запуска 26Nature закрашен;
-//   [3] контроль после: у дорожки 2 полосы по-прежнему нет.
+//   [3] контроль после: у дорожки 2 полосы по-прежнему нет;
+//   [4] дорожка 3: полоса была, бинауральный снят — полоса на месте, по строке на каждый из 7 клипов (блоки закрашены).
 // До PCV3.13 падает [2]: умолчание включало полосу только у смешанной дорожки, а «База» PCM не рисует (PCV-D17).
+// До PCV3.16 падает [4]: правило PCV-D24 считало капсулы «Громкости» показом клипов и полосу гасило (п. 24).
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-pcv-strip-voice-removed.ts [--headed]
 import { tmpdir } from "node:os"
@@ -30,8 +34,8 @@ const WIN = { startSec: 60, endSec: 130 }
 // Поля области построения (GTRACK_AXIS_MARGIN) — геометрия кода, а не подбор.
 const MARGIN = { left: 46, right: 8 }
 
-const lane = (aId: number, aVoiceIds: number[], aMode: string): Record<string, unknown> =>
-  ({ id: aId, voiceIds: aVoiceIds, mode: aMode, modes: [aMode], modeHeights: { [aMode]: 120 }, hidden: false })
+const lane = (aId: number, aVoiceIds: number[], aMode: string, aModes: string[] = [aMode]): Record<string, unknown> =>
+  ({ id: aId, voiceIds: aVoiceIds, mode: aMode, modes: aModes, modeHeights: Object.fromEntries(aModes.map((aM) => [aM, 120])), hidden: false })
 const stripCount = async (aPage: Page, aLaneId: number): Promise<number> => await aPage.locator(`[data-clip-strip-lane="${aLaneId}"] canvas`).count()
 
 /** Сохранённая дорожка из раскладки браузера (ключ раскладки хоста, один файл в песочнице). */
@@ -65,29 +69,40 @@ try {
   const sounding = (aE: { durationSec: number }): number => Math.min(clipSec, aE.durationSec)
   const launch = long.entries.find((aE) => aE.startSec > WIN.startSec + 3 && aE.startSec + sounding(aE) < WIN.endSec - 3 && sounding(aE) >= 6)
   if (launch === undefined) throw new Error("у 26Nature нет запуска ≥ 6 с целиком в окне")
+  const ownerClips = ["00", "01", "02", "03", "04", "05", "21"].map((aN) => pcmVoice(voices, `${aN}Nature.wav`))
   info(`бинауральный #${binaural.id} «${desc}», 26Nature #${long.id}: запуск с ${launch.startSec.toFixed(3)} с, звучит ${sounding(launch).toFixed(3)} с`)
 
   const status = [
-    await putSection(sandbox, projectId, "gtrackLanes", { lanes: [lane(1, [binaural.id, long.id], "base"), lane(2, [long.id], "clips")] }),
+    await putSection(sandbox, projectId, "gtrackLanes", { lanes: [
+      lane(1, [binaural.id, long.id], "base"),
+      lane(2, [long.id], "clips"),
+      lane(3, [binaural.id, ...ownerClips.map((aV) => aV.id)], "base", ["base", "beat", "volume"]),
+    ] }),
     await putSection(sandbox, projectId, "viewTracks", { time: WIN, freq: null }),
   ]
   check("раскладка и окно записаны в проект песочницы", status.every((aS) => aS === 200), status.join("/"))
 
   const page = await openForest(browser, sandbox, fixture)
-  for (const id of [1, 2]) await laneCanvas(page, id).waitFor({ timeout: 60_000 })
+  for (const id of [1, 2, 3]) await laneCanvas(page, id).waitFor({ timeout: 60_000 })
   await page.locator('[data-clip-strip-lane="1"] canvas').waitFor({ timeout: 30_000 })
   check("[0] до: у смешанной дорожки в «Базе» есть «Полоса клипов»", (await stripCount(page, 1)) === 1, String(await stripCount(page, 1)))
   check("[0] до: у дорожки в «Клипах» полосы нет", (await stripCount(page, 2)) === 0, String(await stripCount(page, 2)))
 
+  await page.locator('[data-clip-strip-lane="3"] canvas').waitFor({ timeout: 30_000 })
+  check("[0] до: у дорожки со снимка владельца есть «Полоса клипов»", (await stripCount(page, 3)) === 1, String(await stripCount(page, 3)))
+
   // --- жест владельца: «Настройки дорожки» → «Голоса» → снять галку бинаурального голоса ---
-  const gear = page.locator('button[aria-label="Настройки дорожки"]').first()
-  await gear.scrollIntoViewIfNeeded()
-  await gear.click()
-  const item = page.locator(".q-dialog .q-item", { hasText: desc !== "" ? desc : `#${binaural.id}` }).first()
-  await item.waitFor({ timeout: 10_000 })
-  await item.locator(".q-checkbox").click()
-  await page.keyboard.press("Escape")
-  await page.locator(".q-dialog").waitFor({ state: "detached", timeout: 10_000 })
+  const untickTonal = async (aLaneId: number): Promise<void> => {
+    const gear = page.locator(`[data-gtrack-lane-bar="${aLaneId}"] button[aria-label="Настройки дорожки"]`).first()
+    await gear.scrollIntoViewIfNeeded()
+    await gear.click()
+    const item = page.locator(".q-dialog .q-item", { hasText: desc !== "" ? desc : `#${binaural.id}` }).first()
+    await item.waitFor({ timeout: 10_000 })
+    await item.locator(".q-checkbox").click()
+    await page.keyboard.press("Escape")
+    await page.locator(".q-dialog").waitFor({ state: "detached", timeout: 10_000 })
+  }
+  await untickTonal(1)
 
   const stored = await waitFor(async () => await storedLane(page, 1), (aL) => Array.isArray(aL?.voiceIds) && (aL.voiceIds as number[]).length === 1, 10_000)
   check("[1] жест сработал: на дорожке 1 остался только 26Nature", JSON.stringify(stored?.voiceIds) === JSON.stringify([long.id]), JSON.stringify(stored?.voiceIds))
@@ -110,6 +125,21 @@ try {
 
   // --- [3] контроль ---
   check("[3] контроль после: у дорожки в «Клипах» полосы по-прежнему нет", (await stripCount(page, 2)) === 0, String(await stripCount(page, 2)))
+
+  // --- [4] дорожка со снимка владельца: «База + Биения + Громкость», капсулы в «Громкости» ---
+  await untickTonal(3)
+  const stored3 = await waitFor(async () => await storedLane(page, 3), (aL) => Array.isArray(aL?.voiceIds) && !(aL.voiceIds as number[]).includes(binaural.id), 10_000)
+  check("[4] жест сработал: на дорожке 3 остались только 7 клипов", (stored3?.voiceIds as number[] | undefined)?.length === ownerClips.length, JSON.stringify(stored3?.voiceIds))
+  const strip3 = page.locator('[data-clip-strip-lane="3"] canvas')
+  const count3 = await waitFor(async () => await strip3.count(), (aN) => aN === 1, 10_000)
+  check("[4] после: у дорожки 3 «Полоса клипов» по-прежнему показана", count3 === 1, String(count3))
+  if (count3 === 1) {
+    await strip3.scrollIntoViewIfNeeded()
+    const px3 = await waitFor(async () => await readCanvas(strip3), (aPx) => inkCount(aPx, MARGIN.left + 1, aPx.cssW - MARGIN.right, 0, aPx.cssH).ink > 500, 30_000)
+    const rowH = px3.cssH / ownerClips.length
+    const rowsInked = ownerClips.filter((_, aI) => inkCount(px3, 1, MARGIN.left - 6, aI * rowH + 1, (aI + 1) * rowH - 1).ink > 0).length
+    check("[4] после: в полосе строка с именем на каждый из 7 клипов", rowsInked === ownerClips.length, `${rowsInked}/${ownerClips.length}, высота ${px3.cssH}`)
+  }
   await page.close()
 } finally {
   await browser.close().catch(() => undefined)
