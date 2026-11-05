@@ -3,9 +3,9 @@
   "plan": "pcm-viz",
   "planDoc": "docs/pcm-viz/pcm-viz-plan.md",
   "title": "Визуализация PCM-голосов помимо волны и спектра: сводка клипа по выходу движка, капсулы клипов на дорожке громкости (огибающая звучит/тишина, обрезки, тембр), затем общие графики — партитура, громкость по голосам, стерео-карта",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-10-30",
-  "updatedAt": "2026-11-04",
+  "updatedAt": "2026-11-05",
   "decisions": [
     {
       "id": "PCV-D1",
@@ -966,14 +966,15 @@
       "executor": "opus",
       "blockedReason": null,
       "artifacts": [],
-      "status": "active",
+      "status": "done",
       "startedAt": "2026-11-04",
-      "finishedAt": null,
+      "finishedAt": "2026-11-05",
       "title": "PAUSE — приёмка владельцем: снятие тонального голоса не уносит полосу ни в каком режиме; подтверждение PCV-D25",
       "dependsOn": ["PCV3.17"],
       "verify": "полная цепочка наборов; слово владельца в log",
       "evidence": [
-        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore f2a33ba / MindWaveCore 2181ea8: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3019 pass / 0 fail / 0 skip; MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, сборки — exit 0 (PCV3.16); validate-qa.js — OK. SpectrumCore не тронут."
+        "Полная цепочка на PAUSE (AGENTS.md п. 6a), 2026-11-04, рабочий код GnauralCore f2a33ba / MindWaveCore 2181ea8: GnauralCore bun run test c GNAURAL_AUDIO_TESTS=1 — 3019 pass / 0 fail / 0 skip; MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — exit 0; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/ui и Gnauralcity/ui — typecheck (app + tests) exit 0, сборки — exit 0 (PCV3.16); validate-qa.js — OK. SpectrumCore не тронут.",
+        "Слово владельца 2026-11-05: «Проверил. Принял.» — PAUSE PCV3.18 пройдена: снятие тонального голоса не уносит полосу ни в каком режиме; механика PCV-D25 подтверждена."
       ]
     }
   ],
@@ -1192,6 +1193,11 @@
       "at": "2026-11-04",
       "step": "PCV3.18",
       "note": "Полная цепочка наборов на PAUSE — зелёная. Ждёт приёмки владельцем."
+    },
+    {
+      "at": "2026-11-05",
+      "step": "PCV3.18",
+      "note": "PAUSE PCV3.18 принята владельцем («Проверил. Принял.»). Все шаги плана done — план закрыт."
     }
   ]
 }
