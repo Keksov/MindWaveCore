@@ -295,15 +295,18 @@
       "id": "LNP3.2",
       "phase": "3. Трекбар",
       "title": "PAUSE — владелец смотрит панель (в окне и отсоединённую), трекбар, настройки; вопросы LNP-D5 (неотсоединяемые «Свойства проекта»), LNP-D9 (удаление отдельных точек входа общих форм), LNP-D10, LNP-D11",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LNP1.2", "LNP3.1"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
-      "startedAt": null,
+      "startedAt": "2026-11-12",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом (AGENTS п. 6a), на финальном коде LNP3.1 (GnauralCore 244a9c1 + незакоммиченная правка владельца в TracksPanel.vue — перенос «Списка треков» влево): HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/server bun run test — 118 pass / 0 fail; GnauralCore GNAURAL_AUDIO_TESTS=1 bun run test — 3080 pass / 0 fail (звуковые замки исполнены, строк «звуковой замок пропущен» — 0); typecheck MindWaveCore/ui 0, Gnauralcity/ui 0, MindWaveCore/server 0; bun run build Gnauralcity/ui и MindWaveCore/ui — Build succeeded; validate-qa OK (106 инвариантов, 191 тест). SpectrumCore не тронут — его суиты не входят. uitest на финальной сборке: T-189, T-190, T-191, T-89 и все 12 переведённых замков зелёные (детали — LNP3.1).",
+        "Ждёт владельца: показ панели «Дорожки» (в окне и отсоединённой), трекбара, «Внешний вид → Дорожки» и «Свойства проекта → Редактор»; вопросы плана LNP-D5, LNP-D9, LNP-D10, LNP-D11."
+      ]
     },
     {
       "id": "LNP4.1",
@@ -408,6 +411,11 @@
       "at": "2026-11-12",
       "step": "LNP3.1",
       "note": "LNP3.1 done (GnauralCore 244a9c1, MindWaveCore 3c20c4d: T-191, перевод 23 файлов uitest). Следующий — LNP3.2 (PAUSE)."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP3.2",
+      "note": "LNP3.2 active — PAUSE: полная цепочка зелёная, доклад владельцу, ждём ответа."
     }
   ]
 }
