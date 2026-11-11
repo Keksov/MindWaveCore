@@ -223,7 +223,7 @@
       "id": "LNP2.3",
       "phase": "2. Панель «Дорожки»",
       "title": "LanePanelView.vue: мастер-деталь (строки дорожек с 👁/mute/миксом, скрытые приглушены, общие графики с 👁/свёрткой (LNP-D13), голоса без дорожки с «+ дорожка»; справа LaneForm; меню «Раскладка», LNP-D10); в TrackListDialog и TrackListRemote вместо TrackListView; панель «Дорожки»; выпадашка «Скрытые» — только при флаге LNP1.1",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP2.1", "LNP2.2"],
       "artifacts": [
@@ -232,13 +232,33 @@
         "GnauralCore/ui/components/TrackListRemote.vue",
         "GnauralCore/ui/components/TrackListPanel.vue",
         "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/i18n/ru.json"
+        "GnauralCore/ui/composables/lane-panel-host.ts",
+        "GnauralCore/ui/composables/lane-panel-host.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-lane-panel.ts",
+        "MindWaveCore/uitest/src/scenario-lnp-editor-settings.ts",
+        "MindWaveCore/uitest/src/scenario-schedule-props.ts",
+        "MindWaveCore/uitest/src/scenario-pcv-clip-lane-default.ts",
+        "MindWaveCore/uitest/src/probe-temp-project.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "uitest в окне И в отсоединённом окне: скрыть/показать дорожку, включить график, показать спрятанный общий график («Стереокарта») из строки панели, добавить голос в дорожку, пресет — стек на экране меняется (красный до правки); выпадашки «Скрытые» по умолчанию нет, после включения флага в Настройках есть; смена вкладки редактора при открытой панели; правка uitest-селекторов «Список треков» (замок uitest-labels); GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-12",
+      "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore e3d518e. LanePanelView.vue — чистый вид (проп snapshot, эмит action): строки [data-lane-panel-row] по дорожкам в порядке стека (полоса цвета голоса, «режимы · голоса», глаз/mute/микс; скрытые — lane-panel__row--hidden), общие графики документа с глазом (LNP-D13), «Голоса без дорожки» с «+ Дорожка» ([data-lane-panel-orphan] .lane-panel__add-lane), справа LaneForm variant=\"panel\" / подсказка общего графика / «Выберите дорожку»; шапка — меню «Раскладка» (5 пресетов + «Показать все в типе…», LNP-D10). Адаптеры TrackListPanel/TrackListDialog/TrackListRemote переведены на неё (подтверждение preparse — у адаптера); подпись audio.tracksListPanel: «Список треков» → «Дорожки» (en «Lanes»).",
+        "Источник снимка — панель АКТИВНОЙ вкладки: lane-panel-host.ts (registerLanePanelHost / activeLanePanelHost / useLanePanelSnapshot / applyLanePanelActionToActiveHost); TracksPanel регистрирует lanePanelInput (свой слой gtracks, разрешённые дорожки + hidden с сырой, доступность общих графиков, graphLayout.blocks вкладки, laneRemovableVoiceName) и тот же laneActionCtx, что у меню-глаза (активность — panelActive). Решение принято по измерению: у каждой вкладки свой TracksPanel и слой (injectGtrackLanes), а нужные снимку правила уже посчитаны в нём — так mute (через страницу), удаление дорожки с тостом отмены, «Удалить голос» и посев авто-окна (sampleRate вкладки) идут ровно как с трекбара, без второй копии; AudioPage больше не слушает patch-voice-state у панели. Память выбора догоняет документ наблюдателем в отсоединённой области.",
+        "Найдено и исправлено в применителе LNP2.1: «+ Дорожка» = addLane() + toggleLaneVoice давала общий режим умолчания, а прежний путь (глаз голоса) — режим ПО ГОЛОСУ (у PCM «Клипы», PCV-D16, стережёт T-174). Добавлен gtracks.addLaneForVoice (тот же код, что ветка создания в setVoiceVisible, которая теперь зовёт его), применитель зовёт его; замок обновлён. Выпадашка «Скрытые дорожки» в тулбаре — v-if=\"hiddenLanesToolbarDropdown && …\" (LNP-D6, LNP-D13).",
+        "TracksPanel.vue снова без правки владельца в индексе: HEAD + мои 4 ханка (52 строки), сверено побайтно, CRLF 5483/5483; остаток рабочей копии — ханк владельца (27 строк).",
+        "Замки: новый T-190 scenario-lnp-lane-panel.ts (gnauralcity, PCM-фикстура pcm-voice-fixture.ts + тональный файл; порт 3458; QA-I106; профили fast/full/night). КРАСНЫЙ до правки на сборке Gnauralcity с GnauralCore 7b9289e: НЕ ПРОШЛО «[A] в тулбаре есть кнопка «Дорожки»». ЗЕЛЁНЫЙ дважды на сборке с LNP2.3, 27 проверок: [B] «Стерео-карта» показана/спрятана глазом строки; [C] дорожка ушла из стека и вернулась, строка приглушена; [D] «Клипы» в форме: графиков 1 → 2; [E] nature-a.wav → «Голоса без дорожки» → «+ Дорожка»: дорожек 1 → 2, новая выбрана («Клипы · nature-a.wav»); [F] merge-all → одна дорожка; [G] выпадашки нет по умолчанию, после включения в Настройках есть; [H] другая вкладка — строки TonalA/TonalB без выбора, возврат — выбор lane:3 на месте; [I] в отсоединённом окне глаз строки убрал/вернул дорожку главного, «Клипы» — графиков 2 → 1. Две промежуточные попытки упали на оснастке (галка «База» у нетональной дорожки графика не даёт — взята «Клипы»; графики дорожки считались по data-gtrack-lane-wrap, он только на первом — теперь data-graph-lane; Escape закрыл и плавающую панель — открывается снова). Юнит lane-panel-host.test.ts — 3 pass.",
+        "Затронутые сценарии на свежей сборке, по одному: T-189 ЗЕЛЁНО (проверка [1] — по панели «Дорожки»), T-04 scenario-schedule-props 15/15 (локатор «Дорожки»), T-174 scenario-pcv-clip-lane-default ЗЕЛЁНО (жест «+ Дорожка», дорожка 21Nature в «Клипах»), T-38 probe-lane-solo-eye 44/44. Прогоны: GnauralCore bun test ui 2363 pass; bun run test — 3071 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui 0, Gnauralcity/ui 0, MindWaveCore/server 0; сборки Gnauralcity/ui и MindWaveCore/ui — Build succeeded; validate-qa OK (106 инвариантов, 190 тестов). MindWaveCore 2e022f7."
+      ]
     },
     {
       "id": "LNP3.1",
@@ -363,6 +383,11 @@
       "at": "2026-11-12",
       "step": "LNP2.2",
       "note": "LNP2.2 done (GnauralCore 7b9289e). Следующий — LNP2.3."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP2.3",
+      "note": "LNP2.3 done (GnauralCore e3d518e, MindWaveCore 2e022f7: T-190, QA-I106). Следующий — LNP3.1."
     }
   ]
 }
