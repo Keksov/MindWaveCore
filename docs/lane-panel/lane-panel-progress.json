@@ -195,18 +195,29 @@
       "id": "LNP2.2",
       "phase": "2. Панель «Дорожки»",
       "title": "LaneForm.vue (LNP-D4): чистая форма — блоки меню-глаза + «Голоса» (чекбоксы состава, mute, микс, preparse) + «Удалить дорожку»; LaneViewDropdown рисует её же",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP2.1"],
       "artifacts": [
         "GnauralCore/ui/components/LaneForm.vue",
-        "GnauralCore/ui/components/LaneViewDropdown.vue"
+        "GnauralCore/ui/components/LaneViewDropdown.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-clip-strip.test.ts",
+        "GnauralCore/ui/composables/voice-actions.test.ts"
       ],
       "verify": "юниты формы (эмиты по каждому контролу); прежние замки и пробы меню-глаза зелёные (probe-lane-solo-eye); GnauralCore bun run test; typecheck и сборка обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-12",
+      "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 7b9289e. LaneForm.vue — чистый вид: проп form: LaneFormSnapshot, обязательный variant: 'menu' | 'panel', эмит action: LanePanelAction (set с явным значением). Блоки и классы меню-глаза перенесены как были (lane-view__block/--schedule/--audio/--voice, __mode-row/__mode-box/__band--*/__clip-strip/__chip/__placement/__remove-voice — их читает 21 файл uitest); новое в варианте panel — блок «Голоса» (data-lane-form-voices: галка состава, точка, имя, preparse, mute, микс) и «Удалить дорожку» (lane-form__remove-lane). Вариант menu — прежний состав: probe-lane-solo-eye требует ровно два блока отображения и красный блок только с «Удалить голос», а состав и удаление дорожки до LNP3.1 живут в диалоге «Настройки дорожки». Реализация формы одна (LNP-D4).",
+        "LaneViewDropdown: проп form + эмиты hide/action, внутри q-menu — <LaneForm variant=\"menu\">. TracksPanel: laneFormOf(lane) = buildLaneFormSnapshot (экспорт из модели — один сборщик на меню и панель; hidden берётся из сырой дорожки, у разрешённой его нет), @action → applyLanePanelAction(a, laneActionCtx); контекст: gtracks, overallGraphs, laneState по сырым lanes, setVoicesMuted → новый muteVoices (onToggleLaneMuted теперь его частный случай: forgetSolo, запись хвоста правок, пачка patch-voice-state-batch), removeLane → onRemoveLane (тост отмены), removeVoiceOfLane → onRemoveVoiceOfLane, seedLaneAutoWindow → maybeSeedLaneAutoWindow, select → selectLanePanelRow. Локальные laneSoloSlots/laneSlotHidden/laneSoloGraphsShown/laneSoloHiddenParts/onLaneSoloPart/setLaneSoloGraphsShown удалены — правила теперь только в lane-solo-graphs.ts (дубль LNP2.1 закрыт).",
+        "TracksPanel.vue в рабочей копии несёт незакоммиченную правку владельца (перенос «Списка треков» влево, 2026-11-05, 27 строк) — в коммит не вошла: индекс собран как HEAD + мои 6 ханков (patch --binary, CRLF сохранён: 5443 CR / 5443 строки), сверено — мои изменения в индексе побайтно те же 145 строк, остаток рабочей копии — ровно ханк владельца.",
+        "Замки: lane-form.test.ts (SFC настоящим компилятором Vue + SSR, заглушки Quasar записывают обработчики): каждый контрол → одно действие — кривые, 2 режима, 3 полосы (биений — на строке «Базы»; при снятом режиме инертна), «Полоса клипов», «Отображать графики», 2 чипа, размещение, 2 галки состава, 2 mute, микс, preparse, «Удалить голос», «Удалить дорожку»; состав вариантов menu/panel — 5 pass. Обновлены замки по исходникам, читавшие разметку в LaneViewDropdown: lane-clip-strip.test.ts (галка «Полосы клипов» вне строк режимов — в LaneForm; поля обязательны — в LaneFormSnapshot; проводка — laneFormOf + set-clip-strip применителя) и voice-actions.test.ts («Удалить голос» и «Удалить дорожку» — разные кнопки, ключи и действия). Первый прогон полного набора — 4 красных, ровно эти замки по исходникам; после правки — зелёные.",
+        "Прогоны: GnauralCore bun run test — 3068 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui 0, Gnauralcity/ui 0, MindWaveCore/server 0; bun run build Gnauralcity/ui и MindWaveCore/ui — Build succeeded (по очереди); uitest на свежей сборке (gnauralcity, по одному): T-38 probe-lane-solo-eye — 44/44, T-119 scenario-np52-voice-add-remove — OK (удаление голоса из меню через новый применитель), T-35 scenario-lane-view-persist — OK. validate-qa — при коммите docs."
+      ]
     },
     {
       "id": "LNP2.3",
@@ -347,6 +358,11 @@
       "at": "2026-11-12",
       "step": "LNP2.1",
       "note": "LNP2.1 done (GnauralCore 2fb9e63). Следующий — LNP2.2."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP2.2",
+      "note": "LNP2.2 done (GnauralCore 7b9289e). Следующий — LNP2.3."
     }
   ]
 }
