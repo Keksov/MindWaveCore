@@ -33,6 +33,7 @@ import { parseTime } from "../../../GnauralCore/ui/composables/time-format.ts"
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { openLaneForm } from "./lane-form-kit.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 function check(name: string, ok: boolean, detail = ""): void {
@@ -110,8 +111,8 @@ try {
   async function setLaneMode(lane: string, modeName: string, on: boolean): Promise<void> {
     const bar = page.locator(`[data-gtrack-lane-bar="${lane}"]`)
     await bar.scrollIntoViewIfNeeded()
-    await bar.locator(".lane-view__caret").first().click()
-    await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+    await openLaneForm(page, bar)
+    await page.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
     await page.waitForTimeout(300)
     const row = page.locator(".lane-view__block--schedule .lane-view__mode-row")
       .nth(MODE_NAMES.indexOf(modeName as (typeof MODE_NAMES)[number]))

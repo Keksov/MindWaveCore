@@ -70,6 +70,7 @@ import { describeMenuSection, menuSection } from "./editor-commands-registry.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 import { viewKeyPrefix } from "./hosts.ts"
+import { openLaneFormOf } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 // 3377/3378 заняты прогонами владельца (NP3.2/NP3.4) — этот сценарий живёт выше.
@@ -490,8 +491,8 @@ const hasVolume = (aGraphs: string[][]): boolean => aGraphs[0]?.includes("mode:v
 async function addVolumeMode(aPage: Page): Promise<void> {
   const laneId = (await laneIds(aPage))[0]
   if (laneId === undefined) throw new Error("на экране нет ни одной дорожки — добавлять режим некуда")
-  await aPage.locator(`[data-gtrack-lane-bar="${laneId}"] .lane-view__caret`).first().click({ timeout: 20_000 })
-  const menu = aPage.locator(".lane-view__menu").first()
+  await openLaneFormOf(aPage, laneId, 20_000)
+  const menu = aPage.locator("[data-lane-panel]").first()
   await menu.waitFor({ timeout: 20_000 })
   await menu.locator(".lane-view__mode-row .lane-view__mode-box").nth(2).click({ timeout: 20_000 })
   await aPage.keyboard.press("Escape")

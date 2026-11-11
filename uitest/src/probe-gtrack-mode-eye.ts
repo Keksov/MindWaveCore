@@ -17,6 +17,7 @@ import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
+import { closeLaneForm, openLaneForm } from "./lane-form-kit.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
@@ -60,14 +61,13 @@ try {
   const laneGraphCount = (): Promise<number> => laneGraphs.count()
   const barCount = (): Promise<number> => page.locator(LANE_BAR).count()
 
-  const caret = page.locator(`${LANE_BAR} .lane-view__caret`).first()
+  // lane-panel LNP3.1: меню-глаза нет — форма дорожки в панели «Дорожки», открывается кликом по имени в баре.
   const openMenu = async (): Promise<void> => {
-    await caret.click()
-    await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+    await openLaneForm(page, page.locator(LANE_BAR).first())
     await page.waitForTimeout(300)
   }
   const closeMenu = async (): Promise<void> => {
-    await page.keyboard.press("Escape")
+    await closeLaneForm(page)
     await page.waitForTimeout(400)
   }
   /** Какие режимы отмечены в блоке «Gnaural расписание» — по подписям строк. */

@@ -15,6 +15,7 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { viewKey } from "./hosts.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
 const check = (aName: string, aOk: boolean, aDetail = ""): void => {
@@ -37,17 +38,20 @@ const pollUntil = async <T>(
 }
 
 // Флаг лейна из сохранённого снапшота (localStorage — синхронное зеркало проектной секции).
+// Раскладка берётся ПО ФАЙЛУ фикстуры: в карте лежит и стартовый noname (Gnauralcity пишет его раскладку при старте,
+// сверено 2026-11-12 и на сборке до lane-panel), и «первый файл карты» был noname — проба читала не тот документ.
+let fixtureName = ""
 const storedAutoFlag = async (aPage: Page): Promise<string> =>
-  await aPage.evaluate((aKey) => {
+  await aPage.evaluate(([aKey, aFile]) => {
     const raw = localStorage.getItem(aKey)
     if (raw === null) return "no-store"
     const all = JSON.parse(raw) as Record<string, Array<Record<string, unknown>>>
-    const key = Object.keys(all).find((k) => (all[k] ?? []).length > 0)
+    const key = Object.keys(all).find((k) => k.split("\\").join("/").toLowerCase().endsWith("/" + aFile.toLowerCase()))
     if (key === undefined) return "no-file"
     const lane = (all[key] ?? [])[0]
     if (lane === undefined) return "no-lane"
     return "spectrumAutoRange" in lane ? String(lane["spectrumAutoRange"]) : "absent"
-  }, viewKey("gtrack-lanes"))
+  }, [viewKey("gtrack-lanes"), fixtureName] as const)
 
 const sandbox = await startSandboxServer({})
 const browser = await chromium.launch({ headless: true })
@@ -62,6 +66,7 @@ try {
   await main.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await main.waitForTimeout(1000)
   const fixture = sandbox.fixturePaths[0]
+  fixtureName = (fixture ?? "").split("\\").join("/").split("/").pop() ?? ""
   if (fixture === undefined) throw new Error("нет фикстур в песочнице")
   await preloadFixture(main, fixture)
   await main.waitForTimeout(1500)
@@ -84,10 +89,10 @@ try {
   }
 
   // --- 1. Спектр-саб-лейн + его «Параметры» ------------------------------------------------------
-  await main.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
-  await main.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  await openLaneFormAt(main, 0)
+  await main.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
   await main.waitForTimeout(500) // дать меню доехать (анимация Quasar — иначе клик ждёт «stable» вечно)
-  const spectrumChip = main.locator(".lane-view__menu .lane-view__chip", { hasText: "Спектр" }).first()
+  const spectrumChip = main.locator("[data-lane-panel] .lane-view__chip", { hasText: "Спектр" }).first()
   try {
     await spectrumChip.click({ timeout: 5000 })
   } catch {

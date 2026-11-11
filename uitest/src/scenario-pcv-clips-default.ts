@@ -32,6 +32,7 @@ import {
   type ScheduleVoice,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3428)
@@ -115,14 +116,14 @@ try {
   }
 
   await clipsToggle(page, 1)
-  const bands = await page.locator(".lane-view__menu .lane-view__band").allTextContents()
+  const bands = await page.locator("[data-lane-panel] .lane-view__band").allTextContents()
   // PCV2.7 (PCV-D15): переключатель капсул на «Громкости» подписан «Капсулы» — «Клипы» теперь имя режима.
   check("[4] в меню PCM-дорожки есть переключатель «Капсулы»", bands.some((aT) => aT.includes("Капсулы")), bands.join(" | "))
   await closeMenu(page)
   await page.mouse.move(2, 2)
-  await page.locator(".lane-view__caret").nth(0).click()
+  await openLaneFormAt(page, 0)
   await page.waitForTimeout(400)
-  const binauralClips = await page.locator(".lane-view__menu .lane-view__band--clips").count()
+  const binauralClips = await page.locator("[data-lane-panel] .lane-view__band--clips").count()
   check("[4] у бинауральной дорожки «Клипов» нет", binauralClips === 0, `найдено ${binauralClips}`)
   await closeMenu(page)
 

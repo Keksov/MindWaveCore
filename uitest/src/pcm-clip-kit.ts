@@ -17,6 +17,7 @@ import type { Browser, Locator, Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, type SandboxServer } from "./sandbox.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 export const PCM_TYPE_INDEX = 2
 
@@ -249,8 +250,8 @@ export function hatchRatio(aPx: CanvasPixels, aX0: number, aX1: number, aYTop: n
 /** Переключатель «Клипы» дорожки с порядковым номером `aLaneIndex` в стопке (каретки меню идут в её порядке). */
 export async function clipsToggle(aPage: Page, aLaneIndex: number): Promise<Locator> {
   await aPage.mouse.move(2, 2)
-  await aPage.locator(".lane-view__caret").nth(aLaneIndex).click()
-  const toggle = aPage.locator(".lane-view__menu .lane-view__band--clips").first()
+  await openLaneFormAt(aPage, aLaneIndex)
+  const toggle = aPage.locator("[data-lane-panel] .lane-view__band--clips").first()
   await toggle.waitFor({ timeout: 5000 })
   return toggle
 }

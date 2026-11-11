@@ -3,10 +3,11 @@
 // убрана, форма компактнее).
 //
 // Проверяет живой DOM, а не свою копию вёрстки:
-//   1. в баре дорожки есть глаз и каретка, и они левее шестерёнки настроек;
-//   2. в диалоге настроек дорожки больше НЕТ раздела «Соло-звук» (остались «График» и «Голоса»);
-//   3. каретка открывает меню: три чипа (Волна / Спектр / Волна+Спектр), подсказка, фиксированная
-//      ширина; «Размещение» появляется только когда соло включено;
+//   1. в баре дорожки — простая кнопка «Скрыть», без каретки меню-глаза и без шестерёнки «Настройки дорожки»
+//      (lane-panel LNP3.1, LNP-D1: меню-глаз и диалог ушли, форма дорожки — в панели «Дорожки»);
+//   2. диалога «Настройки дорожки» нет вовсе;
+//   3. клик по имени дорожки открывает её форму в панели «Дорожки»: три чипа (Волна / Спектр / Волна+Спектр),
+//      подсказка; «Размещение» появляется только когда соло включено;
 //   4. чипы взаимоисключаются по правилу VS4.6: «Волна+Спектр» гасит отдельные графики.
 //
 // Запуск: node src/probe-lane-solo-eye.ts   (нужен свежий `bun run build` в MindWaveCore/ui)
@@ -14,6 +15,7 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
+import { closeLaneForm, openLaneFormAt } from "./lane-form-kit.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
@@ -34,72 +36,30 @@ try {
   await page.locator(".tracks-panel__gtrack-header").first().waitFor({ timeout: 60_000 })
   await page.waitForTimeout(2000)
 
-  // 1. Положение в баре: глаз + каретка левее шестерёнки настроек.
-  const layout = await page.evaluate(() => {
-    const header = document.querySelector<HTMLElement>(".tracks-panel__gtrack-header")
+  // 1. Бар дорожки (LNP3.1): кнопка «Скрыть» есть, каретки меню-глаза и шестерёнки «Настройки дорожки» нет.
+  const bar = await page.evaluate(() => {
+    const header = document.querySelector<HTMLElement>(".tracks-panel__gtrack-header[data-gtrack-lane-bar]")
     if (!header) return null
-    const eye = header.querySelector<HTMLElement>(".lane-view__eye")
-    const caret = header.querySelector<HTMLElement>(".lane-view__caret")
-    const gears = header.querySelectorAll<HTMLElement>(".tracks-panel__gtrack-header-gear")
-    const gear = gears[gears.length - 1]
-    if (!eye || !caret || !gear) return { eye: !!eye, caret: !!caret, gear: !!gear }
-    const r = (el: HTMLElement) => el.getBoundingClientRect()
+    const icons = [...header.querySelectorAll<HTMLElement>(".q-icon")].map((aI) => (aI.textContent ?? "").trim())
     return {
-      eye: true,
-      caret: true,
-      gear: true,
-      eyeRight: Math.round(r(eye).right),
-      caretRight: Math.round(r(caret).right),
-      gearLeft: Math.round(r(gear).left),
-      // «склеены»: между глазом и кареткой не должно быть заметного зазора
-      gap: Math.round(r(caret).left - r(eye).right),
+      hide: header.querySelector(".lane-view__eye") !== null,
+      caret: header.querySelector(".lane-view__caret") !== null,
+      settingsGear: icons.includes("settings"),
+      nameIsButton: header.querySelector(".tracks-panel__gtrack-header-title--lane") !== null,
     }
   })
-  check(
-    "глаз и каретка есть в баре дорожки",
-    layout !== null && layout.eye && layout.caret && layout.gear,
-    JSON.stringify(layout),
-  )
-  if (layout !== null && "eyeRight" in layout) {
-    check(
-      "глаз и каретка левее шестерёнки настроек",
-      layout.caretRight <= layout.gearLeft + 0.5 && layout.eyeRight <= layout.caretRight,
-      `глаз.право=${layout.eyeRight} каретка.право=${layout.caretRight} шестерёнка.лево=${layout.gearLeft}`,
-    )
-    check("пара склеена (зазор ≤ 4px)", layout.gap <= 4, `зазор=${layout.gap}px`)
-  }
+  check("в баре дорожки есть кнопка «Скрыть»", bar !== null && bar.hide, JSON.stringify(bar))
+  check("каретки меню-глаза в баре нет", bar !== null && !bar.caret, JSON.stringify(bar))
+  check("шестерёнки «Настройки дорожки» в баре нет", bar !== null && !bar.settingsGear, JSON.stringify(bar))
+  check("имя дорожки — кнопка выбора в панели «Дорожки»", bar !== null && bar.nameIsButton, JSON.stringify(bar))
 
-  // 2. В диалоге настроек дорожки нет раздела «Соло-звук».
-  // Именно шестерёнка ПЕРВОГО бара дорожки: .last() по всей странице попадает в общий хедер
-  // волны/спектра, у которого свой диалог.
-  await page
-    .locator(".tracks-panel__gtrack-header")
-    .first()
-    .locator(".tracks-panel__gtrack-header-gear")
-    .last()
-    .click()
-  await page.locator(".tracks-panel__wf-settings-nav").first().waitFor({ timeout: 10_000 })
-  const tabs = await page.evaluate(() =>
-    [...document.querySelectorAll(".tracks-panel__wf-settings-nav .q-item")].map((el) =>
-      (el.textContent ?? "").trim(),
-    ),
-  )
-  // LS6.1 (владелец): «График» тоже уехал в подформу — в диалоге остались только «Голоса».
-  check(
-    "в настройках дорожки остались только «Голоса»",
-    tabs.length === 1 && tabs[0] === "Голоса",
-    `разделы: ${tabs.join(" | ")}`,
-  )
-  const dialogEye = await page.locator(".tracks-panel__wf-settings .q-card__section .q-icon", { hasText: "visibility" }).count()
-  check("глаз ушёл из шапки диалога", dialogEye === 0, `иконок visibility в шапке: ${dialogEye}`)
-  await page.keyboard.press("Escape")
-  await page.waitForTimeout(400)
+  // 2. Диалога «Настройки дорожки» нет вовсе.
+  check("диалога «Настройки дорожки» нет", (await page.locator(".tracks-panel__wf-settings-nav").count()) === 0)
 
-  // 3. Каретка открывает подформу.
-  await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
-  await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  // 3. Клик по имени открывает форму дорожки в панели «Дорожки».
+  await openLaneFormAt(page, 0)
   const form = await page.evaluate(() => {
-    const menu = document.querySelector<HTMLElement>(".lane-view__menu")
+    const menu = document.querySelector<HTMLElement>("[data-lane-panel]")
     if (!menu) return null
     const chips = [...menu.querySelectorAll<HTMLElement>(".lane-view__chip")]
     return {
@@ -119,8 +79,7 @@ try {
       `чипы: ${form.chips.join(" | ")} строк=${form.chipRows}`,
     )
     check("подсказка на месте", form.hint.startsWith("Волна/спектр только голосов"), form.hint)
-    // LS-D15 rev 2: полоса вернулась ПОД чекбокс, поэтому ширины 360px хватает под полные подписи.
-    check("ширина меню = 360px", form.width === 360, `${form.width}x${form.height}px`)
+    // LNP3.1: форма живёт в панели, ширина — панели (не фиксированные 360px меню-глаза).
   }
 
   // LS6 (владелец): блок «Gnaural расписание» — по чекбоксу на режим, полоса подрежима ПОД ним на
@@ -161,7 +120,7 @@ try {
   )
 
   // 4. Поведение чипов: включение соло открывает «Размещение», «Волна+Спектр» гасит отдельные.
-  const chipByLabel = (label: string) => page.locator(".lane-view__menu .lane-view__chip", { hasText: label }).first()
+  const chipByLabel = (label: string) => page.locator("[data-lane-panel] .lane-view__chip", { hasText: label }).first()
   const chipOn = async (label: string): Promise<boolean> => {
     const cls = (await chipByLabel(label).getAttribute("class")) ?? ""
     return cls.includes("bg-primary")
@@ -207,7 +166,9 @@ try {
   // остаётся на экране — и галочки режимов при этом не теряются.
   const scheduleBox = page.locator(".lane-view__head--schedule").first()
   const curveCount = (): Promise<number> => page.locator(".tracks-panel__gtrack-inline").count()
-  const barCount = (): Promise<number> => page.locator(".tracks-panel__gtrack-header").count()
+  // Бары ДОРОЖЕК: заголовки общих графиков монтируются асинхронно и делали счёт зависимым от момента (LNP3.1: 41/42 на
+  // холодном прогоне — «баров было 1»).
+  const barCount = (): Promise<number> => page.locator(".tracks-panel__gtrack-header[data-gtrack-lane-bar]").count()
   const curvesBefore = await curveCount()
   const barsBefore = await barCount()
   await scheduleBox.click()
@@ -220,7 +181,7 @@ try {
   check(
     "снятое «Gnaural расписание» прячет кривые, бар дорожки остаётся",
     (await curveCount()) < curvesBefore && (await barCount()) === barsBefore,
-    `кривых было ${curvesBefore}, стало ${await curveCount()}; баров ${barsBefore}`,
+    `кривых было ${curvesBefore}, стало ${await curveCount()}; баров было ${barsBefore}, стало ${await barCount()}`,
   )
   check("галочки режимов при этом сохранились", modesAfterHide > 0, `отмечено режимов: ${modesAfterHide}`)
   await scheduleBox.click()
@@ -243,27 +204,15 @@ try {
     (await page.locator(".tracks-panel__gtrack-header-eye").count()) === 0,
   )
 
-  // --- Требование 2: каретка видима — рамка вокруг пары и контрастный цвет глифов.
+  // --- Требование 2 (LS4.3) после LNP3.1: каретки больше нет; глифы кнопок бара — контрастные.
   const visibility = await page.evaluate(() => {
-    const pair = document.querySelector<HTMLElement>(".tracks-panel__gtrack-header .lane-view")
-    const caret = document.querySelector<HTMLElement>(".tracks-panel__gtrack-header .lane-view__caret")
+    const hide = document.querySelector<HTMLElement>(".tracks-panel__gtrack-header .lane-view__eye")
     const editor = document.querySelector<HTMLElement>(".tracks-panel__gtrack-header .tracks-panel__gtrack-header-gear")
-    if (!pair || !caret || !editor) return null
-    const cs = (el: HTMLElement) => getComputedStyle(el)
-    return {
-      border: cs(pair).borderTopWidth,
-      borderColor: cs(pair).borderTopColor,
-      caretColor: cs(caret).color,
-      editorColor: cs(editor).color,
-      caretW: Math.round(caret.getBoundingClientRect().width),
-    }
+    if (!hide || !editor) return null
+    return { hideW: Math.round(hide.getBoundingClientRect().width), editorColor: getComputedStyle(editor).color }
   })
-  check("пара «глаз+каретка» обведена рамкой", visibility !== null && parseFloat(visibility.border) >= 1, JSON.stringify(visibility))
-  if (visibility !== null) {
-    // #e2e8f0 — контрастный к полосе бара (rgba(148,163,184,0.08) на тёмном фоне).
-    check("каретка и иконка редактора контрастны", visibility.caretColor === "rgb(226, 232, 240)" && visibility.editorColor === "rgb(226, 232, 240)", `каретка=${visibility.caretColor} редактор=${visibility.editorColor}`)
-    check("каретка имеет ненулевую ширину", visibility.caretW > 0, `${visibility.caretW}px`)
-  }
+  check("кнопка «Скрыть» видима", visibility !== null && visibility.hideW > 0, JSON.stringify(visibility))
+  check("иконка редактора контрастна", visibility !== null && visibility.editorColor === "rgb(226, 232, 240)", JSON.stringify(visibility))
 
   // --- Требование 3: чекбокс «Отображать графики» управляет видимостью соло-графиков.
   await chipByLabel("Волна").click()
@@ -279,7 +228,7 @@ try {
   // идёт ТРЕТИЙ блок, «Удалить голос» — без заголовка, одна красная кнопка (F-0100: замок LS6 считал
   // его нарушением). Блоки отображения проверяются как прежде, блок голоса — отдельно: последний.
   const blocks = await page.evaluate(() => {
-    const menu = document.querySelector<HTMLElement>(".lane-view__menu")
+    const menu = document.querySelector<HTMLElement>("[data-lane-panel]")
     if (!menu) return null
     const all = [...menu.querySelectorAll<HTMLElement>(".lane-view__block")]
     const list = all.filter((b) => !b.classList.contains("lane-view__block--voice"))
@@ -296,19 +245,22 @@ try {
       }),
       voiceBlocks: voice.length,
       voiceLast: voice.length === 0 || all[all.length - 1] === voice[0],
+      // LNP3.1: в форме панели в разрушающем блоке — «Удалить дорожку» и, если есть кого, «Удалить голос»; и только они.
       voiceOnlyRemove: voice.every((b) =>
         b.querySelector(".lane-view__block-head") === null &&
-        b.querySelectorAll(".q-btn").length === 1 && b.querySelector(".lane-view__remove-voice") !== null),
+        b.querySelector(".lane-form__remove-lane") !== null &&
+        b.querySelectorAll(".q-btn").length === b.querySelectorAll(".lane-form__remove-lane, .lane-view__remove-voice").length),
     }
   })
+  // LNP3.1 (LNP-D4): форма дорожки в панели — те же два блока отображения и третий, «Голоса» (состав дорожки).
   check(
-    "подформа = два обведённых блока, «Gnaural расписание» первым",
-    blocks !== null && blocks.count === 2 && blocks.bordered && blocks.headFirst &&
-      blocks.order[0] === "Gnaural расписание" && blocks.order[1] === "Аудио-графики",
+    "форма = три обведённых блока: «Gnaural расписание», «Аудио-графики», «Голоса»",
+    blocks !== null && blocks.count === 3 && blocks.bordered && blocks.headFirst &&
+      blocks.order[0] === "Gnaural расписание" && blocks.order[1] === "Аудио-графики" && blocks.order[2] === "Голоса",
     JSON.stringify(blocks),
   )
   check(
-    "блок «Удалить голос» (NP5.2) — не больше одного, последним, только кнопка удаления",
+    "разрушающий блок — один, последним, только кнопки удаления (дорожки и голоса)",
     blocks !== null && blocks.voiceBlocks <= 1 && blocks.voiceLast && blocks.voiceOnlyRemove,
     JSON.stringify(blocks),
   )
@@ -354,8 +306,7 @@ try {
   await page.locator(".tracks-panel__sublane .waveform-view__actions .q-btn").first().click()
   await page.waitForTimeout(800)
   check("глаз графика спрятал под-дорожку", (await page.locator(".tracks-panel__sublane").count()) === 0)
-  await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
-  await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  await openLaneFormAt(page, 0)
   check(
     "после скрытия глазом чип «Волна» погас, но НЕ задизейблен",
     !(await chipOn("Волна")) && !(await chipDisabled("Волна")),

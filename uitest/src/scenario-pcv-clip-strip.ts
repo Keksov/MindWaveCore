@@ -23,6 +23,7 @@ import {
   readSection, restartForest, volumeLane, waitFor,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3437)
@@ -104,8 +105,8 @@ try {
   }
   const menuToggle = async (aPage: Page, aLaneIndex: number) => {
     await aPage.mouse.move(2, 2)
-    await aPage.locator(".lane-view__caret").nth(aLaneIndex).click()
-    const toggle = aPage.locator(".lane-view__menu .lane-view__clip-strip").first()
+    await openLaneFormAt(aPage, aLaneIndex)
+    const toggle = aPage.locator("[data-lane-panel] .lane-view__clip-strip").first()
     await toggle.waitFor({ timeout: 5000 })
     return toggle
   }

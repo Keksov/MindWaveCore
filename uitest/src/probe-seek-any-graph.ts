@@ -41,6 +41,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { findVertex, laneDurationSecFromFile } from "./canvas-drag.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3379)
@@ -198,8 +199,8 @@ try {
   // --- подготовка поверхностей ---------------------------------------------------------------
   // 1) Соло-подрожки первой дорожки: каретка в баре дорожки -> чипы «Волна» и «Спектр» (обе части
   //    вместе дают soloMode='both', размещение по умолчанию — отдельным графиком ниже).
-  await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
-  const menu = page.locator(".lane-view__menu")
+  await openLaneFormAt(page, 0)
+  const menu = page.locator("[data-lane-panel]")
   await menu.waitFor({ timeout: 15_000 })
   // Чип — это q-btn, его текст лежит во вложенном span, поэтому :text-is по самому чипу не находит
   // ничего; фильтр по полному тексту элемента заодно отсекает третий чип «Волна+Спектр».

@@ -20,6 +20,7 @@ import {
   pcmVoice, putSection, readCanvas, volumeLane, waitFor,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3432)
@@ -138,13 +139,13 @@ try {
   // --- 5. Меню вида ---
   const menuOf = async (aLaneIndex: number): Promise<{ modes: string[]; checked: string[]; bands: string[] }> => {
     await page.mouse.move(2, 2)
-    await page.locator(".lane-view__caret").nth(aLaneIndex).click()
-    await page.locator(".lane-view__menu .lane-view__mode-box").first().waitFor({ timeout: 5000 })
-    const boxes = page.locator(".lane-view__menu .lane-view__mode-box")
+    await openLaneFormAt(page, aLaneIndex)
+    await page.locator("[data-lane-panel] .lane-view__mode-box").first().waitFor({ timeout: 5000 })
+    const boxes = page.locator("[data-lane-panel] .lane-view__mode-box")
     const modes = (await boxes.allTextContents()).map((aT) => aT.trim())
     const checked: string[] = []
     for (let i = 0; i < modes.length; i += 1) if ((await boxes.nth(i).getAttribute("aria-checked")) === "true") checked.push(modes[i]!)
-    const bands = (await page.locator(".lane-view__menu .lane-view__band").allTextContents()).map((aT) => aT.trim())
+    const bands = (await page.locator("[data-lane-panel] .lane-view__band").allTextContents()).map((aT) => aT.trim())
     await closeMenu(page)
     return { modes, checked, bands }
   }

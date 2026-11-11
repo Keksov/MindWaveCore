@@ -26,6 +26,7 @@ import { chromium, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3394)
@@ -203,7 +204,7 @@ try {
   const box = (await laneCanvas.boundingBox())!
   const clipsToggle = async (): Promise<void> => {
     await page.mouse.move(box.x + 2, box.y + 2)
-    await page.locator(".lane-view__caret").nth(1).click()
+    await openLaneFormAt(page, 1)
     const toggle = page.locator(".lane-view__band--clips").first()
     await toggle.waitFor({ timeout: 5000 })
     await toggle.click()
@@ -211,9 +212,9 @@ try {
     await page.waitForTimeout(300)
   }
   await page.mouse.move(box.x + 2, box.y + 2)
-  await page.locator(".lane-view__caret").nth(1).click()
+  await openLaneFormAt(page, 1)
   await page.locator(".lane-view__band--clips").first().waitFor({ timeout: 5000 })
-  const menuBands = await page.locator(".lane-view__menu .lane-view__band").allTextContents()
+  const menuBands = await page.locator("[data-lane-panel] .lane-view__band").allTextContents()
   check("строка «Клипы» в меню PCM-дорожки", menuBands.some((aT) => aT.includes("Клипы")), menuBands.join(" | "))
   await page.keyboard.press("Escape")
   await page.waitForTimeout(300)
@@ -255,9 +256,9 @@ try {
   check("[3] Ctrl-драг вершины поменял громкость точки", lr(before) !== undefined && lr(after) !== undefined && lr(before) !== lr(after), `L/R до ${lr(before)} → после ${lr(after)}`)
 
   // Меню бинауральной дорожки — без «Клипов».
-  await page.locator(".lane-view__caret").nth(0).click()
+  await openLaneFormAt(page, 0)
   await page.waitForTimeout(400)
-  const binauralClips = await page.locator(".lane-view__menu .lane-view__band--clips").count()
+  const binauralClips = await page.locator("[data-lane-panel] .lane-view__band--clips").count()
   check("у дорожки без PCM строки «Клипы» нет", binauralClips === 0, `найдено ${binauralClips}`)
   await page.keyboard.press("Escape")
   await page.close()

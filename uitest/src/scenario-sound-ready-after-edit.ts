@@ -41,6 +41,7 @@ import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3385)
@@ -110,10 +111,10 @@ try {
   console.log(`${stamp()} === 1б. Включаем у первой дорожки подграфик «Волна» — второй набор «соло» ===`)
   // Идемпотентно (образец T-38): на корпусе состояние вида переживает прогоны, и слепой клик по уже
   // включённому чипу ВЫКЛЮЧИЛ бы его. Признак активности — bg-primary, как меряет T-38.
-  const waveChip = page.locator(".lane-view__menu .lane-view__chip").filter({ hasText: /^Волна$/u }).first()
+  const waveChip = page.locator("[data-lane-panel] .lane-view__chip").filter({ hasText: /^Волна$/u }).first()
   const chipOn = async (): Promise<boolean> => ((await waveChip.getAttribute("class")) ?? "").includes("bg-primary")
-  await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click({ timeout: 25_000 })
-  await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  await openLaneFormAt(page, 0, 25_000)
+  await page.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
   const waveChipWasOn = await chipOn()
   if (!waveChipWasOn) await waveChip.click()
   await page.keyboard.press("Escape")
@@ -181,8 +182,8 @@ try {
   // Корпусное правило (AGENTS.md п.4, урок T-35/T-38): вид дорожки — СЕКЦИЯ ПРОЕКТА, и откат
   // корпуса её не возвращает. Чип «Волна» возвращается КАК НАЙДЕН — только если 1б его включал.
   if (!waveChipWasOn) {
-    await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click({ timeout: 25_000 })
-    await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+    await openLaneFormAt(page, 0, 25_000)
+    await page.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
     if (await chipOn()) await waveChip.click()
     await page.keyboard.press("Escape")
     await sleep(1500) // секция проекта пишется дебаунсом — дать записи уйти до закрытия

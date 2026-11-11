@@ -29,6 +29,7 @@ import {
   readSection, volumeLane, waitFor, type CanvasPixels,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3434)
@@ -166,9 +167,9 @@ try {
   // --- [7] меню ---
   const menuOf = async (aLaneIndex: number): Promise<{ present: number; checked: string | null; label: string }> => {
     await page.mouse.move(2, 2)
-    await page.locator(".lane-view__caret").nth(aLaneIndex).click()
-    await page.locator(".lane-view__menu .lane-view__mode-box").first().waitFor({ timeout: 5000 })
-    const toggle = page.locator(".lane-view__menu .lane-view__clip-strip")
+    await openLaneFormAt(page, aLaneIndex)
+    await page.locator("[data-lane-panel] .lane-view__mode-box").first().waitFor({ timeout: 5000 })
+    const toggle = page.locator("[data-lane-panel] .lane-view__clip-strip")
     const present = await toggle.count()
     return { present, checked: present > 0 ? await toggle.first().getAttribute("aria-checked") : null, label: present > 0 ? ((await toggle.first().textContent()) ?? "").trim() : "" }
   }
@@ -186,7 +187,7 @@ try {
     const l = section?.lanes?.find((aL) => aL.id === aLaneId)
     return l === undefined ? "нет дорожки" : l.clipStrip
   }
-  await page.locator(".lane-view__menu .lane-view__clip-strip").first().click()
+  await page.locator("[data-lane-panel] .lane-view__clip-strip").first().click()
   await closeMenu(page)
   await stripOf(page, 2).waitFor({ state: "detached", timeout: 5000 })
   check("[7] выключение у дорожки 2 убрало полосу", (await stripOf(page, 2).count()) === 0)
@@ -196,7 +197,7 @@ try {
   const others = [await stripFlag(1), await stripFlag(3)]
   check("[7] у остальных дорожек поля clipStrip нет (пишется только явный выбор)", others.every((aV) => aV === undefined), others.map(String).join("/"))
   await menuOf(1)
-  await page.locator(".lane-view__menu .lane-view__clip-strip").first().click()
+  await page.locator("[data-lane-panel] .lane-view__clip-strip").first().click()
   await closeMenu(page)
   await stripOf(page, 2).waitFor({ timeout: 5000 })
   const on = await waitFor(() => stripFlag(2), (aV) => aV === true, 10_000)

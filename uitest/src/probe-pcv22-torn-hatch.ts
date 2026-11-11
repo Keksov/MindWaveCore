@@ -28,6 +28,7 @@ import { chromium, type Locator, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3395)
@@ -328,7 +329,7 @@ try {
     await badCanvas.scrollIntoViewIfNeeded()
     const box = (await badCanvas.boundingBox())!
     await page.mouse.move(box.x + 2, box.y + 2)
-    await page.locator(".lane-view__caret").nth(aLaneIndex).click()
+    await openLaneFormAt(page, aLaneIndex)
     const toggle = page.locator(".lane-view__band--clips").first()
     await toggle.waitFor({ timeout: 5000 })
     await toggle.click()

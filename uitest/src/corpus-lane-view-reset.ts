@@ -12,6 +12,7 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const sandbox = await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: false })
 const browser = await chromium.launch({ headless: true })
@@ -33,8 +34,8 @@ try {
         || head.querySelector('[aria-checked="true"]') !== null
     })
 
-  await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
-  await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  await openLaneFormAt(page, 0)
+  await page.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
   console.log(`до починки: «Gnaural расписание»=${await scheduleOn()}, кривых ${await curves()}`)
   if (!(await scheduleOn())) {
     await page.locator(".lane-view__head--schedule").first().click()

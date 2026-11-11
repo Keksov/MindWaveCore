@@ -52,6 +52,7 @@ import { readFileWhenStable, waitFileContent } from "./file-wait.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 import { viewKeyPrefix } from "./hosts.ts"
+import { closeLaneForm, openLaneFormOf } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3392)
@@ -264,6 +265,9 @@ const confirmCancel = (aPage: Page): Locator =>
  * «Создать». `aPoints` — подпись переключателя (NP5.1: «Ноль» / «Одна» / «Две»).
  */
 async function addVoiceFromToolbar(aPage: Page, aName: string, aPoints: string): Promise<void> {
+  // lane-panel LNP3.1: «Удалить голос» теперь жест формы в панели «Дорожки», и плавающая панель остаётся открытой —
+  // она легла бы поверх формы «Добавить голос». Закрыть её так, как закрыл бы человек.
+  await closeLaneForm(aPage)
   await addVoiceButton(aPage).click({ timeout: 20_000 })
   await createConfirm(aPage).waitFor({ timeout: 20_000 })
   // `input[data-testid=…]`, а НЕ `[data-testid=…] input`: QInput проваливает непропсовые атрибуты
@@ -277,7 +281,7 @@ async function addVoiceFromToolbar(aPage: Page, aName: string, aPoints: string):
 
 /** Открыть выпадашку дорожки и нажать «Удалить голос». Подтверждение (если будет) — снаружи. */
 async function removeVoiceFromLaneDropdown(aPage: Page, aLaneId: number): Promise<void> {
-  await aPage.locator(`[data-gtrack-lane-bar="${aLaneId}"] .lane-view__caret`).first().click({ timeout: 20_000 })
+  await openLaneFormOf(aPage, aLaneId, 20_000)
   const item = aPage.locator(".lane-view__remove-voice").first()
   await item.waitFor({ timeout: 20_000 })
   await item.click({ timeout: 20_000 })
@@ -291,9 +295,16 @@ async function removeVoiceFromLaneDropdown(aPage: Page, aLaneId: number): Promis
  * бар (`@pointerdown` на нём), поэтому любая его нейтральная часть годится.
  */
 async function focusLane(aPage: Page, aLaneId: number): Promise<void> {
-  await aPage.locator(`[data-gtrack-lane-bar="${aLaneId}"] .tracks-panel__gtrack-header-title`)
-    .first().click({ timeout: 20_000 })
+  // lane-panel LNP3.1 (LNP-D7): клик по имени дорожки теперь ещё и открывает панель «Дорожки» (умолчание настройки).
+  // Открытая плавающая панель могла бы лежать поверх имени — сначала закрыть; кликнуть у правого края имени (где была
+  // каретка меню-глаза, левую часть бара накрывают плавающие панели сценария); после — закрыть снова: фокус дорожки
+  // остаётся, а панель не ляжет поверх формы «Добавить голос».
+  await closeLaneForm(aPage)
+  const name = aPage.locator(`[data-gtrack-lane-bar="${aLaneId}"] .tracks-panel__gtrack-header-title`).first()
+  const box = await name.boundingBox()
+  await name.click({ timeout: 20_000, ...(box === null ? {} : { position: { x: Math.max(2, box.width - 8), y: box.height / 2 } }) })
   await aPage.waitForTimeout(300)
+  await closeLaneForm(aPage)
 }
 
 // --- NP7.10: дубль через диалог ---------------------------------------------------------------------

@@ -6,7 +6,8 @@
 //   дорожка 2 — «Клипы» одного 26Nature (контроль: клипы видны режимом — полосы по умолчанию нет);
 //   дорожка 3 — раскладка со снимка владельца 2026-11-04 (п. 24): Meditative + 00…05Nature, 21Nature в «Базовой частоте
 //   + Частоте биений + Громкости» — в «Громкости» у PCM-голосов капсулы, и PCV-D24 полосу после снятия гасил.
-// Жест владельца: шестерёнка «Настройки дорожки» → «Голоса» → снять галку бинаурального голоса (дорожки 1 и 3).
+// Жест владельца: шестерёнка «Настройки дорожки» → «Голоса» → снять галку бинаурального голоса (дорожки 1 и 3). С lane-panel LNP3.1
+// диалога нет: тот же блок «Голоса» — в форме дорожки панели «Дорожки» (клик по имени дорожки), та же галка состава.
 // Проверки:
 //   [0] до: у дорожки 1 полоса есть, у дорожки 2 — нет;
 //   [1] жест сработал: в раскладке дорожка 1 — только 26Nature, поле clipStrip не записано (умолчание, а не явное «вкл»);
@@ -27,6 +28,7 @@ import {
   binauralVoice, clipSummary, firstOpen, forestSandbox, inkCount, laneCanvas, openForest, pcmVoice, putSection, readCanvas, waitFor,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { closeLaneForm, openLaneFormOf } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3456)
@@ -91,16 +93,14 @@ try {
   await page.locator('[data-clip-strip-lane="3"] canvas').waitFor({ timeout: 30_000 })
   check("[0] до: у дорожки со снимка владельца есть «Полоса клипов»", (await stripCount(page, 3)) === 1, String(await stripCount(page, 3)))
 
-  // --- жест владельца: «Настройки дорожки» → «Голоса» → снять галку бинаурального голоса ---
+  // --- жест владельца: форма дорожки (бывшие «Настройки дорожки») → «Голоса» → снять галку бинаурального голоса ---
   const untickTonal = async (aLaneId: number): Promise<void> => {
-    const gear = page.locator(`[data-gtrack-lane-bar="${aLaneId}"] button[aria-label="Настройки дорожки"]`).first()
-    await gear.scrollIntoViewIfNeeded()
-    await gear.click()
-    const item = page.locator(".q-dialog .q-item", { hasText: desc !== "" ? desc : `#${binaural.id}` }).first()
-    await item.waitFor({ timeout: 10_000 })
-    await item.locator(".q-checkbox").click()
-    await page.keyboard.press("Escape")
-    await page.locator(".q-dialog").waitFor({ state: "detached", timeout: 10_000 })
+    await page.locator(`[data-gtrack-lane-bar="${aLaneId}"]`).first().scrollIntoViewIfNeeded()
+    await openLaneFormOf(page, aLaneId)
+    const box = page.locator(`[data-lane-panel] [data-lane-form-voice="${binaural.id}"] .lane-form__voice-box`).first()
+    await box.waitFor({ timeout: 10_000 })
+    await box.click()
+    await closeLaneForm(page)
   }
   await untickTonal(1)
 

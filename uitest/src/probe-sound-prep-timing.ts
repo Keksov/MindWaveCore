@@ -15,6 +15,7 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3388)
@@ -66,9 +67,9 @@ try {
   await takeTrail()
 
   // Второй набор «соло» — как у владельца (микс + дорожка).
-  await page.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click({ timeout: 25_000 })
-  await page.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
-  const chip = page.locator(".lane-view__menu .lane-view__chip").filter({ hasText: /^Волна$/u }).first()
+  await openLaneFormAt(page, 0, 25_000)
+  await page.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
+  const chip = page.locator("[data-lane-panel] .lane-view__chip").filter({ hasText: /^Волна$/u }).first()
   if (!((await chip.getAttribute("class")) ?? "").includes("bg-primary")) await chip.click()
   await page.keyboard.press("Escape")
   await waitQuiet()

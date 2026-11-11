@@ -50,6 +50,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 import { viewKeyPrefix } from "./hosts.ts"
+import { openLaneFormOf } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 // 3377–3392 заняты соседними прогонами; этот сценарий живёт выше.
@@ -224,8 +225,8 @@ async function editFirstPoint(aPage: Page, aValue: string): Promise<void> {
  * класса у строки режима нет, а подписи зависят от языка (приём scenario-np34/np52).
  */
 async function toggleLaneMode(aPage: Page, aLaneId: number, aModeIndex: number): Promise<void> {
-  await aPage.locator(`[data-gtrack-lane-bar="${aLaneId}"] .lane-view__caret`).first().click({ timeout: 20_000 })
-  const menu = aPage.locator(".lane-view__menu").first()
+  await openLaneFormOf(aPage, aLaneId, 20_000)
+  const menu = aPage.locator("[data-lane-panel]").first()
   await menu.waitFor({ timeout: 20_000 })
   await menu.locator(".lane-view__mode-row .lane-view__mode-box").nth(aModeIndex).click({ timeout: 20_000 })
   await aPage.keyboard.press("Escape")

@@ -27,6 +27,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 import { viewKey } from "./hosts.ts"
+import { openLaneFormAt } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3377)
@@ -57,15 +58,15 @@ const waveHeights = (aPage: Page): Promise<number[]> =>
   )
 
 const openMenu = async (aPage: Page): Promise<void> => {
-  await aPage.locator(".tracks-panel__gtrack-header .lane-view__caret").first().click()
-  await aPage.locator(".lane-view__menu").waitFor({ timeout: 10_000 })
+  await openLaneFormAt(aPage, 0)
+  await aPage.locator("[data-lane-panel]").waitFor({ timeout: 10_000 })
 }
 const closeMenu = async (aPage: Page): Promise<void> => {
   await aPage.keyboard.press("Escape")
   await aPage.waitForTimeout(400)
 }
 const chip = (aPage: Page, aLabel: string) =>
-  aPage.locator(".lane-view__menu .lane-view__chip", { hasText: aLabel }).first()
+  aPage.locator("[data-lane-panel] .lane-view__chip", { hasText: aLabel }).first()
 const chipOn = async (aPage: Page, aLabel: string): Promise<boolean> =>
   ((await chip(aPage, aLabel).getAttribute("class")) ?? "").includes("bg-primary")
 const scheduleOn = async (aPage: Page): Promise<boolean> =>
