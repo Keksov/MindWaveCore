@@ -10,10 +10,11 @@
 //      VF-D5) → вьюпорт не дёргается;
 //   4. серия undo по голосу без видимых кривых → РОВНО ОДИН тост (VF-D8): watch срабатывает на
 //      каждую смену селекции, а уведомление идёт только при ВХОДЕ в такой голос.
-//   5. ДВА ПОКАЗА одного флага (VF-D10): чекбокс на форме точки и чекбокс в «Списке треков» ходят
-//      вместе в обе стороны — состояние одно, зеркал два;
+//   5. ДВА ПОКАЗА одного флага (VF-D10): чекбокс на форме точки и чекбокс в «Свойствах проекта» →
+//      «Редактор» (lane-panel LNP1.2, LNP-D5; до него — низ «Списка треков») ходят вместе в обе
+//      стороны — состояние одно, зеркал два;
 //   6. ОТСОЕДИНЁННОЕ окно (PW-D11): переход счётчиком ИЗ РЕБЁНКА двигает вьюпорт в ГЛАВНОМ окне, и
-//      чекбокс ребёнка ходит вместе с чекбоксом «Списка треков» в главном.
+//      чекбокс ребёнка ходит вместе с чекбоксом «Свойств проекта» в главном.
 //
 // Окно вьюпорта живёт в объекте spectrogramShared и в DOM не отражается — для проб TracksPanel
 // выставляет на своём корне data-time-view («full» либо «start:end»), как PN1.3 завёл
@@ -75,11 +76,12 @@ const outside = (aView: View | null, aSec: number): boolean =>
 const inside = (aView: View | null, aSec: number): boolean =>
   aView !== null && aSec >= aView.start - 0.001 && aSec <= aView.end + 0.001
 const followBox = (aPage: Page): Locator => aPage.locator(".point-inspector-panel [data-follow-viewport]").first()
-const listFollowBox = (aPage: Page): Locator => aPage.locator(".track-list-panel [data-follow-viewport]").first()
+// LNP1.2 (LNP-D5): второй показ флага живёт в «Свойствах проекта» → «Редактор».
+const propsFollowBox = (aPage: Page): Locator => aPage.locator("[data-schedule-props-editor] [data-follow-viewport]").first()
 const checked = async (aBox: Locator): Promise<string> => (await aBox.getAttribute("aria-checked")) ?? ""
 /**
- * Переключить чекбокс с КЛАВИАТУРЫ: панели «Параметры точки» и «Список треков» перекрывают друг
- * друга (плавающее окно инспектора ложится поверх списка треков), и обычный клик мышью в такой
+ * Переключить чекбокс с КЛАВИАТУРЫ: панели «Параметры точки» и «Свойства проекта» перекрывают друг
+ * друга (плавающее окно инспектора ложится поверх соседней панели), и обычный клик мышью в такой
  * чекбокс перехватывает верхняя панель. Space по сфокусированному role="checkbox" — тот же
  * пользовательский жест, только без спора за пиксель.
  */
@@ -305,20 +307,20 @@ try {
     `точка ${sec4.toFixed(3)}с, окно ${backOn}`)
 
   // --- 5. Два показа одного флага ходят вместе (VF-D10) -----------------------------------------
-  await main.locator('button[aria-expanded]:has(i:text-is("queue_music"))').first().click()
+  await main.locator('button[aria-label="Свойства проекта"]').first().click()
   await main.waitForTimeout(900)
-  check("панель «Список треков» открыта и её чекбокс показывает то же значение",
-    (await listFollowBox(main).count()) === 1 && (await checked(listFollowBox(main))) === (await checked(followBox(main))),
-    `список ${await checked(listFollowBox(main))} vs форма ${await checked(followBox(main))}`)
+  check("панель «Свойства проекта» открыта и её чекбокс показывает то же значение",
+    (await propsFollowBox(main).count()) === 1 && (await checked(propsFollowBox(main))) === (await checked(followBox(main))),
+    `свойства ${await checked(propsFollowBox(main))} vs форма ${await checked(followBox(main))}`)
 
-  await toggleBox(main, listFollowBox(main)) // выключаем ИЗ СПИСКА ТРЕКОВ
-  check("переключение в «Списке треков» видно на форме точки",
-    (await checked(followBox(main))) === "false" && (await checked(listFollowBox(main))) === "false",
-    `форма ${await checked(followBox(main))}, список ${await checked(listFollowBox(main))}`)
+  await toggleBox(main, propsFollowBox(main)) // выключаем ИЗ «СВОЙСТВ ПРОЕКТА»
+  check("переключение в «Свойствах проекта» видно на форме точки",
+    (await checked(followBox(main))) === "false" && (await checked(propsFollowBox(main))) === "false",
+    `форма ${await checked(followBox(main))}, свойства ${await checked(propsFollowBox(main))}`)
   await toggleBox(main, followBox(main)) // включаем обратно С ФОРМЫ
-  check("переключение на форме видно в «Списке треков» (обратное направление)",
-    (await checked(listFollowBox(main))) === "true" && (await checked(followBox(main))) === "true",
-    `список ${await checked(listFollowBox(main))}, форма ${await checked(followBox(main))}`)
+  check("переключение на форме видно в «Свойствах проекта» (обратное направление)",
+    (await checked(propsFollowBox(main))) === "true" && (await checked(followBox(main))) === "true",
+    `свойства ${await checked(propsFollowBox(main))}, форма ${await checked(followBox(main))}`)
 
   // --- 6. Отсоединённое окно: переход из ребёнка двигает вьюпорт в главном (PW-D11) --------------
   const panel = main.locator(".panel-window:has(.point-inspector-panel)")
@@ -351,13 +353,13 @@ try {
     afterChild !== null && beforeChild !== null && Math.abs(width(afterChild) - width(beforeChild)) < 0.002,
     `было ${beforeChild === null ? "?" : width(beforeChild).toFixed(3)}, стало ${afterChild === null ? "?" : width(afterChild).toFixed(3)}`)
 
-  // Чекбокс ребёнка — зеркало из снапшота: переключение в нём должно дойти до «Списка треков»
+  // Чекбокс ребёнка — зеркало из снапшота: переключение в нём должно дойти до «Свойств проекта»
   // главного окна (действие идёт через мост и применяется к синглтону здесь).
   await toggleBox(child, followBox(child))
-  const listAfterChild = await pollUntil(main, async () => await checked(listFollowBox(main)), (aV) => aV === "false")
-  check("переключение чекбокса в ОТСОЕДИНЁННОМ окне видно в «Списке треков» главного",
-    listAfterChild === "false", `в списке ${listAfterChild}`)
-  await toggleBox(main, listFollowBox(main)) // и обратно: главное окно → ребёнок
+  const listAfterChild = await pollUntil(main, async () => await checked(propsFollowBox(main)), (aV) => aV === "false")
+  check("переключение чекбокса в ОТСОЕДИНЁННОМ окне видно в «Свойствах проекта» главного",
+    listAfterChild === "false", `в свойствах ${listAfterChild}`)
+  await toggleBox(main, propsFollowBox(main)) // и обратно: главное окно → ребёнок
   const childBack = await pollUntil(child, async () => await checked(followBox(child)), (aV) => aV === "true")
   check("переключение в главном окне видно в ОТСОЕДИНЁННОМ (зеркало пришло по мосту)",
     childBack === "true", `в ребёнке ${childBack}`)
