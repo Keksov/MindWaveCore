@@ -131,20 +131,38 @@
       "id": "LNP1.2",
       "phase": "1. Настройки",
       "title": "Настройки редактора из «Списка треков» в «Свойства проекта», раздел «Редактор» (LNP-D5); из TrackListView/снимка/действий убрать set-point-drag-mode, set-base-scale-mode, set-follow-viewport",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/components/ScheduleSettingsDialog.vue",
         "GnauralCore/ui/components/TrackListView.vue",
+        "GnauralCore/ui/components/TrackListPanel.vue",
+        "GnauralCore/ui/components/TrackListDialog.vue",
+        "GnauralCore/ui/components/TrackListRemote.vue",
         "GnauralCore/ui/composables/track-list-model.ts",
-        "GnauralCore/ui/composables/track-list-actions.ts"
+        "GnauralCore/ui/composables/track-list-actions.ts",
+        "GnauralCore/ui/composables/track-list-actions.test.ts",
+        "GnauralCore/ui/composables/use-track-list-snapshot.ts",
+        "GnauralCore/ui/composables/use-follow-viewport.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-editor-settings.ts",
+        "MindWaveCore/uitest/src/scenario-viewport-follow-point.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "uitest: смена каждой из трёх настроек в «Свойствах проекта» действует на редактор (шкала оси, режим тяги, слежение), в «Списке треков» их больше нет; scenario-viewport-follow-point.ts на новом месте; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-11",
+      "finishedAt": "2026-11-11",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore aaf9c93: раздел «Редактор» (data-schedule-props-editor) в ScheduleSettingsDialog — вне v-else (не про файл): q-btn-toggle «Перенос точек» → gtracks.setPointDragMode, «Шкала базовой частоты» → gtracks.setBaseScaleMode, q-checkbox data-follow-viewport → setFollowViewport синглтона (VF-D7: set явного значения); подпись «Предпочтения редактора, а не свойства файла: общие для всех проектов, в файл не сохраняются». Из TrackListView, TrackListSnapshot (pointDragMode/baseScaleMode/followViewport), TrackListAction и применителя убраны три действия; адаптеры TrackListPanel/TrackListDialog/TrackListRemote и use-track-list-snapshot без них. Хранение не тронуто.",
+        "MindWaveCore d947e81: новый замок T-189 scenario-lnp-editor-settings.ts (gnauralcity, порт 3457, QA-I105, профили fast/full/night). КРАСНЫЙ до правки — на сборке Gnauralcity с GnauralCore 30dd339 (до LNP1.2): НЕ ПРОШЛО «[1] в «Списке треков» нет «Перенос точек» и «Шкала базовой частоты»», «[1] … нет флажка «Показывать выбранную точку»», «[2] в «Свойствах проекта» есть раздел «Редактор»». ЗЕЛЁНЫЙ дважды на сборке с LNP1.2 (14 проверок): «Линейная» — различается 3.73% пикселей канвы голоса A, «Логарифмическая» — 0.000%; «В пределах соседей»: точку t=10 к t=32 — встала на t=25, порядок 140,~160,200,180 тот же; «Через соседа»: точку t=12 голоса B к t=40 — соседка (100, t=30) стала второй. Первый прогон после сборки упал на моих ожиданиях (сравнивал значение перетащенной точки: драг законно сдвигает его, 160→163.387) — свидетель переведён на нетронутых соседок.",
+        "T-89 scenario-viewport-follow-point.ts переведён: части 5–6 открывают «Свойства проекта» и читают [data-schedule-props-editor] [data-follow-viewport] — зелёный, 32 PASS (в т. ч. флаг из отсоединённого инспектора ↔ «Свойства проекта» главного окна). Юнит use-follow-viewport.test.ts: третий describe переписан (второй показ читает тот же ref синглтона; снимок «Списка треков» не несёт followViewport/pointDragMode/baseScaleMode).",
+        "Прогоны: GnauralCore bun test ui — 2305 pass / 0 fail; GnauralCore bun run test (ui + server, без GNAURAL_AUDIO_TESTS — шаг не трогает движок) — 3010 pass / 9 skip / 0 fail, 231 файл; typecheck MindWaveCore/ui 0, Gnauralcity/ui 0, MindWaveCore/server 0 ошибок; bun run build Gnauralcity/ui и MindWaveCore/ui — Build succeeded (по очереди); validate-qa.js OK (105 инвариантов, 189 тестов).",
+        "Замечено по ходу, НЕ разбиралось (гипотеза, не находка): в T-189 [5] горизонтальный Ctrl-драг точки голоса B (база 110) через соседку в режиме «Через соседа» записал в файл базу 511.763 — воспроизвелось одинаково в трёх прогонах; в режиме «В пределах соседей» сдвиг значения был 160→163.387. Возможный кандидат в /qa."
+      ]
     },
     {
       "id": "LNP2.1",
@@ -309,6 +327,11 @@
       "at": "2026-11-11",
       "step": "LNP1.1",
       "note": "LNP1.1 done (GnauralCore 30dd339). Следующий — LNP1.2."
+    },
+    {
+      "at": "2026-11-11",
+      "step": "LNP1.2",
+      "note": "LNP1.2 done (GnauralCore aaf9c93, MindWaveCore d947e81: T-189, QA-I105, T-89 переведён). Следующий — LNP2.1."
     }
   ]
 }
