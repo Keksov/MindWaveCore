@@ -5,7 +5,7 @@
   "title": "Панель «Дорожки»: одна форма для вида дорожек вместо «Списка треков», «Настроек дорожки» и меню вида",
   "status": "active",
   "createdAt": "2026-11-11",
-  "updatedAt": "2026-11-11",
+  "updatedAt": "2026-11-12",
   "decisions": [
     {
       "id": "LNP-D1",
@@ -168,18 +168,28 @@
       "id": "LNP2.1",
       "phase": "2. Панель «Дорожки»",
       "title": "lane-panel-model.ts: сериализуемый снимок (блоки в порядке стека со скрытыми, все общие графики документа с hidden/folded (LNP-D13), голоса без дорожки, выбранная строка, форма выбранной дорожки) и действия 1:1 к сеттерам gtracks; чистый применитель; синглтон выбранной строки с переразрешением (LNP-D12)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/composables/lane-panel-model.ts",
-        "GnauralCore/ui/composables/lane-panel-actions.ts"
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-selection.ts",
+        "GnauralCore/ui/composables/lane-solo-graphs.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts"
       ],
       "verify": "юниты: каждое действие → ровно один сеттер (фейки); сборщик снимка — скрытые на своих местах, голос в двух дорожках виден в обеих, голос без дорожки в группе; JSON round-trip снимка; выбор переживает пересборку модели с новыми id; GnauralCore bun run test; typecheck обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-12",
+      "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 2fb9e63. lane-panel-model.ts: LanePanelSnapshot {isGnaural, rows (lane | overall), orphanVoices, selection, form (LaneFormSnapshot выбранной дорожки: всё из пропсов LaneViewDropdown + голоса с inLane/mute/миксом/preparse), allLanesHidden}; сборщик buildLanePanelSnapshot — чистый по данным (реактивный адаптер — LNP2.3); порядок строк = resolveOrder(все дорожки по модели + общие графики документа, сохранённый graphLayout.blocks) — скрытая дорожка встаёт рядом с каноническим соседом. Подписи — данными (режимы, имена голосов, labelKey), язык у вида. LanePanelAction — 29 видов, переключатели set с явным значением (VF-D7).",
+        "lane-panel-actions.ts: applyLanePanelAction — одна функция для окна и родителя отсоединённого окна; set-семантика над тоглами gtracks (toggleLaneFolded, toggleLaneVoice) — по laneState; крючки хозяина: setVoicesMuted (через страницу, BK8a/PW5.6b), removeLane (тост отмены GT10.44), removeVoiceOfLane (NP-D13), seedLaneAutoWindow (SA3.1), select. lane-solo-graphs.ts: laneSoloSlots/laneSoloGraphsShown/laneSoloHiddenParts/planLaneSoloPart/planLaneSoloGraphsShown — правила из TracksPanel (LS4.2, LS5.3, LS-D16) чистым планом; TracksPanel переходит на модуль в LNP2.2 (до того копия правил живёт в двух местах один шаг — отмечено в шапке модуля).",
+        "LNP-D12, уточнено измерением кода: id дорожек монотонны внутри слоя (nextLaneId++ во всех местах чеканки, restoreLane/подгрузка поднимают счётчик) — правка сохраняет id, пересборка выдаёт новые. Правило: другой файл → выбора нет (id у вкладок пересекаются); тот же id → та же дорожка; id исчез → по составу памяти (все голоса, затем хоть один, как resolveTrackEditorTargetLane). lane-panel-selection.ts: память {filePath, laneId, voiceIds}; refreshLanePanelSelectionMemo догоняет правку состава — без него пересборка нашла бы «хоть один» не там (замок это показывает).",
+        "Замки: lane-panel-model.test.ts (порядок строк и скрытая на своём месте; отсутствующий график — не строка; голос в двух дорожках в обеих; сирота; голос скрытой дорожки — не сирота; mute/микс по голосам; форма только у выбранной; выбор-призрак снят; не расписание; JSON round-trip снимка и действий; переразрешение 4 случая; синглтон: правка состава + две пересборки) и lane-panel-actions.test.ts (38 строк таблицы «действие → вызовы», в т. ч. no-op set поверх того же значения и по исчезнувшей дорожке; полнота таблицы по Record<kind>; правила соло; проверка типов: ReturnType<useSharedGtrackLanes> и ReturnType<useOverallGraphs> подходят под контексты) — 53 pass. Первый прогон упал на моём тесте (id блока дорожки — lane:N, не lane-N), typecheck — на типизации Set в тесте; поправлено.",
+        "Прогоны: GnauralCore bun run test — 3063 pass / 9 skip / 0 fail, 233 файла; typecheck MindWaveCore/ui 0, Gnauralcity/ui 0, MindWaveCore/server 0 ошибок; validate-qa.js OK (262 тестовых файла достижимы). Сборка не требуется verify шага (модули ещё не подключены к UI)."
+      ]
     },
     {
       "id": "LNP2.2",
@@ -332,6 +342,11 @@
       "at": "2026-11-11",
       "step": "LNP1.2",
       "note": "LNP1.2 done (GnauralCore aaf9c93, MindWaveCore d947e81: T-189, QA-I105, T-89 переведён). Следующий — LNP2.1."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP2.1",
+      "note": "LNP2.1 done (GnauralCore 2fb9e63). Следующий — LNP2.2."
     }
   ]
 }
