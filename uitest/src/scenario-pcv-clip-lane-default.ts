@@ -61,13 +61,15 @@ try {
   await laneCanvas(page, 1).waitFor({ timeout: 60_000 })
   check("до жеста у 21Nature дорожки нет", (await storedLanes(projectId)).every((aL) => !aL.voiceIds.includes(short.id)))
 
-  // --- Жест: «Список треков» → глаз у 21Nature ---
+  // --- Жест: панель «Дорожки» → «Голоса без дорожки» → «+ Дорожка» у 21Nature ---
+  // lane-panel LNP2.3 (LNP-D3): строка голоса с глазом ушла вместе со «Списком треков»; дорожку голосу без дорожки даёт
+  // «+ Дорожка» в группе «Голоса без дорожки» — тот же сеттер (addLaneForVoice, режим по голосу, PCV-D16).
   await page.locator('button[aria-expanded]:has(i:text-is("queue_music"))').first().click()
-  const row = page.locator(".track-list-panel__voice-row", { hasText: "21Nature" }).first()
+  const row = page.locator("[data-lane-panel-orphan]", { hasText: "21Nature" }).first()
   await row.waitFor({ timeout: 10_000 })
-  await row.locator('.q-btn:has(i:text-is("visibility_off"))').first().click()
+  await row.locator(".lane-panel__add-lane").first().click()
   const created = await waitFor(async () => (await storedLanes(projectId)).find((aL) => aL.voiceIds.length === 1 && aL.voiceIds[0] === short.id), (aL) => aL !== undefined, 10_000)
-  check("[1] глаз создал дорожку 21Nature, и она записана с режимом «Клипы»", created !== undefined && JSON.stringify(created.modes) === '["clips"]', JSON.stringify(created ?? null))
+  check("[1] «+ Дорожка» создала дорожку 21Nature, и она записана с режимом «Клипы»", created !== undefined && JSON.stringify(created.modes) === '["clips"]', JSON.stringify(created ?? null))
   if (created === undefined) throw new Error("дорожка 21Nature не создана")
   await page.keyboard.press("Escape")
   await page.mouse.move(2, 2)

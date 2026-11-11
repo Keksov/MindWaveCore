@@ -31,7 +31,8 @@ try {
   await page.waitForTimeout(1500)
 
   // (1) Кнопка стоит в общем тулбаре ПРАВЕЕ «Списка треков» — проверяем и наличие, и порядок.
-  const listBtn = page.locator('button[aria-label="Список треков"]').first()
+  // lane-panel LNP2.3: «Список треков» стал панелью «Дорожки» — та же кнопка (queue_music), новая подпись.
+  const listBtn = page.locator('button[aria-label="Дорожки"]').first()
   // NP3.5 (NP-D10): кнопка та же (иконка tune, тот же тумблер панели) — переехала ПОДПИСЬ:
   // audio.schedulePropsTitle «Свойства расписания» → audio.projectPropsTitle «Свойства проекта».
   const propsBtn = page.locator('button[aria-label="Свойства проекта"]').first()
@@ -39,7 +40,7 @@ try {
   const listBox = await listBtn.boundingBox()
   const propsBox = await propsBtn.boundingBox()
   check(
-    "она правее «Списка треков»",
+    "она правее «Дорожек» (бывший «Список треков»)",
     listBox !== null && propsBox !== null && propsBox.x > listBox.x,
     `x: список=${listBox?.x ?? "?"}, свойства=${propsBox?.x ?? "?"}`,
   )
