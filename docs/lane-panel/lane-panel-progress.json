@@ -264,17 +264,32 @@
       "id": "LNP3.1",
       "phase": "3. Трекбар",
       "title": "Трекбар: меню-глаз → кнопка «Скрыть»; шестерёнка и q-dialog «Настройки дорожки» удалены; клик по имени — выбор в панели и по флагу LNP1.1 открытие панели (LNP-D7); тяга за цветную полосу не задета",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP1.1", "LNP2.3"],
       "artifacts": [
-        "GnauralCore/ui/components/TracksPanel.vue"
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/lane-clip-strip.test.ts",
+        "MindWaveCore/uitest/src/scenario-lnp-trackbar.ts",
+        "MindWaveCore/uitest/src/lane-form-kit.ts",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts",
+        "MindWaveCore/uitest/src/probe-sa22-auto-range-toggle.ts",
+        "MindWaveCore/uitest/src/scenario-pcv-strip-voice-removed.ts",
+        "MindWaveCore/uitest/src/scenario-np52-voice-add-remove.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "uitest: клик по имени при закрытой панели открывает её на этой дорожке; флаг выкл — не открывает, открытую переключает; шестерёнки и диалога нет; тяга за полосу меняет порядок; пробы, ходившие через шестерёнку, переведены; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-12",
+      "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 244a9c1. Бар дорожки: меню-глаз (LaneViewDropdown) → простая q-btn «Скрыть» (классы tracks-panel__gtrack-header-act lane-view__eye); шестерёнка «Настройки дорожки» и q-dialog удалены вместе с gtrackSettingsId/-Open/-Lane/-Tab; имя дорожки — tracks-panel__gtrack-header-title--lane с @click=\"onLaneNameClick\" (выбор в панели через laneActionCtx.select; tracksListPanel.open = true при флаге laneNameClickOpensPanel; открытая панель — bringToFront(), иначе её закрывали другие плавающие панели, найдено на T-175); горячая клавиша «настройки строки» (openFocusedRowSettings) у дорожки — openLaneInPanel(id, true). Мёртвые laneFormOf/buildLaneFormSnapshot/applyLanePanelAction/LaneViewDropdown убраны из TracksPanel (сам LaneViewDropdown.vue и вариант формы menu — удаление в LNP5.1). Индекс TracksPanel — HEAD + мои 13 ханков (171 строка, сверено побайтно), без правки владельца (27 строк остаются в рабочей копии).",
+        "Замок T-191 scenario-lnp-trackbar.ts (gnauralcity, points.gnaural, порт 3459, QA-I106, профили fast/full/night). КРАСНЫЙ до правки на сборке с GnauralCore e3d518e: «[1] нет каретки и шестерёнки» НЕ ПРОШЛО ({bars:2, carets:2, settingsGears:2}), затем клик по имени — тайм-аут (кнопки имени нет). ЗЕЛЁНЫЙ дважды на финальной сборке (11 проверок): закрытая панель открылась на B; открытая переключилась на A; настройка выкл (по умолчанию была вкл) — не открыла, выбор переехал на B, открытая переключилась на A; тяга за полосу A↔B. Панель в сценарии — плавающей справа: по умолчанию она встаёт в (140, 90) поверх стека.",
+        "Перевод uitest (меню-глаз уходит, «каждый шаг, меняющий жест, правит свои сценарии сам»): общий помощник lane-form-kit.ts (openLaneForm/At/Of — клик по имени у правого края, где была каретка; закрытие панели перед открытием; closeLaneForm — тумблер «Дорожки») и механическая замена в 18 файлах (.lane-view__caret → openLaneForm*, .lane-view__menu → [data-lane-panel]; транспиляция bun — без ошибок) + вручную probe-gtrack-mode-eye, probe-lane-solo-eye (T-38: проверки 1–3 — «Скрыть» есть, каретки/шестерёнки/диалога нет, форма по клику по имени; блоков формы три; счётчик баров — только бары дорожек после холодного 41/42), scenario-pcv-strip-voice-removed (T-188: галка «Голоса» в форме), scenario-np52 (T-119: фокус кликом по имени закрывает открывшуюся панель). Зарегистрированные переведённые замки на финальной сборке, по одному: T-38 42/42, T-35, T-117, T-118, T-119, T-120, T-170, T-175, T-188, T-48, T-65, T-93 19/19 — все зелёные; плюс T-190 (27), T-189, T-89, T-04-подпись. Незарегистрированные одноразовые пробы переведены механически и не прогонялись.",
+        "T-93 был КРАСНЫМ И ДО ПЛАНА — сверено исходной редакцией пробы на сборке Gnauralcity с GnauralCore f2a33ba (35 файлов подменены копиями из f2a33ba, сборка, прогон, возврат из копий — sha1 всех 35 совпали, состояние дерева вело STATE.txt): те же 2 падения «spectrumAutoRange:false — absent». Причина: проба читала раскладку ПЕРВОГО файла карты localStorage, а там стартовый noname (его раскладку Gnauralcity пишет при старте — замерено на обеих сборках); флаг писался верно, в дорожку файла фикстуры. Чтение переведено на файл фикстуры. Тест-инфраструктура, не продукт — находку не завожу, отмечено в notes T-93.",
+        "Прогоны: GnauralCore bun run test — 3071 pass / 9 skip / 0 fail; bun test ui 2366 pass; typecheck MindWaveCore/ui 0, Gnauralcity/ui 0, MindWaveCore/server 0; сборки Gnauralcity/ui и MindWaveCore/ui — Build succeeded (финальный код); validate-qa OK (106 инвариантов, 191 тест). MindWaveCore 3c20c4d. Для PAUSE: панель «Дорожки» по умолчанию открывается плавающей в (140, 90) размером 900×600 — поверх стека дорожек."
+      ]
     },
     {
       "id": "LNP3.2",
@@ -388,6 +403,11 @@
       "at": "2026-11-12",
       "step": "LNP2.3",
       "note": "LNP2.3 done (GnauralCore e3d518e, MindWaveCore 2e022f7: T-190, QA-I106). Следующий — LNP3.1."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP3.1",
+      "note": "LNP3.1 done (GnauralCore 244a9c1, MindWaveCore 3c20c4d: T-191, перевод 23 файлов uitest). Следующий — LNP3.2 (PAUSE)."
     }
   ]
 }
