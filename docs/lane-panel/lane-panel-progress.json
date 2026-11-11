@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "plan": "lane-panel",
+  "planDoc": "lane-panel-plan.md",
+  "title": "Панель «Дорожки»: одна форма для вида дорожек вместо «Списка треков», «Настроек дорожки» и меню вида",
+  "status": "active",
+  "createdAt": "2026-11-11",
+  "updatedAt": "2026-11-11",
+  "decisions": [
+    {
+      "id": "LNP-D1",
+      "title": "Направление C: панель «Дорожки» (мастер-деталь) заменяет «Список треков»; на трекбаре mute, 👁, микс (+ свёртка и редактор трека); меню-глаз, шестерёнка и диалог «Настройки дорожки» уходят",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "Пп. 1–2 плана: «C — мастер-деталь»."
+    },
+    {
+      "id": "LNP-D2",
+      "title": "Список — по дорожкам; контролы вида только на дорожке; строка голоса с типом графика и глазом удаляется вместе с действиями set-voice-mode / set-voice-visible / set-all-mode",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "Пп. 2, 4: проекция голос → дорожки с потерями (setVoiceVisible/setVoiceMode в use-gtrack-lanes.ts прячут чужие голоса общей дорожки и схлопывают стопку); владелец: «контролы вида живут только на дорожке»."
+    },
+    {
+      "id": "LNP-D3",
+      "title": "Голос может быть в нескольких дорожках; состав — чекбоксы «Голоса» в форме дорожки; голоса без дорожки — группа внизу списка с «+ дорожка»",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 4: «Да, оставить»."
+    },
+    {
+      "id": "LNP-D4",
+      "title": "Одна форма дорожки LaneForm.vue (блоки меню-глаза + «Голоса» + «Удалить дорожку»); mute и микс в строке голоса — свойства голоса, прежними путями; до LNP3.1 меню-глаз рисует ту же форму",
+      "decidedAt": "2026-11-11",
+      "by": "claude",
+      "rationale": "Следствие C (п. 2) и правила переиспользования канонической формы: двух реализаций формы нет ни на одном шаге."
+    },
+    {
+      "id": "LNP-D5",
+      "title": "Настройки редактора (перетаскивание точек, шкала базовой частоты, «Показывать выбранную точку») — в «Свойства проекта», раздел «Редактор»; хранение не меняется; «Свойства проекта» не отсоединяются (вопрос на PAUSE LNP3.2)",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 3: «В «Свойства проекта»»."
+    },
+    {
+      "id": "LNP-D6",
+      "title": "Выпадашка «Скрытые» в тулбаре — настройка программы «Внешний вид → Дорожки», по умолчанию выкл; скрытые дорожки всегда видны в списке панели",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 5.1: «давай сделаем это настройкой программы, по умолчанию off»."
+    },
+    {
+      "id": "LNP-D7",
+      "title": "Клик по имени дорожки на трекбаре — настройка программы, по умолчанию «открывать панель»; выключено — только выбор (открытая панель переключается)",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 5.2 «это тоже напрашивается быть настройкой программы» и п. 6 «Открывать панель»."
+    },
+    {
+      "id": "LNP-D8",
+      "title": "Всё работает в отсоединённой панели: панель и встроенные формы — чистые виды «снимок → действие» (PW-D11); состояние формы волны — из экземпляра TracksPanel в модульный синглтон",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 5.3: «Всё должно работать и в отсоединённо панели тоже»."
+    },
+    {
+      "id": "LNP-D9",
+      "title": "«Общая волна» / «Общий спектр»: справа встроенные существующие формы; шестерёнки заголовков открывают панель на своей строке; отдельные точки входа удаляются в LNP5.1 после подтверждения на PAUSE LNP3.2",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 7: «Те же формы, встроенные»."
+    },
+    {
+      "id": "LNP-D10",
+      "title": "Пресеты раскладки — одно меню «Раскладка» в шапке панели; семантика пресетов не меняется",
+      "decidedAt": "2026-11-11",
+      "by": "claude",
+      "rationale": "Предложено в обсуждении (вариант C), возражений не было; подтверждается на PAUSE LNP3.2."
+    },
+    {
+      "id": "LNP-D11",
+      "title": "Соло-графики дорожки (свои шестерёнки волны/спектра) в плане не меняются; перенос их форм в форму дорожки — вопрос на PAUSE LNP3.2",
+      "decidedAt": "2026-11-11",
+      "by": "claude",
+      "rationale": "Граница объёма: владелец решал про общие графики (п. 7), про соло-графики вопроса не было."
+    },
+    {
+      "id": "LNP-D12",
+      "title": "Выбранная строка панели — модульный синглтон с переразрешением после пересборки модели, как цель редактора трека (resolveTrackEditorTargetLane, F-0023)",
+      "decidedAt": "2026-11-11",
+      "by": "claude",
+      "rationale": "Полная пересборка модели чеканит дорожкам новые id; без переразрешения выбор протухает молча."
+    },
+    {
+      "id": "LNP-D13",
+      "title": "Все пять общих графиков (волна, спектр, «Партитура», «Уровни голосов», «Стереокарта») — строки списка панели с 👁 и свёрткой на своих местах в стеке; выпадашка «Скрытые» слушается флага LNP-D6 только с LNP2.3, вместе со строками панели",
+      "decidedAt": "2026-11-11",
+      "by": "owner",
+      "rationale": "П. 8: сверка LNP1.1 с кодом — выпадашка единственное место, где включаются три общих графика с defaultHidden: true (overall-graph-registry.ts); владелец: «Строки в панели» и «Вместе с панелью»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "LNP1.1",
+      "phase": "1. Настройки",
+      "title": "«Внешний вид → Дорожки»: флаги-синглтоны «выпадашка скрытых в тулбаре» (умолч. выкл, LNP-D6) и «клик по имени открывает панель» (умолч. вкл, LNP-D7) по образцу background-tab-mode.ts; оба только объявлены и показаны — потребители LNP2.3 (выпадашка, LNP-D13) и LNP3.1",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/lane-view-settings.ts",
+        "GnauralCore/ui/composables/lane-view-settings.test.ts",
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/settings/settings-tab-actions.test.ts",
+        "GnauralCore/ui/view-keys.ts",
+        "GnauralCore/ui/view-keys.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "юниты синглтонов (умолчание при пустом хранилище, чтение лениво, не на импорте, запись смены) + view-keys.test.ts; GnauralCore bun test ui; typecheck и сборка MindWaveCore/ui и Gnauralcity/ui; typecheck MindWaveCore/server; validate-qa.js",
+      "startedAt": "2026-11-11",
+      "finishedAt": "2026-11-11",
+      "blockedReason": null,
+      "evidence": [
+        "GnauralCore 30dd339: composables/lane-view-settings.ts — два флага-синглтона на общей фабрике (образец background-tab-mode.ts): ключи lane-hidden-toolbar-dropdown (умолч. false) и lane-name-click-opens-panel (умолч. true) в VIEW_KEY_NAMES и KEYS_ADDED_AFTER_4BB93A2; подраздел «Дорожки» (data-settings-subsection=\"lanes\", два q-toggle) в «Внешний вид» GnauralSettingsTab; подписи ru/en. Потребителей нет по LNP-D13: выпадашка — LNP2.3, клик по имени — LNP3.1; TracksPanel.vue не тронут.",
+        "Замок lane-view-settings.test.ts, 4 теста: умолчания при пустом хранилище и подгрузка без записи (storage.size 0); смена пишет синглтон и 'true'/'false' под mindwave-ключом, флаги независимы; сохранённое читается, мусор ('1','0','','TRUE','\"true\"','yes') → умолчание; модуль импортирован при configureViewKeys(null) (не спрашивает имя на импорте), обращение до настройки ключей не читает и не защёлкивается, после — читает. settings-tab-actions.test.ts: заглушка нового импорта (иначе «вкладка импортирует незнакомое»).",
+        "Прогоны: точечно (lane-view-settings, view-keys, settings-tab-actions, i18n/*) 42 pass / 0 fail; GnauralCore bun test ui — 2309 pass / 0 fail, 171 файл; typecheck MindWaveCore/ui (app+tests) 0, Gnauralcity/ui (app+tests) 0, MindWaveCore/server 0; bun run build MindWaveCore/ui и Gnauralcity/ui — Build succeeded (по очереди); validate-qa.js OK (260 тестовых файлов достижимы шагом verify). Живая проба не делалась: флаги пока ничего не переключают (первая видимая работа — LNP2.3 со своим uitest)."
+      ]
+    },
+    {
+      "id": "LNP1.2",
+      "phase": "1. Настройки",
+      "title": "Настройки редактора из «Списка треков» в «Свойства проекта», раздел «Редактор» (LNP-D5); из TrackListView/снимка/действий убрать set-point-drag-mode, set-base-scale-mode, set-follow-viewport",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/components/ScheduleSettingsDialog.vue",
+        "GnauralCore/ui/components/TrackListView.vue",
+        "GnauralCore/ui/composables/track-list-model.ts",
+        "GnauralCore/ui/composables/track-list-actions.ts"
+      ],
+      "verify": "uitest: смена каждой из трёх настроек в «Свойствах проекта» действует на редактор (шкала оси, режим тяги, слежение), в «Списке треков» их больше нет; scenario-viewport-follow-point.ts на новом месте; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP2.1",
+      "phase": "2. Панель «Дорожки»",
+      "title": "lane-panel-model.ts: сериализуемый снимок (блоки в порядке стека со скрытыми, все общие графики документа с hidden/folded (LNP-D13), голоса без дорожки, выбранная строка, форма выбранной дорожки) и действия 1:1 к сеттерам gtracks; чистый применитель; синглтон выбранной строки с переразрешением (LNP-D12)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts"
+      ],
+      "verify": "юниты: каждое действие → ровно один сеттер (фейки); сборщик снимка — скрытые на своих местах, голос в двух дорожках виден в обеих, голос без дорожки в группе; JSON round-trip снимка; выбор переживает пересборку модели с новыми id; GnauralCore bun run test; typecheck обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP2.2",
+      "phase": "2. Панель «Дорожки»",
+      "title": "LaneForm.vue (LNP-D4): чистая форма — блоки меню-глаза + «Голоса» (чекбоксы состава, mute, микс, preparse) + «Удалить дорожку»; LaneViewDropdown рисует её же",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP2.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/LaneViewDropdown.vue"
+      ],
+      "verify": "юниты формы (эмиты по каждому контролу); прежние замки и пробы меню-глаза зелёные (probe-lane-solo-eye); GnauralCore bun run test; typecheck и сборка обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP2.3",
+      "phase": "2. Панель «Дорожки»",
+      "title": "LanePanelView.vue: мастер-деталь (строки дорожек с 👁/mute/миксом, скрытые приглушены, общие графики с 👁/свёрткой (LNP-D13), голоса без дорожки с «+ дорожка»; справа LaneForm; меню «Раскладка», LNP-D10); в TrackListDialog и TrackListRemote вместо TrackListView; панель «Дорожки»; выпадашка «Скрытые» — только при флаге LNP1.1",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP2.1", "LNP2.2"],
+      "artifacts": [
+        "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/components/TrackListDialog.vue",
+        "GnauralCore/ui/components/TrackListRemote.vue",
+        "GnauralCore/ui/components/TrackListPanel.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/i18n/ru.json"
+      ],
+      "verify": "uitest в окне И в отсоединённом окне: скрыть/показать дорожку, включить график, показать спрятанный общий график («Стереокарта») из строки панели, добавить голос в дорожку, пресет — стек на экране меняется (красный до правки); выпадашки «Скрытые» по умолчанию нет, после включения флага в Настройках есть; смена вкладки редактора при открытой панели; правка uitest-селекторов «Список треков» (замок uitest-labels); GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP3.1",
+      "phase": "3. Трекбар",
+      "title": "Трекбар: меню-глаз → кнопка «Скрыть»; шестерёнка и q-dialog «Настройки дорожки» удалены; клик по имени — выбор в панели и по флагу LNP1.1 открытие панели (LNP-D7); тяга за цветную полосу не задета",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP1.1", "LNP2.3"],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "uitest: клик по имени при закрытой панели открывает её на этой дорожке; флаг выкл — не открывает, открытую переключает; шестерёнки и диалога нет; тяга за полосу меняет порядок; пробы, ходившие через шестерёнку, переведены; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP3.2",
+      "phase": "3. Трекбар",
+      "title": "PAUSE — владелец смотрит панель (в окне и отсоединённую), трекбар, настройки; вопросы LNP-D5 (неотсоединяемые «Свойства проекта»), LNP-D9 (удаление отдельных точек входа общих форм), LNP-D10, LNP-D11",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP1.2", "LNP3.1"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP4.1",
+      "phase": "4. Общие графики",
+      "title": "Форма волны — чистый вид + модель снимка/действий (по образцу SpectrogramOverridesView), выделенная из q-dialog TracksPanel (каналы, связка, моно соло-волны); состояние — в модульный синглтон (LNP-D8); диалог работает на новой форме, поведение не меняется",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP3.2"],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "сначала замер: что из состояния формы per-tab, что общее; юниты модели; сценарии волны зелёные без правок ожиданий; GnauralCore bun run test; typecheck и сборка обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP4.2",
+      "phase": "4. Общие графики",
+      "title": "Строки «Общая волна» / «Общий спектр»: справа встроенные формы (LNP-D9), снимок и действия расширены; шестерёнки заголовков общих графиков открывают панель на своей строке",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP4.1"],
+      "artifacts": [
+        "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
+      "verify": "uitest в отсоединённом окне: правка параметра волны и спектра меняет картинку в главном окне (красный до правки); шестерёнка заголовка открывает панель на строке; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP5.1",
+      "phase": "5. Уборка и приёмка",
+      "title": "Удалить мёртвое: TrackListView и его действия, LaneViewDropdown (если без потребителя), отдельные точки входа общих форм (по ответу на PAUSE LNP3.2), неиспользуемые ключи локалей; uitest-селекторы и пробы",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP4.2"],
+      "artifacts": [],
+      "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js; затронутые uitest-сценарии зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LNP5.2",
+      "phase": "5. Уборка и приёмка",
+      "title": "PAUSE — итоговая приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP5.1"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-11",
+      "step": "LNP1.1",
+      "note": "План написан по обсуждению 2026-11-11 (вариант C выбран владельцем) и трём блокам ответов (пп. 2–7). Контекст сверен с кодом: use-gtrack-lanes.ts (setVoiceVisible/setVoiceMode), TrackListView/track-list-model, LaneViewDropdown, q-dialog «Настройки дорожки» и формы волны в TracksPanel, GnauralSettingsTab «Внешний вид», ScheduleSettingsDialog. Исполнение — /fix lane-panel в новой сессии."
+    },
+    {
+      "at": "2026-11-11",
+      "step": "LNP1.1",
+      "note": "LNP1.1 active. Сверка с кодом: выпадашка «Скрытые» (TracksPanel hiddenTrackList) — единственный путь включить «Партитуру», «Уровни голосов», «Стереокарту» (defaultHidden: true); при умолчании «выкл» они пропали бы. Владелец (п. 8): общие графики — строками панели; выпадашка слушается флага с LNP2.3. Записано LNP-D13; LNP1.1 сужен до объявления флагов, гейтинг выпадашки и его uitest — в LNP2.3."
+    },
+    {
+      "at": "2026-11-11",
+      "step": "LNP1.1",
+      "note": "LNP1.1 done (GnauralCore 30dd339). Следующий — LNP1.2."
+    }
+  ]
+}
