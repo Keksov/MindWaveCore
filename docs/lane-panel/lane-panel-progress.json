@@ -118,6 +118,13 @@
       "decidedAt": "2026-11-12",
       "by": "owner",
       "rationale": "П. 9, замечание 4 «кнопка вылезает за рамку диалога, блок редактор нужно оформить красиво, добавить подсказки к кнопкам»."
+    },
+    {
+      "id": "LNP-D17",
+      "title": "Правая область панели — только при выбранной строке с формой; заглушек нет, без формы список на всю панель",
+      "decidedAt": "2026-11-12",
+      "by": "owner",
+      "rationale": "П. 10: «Неточность - в узкой колонке фраза \"Выберите дорожку слева — здесь появится её форма.\" не соответствует действительности. Предлагаю по умолчанию вообще не отображать эту область. Показывать толкьо тога, когда выбрана реальная дорожка.» Строка общего графика формы до LNP4.2 не имеет — область для неё тоже не рисуется."
     }
   ],
   "steps": [
@@ -362,12 +369,33 @@
       ]
     },
     {
+      "id": "LNP3.4",
+      "phase": 3,
+      "title": "Замечание п. 10: правая область панели — только при выбранной строке с формой (LNP-D17)",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": ["LNP3.3"],
+      "artifacts": [
+        "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-pause-remarks.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "T-192 красный на LanePanelView/локалях с HEAD (проверка [6]), зелёный дважды на новой сборке; соседние замки панели T-38/T-119/T-174/T-188/T-189/T-190/T-191; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": "2026-11-12",
+      "finishedAt": "2026-11-12",
+      "blockedReason": null,
+      "evidence": "Исполнитель Opus. Владелец п. 10: заглушка «Выберите дорожку слева…» в узкой панели неверна — область показывать только при выбранной дорожке. LanePanelView: область .lane-panel__detail рисуется только при snapshot.form !== null, модификатор тела lane-panel__body--list-only снимает max-width (широкая) и max-height 40% (узкая); заглушки и ключи lanePanelPick/lanePanelOverallHint удалены (GnauralCore dc662c4). Попутно по разрешению владельца закоммичена его правка TracksPanel.vue — кнопка «Параметры дорожек» первой в тулбаре (GnauralCore 774b6b3). Замок T-192 дополнен проверкой [6] (MindWaveCore f8f88b9): КРАСНЫЙ на LanePanelView/локалях с HEAD 774b6b3 (подмена копиями, sha1 после возврата совпали) — 5 непрошедших: узкая — область с заглушкой 417px, список сжат до 278 из 695px; строка overall-wave — область есть; широкая — область 499px, список 399 из 898px. ЗЕЛЁНЫЙ дважды на сборке LNP3.4 (21 проверка из 21). Соседние замки на той же сборке зелёные: T-190, T-191, T-38, T-174, T-119, T-188, T-189. GnauralCore bun run test: 3071 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui (оба прохода) — 0 ошибок; build обоих хостов — succeeded. validate-qa OK (192 теста)."
+    },
+    {
       "id": "LNP4.1",
       "phase": "4. Общие графики",
       "title": "Форма волны — чистый вид + модель снимка/действий (по образцу SpectrogramOverridesView), выделенная из q-dialog TracksPanel (каналы, связка, моно соло-волны); состояние — в модульный синглтон (LNP-D8); диалог работает на новой форме, поведение не меняется",
       "status": "pending",
       "executor": "opus",
-      "dependsOn": ["LNP3.3"],
+      "dependsOn": ["LNP3.4"],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
@@ -484,6 +512,11 @@
       "at": "2026-11-12",
       "step": "LNP3.3",
       "note": "LNP3.3 done (GnauralCore 419d8ae, MindWaveCore 93f618c: T-192). Следующий — LNP4.1."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP3.4",
+      "note": "LNP3.4 done: правая область панели только при выбранной дорожке (п. 10, LNP-D17); T-192 [6]. Правка владельца TracksPanel.vue закоммичена по его разрешению (GnauralCore 774b6b3). Следующий — LNP4.1."
     }
   ]
 }
