@@ -4,13 +4,15 @@
 // режимам («Показать все режимы для каждого голоса»), давал по строке на режим, и в каждой повторялись имя голоса и
 // кнопки звука/микса (они общие для голоса). Выбрано «Группа голоса»: заголовок с именем, звуком и миксом один раз, под
 // ним режимы-дорожки с одним глазом; группа сворачивается. Проверки (своё расписание на два тональных голоса):
+//   [0] (LNP3.6, LNP-D19, п. 12) одиночная дорожка голоса — обычная строка «Голос · режим», режим приглушён;
 //   [1] после «Раскладка» → «Показать все режимы для каждого голоса» — по группе на голос; в заголовке ровно одна кнопка
 //       звука и одна микса; у дорожек группы их нет, только глаз; подпись дорожки — режим без имени голоса;
 //   [2] звук в заголовке глушит голос (иконка заголовка меняется), повторный — возвращает;
 //   [3] свёртка: строк дорожек группы не видно, в заголовке сводка «N · видно M»; глаз дорожки до свёртки отражён в M;
 //   [4] клик по имени дорожки на трекбаре при свёрнутой группе разворачивает её и выбирает строку;
 //   [5] отсоединённое окно показывает те же группы.
-// До LNP3.5 падает [1]: групп нет, у каждой дорожки свои звук и микс и имя голоса в подписи.
+// До LNP3.5 падает [1]: групп нет, у каждой дорожки свои звук и микс и имя голоса в подписи. До LNP3.6 падает [0]:
+// подпись одиночной дорожки была «режим · голос».
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lnp-voice-groups.ts [--headed]
 import { mkdir, writeFile } from "node:fs/promises"
@@ -90,6 +92,18 @@ try {
   await waitUntil(async () => await main.locator(BARS).count(), (aN) => aN >= 2, 30_000)
   await listButton(main).click()
   await main.locator("[data-lane-panel]").first().waitFor({ timeout: 5_000 })
+
+  // [0] Одиночные дорожки (раскладка по умолчанию — по дорожке на голос): голос первым, режим приглушён.
+  const single = await waitUntil(async () => await main.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-lane-panel-row^='lane:']")].map((aEl) => ({
+      label: (aEl.querySelector(".lane-panel__label")?.textContent ?? "").trim(),
+      sub: (aEl.querySelector(".lane-panel__label-sub")?.textContent ?? "").trim(),
+      subOpacity: (() => { const el = aEl.querySelector<HTMLElement>(".lane-panel__label-sub"); return el === null ? 1 : Number(getComputedStyle(el).opacity) })(),
+    }))), (aR) => aR.length === 2, 10_000)
+  info(`одиночные: ${JSON.stringify(single.value)}`)
+  check("[0] одиночная дорожка — «Голос · режим», режим приглушён",
+    single.ok && single.value.every((aR) => /^GroupVoice[AB] · \S/.test(aR.label) && aR.sub.startsWith("· ") && aR.subOpacity < 0.9),
+    JSON.stringify(single.value))
 
   // [1] Все режимы по дорожке → группы голоса.
   await main.locator("[data-lane-panel] .lane-panel__layout").click()
