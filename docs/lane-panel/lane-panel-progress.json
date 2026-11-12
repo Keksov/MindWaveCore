@@ -334,7 +334,7 @@
       "id": "LNP3.3",
       "phase": "3. Трекбар",
       "title": "Замечания PAUSE LNP3.2 (п. 9): имя «Параметры дорожек» (LNP-D14); раздельная прокрутка и список сверху в узкой панели, «Голоса» — listbox (LNP-D15); раздел «Редактор» без вылезания за рамку и с подсказками (LNP-D16)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP3.2"],
       "artifacts": [
@@ -343,14 +343,23 @@
         "GnauralCore/ui/components/LanePanelView.vue",
         "GnauralCore/ui/components/LaneForm.vue",
         "GnauralCore/ui/components/ScheduleSettingsDialog.vue",
-        "MindWaveCore/uitest/src",
-        "MindWaveCore/docs/qa/tests.json"
+        "GnauralCore/ui/components/TrackListDialog.vue",
+        "GnauralCore/ui/components/TrackListPanel.vue",
+        "GnauralCore/ui/components/TrackListRemote.vue",
+        "MindWaveCore/uitest/src/scenario-lnp-pause-remarks.ts",
+        "MindWaveCore/uitest/src (13 файлов — подпись «Параметры дорожек»)",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "uitest: заголовки двух панелей различаются; в узкой панели с многими дорожками форма на экране; длинный список голосов прокручивается внутри своего блока; переключатели раздела «Редактор» внутри рамки панели при её минимальной ширине, у вариантов есть подсказки; uitest, читающие подпись панели, — на новую; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
       "startedAt": "2026-11-12",
-      "finishedAt": null,
+      "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 419d8ae: LNP-D14 — audio.tracksListPanel «Параметры дорожек» / «Lane settings» (кнопка тулбара и заголовок окна), «Дорожки» остаётся за panel.tracksArea; LNP-D15 — LanePanelView: тело overflow:hidden, у списка и формы своя прокрутка, контейнерный запрос по ширине панели ≤ 560px — столбик, список flex 0 1 auto, max-height 40%; LaneForm: строки голосов в [data-lane-form-voice-list] (max-height 220px, overflow-y auto); LNP-D16 — ScheduleSettingsDialog: тело flex 1 1 auto + overflow-y auto, переключатели без spread (flex-wrap), у вариантов app-tooltip через слоты q-btn-toggle, строка [data-editor-setting-hint] о выбранном, 4 новых ключа локалей *Hint (ru/en).",
+        "Замок T-192 (MindWaveCore 93f618c, uitest/src/scenario-lnp-pause-remarks.ts, 30 тональных голосов). КРАСНЫЙ на сборке Gnauralcity с LaneForm/LanePanelView/ScheduleSettingsDialog из HEAD 244a9c1 (подмена копиями, sha1 после возврата совпали: 76868ee4…, 6724bc18…, 352b9703…): 8 непрошедших — [2] список 875px при теле 695px, тело прокручивалось целиком 1820/695, блок «Голоса» на 1260px при нижнем крае 819; [3] своего списка голосов нет; [4] прокручивалось тело 945/695; [5] варианты «Редактора» на 693–813px при нижней рамке окна 480 (колесо ничего не прокручивало), подсказок нет. Ширина: со spread при 280px варианты помещались (1313–1567 в окне 1300–1580) — причина замечания 4 была нижняя рамка. ЗЕЛЁНЫЙ трижды на сборке LNP3.3 (15 проверок): узкая — список 278/695 (≤40%), прокрутка 875/277, тело 695/695, «Голоса» на 663px; голоса 220px, прокрутка 580/218; широкая — колонки рядом, список 875/695, тело 695/695; «Свойства» 280×420 — после колеса варианты на 195–335px внутри 60–480, заголовок на месте, 4 подсказки, строка «мимо соседней» → «между соседними». Снимки узкой панели и раздела «Редактор» просмотрены глазами.",
+        "Соседние замки на сборке LNP3.3 (Gnauralcity, по одному): T-190, T-191, T-189, T-04, T-55, T-38 (42/42), T-188, T-174, T-119, T-89 — все зелёные. GnauralCore bun run test — 3071 pass / 9 skip / 0 fail; typecheck Gnauralcity/ui и MindWaveCore/ui (оба прохода) — 0 ошибок; bun run build Gnauralcity/ui и MindWaveCore/ui — Build succeeded; validate-qa OK (106 инвариантов, 192 теста). HostKitCore, MindWaveCore/ui/src и серверы не тронуты. Незакоммиченная правка владельца в GnauralCore/ui/components/TracksPanel.vue в коммиты не попала."
+      ]
     },
     {
       "id": "LNP4.1",
@@ -470,6 +479,11 @@
       "at": "2026-11-12",
       "step": "LNP3.3",
       "note": "LNP3.3 active — исправления замечаний PAUSE LNP3.2; LNP4.1 теперь зависит от LNP3.3."
+    },
+    {
+      "at": "2026-11-12",
+      "step": "LNP3.3",
+      "note": "LNP3.3 done (GnauralCore 419d8ae, MindWaveCore 93f618c: T-192). Следующий — LNP4.1."
     }
   ]
 }
