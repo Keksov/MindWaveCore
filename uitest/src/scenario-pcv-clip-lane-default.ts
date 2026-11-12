@@ -61,7 +61,7 @@ try {
   await laneCanvas(page, 1).waitFor({ timeout: 60_000 })
   check("до жеста у 21Nature дорожки нет", (await storedLanes(projectId)).every((aL) => !aL.voiceIds.includes(short.id)))
 
-  // --- Жест: панель «Дорожки» → «Голоса без дорожки» → «+ Дорожка» у 21Nature ---
+  // --- Жест: панель «Параметры дорожек» → «Голоса без дорожки» → «+ Дорожка» у 21Nature ---
   // lane-panel LNP2.3 (LNP-D3): строка голоса с глазом ушла вместе со «Списком треков»; дорожку голосу без дорожки даёт
   // «+ Дорожка» в группе «Голоса без дорожки» — тот же сеттер (addLaneForVoice, режим по голосу, PCV-D16).
   await page.locator('button[aria-expanded]:has(i:text-is("queue_music"))').first().click()

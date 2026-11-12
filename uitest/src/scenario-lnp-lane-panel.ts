@@ -1,11 +1,11 @@
-// lane-panel LNP2.3 (LNP-D1…D3, LNP-D6, LNP-D8, LNP-D10, LNP-D12, LNP-D13) — панель «Дорожки» вместо «Списка треков»:
+// lane-panel LNP2.3 (LNP-D1…D3, LNP-D6, LNP-D8, LNP-D10, LNP-D12, LNP-D13) — панель «Параметры дорожек» вместо «Списка треков»:
 // мастер-деталь по ДОРОЖКАМ, жесты меняют стек на экране — в окне И в отсоединённом окне.
 //
 // Документ — PCM-фикстура (pcm-voice-fixture.ts): шумовой голос «Meditative voice» и PCM-голос nature-a.wav; без тональных
 // голосов раскладка по умолчанию — ОДНА дорожка «Громкость» с обоими, и «Стерео-карта» есть в документе (спрятана по
 // умолчанию, PCV-D9). Второй файл — тональный, для смены вкладки.
 // Проверки (свидетель — стек на экране активной вкладки и строки самой панели):
-//   [A] кнопка «Дорожки» открывает панель; строки — дорожка и общие графики, «Стерео-карта» — скрытая строка (LNP-D13);
+//   [A] кнопка «Параметры дорожек» открывает панель; строки — дорожка и общие графики, «Стерео-карта» — скрытая строка (LNP-D13);
 //   [B] глаз строки «Стерео-карта» показывает график и прячет обратно;
 //   [C] глаз строки дорожки прячет её из стека (строка остаётся, приглушена — LNP-D6) и возвращает;
 //   [D] выбор строки открывает форму справа; галка режима «Клипы» в форме меняет число графиков дорожки;
@@ -13,10 +13,10 @@
 //       выбирает её (LNP-D3);
 //   [F] «Раскладка» → «Все голоса в одну дорожку» — в стеке одна дорожка (LNP-D10);
 //   [G] скрытая дорожка: выпадашки «Скрытые дорожки» в тулбаре нет; после включения в Настройках → «Внешний вид» →
-//       «Дорожки» — есть (LNP-D6, LNP-D13);
+//       «Параметры дорожек» — есть (LNP-D6, LNP-D13);
 //   [H] смена вкладки при открытой панели: строки — другого файла, возврат — свои, выбор строки вернулся (LNP-D12);
 //   [I] отсоединённое окно (LNP-D8): глаз строки и галка режима в РЕБЁНКЕ меняют стек ГЛАВНОГО окна.
-// До LNP2.3 падает [A]: кнопки «Дорожки» нет (панель звалась «Список треков» и была по голосам).
+// До LNP2.3 падает [A]: кнопки «Параметры дорожек» нет (панель звалась «Список треков» и была по голосам).
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lnp-lane-panel.ts [--headed]
 import { mkdir, writeFile } from "node:fs/promises"
@@ -46,7 +46,7 @@ const browser = await chromium.launch({ headless: !headed })
 
 interface Row { readonly id: string; readonly hidden: boolean; readonly selected: boolean; readonly label: string }
 
-/** Строки панели «Дорожки» в этом окне — как их видит человек. */
+/** Строки панели «Параметры дорожек» в этом окне — как их видит человек. */
 const rows = async (aPage: Page): Promise<Row[]> => await aPage.evaluate(() =>
   [...document.querySelectorAll<HTMLElement>("[data-lane-panel-row]")].map((aEl) => ({
     id: aEl.getAttribute("data-lane-panel-row") ?? "",
@@ -78,11 +78,11 @@ try {
   await preloadFixture(main, pcmPath)
   await main.waitForTimeout(2000)
 
-  // [A] Панель «Дорожки».
-  const panelButton = main.locator('button[aria-label="Дорожки"]').first()
+  // [A] Панель «Параметры дорожек».
+  const panelButton = main.locator('button[aria-label="Параметры дорожек"]').first()
   const hasButton = await panelButton.isVisible().catch(() => false)
-  check("[A] в тулбаре есть кнопка «Дорожки»", hasButton)
-  if (!hasButton) throw new Error("кнопки «Дорожки» нет — дальше проверять нечем")
+  check("[A] в тулбаре есть кнопка «Параметры дорожек»", hasButton)
+  if (!hasButton) throw new Error("кнопки «Параметры дорожек» нет — дальше проверять нечем")
   await panelButton.click()
   const opened = await waitUntil(async () => await rows(main), (aR) => aR.length >= 3, 10_000)
   info(`строки: ${JSON.stringify(opened.value.map((aR) => `${aR.id}${aR.hidden ? "(скр)" : ""}`))}`)
@@ -155,7 +155,7 @@ try {
   await main.keyboard.press("Escape")
   const dropdown = await waitUntil(async () => await hiddenDropdown(main).count(), (aN) => aN === 1, 10_000)
   check("[G] после включения в Настройках выпадашка есть", dropdown.ok)
-  // Escape закрыл «Настройки» — и плавающие панели тоже (команда окна); панель «Дорожки» открывается снова.
+  // Escape закрыл «Настройки» — и плавающие панели тоже (команда окна); панель «Параметры дорожек» открывается снова.
   if ((await main.locator("[data-lane-panel]").count()) === 0) await panelButton.click()
   await waitUntil(async () => await rows(main), (aR) => aR.length > 0, 10_000)
   await rowEye(main, onlyLane.id).click()
@@ -208,4 +208,4 @@ try {
   await browser.close().catch(() => undefined)
   await sandbox.stop().catch(() => undefined)
 }
-finish("scenario-lnp-lane-panel", "панель «Дорожки»: жесты в окне и в отсоединённом окне меняют стек")
+finish("scenario-lnp-lane-panel", "панель «Параметры дорожек»: жесты в окне и в отсоединённом окне меняют стек")

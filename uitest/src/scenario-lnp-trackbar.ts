@@ -1,4 +1,4 @@
-// lane-panel LNP3.1 (LNP-D1, LNP-D7) — трекбар после панели «Дорожки».
+// lane-panel LNP3.1 (LNP-D1, LNP-D7) — трекбар после панели «Параметры дорожек».
 //
 // Владелец (пп. 2, 5.2, 6): «меню-глаз и шестерёнка с трекбара уходят, клик по имени дорожки открывает её в панели»;
 // клик по имени — настройка программы, по умолчанию «открывать панель»; выключено — только выбор.
@@ -32,7 +32,7 @@ const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
 
 const BARS = ".tracks-panel__gtrack-header[data-gtrack-lane-bar]"
-const panelButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Дорожки"]').first()
+const panelButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Параметры дорожек"]').first()
 const panelOpen = async (aPage: Page): Promise<boolean> => (await panelButton(aPage).getAttribute("aria-expanded")) === "true"
 const barOf = (aPage: Page, aVoice: string): Locator => aPage.locator(BARS, { hasText: aVoice }).first()
 const nameOf = (aPage: Page, aVoice: string): Locator => barOf(aPage, aVoice).locator(".tracks-panel__gtrack-header-title--lane").first()
@@ -49,7 +49,7 @@ async function closePanel(aPage: Page): Promise<void> {
 const errors: string[] = []
 try {
   const context = await browser.newContext({ viewport: { width: 1700, height: 1000 } })
-  // Панель «Дорожки» — плавающей справа, как её поставил бы человек: по умолчанию она открывается поверх стека и
+  // Панель «Параметры дорожек» — плавающей справа, как её поставил бы человек: по умолчанию она открывается поверх стека и
   // перехватывала бы клик по имени соседней дорожки.
   await context.addInitScript((aPrefix: string) => {
     localStorage.setItem(aPrefix + "panel-track-list-mode", "floating")
@@ -79,7 +79,7 @@ try {
   await closePanel(page)
   await nameOf(page, "uitest voice B").click()
   const opened = await waitUntil(async () => await panelOpen(page), (aV) => aV, 5_000)
-  check("[2] клик по имени при закрытой панели открыл панель «Дорожки»", opened.ok)
+  check("[2] клик по имени при закрытой панели открыл панель «Параметры дорожек»", opened.ok)
   const selB = await waitUntil(async () => await selectedRow(page), (aV) => aV.includes("uitest voice B"), 5_000)
   check("[2] в панели выбрана эта дорожка", selB.ok, selB.value)
 

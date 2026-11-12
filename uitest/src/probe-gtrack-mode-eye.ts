@@ -61,7 +61,7 @@ try {
   const laneGraphCount = (): Promise<number> => laneGraphs.count()
   const barCount = (): Promise<number> => page.locator(LANE_BAR).count()
 
-  // lane-panel LNP3.1: меню-глаза нет — форма дорожки в панели «Дорожки», открывается кликом по имени в баре.
+  // lane-panel LNP3.1: меню-глаза нет — форма дорожки в панели «Параметры дорожек», открывается кликом по имени в баре.
   const openMenu = async (): Promise<void> => {
     await openLaneForm(page, page.locator(LANE_BAR).first())
     await page.waitForTimeout(300)

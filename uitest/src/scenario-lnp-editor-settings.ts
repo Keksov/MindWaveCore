@@ -2,7 +2,7 @@
 // треков» в «Свойства проекта», раздел «Редактор», и ДЕЙСТВУЮТ оттуда на редактор.
 //
 // Проверки:
-//   [1] в «Списке треков» (с LNP2.3 — панель «Дорожки») трёх настроек больше нет (ни «Перенос точек», ни «Шкала
+//   [1] в «Списке треков» (с LNP2.3 — панель «Параметры дорожек») трёх настроек больше нет (ни «Перенос точек», ни «Шкала
 //       базовой частоты», ни флажка «Показывать выбранную точку»);
 //   [2] в «Свойствах проекта» есть раздел «Редактор» со всеми тремя;
 //   [3] шкала базовой частоты: «Линейная» перерисовывает дорожку голоса A (картинка канвы меняется — ось и кривая
@@ -65,8 +65,8 @@ function differingShare(aLeft: CanvasPixels, aRight: CanvasPixels): number {
 }
 
 const propsButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Свойства проекта"]').first()
-// LNP2.3: «Список треков» стал панелью «Дорожки» — та же кнопка тулбара, новая подпись.
-const listButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Дорожки"]').first()
+// LNP2.3: «Список треков» стал панелью «Параметры дорожек» — та же кнопка тулбара, новая подпись.
+const listButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Параметры дорожек"]').first()
 const editorSection = (aPage: Page): Locator => aPage.locator("[data-schedule-props-editor]").first()
 const settingButton = (aPage: Page, aSetting: string, aLabel: string): Locator =>
   aPage.locator(`[data-editor-setting="${aSetting}"] button:has-text("${aLabel}")`).first()
@@ -95,15 +95,15 @@ try {
   const duration = await laneDurationSecFromFile(fixture)
   check("ПРЕДУСЛОВИЕ: две дорожки голосов на экране", (await laneCanvases(page).count()) === 2, `канв ${await laneCanvases(page).count()}`)
 
-  // [1] «Дорожки» (бывший «Список треков») — без настроек редактора.
+  // [1] «Параметры дорожек» (бывший «Список треков») — без настроек редактора.
   await setPanel(listButton(page), true)
   const list = page.locator("[data-lane-panel]").first()
   await list.waitFor({ timeout: 5_000 })
   const listText = await list.innerText()
-  check("[1] панель «Дорожки» открыта и показывает голоса", listText.includes("uitest voice A"), listText.slice(0, 80))
-  check("[1] в панели «Дорожки» нет «Перенос точек» и «Шкала базовой частоты»",
+  check("[1] панель «Параметры дорожек» открыта и показывает голоса", listText.includes("uitest voice A"), listText.slice(0, 80))
+  check("[1] в панели «Параметры дорожек» нет «Перенос точек» и «Шкала базовой частоты»",
     !listText.includes("Перенос точек") && !listText.includes("Шкала базовой частоты"))
-  check("[1] в панели «Дорожки» нет флажка «Показывать выбранную точку»", (await list.locator("[data-follow-viewport]").count()) === 0)
+  check("[1] в панели «Параметры дорожек» нет флажка «Показывать выбранную точку»", (await list.locator("[data-follow-viewport]").count()) === 0)
   await setPanel(listButton(page), false)
 
   // [2] «Свойства проекта» → «Редактор».
