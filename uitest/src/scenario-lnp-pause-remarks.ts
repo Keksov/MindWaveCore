@@ -12,9 +12,14 @@
 //   [5] «Свойства проекта» узкие и низкие (280×420): колесо над формой докручивает до раздела «Редактор», все варианты
 //       «Перенос точек» и «Шкала базовой частоты» внутри рамки со всех сторон, заголовок окна на месте; у каждого
 //       варианта подсказка; строка под переключателем называет, что делает выбранный вариант.
+//   [6] (LNP3.4, LNP-D17, п. 10: «по умолчанию вообще не отображать эту область. Показывать только тогда, когда выбрана
+//       реальная дорожка») — пока дорожка не выбрана (и при выбранной строке общего графика) правой области нет,
+//       заглушки «Выберите дорожку слева…» нет, список занимает всё тело — и в узкой, и в широкой панели; выбор дорожки
+//       область показывает.
 // До LNP3.3 падают [1] (обе «Дорожки» — старые локали), [2] (форма под списком за краем), [3] (голоса без своей
 // прокрутки), [4] (прокручивалось всё тело), [5] (у панели не было прокрутки — нижняя рамка резала варианты; подсказок
 // и строки не было). По ширине варианты помещались и раньше — «вылезает за рамку» на снимке владельца было про низ.
+// До LNP3.4 падает [6] — область с заглушкой рисовалась всегда, список в узкой панели был сжат до 40% впустую.
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lnp-pause-remarks.ts [--headed]
 import { mkdir, writeFile } from "node:fs/promises"
@@ -87,9 +92,27 @@ async function openWith(aFloat: { x: number; y: number; w: number; h: number }, 
   return page
 }
 
-async function openLanePanelOnFirstLane(aPage: Page): Promise<void> {
+async function openLanePanel(aPage: Page): Promise<void> {
   if ((await listButton(aPage).getAttribute("aria-expanded")) !== "true") await listButton(aPage).click()
   await aPage.locator("[data-lane-panel]").first().waitFor({ timeout: 5_000 })
+  await aPage.waitForTimeout(300)
+}
+
+/** [6] Без выбранной дорожки правой области нет и список занимает всё тело. */
+async function checkListOnly(aPage: Page, aWhere: string): Promise<void> {
+  const l = await lanePanelLayout(aPage)
+  const pick = await aPage.locator("[data-lane-panel]").first().textContent() ?? ""
+  info(`${aWhere}, без выбора: ${JSON.stringify({ body: l.body, list: l.list, detail: l.detail })}`)
+  const b = l.body, li = l.list
+  check(`[6] ${aWhere}: без выбранной дорожки правой области нет, заглушки нет`,
+    l.detail === null && !pick.includes("Выберите дорожку"), JSON.stringify({ detail: l.detail, hasPick: pick.includes("Выберите дорожку") }))
+  check(`[6] ${aWhere}: список занимает всё тело панели`,
+    b !== null && li !== null && li.height >= b.height - 2 && li.left <= b.left + 1 && li.right >= b.right - 1,
+    JSON.stringify({ body: b, list: li }))
+}
+
+async function openLanePanelOnFirstLane(aPage: Page): Promise<void> {
+  await openLanePanel(aPage)
   await aPage.locator("[data-lane-panel-row^='lane:']").first().click()
   await aPage.locator("[data-lane-form-voices]").first().waitFor({ timeout: 5_000 })
   await aPage.waitForTimeout(300)
@@ -100,7 +123,17 @@ try {
   // ── узкая панель ─────────────────────────────────────────────────────────────────────────────
   const narrow = await openWith({ x: 1240, y: 60, w: 420, h: 760 }, "track-list")
   info(`баров дорожек: ${await narrow.locator(BARS).count()}`)
+  await openLanePanel(narrow)
+  await checkListOnly(narrow, "узкая")
+  const overallRow = narrow.locator("[data-lane-panel-row]:not([data-lane-panel-row^='lane:'])").first()
+  if (await overallRow.count() > 0) {
+    await overallRow.click()
+    await narrow.waitForTimeout(300)
+    check("[6] узкая: выбрана строка общего графика — правой области нет (формы у неё пока нет)",
+      (await lanePanelLayout(narrow)).detail === null, (await overallRow.getAttribute("data-lane-panel-row")) ?? "")
+  } else info("строк общих графиков нет — шаг [6] про общий график пропущен")
   await openLanePanelOnFirstLane(narrow)
+  check("[6] узкая: выбор дорожки показывает область формы", (await lanePanelLayout(narrow)).detail !== null)
 
   // [1] Заголовки открытых панелей.
   const titles = await narrow.evaluate(() =>
@@ -135,6 +168,8 @@ try {
 
   // ── широкая панель ───────────────────────────────────────────────────────────────────────────
   const wide = await openWith({ x: 760, y: 60, w: 900, h: 760 }, "track-list")
+  await openLanePanel(wide)
+  await checkListOnly(wide, "широкая")
   await openLanePanelOnFirstLane(wide)
   const w = await lanePanelLayout(wide)
   info(`широкая: ${JSON.stringify(w)}`)
