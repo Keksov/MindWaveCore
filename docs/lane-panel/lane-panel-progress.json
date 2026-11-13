@@ -496,18 +496,23 @@
       "id": "LNP3.8",
       "phase": "3. Трекбар",
       "title": "Замечание п. 13: «дорожка» → «полоса» в русском интерфейсе (LNP-D21)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP3.7"],
       "artifacts": [
         "GnauralCore/ui/i18n/ru.json",
-        "MindWaveCore/uitest/src/"
+        "HostKitCore/ui/panel/locales/ru.json",
+        "MindWaveCore/uitest/src/",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "в ru.json не осталось «дорожк» в значениях про полосу трекбара (список исключений — в evidence); uitest-сценарии, ищущие по русскому тексту, зелёные; GnauralCore bun run test; typecheck и build обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-13",
+      "finishedAt": "2026-11-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. Перед шагом владелец решил два пограничных случая (п. 13): область редактора — «Трекбар», список голосов вида расписания — «Голоса». GnauralCore 19e6b4b: в ru.json переписаны все 48 значений со словом «дорож» — полоса трекбара → «полоса» (кнопки, меню «Раскладка», подсказки, тост «Полоса удалена», горячие клавиши, настройки), группа горячих клавиш и раздел «Внешний вид» → «Трекбар», scheduleTracks* → «Голоса»/«Всего голосов: N», scheduleTrackPatchFailed (патч голоса) → «…состояние голоса», tracksNoData → «его графики»; после правки в ru.json нет ни одной строки с «дорож». Исключений нет: в .vue/.ts GnauralCore, HostKitCore, хостов «дорож» встречается только в комментариях и console.warn. HostKitCore fce23a2: panel.tracksArea «Дорожки» → «Трекбар». en не трогали (LNP-D21). MindWaveCore 8689b3f: 19 файлов uitest — локаторы aria-label «Параметры дорожек» → «Параметры полос», «Скрытые дорожки» → «Скрытые полосы», «gtrack-дорожка» → «Полоса», T-192 — заголовки окон «Трекбар»/«Параметры полос». КРАСНЫЙ до: T-192 на сборке LNP3.7 — кнопки «Параметры полос» нет, сценарий оборвался по сроку. После пересборки зелёные: T-192 (21), T-193 (13), T-190 (27), T-191 (10), T-189 (14), T-04 (15), T-183 (13), T-38 (42), T-188 (13), T-08 (17), T-65 (21), T-119 (52), T-174 (10). Попутная находка: T-179, T-181, T-182, T-187 падали по сроку на поиске выпадашки «Скрытые» — она по настройке с LNP1.1 (LNP-D6, умолчание выкл), verify LNP1.1 эти сценарии не гонял (последний прогон 2026-11-01..04); сценарии теперь сами включают настройку через localStorage — зелёные: T-179 (20), T-181 (21), T-182 (45), T-187 (14). GnauralCore bun run test: 3072 pass, 9 skip, 0 fail; HostKitCore bun test: 190 pass, 0 fail; typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded."
+      ]
     },
     {
       "id": "LNP4.1",
@@ -652,6 +657,11 @@
       "at": "2026-11-13",
       "step": "LNP3.7",
       "note": "LNP3.7 done: разделы «Полосы» и «Голоса» (п. 13, LNP-D20, заменяет LNP-D18/D19); GnauralCore d1d8ded, MindWaveCore 8a662d6. Заведён LNP3.8 (термин «полоса», LNP-D21). Следующий — LNP3.8."
+    },
+    {
+      "at": "2026-11-13",
+      "step": "LNP3.8",
+      "note": "LNP3.8 done: «дорожка» → «полоса» в русском интерфейсе, область — «Трекбар», список голосов расписания — «Голоса» (LNP-D21); GnauralCore 19e6b4b, HostKitCore fce23a2, MindWaveCore 8689b3f. Следующий — LNP4.1."
     }
   ]
 }
