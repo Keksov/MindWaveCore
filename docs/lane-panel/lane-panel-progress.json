@@ -764,29 +764,43 @@
       "id": "LNP5.6",
       "phase": "5. Уборка и приёмка",
       "title": "Замечание п. 16.2: пояснения на форме и подсказки к каждому контролу блоков «Клипы» и «Аудио-графики» (LNP-D26)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP5.5"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-audio-lane-form.ts",
+        "MindWaveCore/uitest/src/probe-lane-solo-eye.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "юнит-замок «пояснения на форме, у каждого контрола блоков подсказка» — красный на HEAD, зелёный; uitest T-194 — пояснения видны, подсказка по наведению; соседи формы; GnauralCore bun run test; typecheck и build обоих хостов; validate-qa",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-14",
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore c0c751f: под подзаголовком «Клипы» аудиоформы — пояснение [data-lane-form-about=\"clips\"] («Где в расписании стоят клипы файла и какая громкость им задана. Это правится…»), под флажком «Аудио-графики» — [data-lane-form-about=\"audio\"] (gtrackSoloHint переписан: «Что получилось в звуке: волна и спектр готового звука голосов этой полосы (остальные заглушены). Только просмотр; высота волны — реальный уровень.»), перенесено над чипы. AppTooltip у каждого контрола: «Блоки», «Капсулы», «Скрыть» (слоты опций q-btn-toggle), «Баланс», «Полоса баланса» (неактивная — нативный title «Недоступно, пока график клипов скрыт», исключение 2 AGENTS.md); флажок «Аудио-графики», три чипа, кнопки шкалы lin/dB, кнопки размещения. 15 новых ключей в ru и en. Юнит lane-form.test.ts +4: заглушка контрола собирает подсказки через provide, все слоты рисуются; сначала две проверки прошли на HEAD сами (toEqual считает [undefined] равным []) — переведены на toStrictEqual; после этого КРАСНЫЕ на HEAD (LaneForm, ru, en подменены копиями, sha1 совпали) — 4 непрошедших; ЗЕЛЁНЫЕ 16/16 дважды. Регэксп пояснения экранирует текст (скобки в подсказке).",
+        "uitest (MindWaveCore 866fe0a): T-194 [1] — пояснения видны на форме, наведение на «Блоки» даёт подсказку; КРАСНЫЙ на сборке LNP5.5 (ровно эти 2 проверки), ЗЕЛЁНЫЙ дважды на сборке LNP5.6 (17). T-38 (probe-lane-solo-eye) сверял прежний текст подсказки «Волна/спектр только голосов» — переведён на «Что получилось в звуке», зелёный (42). Соседи зелёные: T-192 (21), T-190 (27), T-193 (13), T-170 (18), T-195 (24). GnauralCore bun run test: 3104 pass, 9 skip, 0 fail; typecheck обоих хостов — 0 ошибок (вторым проходом поймано приведение ru.audio к Record — через unknown); build обоих хостов — succeeded; HostKitCore 190/0; MindWaveCore/server 118/0, typecheck 0; validate-qa OK."
+      ]
     },
     {
       "id": "LNP5.7",
       "phase": "5. Уборка и приёмка",
       "title": "PAUSE — итоговая приёмка владельцем (повтор, после п. 16)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LNP5.6"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом (AGENTS п. 6a), на коде LNP5.6 (GnauralCore c0c751f, MindWaveCore 866fe0a): GnauralCore bun run test — 3104 pass / 9 skip / 0 fail; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/server bun run test — 118 pass / 0 fail; typecheck MindWaveCore/server 0, MindWaveCore/ui 0, Gnauralcity/ui 0; bun run build обоих хостов — succeeded; validate-qa OK. uitest на сборке LNP5.6 зелёные (состав — LNP5.6). Ждёт владельца."
+      ]
     }
   ],
   "log": [
@@ -914,6 +928,11 @@
       "at": "2026-11-14",
       "step": "LNP5.5",
       "note": "LNP5.5 done: шкала волны lin | dB в «Аудио-графиках» формы полосы (LNP-D25); GnauralCore fddffe4, MindWaveCore 4638a41. Следующий — LNP5.6."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LNP5.6",
+      "note": "LNP5.6 done: пояснения на форме и подсказки к контролам «Клипов» и «Аудио-графиков» (LNP-D26); GnauralCore c0c751f, MindWaveCore 866fe0a. Следующий — LNP5.7 (PAUSE), ждёт владельца."
     }
   ]
 }
