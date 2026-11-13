@@ -66,7 +66,7 @@ const rowEye = (aPage: Page, aRowId: string): Locator => aPage.locator(`[data-la
 // «Клипы» — режим, который у этой дорожки рисует график наверняка (в ней PCM-голос); у дорожки без тональных голосов
 // «База»/«Биения» графика не дают, и галка по ним ничего бы не доказала.
 const clipsMode = (aPage: Page): Locator => aPage.locator('[data-lane-panel] .lane-view__mode-box:has-text("Клипы")').first()
-const hiddenDropdown = (aPage: Page): Locator => aPage.locator('button[aria-label="Скрытые дорожки"]')
+const hiddenDropdown = (aPage: Page): Locator => aPage.locator('button[aria-label="Скрытые полосы"]')
 
 const errors: string[] = []
 try {
@@ -79,7 +79,7 @@ try {
   await main.waitForTimeout(2000)
 
   // [A] Панель «Параметры дорожек».
-  const panelButton = main.locator('button[aria-label="Параметры дорожек"]').first()
+  const panelButton = main.locator('button[aria-label="Параметры полос"]').first()
   const hasButton = await panelButton.isVisible().catch(() => false)
   check("[A] в тулбаре есть кнопка «Параметры дорожек»", hasButton)
   if (!hasButton) throw new Error("кнопки «Параметры дорожек» нет — дальше проверять нечем")

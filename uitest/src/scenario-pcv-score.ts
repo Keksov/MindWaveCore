@@ -41,7 +41,7 @@ const WIN = { startSec: 40, endSec: 220 }
 const PLOT_LEFT = 46 // GTRACK_AXIS_MARGIN.left
 const PLOT_RIGHT = 8 // GTRACK_AXIS_MARGIN.right
 const SCORE = "[data-overall-score]"
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 
 const lane = (aId: number, aVoiceIds: number[], aMode: string): Record<string, unknown> =>
   ({ id: aId, voiceIds: aVoiceIds, mode: aMode, modes: [aMode], modeHeights: { [aMode]: 160 }, hidden: false })
@@ -76,6 +76,8 @@ const browser = await chromium.launch({ headless: !headed })
 const noFollow = async (aPage: Page): Promise<void> => {
   // «Показывать выбранную точку» выключена: иначе выбор точки сдвигает окно графиков.
   await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-follow-viewport", "false") })
+  // LNP-D6 (lane-panel LNP1.1): выпадашка «Скрытые» в тулбаре — по настройке, умолчание выкл; сценарий читает её список.
+  await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-lane-hidden-toolbar-dropdown", "true") })
 }
 
 try {

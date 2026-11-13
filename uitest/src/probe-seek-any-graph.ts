@@ -213,7 +213,7 @@ try {
 
   // 2) ПУСТАЯ дорожка (SK-D4): кнопка «+ gtrack-дорожка» добавляет дорожку БЕЗ голосов.
   const lanesBefore = await page.locator("[data-gtrack-lane]").count()
-  await page.locator('button[aria-label="gtrack-дорожка"]').first().click()
+  await page.locator('button[aria-label="Полоса"]').first().click()
   await sleep(800)
   const lanesAfter = await page.locator("[data-gtrack-lane]").count()
   check("пустая дорожка добавлена", lanesAfter === lanesBefore + 1, `дорожек было ${lanesBefore}, стало ${lanesAfter}`)

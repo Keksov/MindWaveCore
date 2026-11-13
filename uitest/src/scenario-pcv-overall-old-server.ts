@@ -31,7 +31,7 @@ const PORT = uitestPort(3452)
 const SUMMARY_HINT = "сервер этой сборки не умеет считать сводки"
 const LEVELS_HINT = "Кривые слоёв в «Партитуре» недоступны"
 const GRAPH_NAMES = ["Партитура", "Громкость по голосам", "Стерео-карта"]
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 const notFound = JSON.stringify({ error: "API route not found" })
 
 /** Строки списка «Скрытые дорожки» (кнопки нет — список пуст). */

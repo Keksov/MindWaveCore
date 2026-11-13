@@ -133,7 +133,7 @@ const { uitestPort, withdrawSandboxDirEnv } = await import("./uitest-env.ts")
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3447)
 const GRAPH = "[data-overall-stereo-map]"
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 const TITLES = { "stereo-map": "Стерео-карта", score: "Партитура", "voice-levels": "Громкость по голосам" } as const
 
 if (withdrawSandboxDirEnv()) say("[проба] снимаю HK_SANDBOX_DIR: проба пишет свои фикстуры")

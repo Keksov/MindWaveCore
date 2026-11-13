@@ -90,7 +90,7 @@ const { corpusGnauralPath } = await import("./corpus-seed.ts")
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3450)
 const GRAPH = "[data-overall-voice-levels]"
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 const GRAPH_TITLE = "Громкость по голосам"
 const PLOT_LEFT = 46 // GTRACK_AXIS_MARGIN.left
 const PLOT_RIGHT = 8 // GTRACK_AXIS_MARGIN.right
@@ -103,6 +103,8 @@ const browser = await chromium.launch({ headless: !headed })
 const noFollow = async (aPage: Page): Promise<void> => {
   // «Показывать выбранную точку» выключена: иначе выбор точки сдвигает окно графиков.
   await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-follow-viewport", "false") })
+  // LNP-D6 (lane-panel LNP1.1): выпадашка «Скрытые» в тулбаре — по настройке, умолчание выкл; сценарий читает её список.
+  await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-lane-hidden-toolbar-dropdown", "true") })
 }
 
 interface DumpVoice { id: number; typeIndex: number; muted: boolean; description: string; audioFilePath: string; entries: unknown[] }

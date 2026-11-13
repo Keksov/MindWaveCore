@@ -54,7 +54,7 @@ try {
 
   // Временный вход появляется, только когда эффективный XML отличается от исходного, то есть при
   // solo или project-mute. Глушим первый голос через панель списка треков — это и есть project mute.
-  await page.locator('button[aria-label="Параметры дорожек"]').first().click().catch(() => undefined)
+  await page.locator('button[aria-label="Параметры полос"]').first().click().catch(() => undefined)
   await page.waitForTimeout(1200)
   const muteButtons = page.locator('button:has(i:text-is("volume_up")), button:has(i:text-is("volume_off"))')
   const muteCount = await muteButtons.count()

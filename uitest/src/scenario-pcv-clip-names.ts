@@ -38,7 +38,7 @@ const MARGIN = { left: 46, right: 8 }
 const NAME_FIELD_RIGHT = MARGIN.left - 5
 // Цвет прежней подписи на блоке (CLIP_LABEL_COLOR до PCV-D23) — его на блоках быть не должно.
 const OLD_LABEL_RGB = [0xe2, 0xe8, 0xf0]
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 
 const lane = (aId: number, aVoiceIds: number[], aMode: string, aHeight: number): Record<string, unknown> =>
   ({ id: aId, voiceIds: aVoiceIds, mode: aMode, modes: [aMode], modeHeights: { [aMode]: aHeight }, hidden: false })
@@ -101,7 +101,10 @@ try {
   const status = [await putSection(sandbox, projectId, "gtrackLanes", { lanes }), await putSection(sandbox, projectId, "viewTracks", { time: WIN, freq: null })]
   check("раскладка и окно записаны в проект песочницы", status.every((aS) => aS === 200), status.join("/"))
 
-  const page = await openForest(browser, sandbox, fixture)
+  // LNP-D6 (lane-panel LNP1.1): выпадашка «Скрытые» в тулбаре — по настройке, умолчание выкл; сценарий читает её список.
+  const page = await openForest(browser, sandbox, fixture, async (aPage) => {
+    await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-lane-hidden-toolbar-dropdown", "true") })
+  })
   for (const id of [1, 2, 3, 4]) await laneCanvas(page, id).waitFor({ timeout: 60_000 })
   await stripOf(page, 2).locator("canvas").waitFor({ timeout: 30_000 })
   await page.mouse.move(2, 2)

@@ -44,7 +44,7 @@ const sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures:
 const browser: Browser = await chromium.launch({ headless: !headed })
 
 const BARS = ".tracks-panel__gtrack-header[data-gtrack-lane-bar]"
-const listButton = (aPage: Page) => aPage.locator('button[aria-label="Параметры дорожек"]').first()
+const listButton = (aPage: Page) => aPage.locator('button[aria-label="Параметры полос"]').first()
 
 interface StripView { readonly id: string; readonly label: string; readonly eyes: number; readonly sounds: number }
 interface VoiceView { readonly id: string; readonly label: string; readonly mutes: number; readonly mixes: number; readonly muteIcon: string; readonly adds: number }

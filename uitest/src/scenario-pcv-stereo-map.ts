@@ -136,7 +136,7 @@ const { uitestPort, withdrawSandboxDirEnv } = await import("./uitest-env.ts")
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3451)
 const GRAPH = "[data-overall-stereo-map]"
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 const TITLES = { "stereo-map": "Стерео-карта", score: "Партитура", "voice-levels": "Громкость по голосам" } as const
 
 if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры")
@@ -146,6 +146,8 @@ const browser = await chromium.launch({ headless: !headed })
 const noFollow = async (aPage: Page): Promise<void> => {
   // «Показывать выбранную точку» выключена: иначе выбор точки сдвигает окно графиков.
   await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-follow-viewport", "false") })
+  // LNP-D6 (lane-panel LNP1.1): выпадашка «Скрытые» в тулбаре — по настройке, умолчание выкл; сценарий читает её список.
+  await aPage.addInitScript(() => { localStorage.setItem("gnauralcity-lane-hidden-toolbar-dropdown", "true") })
 }
 
 interface DumpVoice { id: number; typeIndex: number; muted: boolean; description: string; audioFilePath: string; entries: unknown[] }

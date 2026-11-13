@@ -32,7 +32,7 @@ const browser = await chromium.launch({ headless: !headed })
 const fixture = sandbox.fixturePaths[0]!
 
 const BARS = ".tracks-panel__gtrack-header[data-gtrack-lane-bar]"
-const panelButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Параметры дорожек"]').first()
+const panelButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Параметры полос"]').first()
 const panelOpen = async (aPage: Page): Promise<boolean> => (await panelButton(aPage).getAttribute("aria-expanded")) === "true"
 const barOf = (aPage: Page, aVoice: string): Locator => aPage.locator(BARS, { hasText: aVoice }).first()
 const nameOf = (aPage: Page, aVoice: string): Locator => barOf(aPage, aVoice).locator(".tracks-panel__gtrack-header-title--lane").first()

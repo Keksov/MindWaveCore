@@ -291,7 +291,7 @@ try {
   // Список скрытых читаем ДО скрытия: в корпусе уже лежат чужие скрытые дорожки, и возврат «первой
   // попавшейся» вернул бы чужую, а нашу оставил скрытой — корпус уехал бы молча.
   const hiddenList = async (): Promise<string[]> => {
-    const btn = page.locator('button[aria-label="Скрытые дорожки"]').first()
+    const btn = page.locator('button[aria-label="Скрытые полосы"]').first()
     if ((await btn.count()) === 0) return []
     await btn.click()
     await page.locator(".q-menu .q-item").first().waitFor({ timeout: 10_000 })
@@ -330,7 +330,7 @@ try {
     added.length === 1,
     `было ${hiddenAtStart.length}, стало ${hiddenAfter.length}; новых ${added.length}: ${added.map((i) => hiddenAfter[i]).join(" | ")}`,
   )
-  await page.locator('button[aria-label="Скрытые дорожки"]').first().click()
+  await page.locator('button[aria-label="Скрытые полосы"]').first().click()
   await page.locator(".q-menu .q-item").first().waitFor({ timeout: 10_000 })
   await page.locator(".q-menu .q-item").nth(added[0] ?? 0).click()
   await page.waitForTimeout(900)

@@ -342,7 +342,7 @@ try {
   // историю корпуса.
   if ((await editButtons.count()) < 2) {
     info("дорожек меньше двух — добавляю gtrack-дорожку, чтобы проверить переключение")
-    await page.locator('button[aria-label="gtrack-дорожка"]').first().click().catch(() => undefined)
+    await page.locator('button[aria-label="Полоса"]').first().click().catch(() => undefined)
     await page.waitForTimeout(2500)
   }
   const trackCount = await editButtons.count()

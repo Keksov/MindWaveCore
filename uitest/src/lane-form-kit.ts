@@ -45,7 +45,7 @@ export async function openLaneFormOf(aPage: Page, aLaneId: number | string, aTim
 
 /** Закрыть панель «Параметры дорожек» (прежнее «закрыть меню»). */
 export async function closeLaneForm(aPage: Page): Promise<void> {
-  const button = aPage.locator('button[aria-label="Параметры дорожек"]').first()
+  const button = aPage.locator('button[aria-label="Параметры полос"]').first()
   if ((await button.getAttribute("aria-expanded").catch(() => null)) === "true") await button.click()
   await aPage.locator(LANE_FORM).first().waitFor({ state: "detached", timeout: 5_000 }).catch(() => undefined)
 }

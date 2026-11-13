@@ -66,7 +66,7 @@ function differingShare(aLeft: CanvasPixels, aRight: CanvasPixels): number {
 
 const propsButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Свойства проекта"]').first()
 // LNP2.3: «Список треков» стал панелью «Параметры дорожек» — та же кнопка тулбара, новая подпись.
-const listButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Параметры дорожек"]').first()
+const listButton = (aPage: Page): Locator => aPage.locator('button[aria-label="Параметры полос"]').first()
 const editorSection = (aPage: Page): Locator => aPage.locator("[data-schedule-props-editor]").first()
 const settingButton = (aPage: Page, aSetting: string, aLabel: string): Locator =>
   aPage.locator(`[data-editor-setting="${aSetting}"] button:has-text("${aLabel}")`).first()

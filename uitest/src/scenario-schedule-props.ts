@@ -32,7 +32,7 @@ try {
 
   // (1) Кнопка стоит в общем тулбаре ПРАВЕЕ «Списка треков» — проверяем и наличие, и порядок.
   // lane-panel LNP2.3: «Список треков» стал панелью «Параметры дорожек» — та же кнопка (queue_music), новая подпись.
-  const listBtn = page.locator('button[aria-label="Параметры дорожек"]').first()
+  const listBtn = page.locator('button[aria-label="Параметры полос"]').first()
   // NP3.5 (NP-D10): кнопка та же (иконка tune, тот же тумблер панели) — переехала ПОДПИСЬ:
   // audio.schedulePropsTitle «Свойства расписания» → audio.projectPropsTitle «Свойства проекта».
   const propsBtn = page.locator('button[aria-label="Свойства проекта"]').first()

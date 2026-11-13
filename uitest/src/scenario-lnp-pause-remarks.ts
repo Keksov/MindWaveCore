@@ -51,7 +51,7 @@ const sandbox = await startSandboxServer({ port: PORT, sandboxDir, copyFixtures:
 const browser: Browser = await chromium.launch({ headless: !headed })
 
 const BARS = ".tracks-panel__gtrack-header[data-gtrack-lane-bar]"
-const listButton = (aPage: Page) => aPage.locator('button[aria-label="Параметры дорожек"]').first()
+const listButton = (aPage: Page) => aPage.locator('button[aria-label="Параметры полос"]').first()
 const propsButton = (aPage: Page) => aPage.locator('button[aria-label="Свойства проекта"]').first()
 
 interface Box { top: number; bottom: number; left: number; right: number; height: number; scrollH: number; clientH: number }
@@ -140,7 +140,7 @@ try {
     [...document.querySelectorAll<HTMLElement>(".panel-window__title")].map((aEl) => (aEl.textContent ?? "").trim()))
   const duplicates = titles.filter((aT, aI) => titles.indexOf(aT) !== aI)
   check("[1] у открытых панелей нет одинаковых заголовков; есть «Дорожки» и «Параметры дорожек»",
-    duplicates.length === 0 && titles.includes("Дорожки") && titles.includes("Параметры дорожек"), JSON.stringify(titles))
+    duplicates.length === 0 && titles.includes("Трекбар") && titles.includes("Параметры полос"), JSON.stringify(titles))
 
   // [2] Узкая панель: список сверху со своей прокруткой, форма на экране.
   const n = await lanePanelLayout(narrow)

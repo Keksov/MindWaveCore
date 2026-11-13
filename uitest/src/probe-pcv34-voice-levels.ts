@@ -87,7 +87,7 @@ const { corpusGnauralPath } = await import("./corpus-seed.ts")
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3446)
 const GRAPH = "[data-overall-voice-levels]"
-const HIDDEN_BUTTON = 'button[aria-label="Скрытые дорожки"]'
+const HIDDEN_BUTTON = 'button[aria-label="Скрытые полосы"]'
 const GRAPH_TITLE = "Громкость по голосам"
 const PLOT_LEFT = 46 // GTRACK_AXIS_MARGIN.left
 const PLOT_RIGHT = 8 // GTRACK_AXIS_MARGIN.right
