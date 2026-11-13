@@ -585,19 +585,30 @@
       "id": "LNP4.2",
       "phase": "4. Общие графики",
       "title": "Строки «Общая волна» / «Общий спектр»: справа встроенные формы (LNP-D9), снимок и действия расширены; шестерёнки заголовков общих графиков открывают панель на своей строке",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP4.1"],
       "artifacts": [
         "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
         "GnauralCore/ui/composables/lane-panel-model.ts",
-        "GnauralCore/ui/components/TracksPanel.vue"
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "MindWaveCore/uitest/src/scenario-lnp-waveform-form.ts",
+        "MindWaveCore/uitest/src/probe-sa22-auto-range-toggle.ts",
+        "MindWaveCore/uitest/src/scenario-reconfigure-after-edit.ts",
+        "MindWaveCore/uitest/src/scenario-lnp-pause-remarks.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "uitest в отсоединённом окне: правка параметра волны и спектра меняет картинку в главном окне (красный до правки); шестерёнка заголовка открывает панель на строке; GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-13",
+      "finishedAt": "2026-11-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore ff09cac: снимок панели несёт overallForm — форму ВЫБРАННОЙ строки «Общая волна» (снимок формы волны вкладки, LNP-D23) или «Общий спектр» (useOverridesSnapshot — тот же снимок, что у «Параметров» спектра); у прочих строк и без выбора — null (снимок отсоединённого окна не растёт). Действия waveform-form / spectrum-form оборачивают жест формы; применитель отдаёт их контексту вкладки (applyWaveformFormAction с контекстом общей волны, useApplyOverridesAction). LanePanelView: правая область при форме дорожки ИЛИ форме общего графика (LNP-D17); WaveformSettingsView и SpectrogramOverridesView (лениво) в [data-lane-panel-overall-form]. TracksPanel: шестерёнки заголовков общей волны и общего спектра и Shift+M → toggleOverallInPanel — выбор строки + открыть панель поверх; повторное нажатие при открытой панели на этой строке закрывает её (как прежняя шестерёнка спектра закрывала своё окно); подсветка шестерёнки — панель открыта на её строке. Вход openWaveformSettingsGroup и ссылка на окно «Параметры» спектра из TracksPanel удалены; сами диалог волны (шестерёнка канала в режиме наложения, соло-волна полосы — LNP-D11) и окно спектра остаются до LNP5.1. Юнит: lane-panel-model.test.ts +1 (overallForm только у выбранной волны/спектра, JSON), lane-panel-actions.test.ts +2 строки таблицы (маршрут обёрнутых жестов) и полнота видов — 58/58. MindWaveCore 26d6b3a: T-195 переписан на вход через панель + [6] спектр + [7] отсоединённое окно (жест формы волны в ребёнке пишет localStorage главного окна): КРАСНЫЙ на сборке LNP4.1 — шестерёнка открывала диалог, 5 непрошедших в [0], оборвался; ЗЕЛЁНЫЙ дважды на сборке LNP4.2 (24 проверки). T-93 и T-153 искали окно .panel-window:has(.spectrum-settings-dialog__body) — теперь форму в панели, ожидания прежние; T-153 сначала упал: в колонке панели (~500px) форма спектра «гармошкой», поле «Окно» в свёрнутой группе «FFT-фильтр» (проба: content display:none у q-expansion-item--collapsed; снимок экрана — форма в панели работает) — сценарий раскрывает группу, если поле не видно; затем T-153 зелёный дважды (10), T-93 зелёный дважды (19/19). T-192 [6]: у строки «Общая волна» теперь форма — ожидание по наличию формы; зелёный (21). Соседи зелёные: T-190 (27), T-38 (42), T-193 (13), T-191 (10), T-194 (8). GnauralCore bun run test: 3086 pass, 9 skip, 0 fail (+3). typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded. Замечено: в узкой колонке шапка формы спектра обрезает подпись кнопки закладок пресетов (видно «П») — вёрстка самой формы при ширине ~350px, не правилась."
+      ]
     },
     {
       "id": "LNP5.1",
@@ -723,6 +734,11 @@
       "at": "2026-11-13",
       "step": "LNP4.1",
       "note": "LNP4.1 done: форма волны — чистый вид + модель + регистратор активной вкладки (LNP-D8, LNP-D23); T-195; GnauralCore 82d870b, MindWaveCore 1b93e16. Следующий — LNP4.2."
+    },
+    {
+      "at": "2026-11-13",
+      "step": "LNP4.2",
+      "note": "LNP4.2 done: формы общей волны и спектра в панели, шестерёнки → панель на строке (LNP-D9); GnauralCore ff09cac, MindWaveCore 26d6b3a. Следующий — LNP5.1."
     }
   ]
 }
