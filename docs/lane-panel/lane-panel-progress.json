@@ -139,6 +139,20 @@
       "decidedAt": "2026-11-12",
       "by": "owner",
       "rationale": "П. 12: «Почему у дорожек ForestMeditation есит вложенные элементы …, а у Full Moon их нет?» — у голосов Full Moon по одной дорожке; выбран вариант «Имя голоса первым (Recommended)»: список читается по голосам везде одинаково, строк не прибавляется."
+    },
+    {
+      "id": "LNP-D20",
+      "title": "Список панели — раздел «Полосы» (строка = полоса трекбара, подпись «Голос: режимы», только глаз) и раздел «Голоса» (звук, микс, «+ полоса»); заменяет LNP-D18 и LNP-D19",
+      "decidedAt": "2026-11-13",
+      "by": "owner",
+      "rationale": "П. 13: «Полная путаница между понятиями Голос и Дорожка. Предложи варианты выхода из этой ситуации» — выбран вариант «Список = полосы (Recommended)»: строка — ровно одна полоса трекбара, совмещение видно в подписи; звук и микс — свойства голоса, отдельный раздел."
+    },
+    {
+      "id": "LNP-D21",
+      "title": "В русском интерфейсе полоса графиков называется «полоса», не «дорожка»; код, ключи локалей и en не меняются",
+      "decidedAt": "2026-11-13",
+      "by": "owner",
+      "rationale": "П. 13, вопрос о термине: «дорожка» в аудиоредакторах значит «источник звука» — выбран вариант «Полоса (Recommended)»."
     }
   ],
   "steps": [
@@ -384,7 +398,7 @@
     },
     {
       "id": "LNP3.4",
-      "phase": 3,
+      "phase": "3. Трекбар",
       "title": "Замечание п. 10: правая область панели — только при выбранной строке с формой (LNP-D17)",
       "status": "done",
       "executor": "opus",
@@ -401,11 +415,13 @@
       "startedAt": "2026-11-12",
       "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": "Исполнитель Opus. Владелец п. 10: заглушка «Выберите дорожку слева…» в узкой панели неверна — область показывать только при выбранной дорожке. LanePanelView: область .lane-panel__detail рисуется только при snapshot.form !== null, модификатор тела lane-panel__body--list-only снимает max-width (широкая) и max-height 40% (узкая); заглушки и ключи lanePanelPick/lanePanelOverallHint удалены (GnauralCore dc662c4). Попутно по разрешению владельца закоммичена его правка TracksPanel.vue — кнопка «Параметры дорожек» первой в тулбаре (GnauralCore 774b6b3). Замок T-192 дополнен проверкой [6] (MindWaveCore f8f88b9): КРАСНЫЙ на LanePanelView/локалях с HEAD 774b6b3 (подмена копиями, sha1 после возврата совпали) — 5 непрошедших: узкая — область с заглушкой 417px, список сжат до 278 из 695px; строка overall-wave — область есть; широкая — область 499px, список 399 из 898px. ЗЕЛЁНЫЙ дважды на сборке LNP3.4 (21 проверка из 21). Соседние замки на той же сборке зелёные: T-190, T-191, T-38, T-174, T-119, T-188, T-189. GnauralCore bun run test: 3071 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui (оба прохода) — 0 ошибок; build обоих хостов — succeeded. validate-qa OK (192 теста)."
+      "evidence": [
+        "Исполнитель Opus. Владелец п. 10: заглушка «Выберите дорожку слева…» в узкой панели неверна — область показывать только при выбранной дорожке. LanePanelView: область .lane-panel__detail рисуется только при snapshot.form !== null, модификатор тела lane-panel__body--list-only снимает max-width (широкая) и max-height 40% (узкая); заглушки и ключи lanePanelPick/lanePanelOverallHint удалены (GnauralCore dc662c4). Попутно по разрешению владельца закоммичена его правка TracksPanel.vue — кнопка «Параметры дорожек» первой в тулбаре (GnauralCore 774b6b3). Замок T-192 дополнен проверкой [6] (MindWaveCore f8f88b9): КРАСНЫЙ на LanePanelView/локалях с HEAD 774b6b3 (подмена копиями, sha1 после возврата совпали) — 5 непрошедших: узкая — область с заглушкой 417px, список сжат до 278 из 695px; строка overall-wave — область есть; широкая — область 499px, список 399 из 898px. ЗЕЛЁНЫЙ дважды на сборке LNP3.4 (21 проверка из 21). Соседние замки на той же сборке зелёные: T-190, T-191, T-38, T-174, T-119, T-188, T-189. GnauralCore bun run test: 3071 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui (оба прохода) — 0 ошибок; build обоих хостов — succeeded. validate-qa OK (192 теста)."
+      ]
     },
     {
       "id": "LNP3.5",
-      "phase": 3,
+      "phase": "3. Трекбар",
       "title": "Замечание п. 11: группы голоса в списке панели «Параметры дорожек» (LNP-D18)",
       "status": "done",
       "executor": "opus",
@@ -424,11 +440,13 @@
       "startedAt": "2026-11-12",
       "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": "Исполнитель Opus. Владелец п. 11 (строка на каждый режим голоса избыточна) — выбран вариант «Группа голоса». Модель: строка дорожки несёт voiceIds, чистая groupLanePanelRows собирает соседние дорожки одного состава (≥ 2) в группу, порядок стека не меняется; вид LanePanelView: заголовок группы (шеврон, полоса, имя, звук и микс один раз, сводка «N · видно M» в свёрнутой), дорожки группы с отступом, подпись режимами, только глаз; свёртка — ref вида, выбор дорожки в свёрнутой группе её разворачивает (GnauralCore c18be52). Юнит-замок lane-panel-model.test.ts: +3 теста (группа в порядке стека, звук/микс голоса, JSON; разорванная серия — две группы с разными ключами, одиночка — строка; дорожки без голосов не группируются) — 15/15. T-193 scenario-lnp-voice-groups.ts (MindWaveCore 252d93e): КРАСНЫЙ на LanePanelView/lane-panel-model/локалях с HEAD dc662c4 (подмена копиями, sha1 совпали) — групп нет, у 8 дорожек свои звук и микс, подпись с именем голоса; ЗЕЛЁНЫЙ дважды (11 проверок: группы, звук/микс один раз, подписи, звук заголовка туда-обратно, свёртка и сводка «4 · видно 3», разворот по клику на трекбаре, отсоединённое окно). Соседи на той же сборке зелёные: T-192, T-190, T-191, T-38, T-174, T-119, T-188, T-189. GnauralCore bun run test: 3074 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded."
+      "evidence": [
+        "Исполнитель Opus. Владелец п. 11 (строка на каждый режим голоса избыточна) — выбран вариант «Группа голоса». Модель: строка дорожки несёт voiceIds, чистая groupLanePanelRows собирает соседние дорожки одного состава (≥ 2) в группу, порядок стека не меняется; вид LanePanelView: заголовок группы (шеврон, полоса, имя, звук и микс один раз, сводка «N · видно M» в свёрнутой), дорожки группы с отступом, подпись режимами, только глаз; свёртка — ref вида, выбор дорожки в свёрнутой группе её разворачивает (GnauralCore c18be52). Юнит-замок lane-panel-model.test.ts: +3 теста (группа в порядке стека, звук/микс голоса, JSON; разорванная серия — две группы с разными ключами, одиночка — строка; дорожки без голосов не группируются) — 15/15. T-193 scenario-lnp-voice-groups.ts (MindWaveCore 252d93e): КРАСНЫЙ на LanePanelView/lane-panel-model/локалях с HEAD dc662c4 (подмена копиями, sha1 совпали) — групп нет, у 8 дорожек свои звук и микс, подпись с именем голоса; ЗЕЛЁНЫЙ дважды (11 проверок: группы, звук/микс один раз, подписи, звук заголовка туда-обратно, свёртка и сводка «4 · видно 3», разворот по клику на трекбаре, отсоединённое окно). Соседи на той же сборке зелёные: T-192, T-190, T-191, T-38, T-174, T-119, T-188, T-189. GnauralCore bun run test: 3074 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded."
+      ]
     },
     {
       "id": "LNP3.6",
-      "phase": 3,
+      "phase": "3. Трекбар",
       "title": "Замечание п. 12: подпись одиночной дорожки — «Голос · режим» (LNP-D19)",
       "status": "done",
       "executor": "opus",
@@ -443,7 +461,53 @@
       "startedAt": "2026-11-12",
       "finishedAt": "2026-11-12",
       "blockedReason": null,
-      "evidence": "Исполнитель Opus. Владелец п. 12 спросил, почему у Full Moon нет вложенных строк: у его голосов по одной дорожке — группы нет по LNP-D18; выбрано «Имя голоса первым». LanePanelView: rowParts → главное (голоса) и уточнение (режимы) в .lane-panel__label-sub с opacity 0.6; в группе — только режимы, как было; title — полная подпись (GnauralCore 32a8ab1). T-193 дополнен [0] (MindWaveCore 6e5b6ed): КРАСНЫЙ на сборке LNP3.5 (c18be52) — «Базовая частота · GroupVoiceA», уточнения нет; ЗЕЛЁНЫЙ дважды на сборке LNP3.6 (12 проверок). Соседи зелёные: T-192, T-190, T-191, T-38, T-174, T-119, T-188, T-189 (подписи там сверяются по вхождению). GnauralCore bun run test: 3074 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded."
+      "evidence": [
+        "Исполнитель Opus. Владелец п. 12 спросил, почему у Full Moon нет вложенных строк: у его голосов по одной дорожке — группы нет по LNP-D18; выбрано «Имя голоса первым». LanePanelView: rowParts → главное (голоса) и уточнение (режимы) в .lane-panel__label-sub с opacity 0.6; в группе — только режимы, как было; title — полная подпись (GnauralCore 32a8ab1). T-193 дополнен [0] (MindWaveCore 6e5b6ed): КРАСНЫЙ на сборке LNP3.5 (c18be52) — «Базовая частота · GroupVoiceA», уточнения нет; ЗЕЛЁНЫЙ дважды на сборке LNP3.6 (12 проверок). Соседи зелёные: T-192, T-190, T-191, T-38, T-174, T-119, T-188, T-189 (подписи там сверяются по вхождению). GnauralCore bun run test: 3074 pass, 9 skip, 0 fail. typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded."
+      ]
+    },
+    {
+      "id": "LNP3.7",
+      "phase": "3. Трекбар",
+      "title": "Замечание п. 13: список панели — разделы «Полосы» и «Голоса», группы удалены (LNP-D20)",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": ["LNP3.6"],
+      "artifacts": [
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/components/TrackListRemote.vue",
+        "GnauralCore/ui/composables/lane-panel-host.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-strips-voices.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "юнит-замок раздела «Голоса»; T-193 (новый сценарий) красный на сборке LNP3.6, зелёный дважды; соседние замки панели T-192/T-190/T-191/T-38/T-174/T-119/T-188/T-189; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": "2026-11-13",
+      "finishedAt": "2026-11-13",
+      "blockedReason": null,
+      "evidence": [
+        "Исполнитель Opus. Владелец п. 13: «Полная путаница между понятиями Голос и Дорожка» — выбрано «Список = полосы». Модель: снимок несёт voices (все голоса по порядку модели, звук, микс, laneCount) вместо orphanVoices; groupLanePanelRows и тип группы удалены. Вид LanePanelView: раздел «Полосы» — строка на блок стека, подпись «Голос: режим + режим», только глаз; раздел «Голоса» — точка, имя, звук (set-voice-muted), микс (set-voice-in-mix), у голоса без полосы «+ дорожка» и прежний data-lane-panel-orphan; группы, свёртка и сводка удалены вместе с ключами lanePanelOrphans/lanePanelGroupSummary, добавлены lanePanelStrips/lanePanelVoices (GnauralCore d1d8ded). Юнит lane-panel-model.test.ts: 3 теста групп заменены тестом раздела «Голоса» — 13/13. T-193 переписан (MindWaveCore 8a662d6): scenario-lnp-voice-groups.ts удалён, scenario-lnp-strips-voices.ts — КРАСНЫЙ на сборке LNP3.6 (не пересобранный server/public): 7 непрошедших (разделов нет, у полосы звук и микс, подпись «GroupVoiceA · Базовая частота», 2 группы на «по полосе на режим»), оборвался на звуке в «Голосах»; ЗЕЛЁНЫЙ дважды на сборке LNP3.7 (13 проверок). Соседи зелёные: T-192 (21), T-190 (27), T-191 (10), T-38 (42), T-174 (10), T-119 (OK), T-188 (13), T-189 (14). GnauralCore bun run test: 3072 pass, 9 skip, 0 fail (было 3074: −3 теста групп, +1). typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded. Термин «полоса» в остальном интерфейсе — LNP3.8."
+      ]
+    },
+    {
+      "id": "LNP3.8",
+      "phase": "3. Трекбар",
+      "title": "Замечание п. 13: «дорожка» → «полоса» в русском интерфейсе (LNP-D21)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LNP3.7"],
+      "artifacts": [
+        "GnauralCore/ui/i18n/ru.json",
+        "MindWaveCore/uitest/src/"
+      ],
+      "verify": "в ru.json не осталось «дорожк» в значениях про полосу трекбара (список исключений — в evidence); uitest-сценарии, ищущие по русскому тексту, зелёные; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
     },
     {
       "id": "LNP4.1",
@@ -451,7 +515,7 @@
       "title": "Форма волны — чистый вид + модель снимка/действий (по образцу SpectrogramOverridesView), выделенная из q-dialog TracksPanel (каналы, связка, моно соло-волны); состояние — в модульный синглтон (LNP-D8); диалог работает на новой форме, поведение не меняется",
       "status": "pending",
       "executor": "opus",
-      "dependsOn": ["LNP3.6"],
+      "dependsOn": ["LNP3.8"],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
@@ -583,6 +647,11 @@
       "at": "2026-11-12",
       "step": "LNP3.6",
       "note": "LNP3.6 done: подпись одиночной дорожки «Голос · режим» (п. 12, LNP-D19); GnauralCore 32a8ab1, MindWaveCore 6e5b6ed. Следующий — LNP4.1."
+    },
+    {
+      "at": "2026-11-13",
+      "step": "LNP3.7",
+      "note": "LNP3.7 done: разделы «Полосы» и «Голоса» (п. 13, LNP-D20, заменяет LNP-D18/D19); GnauralCore d1d8ded, MindWaveCore 8a662d6. Заведён LNP3.8 (термин «полоса», LNP-D21). Следующий — LNP3.8."
     }
   ]
 }
