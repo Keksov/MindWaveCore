@@ -614,15 +614,29 @@
       "id": "LNP5.1",
       "phase": "5. Уборка и приёмка",
       "title": "Удалить мёртвое: TrackListView и его действия, LaneViewDropdown (если без потребителя), отдельные точки входа общих форм (по ответу на PAUSE LNP3.2), неиспользуемые ключи локалей; uitest-селекторы и пробы",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP4.2"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/module.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/composables/use-follow-viewport.test.ts",
+        "GnauralCore/ui/composables/voice-actions.test.ts",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "GnauralCore bun run test; typecheck и сборка обоих хостов; validate-qa.js; затронутые uitest-сценарии зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-13",
+      "finishedAt": "2026-11-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore d88598f (−801/+32 строки): удалены без потребителей (проверено по импортам во всех UI-деревьях хостов, модулей и uitest) TrackListView.vue, track-list-model.ts, track-list-actions.ts (+ его тест), use-track-list-snapshot.ts, LaneViewDropdown.vue; по ответу PAUSE LNP3.2 (LNP-D9, «Удалить») — окно «Параметры» общего спектра: SpectrumSettingsDialog.vue, SpectrogramOverridesPanel.vue, SpectrogramOverridesRemote.vue, stores/spectrum-settings-panel.ts, регистрация панели spectrum-settings в module.ts, её место в дереве и в списке панелей AudioPage. Устаревшая ячейка spectrum-settings в сохранённой раскладке дока вычищается при загрузке (layout.undockPanel) — проверено разовой пробой: подложенная ячейка после перезагрузки исчезла из gnauralcity-panel-layout. Шестерёнка канала в режиме наложения (WS-D5) ведёт в панель на «Общая волна», функция openWaveformSettings удалена; диалог волны TracksPanel — только соло-волна полосы (LNP-D11). Вариант 'menu' формы полосы (рисовала только удалённая выпадашка) удалён: LaneForm без пропа variant, блоки «Голоса» и разрушающий — всегда; lane-form.test.ts — без варианта, тест меню заменён проверкой «Удалить полосу без адресата». Ключи локалей, нужные только удалённым файлам (скан по ru.json): gtrackViewMenu, entityOverallSpectrum, gtrackModeLabel — убраны из ru и en. use-follow-viewport.test.ts — без проверки снимка «Списка треков» (его нет); voice-actions.test.ts — образец исходника скана LaneViewDropdown.vue → LaneForm.vue (тест-скан упал, пока образец указывал на удалённый файл). uitest: селекторы удалённого (.spectrum-settings-dialog__body — уже переведены в LNP4.2; .lane-view__caret/.lane-view__menu — только проверки отсутствия в T-38/T-191) правок не потребовали. Сценарии на сборке LNP5.1 зелёные: T-195 (24), T-93 (19/19), T-153 (10), T-190 (27), T-191 (10), T-192 (21), T-193 (13), T-194 (8), T-38 (42), T-89 (32), T-119 (52), T-174 (10). GnauralCore bun run test: 3072 pass, 9 skip, 0 fail (было 3086: ушли тесты track-list-actions и варианта menu); HostKitCore bun test: 190 pass, 0 fail; typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded; validate-qa OK."
+      ]
     },
     {
       "id": "LNP5.2",
@@ -739,6 +753,11 @@
       "at": "2026-11-13",
       "step": "LNP4.2",
       "note": "LNP4.2 done: формы общей волны и спектра в панели, шестерёнки → панель на строке (LNP-D9); GnauralCore ff09cac, MindWaveCore 26d6b3a. Следующий — LNP5.1."
+    },
+    {
+      "at": "2026-11-13",
+      "step": "LNP5.1",
+      "note": "LNP5.1 done: уборка мёртвого (окно «Параметры» спектра, «Список треков», меню-глаз, вариант 'menu', 3 ключа локалей); GnauralCore d88598f. Следующий — LNP5.2 (PAUSE)."
     }
   ]
 }
