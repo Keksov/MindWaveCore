@@ -34,15 +34,22 @@
       "id": "ACS1.1",
       "phase": "1. Исправление",
       "title": "evictLru: предел числа только для фоновых файлов (ACS-D1), строка следа (ACS-D2); юнит-замки",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session-eviction.test.ts",
+        "GnauralCore/server/spectrogram-session-keep-all.test.ts"
+      ],
       "verify": "юнит-замки spectrogram-session-eviction.test.ts — семь графиков показанного файла живы (красный на HEAD), фоновый сверх шести отдаёт давнейший, ушедший в фон снова ограничен; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-14",
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore da330c5: evictLru.overCountFile считает предел числа (6) только у фоновых файлов (не в shownFiles) — ACS-D1; показанный файл сверх шести — строка следа «analysis count over cap, shown file kept file=… analyses=N» один раз на превышение (shownOverCount) — ACS-D2. Юнит spectrogram-session-eviction.test.ts +2 (схема, каждый набор соло — свой анализ): семь графиков показанного файла (микс + шесть соло, как у владельца) живы; файл, ушедший в фон, снова отдаёт давнейший — контроль, что предел не выключен. Замок ET4.4 в spectrogram-session-keep-all.test.ts держал прежнее поведение («седьмой анализ файла вытесняет давнейший того же файла») — переписан по ACS-D1: у показанного все семь живы и есть строка следа, после открытия третьего файла уступает давнейший анализ ушедшего в фон, соседний не тронут. КРАСНЫЕ на HEAD (spectrogram-session.ts подменён копией, sha1 после возврата совпал) — 2 непрошедших (оба новых ожидания); ЗЕЛЁНЫЕ 13/13 дважды; проба триажа — 7 из 7 живы.",
+        "Риск плана «графики без spectrogram:close копились бы» проверен по коду: SpectrogramView.vue и WaveformView.vue зовут spec.close() в onBeforeUnmount — скрытый график анализ освобождает. GnauralCore bun run test: 3106 pass, 9 skip, 0 fail; MindWaveCore/server bun run test 118/0 (до правки замка), typecheck 0. Правка серверная: запущенный сервер владельца (Gnauralcity, 3310) подхватит её только после перезапуска программы."
+      ]
     },
     {
       "id": "ACS1.2",
@@ -78,6 +85,11 @@
       "at": "2026-11-14",
       "step": "ACS1.1",
       "note": "План по находке F-0118 (/qa triage → plan); исполнение по выбору владельца «Чинить сейчас» — до приёмки lane-panel."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "ACS1.1",
+      "note": "ACS1.1 done: предел числа анализов — только у фоновых файлов (ACS-D1), след превышения у показанного (ACS-D2); GnauralCore da330c5. Следующий — ACS1.2."
     }
   ]
 }
