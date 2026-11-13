@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "plan": "analysis-count-shown",
+  "planDoc": "analysis-count-shown-plan.md",
+  "title": "Предел числа анализов не вытесняет графики показанного файла (F-0118)",
+  "status": "active",
+  "createdAt": "2026-11-14",
+  "updatedAt": "2026-11-14",
+  "decisions": [
+    {
+      "id": "ACS-D1",
+      "title": "Предел числа анализов на файл не касается показанного файла: считаются только фоновые; показанный ограничивает только предел байт, который его не трогает",
+      "decidedAt": "2026-11-14",
+      "by": "owner",
+      "rationale": "Владелец, вариант «Чинить сейчас (Recommended)»: «предел по числу больше не выбрасывает анализы показанного файла, память по-прежнему сторожит предел в 3 ГБ (он выбрасывает только фоновые файлы)». F-0118: седьмой график спектра вытеснял общий спектр L на экране."
+    },
+    {
+      "id": "ACS-D2",
+      "title": "Строка следа, когда показанный файл держит больше шести анализов",
+      "decidedAt": "2026-11-14",
+      "by": "claude",
+      "rationale": "Рост памяти показанного файла должен быть виден в ui-diag, как «nothing evicted» у бюджета."
+    },
+    {
+      "id": "ACS-D3",
+      "title": "Самовосстановление графика (переоткрытие на «no active analysis») — вне объёма",
+      "decidedAt": "2026-11-14",
+      "by": "claude",
+      "rationale": "Владелец выбрал вариант без него; остаётся в рисках плана."
+    }
+  ],
+  "steps": [
+    {
+      "id": "ACS1.1",
+      "phase": "1. Исправление",
+      "title": "evictLru: предел числа только для фоновых файлов (ACS-D1), строка следа (ACS-D2); юнит-замки",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [],
+      "verify": "юнит-замки spectrogram-session-eviction.test.ts — семь графиков показанного файла живы (красный на HEAD), фоновый сверх шести отдаёт давнейший, ушедший в фон снова ограничен; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ACS1.2",
+      "phase": "1. Исправление",
+      "title": "Регрессионный замок scenario-analysis-count-shown.ts: семь соло-спектров + общий спектр, «no active analysis» нет",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["ACS1.1"],
+      "artifacts": [],
+      "verify": "сценарий красный на сборке до ACS1.1, зелёный дважды; соседи T-150, T-153, T-93; tests.json (гвард QA-I84, fast), F-0118 regressionTest; validate-qa",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ACS1.3",
+      "phase": "1. Исправление",
+      "title": "PAUSE — владелец смотрит свою раскладку ForestMeditation: общий спектр L рисуется",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["ACS1.2"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-14",
+      "step": "ACS1.1",
+      "note": "План по находке F-0118 (/qa triage → plan); исполнение по выбору владельца «Чинить сейчас» — до приёмки lane-panel."
+    }
+  ]
+}
