@@ -160,6 +160,13 @@
       "decidedAt": "2026-11-13",
       "by": "owner",
       "rationale": "П. 14: «Для аудио дорожек/клипов должен быть другой набор настроек (точно тут не нужны базовая частота и частота биений). Предложи варианты» — выбран вариант «Своя форма для аудио». У аудиофайла нет частоты (PCV-D17), «Полоса баланса» в обычной форме — один флаг под двумя режимами."
+    },
+    {
+      "id": "LNP-D23",
+      "title": "Форма волны: значения остаются у вкладки и в проекте (PR-D13), «синглтон» LNP-D8 — регистратор активной вкладки, а не общий набор значений",
+      "decidedAt": "2026-11-13",
+      "by": "claude",
+      "rationale": "Замер перед LNP4.1 (риск плана): настройки общей волны свои у каждой вкладки (ref TracksPanel + секция проекта waveform, PR-D13). Общий набор значений сменил бы поведение, а шаг требует его не менять; регистратор (как lane-panel-host) даёт панели и отсоединённому окну форму активной вкладки, не трогая хранение."
     }
   ],
   "steps": [
@@ -553,17 +560,26 @@
       "id": "LNP4.1",
       "phase": "4. Общие графики",
       "title": "Форма волны — чистый вид + модель снимка/действий (по образцу SpectrogramOverridesView), выделенная из q-dialog TracksPanel (каналы, связка, моно соло-волны); состояние — в модульный синглтон (LNP-D8); диалог работает на новой форме, поведение не меняется",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP3.9"],
       "artifacts": [
-        "GnauralCore/ui/components/TracksPanel.vue"
+        "GnauralCore/ui/components/WaveformSettingsView.vue",
+        "GnauralCore/ui/composables/waveform-form-model.ts",
+        "GnauralCore/ui/composables/waveform-form-host.ts",
+        "GnauralCore/ui/composables/waveform-form-model.test.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "MindWaveCore/uitest/src/scenario-lnp-waveform-form.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "сначала замер: что из состояния формы per-tab, что общее; юниты модели; сценарии волны зелёные без правок ожиданий; GnauralCore bun run test; typecheck и сборка обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-13",
+      "finishedAt": "2026-11-13",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. ЗАМЕР (риск плана «форма волны сейчас в экземпляре вкладки»): настройки общей волны — свои у каждой вкладки (ref TracksPanel: waveformScales/Colors/Opacities, группа «Оба», waveformLinkChannels; при открытии файла читается секция проекта waveform, PR-D13; localStorage — умолчание редактора). Перенос значений в общий модуль сменил бы поведение — решение LNP-D23: синглтон = регистратор активной вкладки, значения у вкладки. GnauralCore 82d870b: waveform-form-model.ts — снимок (stereo, link, группы both/channel0/channel1, opacityShown), действия set-scale/set-color/set-opacity/set-link с областью, правила groupForScope/styleForScope/scopeControlsDisabled/waveformScopeItems/coerceWaveformScope и applyWaveformFormAction — прежние правила диалога (WS1.1, WS1.4, WS-D3/D4/D9, VS2.5, R4); WaveformSettingsView.vue — чистый вид (v-model:scope, классы диалога прежние, CSS тела перенесён); waveform-form-host.ts — регистратор (TracksPanel регистрирует форму общей волны с признаком активной вкладки); TracksPanel: тело q-dialog → <waveform-settings-view>, геттеры снимка — прежние геттеры диалога, соло-волна полосы — тот же вид в моно-режиме с записью в стиль полосы; удалены waveformSettingsTabs/selectWaveformSettingsTab/wfDlg*/наблюдатель области (−198/+88 строк). Своего сценария у диалога не было (T-38 проверяет только его отсутствие на трекбаре, T-93 — панель спектра), поэтому первым заведён ХАРАКТЕРИСТИЧЕСКИЙ T-195 (MindWaveCore 1b93e16): на сборке ДО выделения (9891ee3) — зелёный, 19 проверок; после выделения — зелёный дважды, те же 19 проверок (список совпал построчно). Юнит waveform-form-model.test.ts — 7 тестов (правила, запись одной группы, область по текущему стерео хозяина, JSON, регистратор активной вкладки); мутация (scopeControlsDisabled → false, моно → своя область) — 3 падения, файл возвращён (sha1 совпал). Соседи на сборке LNP4.1 зелёные: T-38 (42), T-93 (19), T-190 (27), T-193 (13), T-192 (21), T-194 (8), T-191 (10). GnauralCore bun run test: 3083 pass, 9 skip, 0 fail (+7). typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок; build обоих хостов — succeeded; validate-qa — новый тест в программе."
+      ]
     },
     {
       "id": "LNP4.2",
@@ -702,6 +718,11 @@
       "at": "2026-11-13",
       "step": "LNP3.9",
       "note": "LNP3.9 done: своя форма аудиополосы (п. 14, LNP-D22); T-194; GnauralCore 9891ee3, MindWaveCore 0677a01. Следующий — LNP4.1."
+    },
+    {
+      "at": "2026-11-13",
+      "step": "LNP4.1",
+      "note": "LNP4.1 done: форма волны — чистый вид + модель + регистратор активной вкладки (LNP-D8, LNP-D23); T-195; GnauralCore 82d870b, MindWaveCore 1b93e16. Следующий — LNP4.2."
     }
   ]
 }
