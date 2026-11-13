@@ -153,6 +153,13 @@
       "decidedAt": "2026-11-13",
       "by": "owner",
       "rationale": "П. 13, вопрос о термине: «дорожка» в аудиоредакторах значит «источник звука» — выбран вариант «Полоса (Recommended)»."
+    },
+    {
+      "id": "LNP-D22",
+      "title": "Полоса только из аудиоголосов — своя форма: «Клипы» и «Уровни», без частотных режимов, одна «Полоса баланса»; смешанная — обычная",
+      "decidedAt": "2026-11-13",
+      "by": "owner",
+      "rationale": "П. 14: «Для аудио дорожек/клипов должен быть другой набор настроек (точно тут не нужны базовая частота и частота биений). Предложи варианты» — выбран вариант «Своя форма для аудио». У аудиофайла нет частоты (PCV-D17), «Полоса баланса» в обычной форме — один флаг под двумя режимами."
     }
   ],
   "steps": [
@@ -515,12 +522,40 @@
       ]
     },
     {
+      "id": "LNP3.9",
+      "phase": "3. Трекбар",
+      "title": "Замечание п. 14: своя форма «Параметров полос» для полосы только из аудиоголосов (LNP-D22)",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": ["LNP3.8"],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-host.test.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-audio-lane-form.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "юнит-замки аудиоформы и признака audioOnly — красные на HEAD, зелёные; T-194 красный на сборке LNP3.8, зелёный дважды; соседние сценарии формы и панели; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": "2026-11-13",
+      "finishedAt": "2026-11-13",
+      "blockedReason": null,
+      "evidence": [
+        "Исполнитель Opus. Владелец п. 14 (у полосы 14Nature.wav не нужны частотные режимы) — выбрано «Своя форма для аудио». Модель (GnauralCore 9891ee3): вход голоса несёт typeIndex (TracksPanel.laneFormVoices), снимок формы — audioOnly = в полосе есть голоса и все PCM. LaneForm: при audioOnly блок кривых (флажок «Gnaural расписание» прежний — только им возвращаются спрятанные кривые) с подгруппами «Клипы» («Показывать клипы» = режим clips, «Капсулы на громкости» — инертны без «Громкости», «Полоса клипов») и «Уровни» («Громкость», «Баланс», одна «Полоса баланса» — инертна без «Клипов» и «Громкости»); частотных строк нет, включённый раньше частотный режим — строкой с подсказкой «У аудиофайла нет частоты…»; классы контролов прежние. Юнит: lane-form.test.ts +3 (состав аудиоформы, действия и инертность полос, оставшийся частотный режим), lane-panel-model.test.ts +1 (audioOnly: PCM+PCM — да, PCM+тональный, тональный, пустая — нет); КРАСНЫЕ на LaneForm/lane-panel-model с HEAD (подмена копиями, sha1 после возврата совпали) — 4 непрошедших, ЗЕЛЁНЫЕ 22/22. T-194 scenario-lnp-audio-lane-form.ts (MindWaveCore 0677a01): КРАСНЫЙ на сборке LNP3.8 — у полосы nature-a.wav «Базовая частота»/«Частота биений», групп нет, «Полос баланса» две (3 непрошедших), оборвался на «Показывать клипы»; ЗЕЛЁНЫЙ дважды на сборке LNP3.9 (8 проверок). Один из двух первых запусков T-194 не поднял песочницу — я запустил его параллельно с собой на том же порту 3462 (сервер не поднялся за 30 с); повторный одиночный — зелёный. Соседи на сборке LNP3.9 зелёные: T-190 (27), T-193 (13), T-38 (42), T-170 (16), T-175 (15), T-174 (10), T-187 (14), T-192 (21), T-188 (13), T-119 (OK), T-191 (10), T-189 (14). GnauralCore bun run test: 3076 pass, 9 skip, 0 fail (было 3072, +4). typecheck Gnauralcity/ui и MindWaveCore/ui — 0 ошибок (lane-panel-host.test.ts — typeIndex в заготовке голоса); build обоих хостов — succeeded. Незарегистрированная проба probe-pcv27-clip-lane.ts ищет на клиповой полосе строку «Клипы» точным равенством — на аудиополосе она теперь «Показывать клипы»; в реестре пробы нет, не правилась."
+      ]
+    },
+    {
       "id": "LNP4.1",
       "phase": "4. Общие графики",
       "title": "Форма волны — чистый вид + модель снимка/действий (по образцу SpectrogramOverridesView), выделенная из q-dialog TracksPanel (каналы, связка, моно соло-волны); состояние — в модульный синглтон (LNP-D8); диалог работает на новой форме, поведение не меняется",
       "status": "pending",
       "executor": "opus",
-      "dependsOn": ["LNP3.8"],
+      "dependsOn": ["LNP3.9"],
       "artifacts": [
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
@@ -662,6 +697,11 @@
       "at": "2026-11-13",
       "step": "LNP3.8",
       "note": "LNP3.8 done: «дорожка» → «полоса» в русском интерфейсе, область — «Трекбар», список голосов расписания — «Голоса» (LNP-D21); GnauralCore 19e6b4b, HostKitCore fce23a2, MindWaveCore 8689b3f. Следующий — LNP4.1."
+    },
+    {
+      "at": "2026-11-13",
+      "step": "LNP3.9",
+      "note": "LNP3.9 done: своя форма аудиополосы (п. 14, LNP-D22); T-194; GnauralCore 9891ee3, MindWaveCore 0677a01. Следующий — LNP4.1."
     }
   ]
 }
