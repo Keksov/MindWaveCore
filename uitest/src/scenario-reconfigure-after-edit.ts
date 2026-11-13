@@ -129,12 +129,20 @@ const holdsWindow = (aRaw: string | null, aWindow: number): boolean => aRaw?.inc
 const setOverallWindow = async (aPage: Page, aWindow: number): Promise<void> => {
   const gear = aPage.locator('[data-focus-stop="overall:spectrum"] button.tracks-panel__gtrack-header-gear').first()
   await gear.click({ timeout: 20_000 })
-  const panel = aPage.locator(".panel-window:has(.spectrum-settings-dialog__body)")
+  const panel = aPage.locator('[data-lane-panel-overall-form="spectrum"]')
   await panel.waitFor({ timeout: 15_000 })
   const field = panel
     .locator(".spectrogram-fields__field")
     .filter({ has: aPage.locator(".spectrogram-fields__label", { hasText: /^Окно$/u }) })
     .first()
+  // lane-panel LNP4.2: форма спектра теперь в панели «Параметры полос»; в узкой колонке она «гармошкой», и «Окно»
+  // может лежать в свёрнутой группе — раскрыть её заголовок.
+  if (!(await field.isVisible())) {
+    await panel.locator(".q-expansion-item--collapsed")
+      .filter({ has: aPage.locator(".spectrogram-fields__label", { hasText: /^Окно$/u }) })
+      .locator(".q-expansion-item__container > .q-item").first().click({ timeout: 15_000 })
+    await field.waitFor({ state: "visible", timeout: 10_000 })
+  }
   await field.locator(".q-select").click({ timeout: 15_000 })
   await aPage.locator(".q-menu .q-item").filter({ hasText: new RegExp(`^${aWindow}$`, "u") }).first().click({ timeout: 15_000 })
   await gear.click({ timeout: 20_000 })

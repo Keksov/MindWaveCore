@@ -190,7 +190,7 @@ try {
     return true
   })
   check("шестерёнка общего спектр-стека найдена и нажата", clicked)
-  const overallPanel = main.locator(".panel-window:has(.spectrum-settings-dialog__body)")
+  const overallPanel = main.locator('[data-lane-panel-overall-form="spectrum"]')
   await overallPanel.waitFor({ timeout: 15_000 })
   const overallToggle = overallPanel.locator('.q-toggle:has-text("Авто-диапазон Y")').first()
   const overallToggles = await overallPanel.locator('.q-toggle:has-text("Авто-диапазон Y")').count()
