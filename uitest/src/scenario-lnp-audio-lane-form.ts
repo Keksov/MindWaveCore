@@ -12,8 +12,12 @@
 //       PCV-D16), из флажков режимов — только «Баланс», «Полоса баланса» — одна;
 //   [2] кнопки работают на трекбаре: «Капсулы» — один график (горит «Капсулы»), «Баланс» — два, «Скрыть» с балансом —
 //       один, «Баланс» снят при «Скрыть» — графиков нет, но полоса остаётся в стопке; «Блоки» — график вернулся;
-//   [3] в полосу добавлен шумовой голос — форма снова обычная (частотные режимы вернулись).
+//   [3] LNP5.5 (LNP-D25, п. 16.1: «Для графика волны нужен переключатель в каких единицах отображать»): чип «Волна» —
+//       в «Аудио-графиках» появилась строка шкалы lin | dB (горит lin); «dB» — волна полосы заметно выше (клип фикстуры
+//       ≈ −12 dBFS: в линейной шкале ~четверть высоты), в раскладке у полосы soloWaveScale:"db";
+//   [4] в полосу добавлен шумовой голос — форма снова обычная (частотные режимы вернулись).
 // До LNP5.3 падает [1]: флажок блока, «Показывать клипы», «Капсулы на громкости» и «Полоса клипов» на месте, кнопок нет.
+// До LNP5.5 падает [3]: строки шкалы в форме нет.
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lnp-audio-lane-form.ts [--headed]
 import { join } from "node:path"
@@ -137,10 +141,50 @@ try {
   const blocksForm = await waitUntil(async () => await formView(page), (aV) => aV.pressed === "Блоки", 10_000)
   check("[2] «Блоки» — график вернулся, горит «Блоки»", back.ok && blocksForm.ok, `${back.value}, горит «${blocksForm.value.pressed}»`)
 
-  // [3] Шумовой голос в аудиополосу — форма снова обычная.
+  // [3] Шкала волны полосы (LNP-D25).
+  const SCALE = `${FORM} .lane-form__wave-scale button`
+  await page.locator(`${FORM} .lane-view__chip`, { hasText: /^Волна$/ }).first().click()
+  const scaleShown = await waitUntil(async () => await page.locator(SCALE).count(), (aN) => aN === 2, 10_000)
+  const scalePressed = async (): Promise<string> =>
+    (await page.locator(`${SCALE}[aria-pressed="true"]`).allTextContents()).map((aT) => aT.trim()).join("|")
+  check("[3] чип «Волна» — строка шкалы lin | dB, горит lin", scaleShown.ok && (await scalePressed()) === "lin", `${scaleShown.value} кнопок, горит «${await scalePressed()}»`)
+  const waveCanvas = page.locator(`${ACTIVE_PANEL_SELECTOR} .tracks-panel__sublane[data-graph-lane="${audioLaneId}"] canvas`).first()
+  /** Пиксели волны: отличие от фона холста (угол) больше 24 по любому каналу. */
+  const waveInk = async (): Promise<number> => await waveCanvas.evaluate((aEl) => {
+    const c = aEl as HTMLCanvasElement
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data
+    const bg = [d[0]!, d[1]!, d[2]!]
+    let ink = 0
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.max(Math.abs(d[i]! - bg[0]!), Math.abs(d[i + 1]! - bg[1]!), Math.abs(d[i + 2]! - bg[2]!)) > 24) ink += 1
+    }
+    return ink
+  }).catch(() => 0)
+  await waveCanvas.waitFor({ timeout: 30_000 })
+  await waveCanvas.scrollIntoViewIfNeeded()
+  const lin = await waitUntil(waveInk, (aN) => aN > 200, 60_000, 500)
+  info(`волна полосы ${audioLaneId}, lin: ${lin.value} пикс.`)
+  await page.locator(SCALE, { hasText: "dB" }).first().click()
+  const db = await waitUntil(waveInk, (aN) => aN > lin.value * 1.5, 15_000, 300)
+  check("[3] «dB» — волна полосы заметно выше (пикселей волны больше в 1,5+ раза)", lin.ok && db.ok, `lin ${lin.value} → dB ${db.value}`)
+  const storedScale = await page.evaluate((aId) => {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i)!
+      if (!key.endsWith("gtrack-lanes")) continue
+      const byFile = JSON.parse(localStorage.getItem(key)!) as Record<string, Array<Record<string, unknown>>>
+      for (const lanes of Object.values(byFile)) {
+        const found = lanes.find((aL) => String(aL.id) === aId)
+        if (found !== undefined) return found.soloWaveScale ?? null
+      }
+    }
+    return null
+  }, audioLaneId)
+  check("[3] в раскладке у полосы soloWaveScale:\"db\", горит dB", storedScale === "db" && (await scalePressed()) === "dB", `${JSON.stringify(storedScale)}, горит «${await scalePressed()}»`)
+
+  // [4] Шумовой голос в аудиополосу — форма снова обычная.
   await voiceBox(page, "Meditative voice").click()
   const regular = await waitUntil(async () => await formView(page), (aV) => aV.clipViews.length === 0 && aV.modes.includes(BASE), 10_000)
-  check("[3] со вторым (шумовым) голосом полоса смешанная — форма обычная", regular.ok, JSON.stringify(regular.value))
+  check("[4] со вторым (шумовым) голосом полоса смешанная — форма обычная", regular.ok, JSON.stringify(regular.value))
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } catch (aError) {
