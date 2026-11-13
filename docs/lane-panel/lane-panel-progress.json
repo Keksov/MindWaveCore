@@ -736,15 +736,29 @@
       "id": "LNP5.5",
       "phase": "5. Уборка и приёмка",
       "title": "Замечание п. 16.1: шкала волны lin | dB в блоке «Аудио-графики» формы полосы (LNP-D25)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP5.4"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "GnauralCore/ui/composables/lane-panel-host.test.ts",
+        "MindWaveCore/uitest/src/scenario-lnp-audio-lane-form.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "юнит-замки формы, снимка и применителя — красные на HEAD, зелёные; uitest T-194 дополнен переключением шкалы — красный на сборке LNP5.3, зелёный дважды; соседи формы (T-38, T-190, T-195); GnauralCore bun run test; typecheck и build обоих хостов; validate-qa",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-14",
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore fddffe4: снимок формы несёт soloWaveScale (вход полосы — разрешённая полоса TracksPanel, правка TracksPanel не нужна); действие set-solo-wave-scale → setLaneSoloWaveScale (тот же сеттер, что диалог соло-волны); LaneForm — в «Аудио-графиках» строка «Шкала амплитуды волны (линейная / дБ)» с кнопками lin | dB (подпись waveformScale и кнопки — как у WaveformSettingsView), видна при «Волне», «Волне + Спектре», «Волне+Спектре», в обеих формах. Юнит: lane-form.test.ts +3 (строка при волне в обеих формах, нет при спектре/выкл, жест → одно действие), lane-panel-model.test.ts +1, lane-panel-actions.test.ts +1 (+вид в полноте). КРАСНЫЕ на HEAD — 4 непрошедших; ЗЕЛЁНЫЕ 77/77 дважды. typecheck поймал readonly у списка кнопок (q-btn-toggle ждёт изменяемый массив) — исправлено.",
+        "uitest: T-194 дополнен [3] (MindWaveCore 4638a41) — КРАСНЫЙ на сборке LNP5.3 (строки шкалы нет, оборвался на «dB»; волна при этом рисуется — 2711 пикс. в lin), ЗЕЛЁНЫЙ дважды на сборке LNP5.5 (15 проверок; пикселей волны lin 2711 → dB 15377, в раскладке soloWaveScale:\"db\"). Соседи зелёные: T-38 (42), T-190 (27), T-195 (24). GnauralCore bun run test: 3100 pass, 9 skip, 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0 ошибок; build обоих хостов — succeeded; validate-qa OK."
+      ]
     },
     {
       "id": "LNP5.6",
@@ -895,6 +909,11 @@
       "at": "2026-11-14",
       "step": "LNP5.4",
       "note": "PAUSE LNP5.4 не принята: замечание п. 16 (шкала волны; пояснения и подсказки в «Клипах» и «Аудио-графиках») → LNP-D25, LNP-D26, шаги LNP5.5, LNP5.6, LNP5.7 (PAUSE)."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LNP5.5",
+      "note": "LNP5.5 done: шкала волны lin | dB в «Аудио-графиках» формы полосы (LNP-D25); GnauralCore fddffe4, MindWaveCore 4638a41. Следующий — LNP5.6."
     }
   ]
 }
