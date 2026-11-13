@@ -667,29 +667,55 @@
       "id": "LNP5.3",
       "phase": "5. Уборка и приёмка",
       "title": "Замечание п. 15: аудиоформа — один график клипов «Блоки | Капсулы | Скрыть», без флажка блока и «Полосы клипов»; полоса клипов на аудиополосе не рисуется (LNP-D24)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP5.2"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/lane-audio-view.ts",
+        "GnauralCore/ui/composables/lane-audio-view.test.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-clip-strip.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lnp-audio-lane-form.ts",
+        "MindWaveCore/uitest/src/scenario-pcv-strip-voice-removed.ts",
+        "MindWaveCore/uitest/src/scenario-pcv-clips-default.ts",
+        "MindWaveCore/uitest/src/scenario-pcv-clip-unloadable.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "юнит-замки аудиоформы, применителя, резолвера полосы клипов и смены состава — красные на HEAD, зелёные; T-194 переписан — красный на сборке LNP5.1, зелёный дважды; T-188 по новому правилу, соседи с полосой клипов и формой (T-175, T-187, T-190, T-193); GnauralCore bun run test; typecheck и build обоих хостов; validate-qa",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-14",
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore baa2f66: новый чистый модуль lane-audio-view.ts (laneIsAudioOnly, laneModesShowClips, laneAudioViewOf — что видно в форме, с keepClipView для жеста «Баланса» в состоянии не из трёх; applyLaneAudioView — режимы, капсулы, кривые одной правкой, «Скрыть» без баланса прячет кривые не трогая режимы; giveClipsToNewAudioLanes). use-gtrack-lanes: resolveLaneClipStrip(поле, голоса) — у аудиополосы false при любом поле, у смешанной поле ?? true; clipStripAvailable только у смешанной; clipStripsShown запоминает и «была ли аудиополосой» (кэш разрешения — для переигрывания журнала), keepStrips добавляет «Клипы» ставшей аудиополосой без видимых клипов; сеттер setLaneAudioView. Снимок формы — audioView; действие set-audio-view → setLaneAudioView. LaneForm: аудиоформа — q-btn-toggle .lane-form__clip-view «Блоки | Капсулы | Скрыть», флажок «Баланс», одна «Полоса баланса» (инертна при «Скрыть»), частотный режим старой раскладки — строкой; флажка блока, «Показывать клипы», «Капсул на громкости», «Полосы клипов» нет. Ключи gtrackClipViewBlocks/Capsules/Hidden вместо gtrackAudioLevelsGroup/gtrackShowClips/gtrackClipBandOnVolume.",
+        "Юнит: lane-audio-view.test.ts (новый, 21), lane-clip-strip.test.ts переписан под LNP-D24 (+setLaneAudioView на настоящем композабле), lane-form.test.ts (аудиоформа: состав, set-audio-view с полным видом, инертность, null), lane-panel-model.test.ts (+audioView), lane-panel-actions.test.ts (+set-audio-view). КРАСНЫЕ на HEAD (use-gtrack-lanes, lane-panel-model, lane-panel-actions, LaneForm, ru/en подменены копиями из HEAD, sha1 после возврата совпали) — 14 непрошедших; ЗЕЛЁНЫЕ 120/120 дважды. Тест повтора журнала в полном прогоне файла получал шаг соседнего теста (журнал пути переживает харнесс) — у него свой путь файла; одиночно он был зелёным и до этого.",
+        "uitest на Gnauralcity: T-194 переписан — КРАСНЫЙ на сборке LNP5.1 (4 непрошедших, оборвался на кнопке «Капсулы»), ЗЕЛЁНЫЙ дважды на сборке LNP5.3 (12); первый зелёный прогон поймал ошибку сценария — полоса со спрятанными кривыми искалась по data-gtrack-lane-wrap (он на первом графике кривых), исправлено на шапку data-gtrack-lane-bar. T-188 по новому правилу — КРАСНЫЙ на сборке LNP5.1 ([1] режимы [\"base\"], [2] полоса на месте), ЗЕЛЁНЫЙ дважды (15). T-170 и T-171 держались за снятый переключатель «Капсулы на громкости» — контроль заливки теперь дорожка с явным clipBand:false старой раскладки, жест — кнопка «Капсулы»; зелёные дважды (18 и 13); на сборке LNP5.1 не гонялись. Соседи на сборке LNP5.3 зелёные: T-175 (15), T-187 (14), T-177 (10), T-174 (10), T-190 (27), T-193 (13), T-192 (21), T-38 (42), T-35 (11). MindWaveCore 486551e.",
+        "GnauralCore bun run test: 3095 pass, 9 skip, 0 fail (было 3072); typecheck MindWaveCore/ui и Gnauralcity/ui — 0 ошибок; build обоих хостов — succeeded; validate-qa OK (195 тестов). Отмеченное для PAUSE: на аудиополосе нет вида «Громкость без капсул» (старая раскладка с ним загружается, кнопки не горят); «Клипы», добавленные при удалении тонального голоса, отмена удаления не убирает. Незарегистрированные пробы probe-pcv21-clip-capsules/probe-pcv22-torn-hatch зовут clipsToggle (переключатель снят) — не правились."
+      ]
     },
     {
       "id": "LNP5.4",
       "phase": "5. Уборка и приёмка",
       "title": "PAUSE — итоговая приёмка владельцем (повтор, после п. 15)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LNP5.3"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом (AGENTS п. 6a), на коде LNP5.3 (GnauralCore baa2f66, MindWaveCore 486551e): GnauralCore bun run test — 3095 pass / 9 skip / 0 fail; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/server bun run test — 118 pass / 0 fail; typecheck MindWaveCore/server 0, MindWaveCore/ui 0, Gnauralcity/ui 0; bun run build обоих хостов — succeeded; validate-qa OK. uitest на сборке LNP5.3 — 13 сценариев зелёные (состав — LNP5.3). Ждёт владельца."
+      ]
     }
   ],
   "log": [
@@ -802,6 +828,11 @@
       "at": "2026-11-14",
       "step": "LNP5.2",
       "note": "PAUSE LNP5.2 не принята: замечание п. 15 (аудиоформа избыточна) → LNP-D24, шаги LNP5.3 и LNP5.4 (PAUSE)."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LNP5.3",
+      "note": "LNP5.3 done: аудиоформа — один график клипов «Блоки | Капсулы | Скрыть», без флажка блока и «Полосы клипов»; аудиополоса без видимых клипов получает «Клипы» (LNP-D24); GnauralCore baa2f66, MindWaveCore 486551e. Следующий — LNP5.4 (PAUSE), ждёт владельца."
     }
   ]
 }
