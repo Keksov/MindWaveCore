@@ -1,14 +1,19 @@
-// lane-panel LNP3.9 (LNP-D22) — своя форма «Параметров полос» для полосы только из аудиоголосов (план, п. 14).
+// lane-panel LNP3.9 (LNP-D22) → LNP5.3 (LNP-D24) — форма «Параметров полос» для полосы только из аудиоголосов.
 //
-// Владелец: «Для аудио дорожек/клипов должен быть другой набор настроек (точно тут не нужны базовая частота и частота
-// биений)» — выбран вариант «Своя форма для аудио». Документ — PCM-фикстура (pcm-voice-fixture.ts): шумовой голос
-// «Meditative voice» и PCM-голос nature-a.wav, по умолчанию оба на одной полосе. Проверки:
-//   [0] смешанная полоса (шум + аудио) — обычная форма: «Базовая частота» и «Частота биений» есть;
-//   [1] голос nature-a.wav снят с полосы и получил свою (« + Полоса») — его форма аудиоформа: частотных режимов нет,
-//       группы «Клипы» и «Уровни», «Показывать клипы», «Громкость», «Баланс», «Полоса баланса» — одна;
-//   [2] «Показывать клипы» в аудиоформе меняет число графиков полосы на трекбаре;
+// Владелец, п. 14: «Для аудио дорожек/клипов должен быть другой набор настроек (точно тут не нужны базовая частота и
+// частота биений)» — своя форма для аудио. П. 15 (PAUSE LNP5.2): «для PCM голосов настройки избыточны … зачем такой
+// дорожке Полоса клипов, когда она сам и есть полоса клипов?» — выбран «Один график клипов»: строка «Клипы» с кнопками
+// «Блоки | Капсулы | Скрыть», флажок «Баланс», одна «Полоса баланса»; ни флажка блока «Gnaural расписание», ни «Полосы
+// клипов». Документ — PCM-фикстура (pcm-voice-fixture.ts): шумовой голос «Meditative voice» и PCM-голос nature-a.wav, по
+// умолчанию оба на одной полосе. Проверки:
+//   [0] смешанная полоса (шум + аудио) — обычная форма: «Базовая частота» и «Частота биений» есть, кнопок вида клипов нет;
+//   [1] голос nature-a.wav снят с полосы и получил свою (« + Полоса») — аудиоформа: частотных режимов нет, флажка блока
+//       нет, «Полосы клипов» нет, кнопки «Блоки | Капсулы | Скрыть» (горит «Блоки» — новая полоса PCM-голоса в «Клипах»,
+//       PCV-D16), из флажков режимов — только «Баланс», «Полоса баланса» — одна;
+//   [2] кнопки работают на трекбаре: «Капсулы» — один график (горит «Капсулы»), «Баланс» — два, «Скрыть» с балансом —
+//       один, «Баланс» снят при «Скрыть» — графиков нет, но полоса остаётся в стопке; «Блоки» — график вернулся;
 //   [3] в полосу добавлен шумовой голос — форма снова обычная (частотные режимы вернулись).
-// До LNP3.9 падает [1]: у аудиополосы те же частотные режимы и две «Полосы баланса».
+// До LNP5.3 падает [1]: флажок блока, «Показывать клипы», «Капсулы на громкости» и «Полоса клипов» на месте, кнопок нет.
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lnp-audio-lane-form.ts [--headed]
 import { join } from "node:path"
@@ -32,14 +37,27 @@ const browser = await chromium.launch({ headless: !headed })
 const FORM = "[data-lane-panel]"
 const BASE = "Базовая частота"
 const BEAT = "Частота биений"
+const BALANCE = "Баланс"
 
-interface FormView { readonly modes: string[]; readonly groups: string[]; readonly balanceBands: number; readonly selectedLabel: string }
+interface FormView {
+  readonly modes: string[]
+  readonly clipViews: string[]
+  readonly pressed: string
+  readonly scheduleHead: number
+  readonly clipStrip: number
+  readonly balanceBands: number
+  readonly selectedLabel: string
+}
 
 const formView = async (aPage: Page): Promise<FormView> => await aPage.evaluate((aForm) => {
   const root = document.querySelector<HTMLElement>(aForm)
+  const buttons = [...(root?.querySelectorAll<HTMLElement>(".lane-form__clip-view button") ?? [])]
   return {
     modes: [...(root?.querySelectorAll<HTMLElement>(".lane-view__block--schedule .lane-view__mode-box") ?? [])].map((aEl) => (aEl.textContent ?? "").trim()),
-    groups: [...(root?.querySelectorAll<HTMLElement>("[data-lane-form-group]") ?? [])].map((aEl) => aEl.getAttribute("data-lane-form-group") ?? ""),
+    clipViews: buttons.map((aEl) => (aEl.textContent ?? "").trim()),
+    pressed: buttons.filter((aEl) => aEl.getAttribute("aria-pressed") === "true").map((aEl) => (aEl.textContent ?? "").trim()).join("|"),
+    scheduleHead: root?.querySelectorAll(".lane-view__head--schedule").length ?? 0,
+    clipStrip: root?.querySelectorAll(".lane-view__clip-strip").length ?? 0,
     balanceBands: root?.querySelectorAll(".lane-view__band--balance").length ?? 0,
     selectedLabel: (document.querySelector(".lane-panel__row--selected .lane-panel__label")?.textContent ?? "").trim(),
   }
@@ -50,6 +68,10 @@ const laneCanvasCount = async (aPage: Page, aLaneId: string): Promise<number> =>
   await aPage.locator(`${ACTIVE_PANEL_SELECTOR} [data-graph-lane="${aLaneId}"]`).count()
 const voiceBox = (aPage: Page, aLabel: string): Locator =>
   aPage.locator(`${FORM} [data-lane-form-voice]`, { hasText: aLabel }).first().locator(".lane-form__voice-box")
+const clipViewButton = (aPage: Page, aLabel: string): Locator =>
+  aPage.locator(`${FORM} .lane-form__clip-view button`, { hasText: aLabel }).first()
+const balanceBox = (aPage: Page): Locator =>
+  aPage.locator(`${FORM} .lane-view__block--schedule .lane-view__mode-box`, { hasText: BALANCE }).first()
 
 const errors: string[] = []
 try {
@@ -66,8 +88,9 @@ try {
   await page.locator("[data-lane-panel-row^='lane:'] .lane-panel__label").first().click()
   const mixed = await waitUntil(async () => await formView(page), (aV) => aV.modes.length > 0, 10_000)
   info(`смешанная: ${JSON.stringify(mixed.value)}`)
-  check("[0] смешанная полоса — обычная форма: частотные режимы есть, групп аудиоформы нет",
-    mixed.value.modes.includes(BASE) && mixed.value.modes.includes(BEAT) && mixed.value.groups.length === 0, JSON.stringify(mixed.value))
+  check("[0] смешанная полоса — обычная форма: частотные режимы и флажок блока есть, кнопок вида клипов нет",
+    mixed.value.modes.includes(BASE) && mixed.value.modes.includes(BEAT) && mixed.value.scheduleHead === 1 && mixed.value.clipViews.length === 0,
+    JSON.stringify(mixed.value))
 
   // [1] nature-a.wav — на свою полосу.
   const idsBefore = await stackLaneIds(page)
@@ -77,29 +100,47 @@ try {
   await orphan.waitFor({ timeout: 10_000 })
   await orphan.locator(".lane-panel__add-lane").click()
   const added = await waitUntil(async () => await stackLaneIds(page), (aIds) => aIds.length === lanesBefore + 1, 10_000)
-  const audio = await waitUntil(async () => await formView(page), (aV) => aV.selectedLabel.includes("nature-a.wav") && aV.groups.length > 0, 10_000)
+  const audio = await waitUntil(async () => await formView(page), (aV) => aV.selectedLabel.includes("nature-a.wav") && aV.clipViews.length > 0, 10_000)
   info(`аудиополоса: ${JSON.stringify(audio.value)}`)
   check("[1] голос получил свою полосу, она выбрана", added.ok && audio.value.selectedLabel.includes("nature-a.wav"), audio.value.selectedLabel)
   check("[1] у аудиополосы нет «Базовой частоты» и «Частоты биений»",
     audio.ok && !audio.value.modes.includes(BASE) && !audio.value.modes.includes(BEAT), JSON.stringify(audio.value.modes))
-  check("[1] группы «Клипы» и «Уровни»; режимы «Показывать клипы», «Громкость», «Баланс»",
-    audio.value.groups.join("|") === "clips|levels" && audio.value.modes.join("|") === "Показывать клипы|Громкость|Баланс", JSON.stringify(audio.value))
-  check("[1] «Полоса баланса» — одна", audio.value.balanceBands === 1, String(audio.value.balanceBands))
+  check("[1] кнопки «Блоки | Капсулы | Скрыть», горит «Блоки»; из флажков режимов — только «Баланс»",
+    audio.value.clipViews.join("|") === "Блоки|Капсулы|Скрыть" && audio.value.pressed === "Блоки" && audio.value.modes.join("|") === BALANCE,
+    JSON.stringify(audio.value))
+  check("[1] нет флажка блока «Gnaural расписание» и «Полосы клипов»; «Полоса баланса» — одна",
+    audio.value.scheduleHead === 0 && audio.value.clipStrip === 0 && audio.value.balanceBands === 1, JSON.stringify(audio.value))
 
-  // [2] «Показывать клипы» работает.
+  // [2] Кнопки и «Баланс» работают на трекбаре.
   const audioLaneId = added.value.find((aId) => !idsBefore.includes(aId)) ?? ""
-  const clipsBox = page.locator(`${FORM} .lane-view__mode-box`, { hasText: "Показывать клипы" }).first()
-  const wasOn = (await clipsBox.getAttribute("aria-checked")) === "true"
-  const before = await laneCanvasCount(page, audioLaneId)
-  await clipsBox.click()
-  const changed = await waitUntil(async () => await laneCanvasCount(page, audioLaneId), (aN) => (wasOn ? aN < before : aN > before), 10_000)
-  check(`[2] «Показывать клипы» ${wasOn ? "убрал" : "добавил"} полосе график`, changed.ok, `${before} → ${changed.value} (полоса ${audioLaneId})`)
-  await clipsBox.click()
+  const graphs = async (aExpected: number): Promise<{ ok: boolean; value: number }> =>
+    await waitUntil(async () => await laneCanvasCount(page, audioLaneId), (aN) => aN === aExpected, 10_000)
+  const blocksCount = await laneCanvasCount(page, audioLaneId)
+  info(`графиков полосы ${audioLaneId} в «Блоках»: ${blocksCount}`)
+  await clipViewButton(page, "Капсулы").click()
+  const capsules = await graphs(blocksCount)
+  const capsulesForm = await waitUntil(async () => await formView(page), (aV) => aV.pressed === "Капсулы", 10_000)
+  check("[2] «Капсулы»: горит «Капсулы», график один", capsules.ok && capsulesForm.ok, `${capsules.value}, горит «${capsulesForm.value.pressed}»`)
+  await balanceBox(page).click()
+  const withBalance = await graphs(blocksCount + 1)
+  check("[2] «Баланс» добавил полосе график", withBalance.ok, `${blocksCount} → ${withBalance.value}`)
+  await clipViewButton(page, "Скрыть").click()
+  const hiddenWithBalance = await graphs(blocksCount)
+  check("[2] «Скрыть» с балансом — остался график баланса", hiddenWithBalance.ok, String(hiddenWithBalance.value))
+  await balanceBox(page).click()
+  const none = await graphs(0)
+  // Стопка — по шапке полосы: `data-gtrack-lane-wrap` стоит на ПЕРВОМ графике кривых, а их сейчас нет.
+  const stillInStack = (await page.locator(`${ACTIVE_PANEL_SELECTOR} [data-gtrack-lane-bar="${audioLaneId}"]`).count()) > 0
+  check("[2] «Скрыть» без баланса — графиков нет, полоса остаётся в стопке", none.ok && stillInStack, `${none.value}, в стопке: ${stillInStack}`)
+  await clipViewButton(page, "Блоки").click()
+  const back = await graphs(blocksCount)
+  const blocksForm = await waitUntil(async () => await formView(page), (aV) => aV.pressed === "Блоки", 10_000)
+  check("[2] «Блоки» — график вернулся, горит «Блоки»", back.ok && blocksForm.ok, `${back.value}, горит «${blocksForm.value.pressed}»`)
 
   // [3] Шумовой голос в аудиополосу — форма снова обычная.
   await voiceBox(page, "Meditative voice").click()
-  const back = await waitUntil(async () => await formView(page), (aV) => aV.groups.length === 0 && aV.modes.includes(BASE), 10_000)
-  check("[3] со вторым (шумовым) голосом полоса смешанная — форма обычная", back.ok, JSON.stringify(back.value))
+  const regular = await waitUntil(async () => await formView(page), (aV) => aV.clipViews.length === 0 && aV.modes.includes(BASE), 10_000)
+  check("[3] со вторым (шумовым) голосом полоса смешанная — форма обычная", regular.ok, JSON.stringify(regular.value))
 
   check("ошибок страницы нет", errors.length === 0, errors.slice(0, 3).join(" | "))
 } catch (aError) {
@@ -108,4 +149,4 @@ try {
   await browser.close().catch(() => undefined)
   await sandbox.stop().catch(() => undefined)
 }
-finish("scenario-lnp-audio-lane-form", "аудиополоса: своя форма без частот, группы «Клипы» и «Уровни», смешанная — обычная")
+finish("scenario-lnp-audio-lane-form", "аудиополоса: один график клипов «Блоки | Капсулы | Скрыть», «Баланс», смешанная — обычная форма")

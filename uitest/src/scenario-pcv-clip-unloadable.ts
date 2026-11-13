@@ -11,8 +11,9 @@
 //   4. «Проблемы расписания»: ровно одна строка «движок не загрузит аудиофайл» про 23Nature.wav со словами движка,
 //      иконка ошибки; ни одной строки про 26Nature и его обрезки.
 //
-// КОНТРОЛИ: «Клипы» 23Nature выключены — штриховка пропадает (обычная заливка, профиль плоский), включены — снова
-// есть: мера штриховки отличает её от заливки; обрезки 26Nature в окне есть (по дампу движка) — их отсутствие
+// КОНТРОЛИ: дорожка 4 — тот же 23Nature в «Громкости» с явно выключенными капсулами (clipBand:false, как в старой
+// раскладке): обычная заливка, профиль плоский; кнопка «Капсулы» её формы (lane-panel LNP-D24: у аудиополосы
+// переключателя «Капсулы на громкости» больше нет) — и штриховка есть: мера штриховки отличает её от заливки; обрезки 26Nature в окне есть (по дампу движка) — их отсутствие
 // в панели что-то значит; до клика панели в доке нет.
 //
 // Хост — gnauralcity; нужна свежая сборка Gnauralcity/ui. Звук не запускается.
@@ -24,10 +25,11 @@ import { chromium, type Page } from "playwright"
 
 import { check, finish, info, say } from "./et-scenario-kit.ts"
 import {
-  baseLane, binauralVoice, clipSummary, clipsToggle, closeMenu, firstOpen, forestSandbox, geometryOf, hatchRatio, inkCount,
+  baseLane, binauralVoice, clipSummary, firstOpen, forestSandbox, geometryOf, hatchRatio, inkCount,
   laneCanvas, meanVol, openForest, pcmVoice, putSection, readCanvas, volumeLane, waitFor, wav24,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
+import { closeLaneForm, openLaneFormOf } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3429)
@@ -56,14 +58,14 @@ try {
   if (seg === undefined) throw new Error("у 23Nature нет отрезка, покрывающего 70…120 с")
   info(`23Nature: отрезок ${seg.startSec.toFixed(2)}…${(seg.startSec + seg.durationSec).toFixed(2)} с, громкость ${meanVol(seg).toFixed(3)}`)
 
-  const lanesStatus = await putSection(sandbox, projectId, "gtrackLanes", { lanes: [baseLane(1, binaural.id), volumeLane(2, bad.id), volumeLane(3, real.id)] })
+  const lanesStatus = await putSection(sandbox, projectId, "gtrackLanes", { lanes: [baseLane(1, binaural.id), volumeLane(2, bad.id), volumeLane(3, real.id), { ...volumeLane(4, bad.id), clipBand: false }] })
   const viewStatus = await putSection(sandbox, projectId, "viewTracks", { time: WIN, freq: null })
   check("раскладка и окно записаны в проект песочницы", lanesStatus === 200 && viewStatus === 200, `${lanesStatus}/${viewStatus}`)
 
   const page = await openForest(browser, sandbox, fixture)
   await laneCanvas(page, 2).waitFor({ timeout: 60_000 })
-  const measureHatch = async (aPage: Page): Promise<{ ratio: number; above: { ink: number; total: number } }> => {
-    const px = await readCanvas(laneCanvas(aPage, 2))
+  const measureHatch = async (aPage: Page, aLaneId = 2): Promise<{ ratio: number; above: { ink: number; total: number } }> => {
+    const px = await readCanvas(laneCanvas(aPage, aLaneId))
     const g = geometryOf(px, WIN)
     const x0 = g.timeToX(70)
     const x1 = g.timeToX(120)
@@ -77,15 +79,18 @@ try {
   check("[3] 23Nature: под кривой диагональная штриховка (острота профиля (x+y) mod 6 ≥ 1.5)", hatched.ratio >= 1.5, `острота ${hatched.ratio.toFixed(2)}`)
   check("[3] над кривой пусто", hatched.above.ink === 0, `${hatched.above.ink}/${hatched.above.total}`)
 
-  // Контроль меры: «Клипы» выключены — обычная заливка (профиль плоский), включены — снова штриховка.
-  await (await clipsToggle(page, 1)).click()
-  await closeMenu(page)
-  const plain = await waitFor(() => measureHatch(page), (aM) => aM.ratio > 0 && aM.ratio < 1.15, 10_000)
-  check("[контроль] «Клипы» выключены — штриховки нет, обычная заливка", plain.ratio > 0 && plain.ratio < 1.15, `острота ${plain.ratio.toFixed(2)}`)
-  await (await clipsToggle(page, 1)).click()
-  await closeMenu(page)
-  const again = await waitFor(() => measureHatch(page), (aM) => aM.ratio >= 1.5, 10_000)
-  check("[контроль] «Клипы» включены — штриховка вернулась", again.ratio >= 1.5, `острота ${again.ratio.toFixed(2)}`)
+  // Контроль меры: дорожка 4 — капсулы явно выключены (clipBand:false) — обычная заливка (профиль плоский); кнопка
+  // «Капсулы» её формы — штриховка есть.
+  await laneCanvas(page, 4).waitFor({ timeout: 60_000 })
+  await laneCanvas(page, 4).scrollIntoViewIfNeeded()
+  const plain = await waitFor(() => measureHatch(page, 4), (aM) => aM.ratio > 0 && aM.ratio < 1.15, 10_000)
+  check("[контроль] капсулы выключены (дорожка 4, clipBand:false) — штриховки нет, обычная заливка", plain.ratio > 0 && plain.ratio < 1.15, `острота ${plain.ratio.toFixed(2)}`)
+  await openLaneFormOf(page, 4)
+  await page.locator("[data-lane-panel] .lane-form__clip-view button", { hasText: "Капсулы" }).first().click()
+  await closeLaneForm(page)
+  await laneCanvas(page, 4).scrollIntoViewIfNeeded()
+  const again = await waitFor(() => measureHatch(page, 4), (aM) => aM.ratio >= 1.5, 10_000)
+  check("[контроль] «Капсулы» в форме дорожки 4 — штриховка появилась", again.ratio >= 1.5, `острота ${again.ratio.toFixed(2)}`)
 
   // --- 4. «Проблемы расписания» ---
   const badge = page.locator('[aria-label="Проблемы расписания"]')

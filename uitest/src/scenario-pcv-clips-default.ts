@@ -8,15 +8,19 @@
 //      БЕЗ поля clipBand; окно 60…130 с;
 //   2. 21Nature: окно звучания клипа (запуск по дампу движка, длина — по сводке) закрашено, тишина после — пусто;
 //   3. 26Nature: в точках обрыва (отрезок короче клипа) правый край капсулы рваный, тело левее — ровное;
-//   4. меню: «Клипы» у PCM-дорожки есть, у бинауральной нет;
-//   5. «Клипы» 21Nature выключены — тишина закрашена обычной заливкой; на диске у этой дорожки clipBand:false,
-//      у дорожки 26Nature поля нет (нетронутая раскладка не переписана);
-//   6. перезапуск сервера, новая страница: 21Nature — по-прежнему без капсул, переключатель «выкл»; 26Nature —
-//      капсулы (по умолчанию).
+//   4. форма: у PCM-дорожки 21Nature кнопки вида клипов, горит «Капсулы»; у бинауральной кнопок и «Капсул» нет;
+//   5. дорожка 4 — тот же 21Nature в «Громкости» с явно выключенными капсулами (clipBand:false, как в старой
+//      раскладке): тишина закрашена обычной заливкой, в форме не горит ни одна кнопка (lane-panel LNP-D24: «Громкость
+//      без капсул» — не один из трёх видов); кнопка «Капсулы» — тишина пустая, на диске у дорожки 4 clipBand:true, у
+//      нетронутых дорожек 21Nature и 26Nature поля нет;
+//   6. перезапуск сервера, новая страница: дорожка 4 — капсулы (выбор пережил перезапуск), в форме горит «Капсулы»;
+//      26Nature — капсулы (по умолчанию).
+// С lane-panel LNP5.3 (LNP-D24, п. 15) у аудиополосы нет переключателя «Капсулы на громкости»: жест выключения капсул
+// (прежние шаги 4–6) заменён восстановлением явного false и кнопкой «Капсулы».
 //
 // КОНТРОЛИ (замок не проходит сам): «пусто после клипа» ложно при обычной заливке — шаг 5 показывает, что та
 // же область закрашивается без капсул; рваный край сверяется с ровным телом той же капсулы; после перезапуска
-// «выкл» отличимо от умолчания, потому что 26Nature рядом показывает капсулы.
+// капсулы дорожки 4 отличимы от её прежнего «выкл», которое шаг 5 видел заливкой.
 //
 // Хост — gnauralcity; нужна свежая сборка Gnauralcity/ui. Звук не запускается.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-pcv-clips-default.ts [--headed]
@@ -27,12 +31,12 @@ import { chromium, type Page } from "playwright"
 
 import { check, finish, info, say } from "./et-scenario-kit.ts"
 import {
-  baseLane, binauralVoice, clipSummary, clipsToggle, closeMenu, edgeProfile, firstOpen, forestSandbox, geometryOf, inkCount,
+  baseLane, binauralVoice, clipSummary, edgeProfile, firstOpen, forestSandbox, geometryOf, inkCount,
   laneCanvas, meanVol, openForest, pcmVoice, putSection, readCanvas, readSection, restartForest, scheduleVoices, volumeLane, waitFor,
   type ScheduleVoice,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
-import { openLaneFormAt } from "./lane-form-kit.ts"
+import { closeLaneForm, openLaneFormOf } from "./lane-form-kit.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3428)
@@ -68,13 +72,13 @@ try {
   const volAt = (aSec: number): number =>
     meanVol(launch) + (meanVol(nextOfLaunch) - meanVol(launch)) * ((aSec - launch.startSec) / launch.durationSec)
 
-  const lanesStatus = await putSection(sandbox, projectId, "gtrackLanes", { lanes: [baseLane(1, binaural.id), volumeLane(2, short.id), volumeLane(3, long.id)] })
+  const lanesStatus = await putSection(sandbox, projectId, "gtrackLanes", { lanes: [baseLane(1, binaural.id), volumeLane(2, short.id), volumeLane(3, long.id), { ...volumeLane(4, short.id), clipBand: false }] })
   const viewStatus = await putSection(sandbox, projectId, "viewTracks", { time: WIN, freq: null })
   check("раскладка без clipBand и окно записаны в проект песочницы", lanesStatus === 200 && viewStatus === 200, `${lanesStatus}/${viewStatus}`)
 
   /** 21Nature: окно звучания и тишина после — под кривой с запасом (ни линия, ни её пунктир сюда не попадают). */
-  const measureShort = async (aPage: Page): Promise<{ sounding: { ink: number; total: number }; silent: { ink: number; total: number } }> => {
-    const px = await readCanvas(laneCanvas(aPage, 2))
+  const measureShort = async (aPage: Page, aLaneId = 2): Promise<{ sounding: { ink: number; total: number }; silent: { ink: number; total: number } }> => {
+    const px = await readCanvas(laneCanvas(aPage, aLaneId))
     const g = geometryOf(px, WIN)
     // Под НИЖНЕЙ точкой кривой на замеряемом участке (громкость идёт линейно к следующей точке) — иначе пунктир
     // кривой опускается в полосу замера.
@@ -115,34 +119,50 @@ try {
     check(`[3] обрыв 26Nature ${t.at.toFixed(3)} с: правый край рваный у x обрыва, тело ровное`, tornOk(t), `размах края ${t.edge}, тела ${t.body}, строк ${t.rows}, край ${t.max} при x ${t.xEnd}`)
   }
 
-  await clipsToggle(page, 1)
-  const bands = await page.locator("[data-lane-panel] .lane-view__band").allTextContents()
-  // PCV2.7 (PCV-D15): переключатель капсул на «Громкости» подписан «Капсулы» — «Клипы» теперь имя режима.
-  check("[4] в меню PCM-дорожки есть переключатель «Капсулы»", bands.some((aT) => aT.includes("Капсулы")), bands.join(" | "))
-  await closeMenu(page)
+  // --- 4. Форма: у аудиополосы кнопки вида клипов (LNP-D24), у бинауральной — нет ---
+  const CLIP_VIEW = "[data-lane-panel] .lane-form__clip-view button"
+  const pressedOf = async (aPage: Page): Promise<string> =>
+    (await aPage.locator(`${CLIP_VIEW}[aria-pressed="true"]`).allTextContents()).map((aT) => aT.trim()).join("|")
   await page.mouse.move(2, 2)
-  await openLaneFormAt(page, 0)
+  await openLaneFormOf(page, 2)
+  await page.locator(CLIP_VIEW).first().waitFor({ timeout: 10_000 })
+  const views = (await page.locator(CLIP_VIEW).allTextContents()).map((aT) => aT.trim())
+  const pressed2 = await pressedOf(page)
+  check("[4] у PCM-дорожки 21Nature кнопки «Блоки | Капсулы | Скрыть», горит «Капсулы»", views.join("|") === "Блоки|Капсулы|Скрыть" && pressed2 === "Капсулы", `${views.join("|")}; горит «${pressed2}»`)
+  await closeLaneForm(page)
+  await openLaneFormOf(page, 1)
   await page.waitForTimeout(400)
+  const binauralViews = await page.locator(CLIP_VIEW).count()
   const binauralClips = await page.locator("[data-lane-panel] .lane-view__band--clips").count()
-  check("[4] у бинауральной дорожки «Клипов» нет", binauralClips === 0, `найдено ${binauralClips}`)
-  await closeMenu(page)
+  check("[4] у бинауральной дорожки ни кнопок вида клипов, ни «Капсул»", binauralViews === 0 && binauralClips === 0, `кнопок ${binauralViews}, капсул ${binauralClips}`)
+  await closeLaneForm(page)
 
-  // --- 5. Выключить «Клипы» у 21Nature ---
-  const toggle = await clipsToggle(page, 1)
-  await toggle.click()
-  await closeMenu(page)
-  const off = await waitFor(() => measureShort(page), (aM) => aM.silent.ink > aM.silent.total * 0.9, 10_000)
-  check("[5] «Клипы» выключены — тишина закрашена обычной заливкой (контроль «пусто после клипа»)", off.silent.ink > off.silent.total * 0.9, `${off.silent.ink}/${off.silent.total}`)
+  // --- 5. Дорожка 4: явно выключенные капсулы восстановлены; кнопка «Капсулы» их включает ---
+  await laneCanvas(page, 4).waitFor({ timeout: 60_000 })
+  await laneCanvas(page, 4).scrollIntoViewIfNeeded()
+  const off = await waitFor(() => measureShort(page, 4), (aM) => aM.silent.ink > aM.silent.total * 0.9, 30_000)
+  check("[5] капсулы дорожки 4 выключены (clipBand:false) — тишина закрашена обычной заливкой (контроль «пусто после клипа»)", off.silent.ink > off.silent.total * 0.9, `${off.silent.ink}/${off.silent.total}`)
+  await openLaneFormOf(page, 4)
+  await page.locator(CLIP_VIEW).first().waitFor({ timeout: 10_000 })
+  const pressed4 = await pressedOf(page)
+  check("[5] в форме дорожки 4 не горит ни одна кнопка («Громкость» без капсул — не один из трёх видов)", pressed4 === "", `горит «${pressed4}»`)
+  await page.locator(CLIP_VIEW, { hasText: "Капсулы" }).first().click()
+  await closeLaneForm(page)
+  await laneCanvas(page, 4).scrollIntoViewIfNeeded()
+  const on4 = await waitFor(() => measureShort(page, 4), (aM) => aM.silent.ink === 0 && aM.sounding.ink > aM.sounding.total * 0.5, 30_000)
+  check("[5] «Капсулы» — после конца клипа на дорожке 4 пусто, звучание закрашено", on4.silent.ink === 0 && on4.sounding.ink > on4.sounding.total * 0.5, `тишина ${on4.silent.ink}/${on4.silent.total}, звучание ${on4.sounding.ink}/${on4.sounding.total}`)
   type StoredLane = { id: number; clipBand?: boolean }
   const stored = await waitFor(
     async () => (await readSection(sandbox, projectId, "gtrackLanes")) as { lanes?: StoredLane[] } | null,
-    (aS) => aS?.lanes?.find((aL) => aL.id === 2)?.clipBand === false,
+    (aS) => aS?.lanes?.find((aL) => aL.id === 4)?.clipBand === true,
     15_000,
   )
   const lane2 = stored?.lanes?.find((aL) => aL.id === 2)
   const lane3 = stored?.lanes?.find((aL) => aL.id === 3)
-  check("[5] на диске у дорожки 21Nature clipBand:false", lane2?.clipBand === false, JSON.stringify(lane2))
-  check("[5] у нетронутой дорожки 26Nature поля clipBand нет", lane3 !== undefined && !("clipBand" in lane3), JSON.stringify(lane3))
+  const lane4 = stored?.lanes?.find((aL) => aL.id === 4)
+  check("[5] на диске у дорожки 4 clipBand:true", lane4?.clipBand === true, JSON.stringify(lane4))
+  check("[5] у нетронутых дорожек 21Nature и 26Nature поля clipBand нет",
+    lane2 !== undefined && !("clipBand" in lane2) && lane3 !== undefined && !("clipBand" in lane3), `${JSON.stringify(lane2)} ${JSON.stringify(lane3)}`)
   await page.close()
 
   // --- 6. Перезапуск ---
@@ -155,15 +175,19 @@ try {
   const longAfter = pcmVoice(voicesAfter, "26Nature.wav")
   const tornAfter = await waitFor(() => measureTears(again, longAfter), (aM) => aM.every(tornOk), 60_000)
   check("[6] после перезапуска 26Nature — капсулы по умолчанию (рваные края на месте)", tornAfter.every(tornOk), tornAfter.map((aT) => `${aT.edge}/${aT.body}`).join(", "))
-  const afterShort = await measureShort(again)
-  check("[6] после перезапуска 21Nature — без капсул: тишина закрашена обычной заливкой", afterShort.silent.ink > afterShort.silent.total * 0.9, `${afterShort.silent.ink}/${afterShort.silent.total}`)
-  const toggleAfter = await clipsToggle(again, 1)
-  const checked = await toggleAfter.getAttribute("aria-checked")
-  check("[6] переключатель «Клипы» 21Nature — «выкл»", checked === "false", `aria-checked=${checked}`)
-  await closeMenu(again)
+  await laneCanvas(again, 4).waitFor({ timeout: 60_000 })
+  await laneCanvas(again, 4).scrollIntoViewIfNeeded()
+  const afterShort = await waitFor(() => measureShort(again, 4), (aM) => aM.silent.ink === 0 && aM.sounding.ink > aM.sounding.total * 0.5, 60_000)
+  check("[6] после перезапуска дорожка 4 — с капсулами: после конца клипа пусто", afterShort.silent.ink === 0 && afterShort.sounding.ink > afterShort.sounding.total * 0.5, `тишина ${afterShort.silent.ink}/${afterShort.silent.total}`)
+  await again.mouse.move(2, 2)
+  await openLaneFormOf(again, 4)
+  await again.locator(CLIP_VIEW).first().waitFor({ timeout: 10_000 })
+  const pressedAfter = await pressedOf(again)
+  check("[6] в форме дорожки 4 горит «Капсулы»", pressedAfter === "Капсулы", `горит «${pressedAfter}»`)
+  await closeLaneForm(again)
   await again.close()
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop().catch(() => undefined)
 }
-finish("scenario-pcv-clips-default", "капсулы клипов по умолчанию, рваный край обрезки, выключение переживает перезапуск")
+finish("scenario-pcv-clips-default", "капсулы клипов по умолчанию, рваный край обрезки, выбор «Капсулы» переживает перезапуск")
