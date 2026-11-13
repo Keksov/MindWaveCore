@@ -18,6 +18,8 @@
 //   [4] в полосу добавлен шумовой голос — форма снова обычная (частотные режимы вернулись).
 // До LNP5.3 падает [1]: флажок блока, «Показывать клипы», «Капсулы на громкости» и «Полоса клипов» на месте, кнопок нет.
 // До LNP5.5 падает [3]: строки шкалы в форме нет.
+// LNP5.6 (LNP-D26, п. 16.2): в [1] — пояснения под «Клипами» и «Аудио-графиками» на форме и подсказка по наведению на
+// «Блоки»; до LNP5.6 падают эти две проверки.
 //
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lnp-audio-lane-form.ts [--headed]
 import { join } from "node:path"
@@ -114,6 +116,19 @@ try {
     JSON.stringify(audio.value))
   check("[1] нет флажка блока «Gnaural расписание» и «Полосы клипов»; «Полоса баланса» — одна",
     audio.value.scheduleHead === 0 && audio.value.clipStrip === 0 && audio.value.balanceBands === 1, JSON.stringify(audio.value))
+
+  // [1] LNP5.6 (LNP-D26, п. 16.2): пояснения прямо на форме и подсказка по наведению на кнопку вида клипов.
+  const about = async (aWhich: string): Promise<string> =>
+    ((await page.locator(`${FORM} [data-lane-form-about="${aWhich}"]`).first().textContent({ timeout: 5_000 }).catch(() => "")) ?? "").trim()
+  const clipsAbout = await about("clips")
+  const audioAbout = await about("audio")
+  check("[1] пояснения на форме: под «Клипами» — где стоят клипы, под «Аудио-графиками» — что получилось в звуке",
+    clipsAbout.startsWith("Где в расписании стоят клипы") && audioAbout.startsWith("Что получилось в звуке"), `«${clipsAbout}» | «${audioAbout}»`)
+  await clipViewButton(page, "Блоки").hover()
+  const tip = await waitUntil(async () => ((await page.locator(".app-tooltip").first().textContent().catch(() => "")) ?? "").trim(),
+    (aT) => aT.includes("во всю высоту"), 5_000)
+  check("[1] наведение на «Блоки» — подсказка про блок во всю высоту", tip.ok, `«${tip.value}»`)
+  await page.mouse.move(2, 2)
 
   // [2] Кнопки и «Баланс» работают на трекбаре.
   const audioLaneId = added.value.find((aId) => !idsBefore.includes(aId)) ?? ""

@@ -78,7 +78,8 @@ try {
       form.chips.length === 3 && form.chipRows === 1,
       `чипы: ${form.chips.join(" | ")} строк=${form.chipRows}`,
     )
-    check("подсказка на месте", form.hint.startsWith("Волна/спектр только голосов"), form.hint)
+    // lane-panel LNP5.6 (LNP-D26, п. 16.2): пояснение «Аудио-графиков» переписано — «что получилось в звуке».
+    check("подсказка на месте", form.hint.startsWith("Что получилось в звуке"), form.hint)
     // LNP3.1: форма живёт в панели, ширина — панели (не фиксированные 360px меню-глаза).
   }
 
