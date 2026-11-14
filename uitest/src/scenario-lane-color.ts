@@ -15,9 +15,10 @@
 //       кривая — этот цвет, полоска полосы 3 — по-прежнему нейтральная;
 //   [4] новый голос из тулбара (цвет не выбран) — свой цвет палитры по индексу вставки (3 → #f472b6) в дампе; после
 //       удаления голоса 0 (выше) — тот же; после перезагрузки страницы — тот же.
-//   [5] LCL1.7 (LCL-D9, п. 3): в строке «Цвет полосы» кружок слева от подписи, крестик у правого края — нажатие
-//       закрывает панель «Параметры полос». Плотность формы мерит T-194 [5].
-// До LCL1.1–LCL1.4 падают [1]–[4]: строки цвета и пикера на точке нет, новый голос в дампе без цвета. До LCL1.7 — [5].
+//   [5] LCL1.7 (LCL-D9, п. 3): в строке «Цвет полосы» кружок слева от подписи, крестик у правого края; LCL1.9 (LCL-D10,
+//       п. 4) — нажатие закрывает только форму полосы (выбор снят), панель «Параметры полос» со списком остаётся.
+//       Плотность формы мерит T-194 [5].
+// До LCL1.1–LCL1.4 падают [1]–[4]: строки цвета и пикера на точке нет, новый голос в дампе без цвета. До LCL1.7 — [5]; до LCL1.9 — [5] «крестик закрывает только форму» (закрывал всю панель).
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lane-color.ts [--headed]
@@ -163,13 +164,19 @@ try {
     geom.swatch.r <= geom.label.l && geom.close.l >= geom.label.r && geom.row.r - geom.close.r <= 8
   check("[5] строка «Цвет полосы»: кружок слева от подписи, крестик у правого края", layoutOk, JSON.stringify(geom))
   if (geom.close !== null) {
+    // LCL1.9 (LCL-D10; п. 4: «Крестик должен закрывать только панель натроек полосы/голоса, а не всю большую
+    // панель"Параметры полос"»): форма уходит (выбора нет), панель и список полос остаются, кнопка тулбара нажата.
     await page.locator(`${LANE_FORM} .lane-form__close`).first().click({ timeout: 10_000 })
-    const closed = await waitUntil(async () => [await page.locator(LANE_FORM).count(),
-      await page.locator('button[aria-label="Параметры полос"]').first().getAttribute("aria-expanded")] as const,
-    (aV) => aV[0] === 0 && aV[1] === "false", 10_000)
-    check("[5] крестик закрывает панель «Параметры полос» (кнопка тулбара — не нажата)", closed.ok, JSON.stringify(closed.value))
+    const closed = await waitUntil(async () => ({
+      panel: await page.locator(LANE_FORM).count(),
+      toolbar: await page.locator('button[aria-label="Параметры полос"]').first().getAttribute("aria-expanded"),
+      form: await page.locator(`${LANE_FORM} [data-lane-form-color]`).count(),
+      selected: await page.locator(".lane-panel__row--selected").count(),
+      rows: await page.locator("[data-lane-panel-row^='lane:']").count(),
+    }), (aV) => aV.panel === 1 && aV.toolbar === "true" && aV.form === 0 && aV.selected === 0 && aV.rows === 3, 10_000)
+    check("[5] крестик закрывает только форму полосы: выбора и формы нет, панель со списком полос открыта", closed.ok, JSON.stringify(closed.value))
   } else {
-    check("[5] крестик закрывает панель «Параметры полос» (кнопка тулбара — не нажата)", false, "крестика нет")
+    check("[5] крестик закрывает только форму полосы: выбора и формы нет, панель со списком полос открыта", false, "крестика нет")
   }
 
   // [3] Цвет голоса 1 с точки в форме полосы 2.
