@@ -276,29 +276,46 @@
       "id": "LCL1.9",
       "phase": "5. Замечание PAUSE LCL1.8",
       "title": "Замечание п. 4: крестик снимает выбор строки (select с null), панель остаётся; close-panel удалён (LCL-D10)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.8"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-lane-color.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "юнит-замок формы (крестик → одно действие select с null) — красный до правки; uitest T-197 [5] (после крестика панель открыта, формы и выбора нет, список на месте) — красный на сборке до правки, зелёный дважды; сосед T-190; GnauralCore bun run test; typecheck и build обоих хостов",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore 2ff861c, MindWaveCore 5c25666. LCL-D10: крестик строки «Цвет полосы» выпускает существующее действие панели select { selection: null } → контекст select → selectLanePanelRow(null): выбор снят, формы нет, список занимает всю панель (LNP-D17); панель «Параметры полос» открыта, в отсоединённом окне действие приходит по мосту тем же путём (LNP-D8) и окно остаётся. Действие close-panel, closePanel контекста и его обработчик в TracksPanel удалены; ключ gtrackClosePanel → gtrackCloseLaneForm («Закрыть настройки полосы» / «Close lane settings»).",
+        "Замки до правки: юнит lane-form «крестик → одно действие select с null» — красный на коде LCL1.7 (выпускал close-panel); строка таблицы применителя select null → select(null) зелёная и до правки — путь существовал. uitest T-197 [5] — КРАСНЫЙ на сборке LCL1.7: {panel:0, toolbar:\"false\", form:0, selected:0, rows:0} — крестик закрыл всю панель. После правки и пересборки ЗЕЛЁНЫЙ дважды: {panel:1, toolbar:\"true\", form:0, selected:0, rows:3}. Соседи на этой сборке: T-190 scenario-lnp-lane-panel (в окне и отсоединённом окне) — ЗЕЛЁНО, T-194 — ЗЕЛЁНО. Юниты lane-form + lane-panel-actions + lane-panel-model 92/0; GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded. tests.json T-197, QA-I107 — по LCL-D10; validate-qa OK."
+      ]
     },
     {
       "id": "LCL1.10",
       "phase": "5. Замечание PAUSE LCL1.8",
       "title": "PAUSE — владелец смотрит крестик; решения LCL-D3, LCL-D6, LCL-D8",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LCL1.9"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом, на коде LCL1.9 (GnauralCore 2ff861c, MindWaveCore 5c25666): GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; HostKitCore bun test 190 / 0 и MindWaveCore/server bun run test 118 / 0, typecheck 0 — на LCL1.6, с тех пор не менялись; validate-qa OK; uitest T-197 ×2, T-190, T-194 зелёные. Правки только в UI — программе владельца достаточно перезагрузить страницу. Ждёт владельца: крестик; решения LCL-D3, LCL-D6, LCL-D8."
+      ]
     }
   ],
   "log": [
@@ -346,6 +363,11 @@
       "at": "2026-11-14",
       "step": "LCL1.8",
       "note": "LCL1.8 не принят: замечание п. 4 (крестик закрывает только форму полосы, не панель) → LCL-D10, шаги LCL1.9–LCL1.10. Следующий — LCL1.9."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.9",
+      "note": "LCL1.9 done: крестик закрывает только форму полосы (select с null), панель остаётся (LCL-D10); GnauralCore 2ff861c, MindWaveCore 5c25666. Следующий — LCL1.10 (PAUSE)."
     }
   ]
 }
