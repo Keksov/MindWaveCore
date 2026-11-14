@@ -55,15 +55,23 @@
       "id": "ACS1.2",
       "phase": "1. Исправление",
       "title": "Регрессионный замок scenario-analysis-count-shown.ts: семь соло-спектров + общий спектр, «no active analysis» нет",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["ACS1.1"],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-analysis-count-shown.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "сценарий красный на сборке до ACS1.1, зелёный дважды; соседи T-150, T-153, T-93; tests.json (гвард QA-I84, fast), F-0118 regressionTest; validate-qa",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-14",
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. MindWaveCore 21ffe41: T-196 scenario-analysis-count-shown.ts (gnauralcity) — свой файл acs-<отметка>.gnaural из семи бинауральных голосов по 60 с, раскладка (секция проекта) — семь полос с соло-спектром; с общим спектром 9 графиков спектра — больше шести анализов одного показанного файла. Меры: контроль среды (9 графиков, хоть один нарисован), «все нарисованы», строка следа «analysis count over cap, shown file kept» своего файла (давление было), ни одного «analysis evicted» своего файла, после смены размера окна — ни одного «no active analysis» в сокете и на странице, графики нарисованы. Первый вариант бросал прогон на контроле «все нарисованы» — на старом коде графики вытесненных анализов не рисуются вовсе; «все нарисованы» стало проверкой, контроль — «хоть один».",
+        "КРАСНЫЙ на сервере до ACS1.1 (spectrogram-session.ts подменён копией из da330c5~1, sha1 после возврата совпал): 6 непрошедших — 4 из 9 графиков пустые за 60 с, строки «over cap» нет, 5 вытеснений reason=count (первое — solo=mix, общий спектр), 45 «no active analysis» в сокете, ошибка на странице — симптом владельца. ЗЕЛЁНЫЙ дважды (9 проверок; 9 графиков за ~1.7 с). Соседи зелёные: T-150 scenario-analysis-eviction (10; вытеснение фоновых брошенных по пределу шести — по-прежнему есть), T-153 (10), T-93 (19). tests.json: T-196 (гвард QA-I84, профили fast/full/night); F-0118 regressionTest T-196; QA-I84 — «Стережёт: T-196». validate-qa OK."
+      ]
     },
     {
       "id": "ACS1.3",
@@ -90,6 +98,11 @@
       "at": "2026-11-14",
       "step": "ACS1.1",
       "note": "ACS1.1 done: предел числа анализов — только у фоновых файлов (ACS-D1), след превышения у показанного (ACS-D2); GnauralCore da330c5. Следующий — ACS1.2."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "ACS1.2",
+      "note": "ACS1.2 done: регрессионный замок T-196 (scenario-analysis-count-shown.ts), красный до ACS1.1, зелёный дважды; MindWaveCore 21ffe41. Следующий — ACS1.3 (PAUSE)."
     }
   ]
 }
