@@ -88,26 +88,41 @@
       "id": "LCL1.2",
       "phase": "1. Цвет полосы",
       "title": "Форма полосы: общий пикер (вынос из VoiceCreateDialog), строка «Цвет полосы» в обеих формах, подсказки, действие set-lane-color",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.1"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/ColorSwatchPicker.vue",
+        "GnauralCore/ui/components/VoiceCreateDialog.vue",
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/scenario-np52-voice-add-remove.ts"
+      ],
       "verify": "юнит-замки формы, снимка, действий; замки диалога создания голоса зелёные без правки; GnauralCore bun run test; typecheck и build обоих хостов",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore ac18d92, MindWaveCore b9733f5. LCL-D3: общий пикер ColorSwatchPicker.vue (свотч + q-popup-proxy с q-color + кнопка сброса при своём цвете; пропсы modelValue | null, shownColor, label — доступное имя, resetLabel, tip, testid; null — класс color-swatch--auto, без shownColor — значок палитры, с ним — его цвет пунктиром). VoiceCreateDialog переведён на него без смены поведения (подсказка null → «по палитре», иначе hex; testid voice-create-color сохранён; свои стили свотча убраны); T-119 scenario-np52 — селекторы .voice-create__swatch--auto / .voice-create__color-popup → .color-swatch--auto / .color-swatch__popup. LaneForm: строка «Цвет полосы» (data-lane-form-color) ПЕРВОЙ в обеих формах — пикер со значением form.color.own, показом form.color.shown, подсказкой gtrackLaneColorTip и сбросом gtrackLaneColorReset; жест → одно действие set-lane-color {laneId, color}. Снимок LaneFormSnapshot.color {own: laneOwnColor, shown: laneStripeColor} (правило LCL-D2), действие set-lane-color, LanePanelGtracksApi.setLaneColor (TracksPanel отдаёт gtracks — сеттер из LCL1.1). Локали ru/en: gtrackLaneColor, gtrackLaneColorTip, gtrackLaneColorReset.",
+        "Замки написаны ДО правки, на неизменённом коде 5 непрошедших: lane-panel-actions ×2 (set-lane-color → setLaneColor, значение и null), lane-panel-model «цвет полосы в снимке формы», lane-form «один пикер …» (пикеров 0) и «выбор → set-lane-color» (контрол не найден). После правки — lane-form 18/0, вместе с моделью, действиями и voice-create-model 144/0. Попутно поймано: заглушка пикера в тесте теряла null (`null ?? undefined`) — чтение по ключу; vue-tsc отверг проп ariaLabel (aria-label уходит атрибутом) — проп переименован в label. GnauralCore bun run test: 3120 pass / 9 skip / 0 fail (3129 тестов, 237 файлов). typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded. uitest на этой сборке (gnauralcity, песочница, два прогона параллельно на разных портах): T-119 scenario-np52-voice-add-remove — OK (выбор цвета палитрой через общий пикер), T-194 scenario-lnp-audio-lane-form — ЗЕЛЁНО (17). Жест по строке цвета полосы в браузере — сценарий LCL1.5."
+      ]
     },
     {
       "id": "LCL1.3",
       "phase": "2. Цвет голоса",
       "title": "Точка голоса в форме полосы — пикер: действие set-voice-color, патч voiceState (LCL-D4, LCL-D6)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LCL1.2"],
       "artifacts": [],
       "verify": "юнит-замки формы и действия (красные до правки); GnauralCore bun run test; MindWaveCore/server bun run test + typecheck; typecheck и build обоих хостов",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -165,6 +180,11 @@
       "at": "2026-11-14",
       "step": "LCL1.1",
       "note": "LCL1.1 done: свой цвет полосы в модели (LCL-D1), единое правило цвета полосы (LCL-D2); GnauralCore 4d75e11. Следующий — LCL1.2."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.2",
+      "note": "LCL1.2 done: строка «Цвет полосы» в форме полосы, общий пикер (LCL-D3); GnauralCore ac18d92, MindWaveCore b9733f5. Следующий — LCL1.3."
     }
   ]
 }
