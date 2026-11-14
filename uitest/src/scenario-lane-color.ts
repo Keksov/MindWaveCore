@@ -15,7 +15,9 @@
 //       кривая — этот цвет, полоска полосы 3 — по-прежнему нейтральная;
 //   [4] новый голос из тулбара (цвет не выбран) — свой цвет палитры по индексу вставки (3 → #f472b6) в дампе; после
 //       удаления голоса 0 (выше) — тот же; после перезагрузки страницы — тот же.
-// До LCL1.1–LCL1.4 падают [1]–[4]: строки цвета и пикера на точке нет, новый голос в дампе без цвета.
+//   [5] LCL1.7 (LCL-D9, п. 3): в строке «Цвет полосы» кружок слева от подписи, крестик у правого края — нажатие
+//       закрывает панель «Параметры полос». Плотность формы мерит T-194 [5].
+// До LCL1.1–LCL1.4 падают [1]–[4]: строки цвета и пикера на точке нет, новый голос в дампе без цвета. До LCL1.7 — [5].
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-lane-color.ts [--headed]
@@ -144,6 +146,30 @@ try {
     const back = await waitUntil(async () => await bgOf(stripe(page, 3)), (aC) => aC === NEUTRAL, 10_000)
     const gone = await waitUntil(async () => await laneColorOf(sandbox, projectId, 3), (aC) => aC === undefined, 10_000)
     check("[2] «Как по умолчанию» — полоска нейтральная, поля color в раскладке нет", back.ok && gone.ok, `${back.value} / ${JSON.stringify(gone.value)}`)
+  }
+
+  // [5] LCL1.7 (LCL-D9; п. 3 владельца: «Кружок с выбором цвета перенеси влево, а на его месте сделай кнопку-крестик для
+  // закрыти япанели настроек»): кружок слева от подписи, крестик у правого края строки — и закрывает панель.
+  await openLaneFormOf(page, 3)
+  const geom = await page.evaluate((aForm) => {
+    const row = document.querySelector(`${aForm} [data-lane-form-color]`)
+    const box = (aEl: Element | null | undefined): { l: number; r: number } | null => {
+      const rect = aEl?.getBoundingClientRect()
+      return rect === undefined ? null : { l: Math.round(rect.left), r: Math.round(rect.right) }
+    }
+    return { row: box(row), swatch: box(row?.querySelector(".color-swatch")), label: box(row?.querySelector(".lane-view__label")), close: box(row?.querySelector(".lane-form__close")) }
+  }, LANE_FORM)
+  const layoutOk = geom.row !== null && geom.swatch !== null && geom.label !== null && geom.close !== null &&
+    geom.swatch.r <= geom.label.l && geom.close.l >= geom.label.r && geom.row.r - geom.close.r <= 8
+  check("[5] строка «Цвет полосы»: кружок слева от подписи, крестик у правого края", layoutOk, JSON.stringify(geom))
+  if (geom.close !== null) {
+    await page.locator(`${LANE_FORM} .lane-form__close`).first().click({ timeout: 10_000 })
+    const closed = await waitUntil(async () => [await page.locator(LANE_FORM).count(),
+      await page.locator('button[aria-label="Параметры полос"]').first().getAttribute("aria-expanded")] as const,
+    (aV) => aV[0] === 0 && aV[1] === "false", 10_000)
+    check("[5] крестик закрывает панель «Параметры полос» (кнопка тулбара — не нажата)", closed.ok, JSON.stringify(closed.value))
+  } else {
+    check("[5] крестик закрывает панель «Параметры полос» (кнопка тулбара — не нажата)", false, "крестика нет")
   }
 
   // [3] Цвет голоса 1 с точки в форме полосы 2.

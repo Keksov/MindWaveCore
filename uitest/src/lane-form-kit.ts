@@ -49,3 +49,43 @@ export async function closeLaneForm(aPage: Page): Promise<void> {
   if ((await button.getAttribute("aria-expanded").catch(() => null)) === "true") await button.click()
   await aPage.locator(LANE_FORM).first().waitFor({ state: "detached", timeout: 5_000 }).catch(() => undefined)
 }
+
+/** LCL-D8 (план lane-color, п. 3 владельца: «Слишком плотная форма получилась, текст идёт пости с наложением»): мера
+ *  плотности формы. В каждом блоке формы — его видимые элементы по порядку (строка режима раскрыта: галка и её полосы
+ *  — отдельные элементы); `minGap` — наименьший вертикальный зазор между соседями (отрицательный — налезают), `pair` —
+ *  кто это; `hintRatio` — наименьшее отношение межстрочного интервала пояснения к кеглю. */
+export interface FormCrowding {
+  readonly minGap: number
+  readonly pair: string
+  readonly hintRatio: number
+  readonly items: number
+}
+export async function formCrowding(aPage: Page): Promise<FormCrowding> {
+  return await aPage.evaluate((aForm) => {
+    const root = document.querySelector<HTMLElement>(aForm)
+    const name = (aEl: Element): string => [...aEl.classList].filter((c) => c.startsWith("lane-")).join(".") || aEl.tagName.toLowerCase()
+    let minGap = Number.POSITIVE_INFINITY
+    let pair = ""
+    let items = 0
+    for (const block of root?.querySelectorAll<HTMLElement>(".lane-view__block") ?? []) {
+      const flat = [...block.children].flatMap((aChild) => aChild.classList.contains("lane-view__mode-row") ? [...aChild.children] : [aChild])
+      const shown = flat.filter((aEl) => aEl.getBoundingClientRect().height > 0 && getComputedStyle(aEl).display !== "none")
+      items += shown.length
+      for (let i = 1; i < shown.length; i += 1) {
+        const gap = shown[i]!.getBoundingClientRect().top - shown[i - 1]!.getBoundingClientRect().bottom
+        if (gap < minGap) {
+          minGap = gap
+          pair = `${name(shown[i - 1]!)} → ${name(shown[i]!)}`
+        }
+      }
+    }
+    const ratios = [...(root?.querySelectorAll<HTMLElement>(".lane-view__hint") ?? [])].map((aEl) => {
+      const style = getComputedStyle(aEl)
+      return Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize)
+    })
+    return { minGap: Math.round(minGap * 10) / 10, pair, hintRatio: Math.round(Math.min(...ratios) * 100) / 100, items }
+  }, LANE_FORM)
+}
+/** LCL-D8: порог меры — соседние элементы блока не ближе 4px, интервал пояснений не меньше 1.4 кегля. */
+export const FORM_MIN_GAP_PX = 4
+export const HINT_MIN_RATIO = 1.4

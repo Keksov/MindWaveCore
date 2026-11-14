@@ -18,6 +18,9 @@
 //   [4] в полосу добавлен шумовой голос — форма снова обычная (частотные режимы вернулись).
 // До LNP5.3 падает [1]: флажок блока, «Показывать клипы», «Капсулы на громкости» и «Полоса клипов» на месте, кнопок нет.
 // До LNP5.5 падает [3]: строки шкалы в форме нет.
+//   [5] LCL1.7 (план lane-color, LCL-D8; п. 3 владельца: «Слишком плотная форма получилась, текст идёт пости с
+//       наложением»): обычная (в [0]) и аудиоформа (в [1]) не плотные — соседние элементы каждого блока не ближе 4px,
+//       межстрочный интервал пояснений не меньше 1.4 кегля. До LCL1.7 падают обе.
 // LNP5.6 (LNP-D26, п. 16.2): в [1] — пояснения под «Клипами» и «Аудио-графиками» на форме и подсказка по наведению на
 // «Блоки»; до LNP5.6 падают эти две проверки.
 //
@@ -27,6 +30,7 @@ import { join } from "node:path"
 import { chromium, type Locator, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { FORM_MIN_GAP_PX, HINT_MIN_RATIO, formCrowding, type FormCrowding } from "./lane-form-kit.ts"
 import { ACTIVE_PANEL_SELECTOR, check, finish, info, waitUntil } from "./et-scenario-kit.ts"
 import { createPcmFixtureSandbox } from "./pcm-voice-fixture.ts"
 import { startSandboxServer } from "./sandbox.ts"
@@ -79,6 +83,10 @@ const clipViewButton = (aPage: Page, aLabel: string): Locator =>
 const balanceBox = (aPage: Page): Locator =>
   aPage.locator(`${FORM} .lane-view__block--schedule .lane-view__mode-box`, { hasText: BALANCE }).first()
 
+// LCL1.7 (план lane-color, LCL-D8; владелец, п. 3: «Слишком плотная форма получилась, текст идёт пости с наложением»).
+const roomy = (aC: FormCrowding): boolean => aC.minGap >= FORM_MIN_GAP_PX - 0.5 && aC.hintRatio >= HINT_MIN_RATIO
+const crowdingText = (aC: FormCrowding): string => `наименьший зазор ${aC.minGap}px (${aC.pair}), интервал пояснений ${aC.hintRatio}, элементов ${aC.items}`
+
 const errors: string[] = []
 try {
   const page = await browser.newPage({ viewport: { width: 1700, height: 1000 } })
@@ -97,6 +105,8 @@ try {
   check("[0] смешанная полоса — обычная форма: частотные режимы и флажок блока есть, кнопок вида клипов нет",
     mixed.value.modes.includes(BASE) && mixed.value.modes.includes(BEAT) && mixed.value.scheduleHead === 1 && mixed.value.clipViews.length === 0,
     JSON.stringify(mixed.value))
+  const mixedRoom = await formCrowding(page)
+  check(`[5] обычная форма не плотная: соседи блока не ближе ${FORM_MIN_GAP_PX}px, интервал пояснений ≥ ${HINT_MIN_RATIO}`, roomy(mixedRoom), crowdingText(mixedRoom))
 
   // [1] nature-a.wav — на свою полосу.
   const idsBefore = await stackLaneIds(page)
@@ -116,6 +126,9 @@ try {
     JSON.stringify(audio.value))
   check("[1] нет флажка блока «Gnaural расписание» и «Полосы клипов»; «Полоса баланса» — одна",
     audio.value.scheduleHead === 0 && audio.value.clipStrip === 0 && audio.value.balanceBands === 1, JSON.stringify(audio.value))
+
+  const audioRoom = await formCrowding(page)
+  check(`[5] аудиоформа не плотная: соседи блока не ближе ${FORM_MIN_GAP_PX}px, интервал пояснений ≥ ${HINT_MIN_RATIO}`, roomy(audioRoom), crowdingText(audioRoom))
 
   // [1] LNP5.6 (LNP-D26, п. 16.2): пояснения прямо на форме и подсказка по наведению на кнопку вида клипов.
   const about = async (aWhich: string): Promise<string> =>
