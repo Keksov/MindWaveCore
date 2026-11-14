@@ -62,26 +62,38 @@
       "id": "LCL1.1",
       "phase": "1. Цвет полосы",
       "title": "Модель: поле color полосы, setLaneColor, единое правило laneStripeColor; TracksPanel и lane-panel-model на нём",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-voice-color.ts",
+        "GnauralCore/ui/composables/gtrack-voice-color.test.ts",
+        "GnauralCore/ui/composables/lane-color.test.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-host.test.ts",
+        "GnauralCore/ui/components/TracksPanel.vue"
+      ],
       "verify": "юнит-замки разбора/сохранения поля, правила (свой / одноголосая / многоголосая / не по форме) и единственности правила — красные до правки; GnauralCore bun run test; typecheck и build обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-14",
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore 4d75e11: LCL-D1 — поле color полосы (GTrackLane.color?, StoredLane.color? — пишется только заданным, PR-D13; mapStoredLane и resolveLane пропускают через laneOwnColor: не по форме — «не задан»), ResolvedGTrackLane.color (string | null), сеттер setLaneColor(id, color | null) — null и значение не по форме снимают поле, persist(). LCL-D2 — правило в gtrack-voice-color.ts: laneOwnColor, laneAccentColor(own, voiceColors), laneStripeColor, LANE_NEUTRAL_STRIPE '#64748b'; TracksPanel (laneAccentColor/laneHeaderColor/laneTitleStyle — полоска, подпись, ручки соло-подполос; NEUTRAL_STRIPE стека общего спектра = LANE_NEUTRAL_STRIPE) и lane-panel-model (accentColor строки, вход LanePanelLaneInput.color) зовут его; обе копии правила убраны. Цвет доезжает до панели сам: lanePanelInput раскладывает разрешённую полосу.",
+        "Замки написаны ДО правки и прогнаны на неизменённом коде: 3 непрошедших — lane-color.test.ts (нет экспорта laneOwnColor — файл не собирается), lane-panel-model «LCL-D1: свой цвет полосы — полоска строки…» (свой цвет многоголосой не виден), единственность в gtrack-voice-color.test.ts (литерал '#64748b' в TracksPanel.vue). После правки — 29 pass / 0 fail (lane-color 7, lane-panel-model, gtrack-voice-color). GnauralCore bun run test: 3114 pass / 9 skip / 0 fail (3123 теста, 237 файлов). typecheck MindWaveCore/ui и Gnauralcity/ui — 0 (первый прогон поймал фикстуру lane-panel-host.test.ts без color — добавлено); bun run build обоих хостов — succeeded. HostKitCore и MindWaveCore/server не тронуты. LCL-D7 сверено: настройки вида полосы — не шаги журнала (persist() пишет раскладку с пометкой позиции журнала, QF-D7); setLaneColor — так же."
+      ]
     },
     {
       "id": "LCL1.2",
       "phase": "1. Цвет полосы",
       "title": "Форма полосы: общий пикер (вынос из VoiceCreateDialog), строка «Цвет полосы» в обеих формах, подсказки, действие set-lane-color",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LCL1.1"],
       "artifacts": [],
       "verify": "юнит-замки формы, снимка, действий; замки диалога создания голоса зелёные без правки; GnauralCore bun run test; typecheck и build обоих хостов",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -148,6 +160,11 @@
       "at": "2026-11-14",
       "step": "LCL1.1",
       "note": "План по вопросу владельца о цветах голосов и полос и трём развилкам того же дня."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.1",
+      "note": "LCL1.1 done: свой цвет полосы в модели (LCL-D1), единое правило цвета полосы (LCL-D2); GnauralCore 4d75e11. Следующий — LCL1.2."
     }
   ]
 }
