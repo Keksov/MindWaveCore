@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "plan": "lane-color",
+  "planDoc": "lane-color-plan.md",
+  "title": "Свой цвет полосы, цвет голоса в форме полосы, закреплённая палитра",
+  "status": "active",
+  "createdAt": "2026-11-14",
+  "updatedAt": "2026-11-14",
+  "decisions": [
+    {
+      "id": "LCL-D1",
+      "title": "Необязательный свой цвет полосы (#RRGGBB, секция gtrackLanes): полоска, подпись, ручки, строка панели; кривые — цвета голосов; не задан — как сейчас",
+      "decidedAt": "2026-11-14",
+      "by": "owner",
+      "rationale": "Владелец: «Свой цвет, кривые — голосов (Recommended)» — «Цвет полосы красит полоску, заголовок, ручки перетаскивания и строку в панели. Кривые остаются цвета своих голосов. Пока цвет не задан — как сейчас (цвет голоса у одноголосой, серый у многоголосой).»"
+    },
+    {
+      "id": "LCL-D2",
+      "title": "Правило цвета полосы — одна функция laneStripeColor рядом с voiceDotColor; копии в TracksPanel и lane-panel-model уходят",
+      "decidedAt": "2026-11-14",
+      "by": "claude",
+      "rationale": "Две копии правила расходятся молча (урок VSF4.1 у палитры голоса)."
+    },
+    {
+      "id": "LCL-D3",
+      "title": "Строка «Цвет полосы» в обеих формах полосы: общий пикер, вынесенный из VoiceCreateDialog; снимок color {own, shown} → set-lane-color → setLaneColor",
+      "decidedAt": "2026-11-14",
+      "by": "claude",
+      "rationale": "Детали п. 2 вопроса 1; переиспользование стандартного пикера вместо своей копии. Подтвердить на PAUSE LCL1.6."
+    },
+    {
+      "id": "LCL-D4",
+      "title": "Точка голоса в форме полосы — кнопка того же пикера; set-voice-color → патч voiceState",
+      "decidedAt": "2026-11-14",
+      "by": "owner",
+      "rationale": "Владелец: «Пикер на точке голоса (Recommended)» — «Цветная точка у голоса в форме полосы становится кнопкой — тот же пикер, что в диалоге создания голоса (свотч + палитра + «сбросить к палитре»).»"
+    },
+    {
+      "id": "LCL-D5",
+      "title": "Новый голос с color null получает цвет палитры по индексу вставки как свой, записанный в проект; существующие null не трогаются",
+      "decidedAt": "2026-11-14",
+      "by": "owner",
+      "rationale": "Владелец: «Закрепить при создании (Recommended)» — «Новый голос сразу получает цвет из палитры как свой, записанный в проект; удаление соседей его не меняет. Существующие «по палитре» голоса не трогаем.»"
+    },
+    {
+      "id": "LCL-D6",
+      "title": "«Сбросить к палитре» у точки созданного голоса записывает цвет палитры по текущему индексу, а не null",
+      "decidedAt": "2026-11-14",
+      "by": "claude",
+      "rationale": "Иначе сброс вернул бы сдвиг цвета после удаления соседей, от которого владелец отказался (LCL-D5). Подтвердить на PAUSE LCL1.6."
+    },
+    {
+      "id": "LCL-D7",
+      "title": "Журнал правок: цвет голоса — как mute голоса, цвет полосы — как прочие настройки вида полосы",
+      "decidedAt": "2026-11-14",
+      "by": "claude",
+      "rationale": "Не изобретать третье поведение; фактическое поведение соседей сверить в LCL1.1/LCL1.3."
+    }
+  ],
+  "steps": [
+    {
+      "id": "LCL1.1",
+      "phase": "1. Цвет полосы",
+      "title": "Модель: поле color полосы, setLaneColor, единое правило laneStripeColor; TracksPanel и lane-panel-model на нём",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [],
+      "verify": "юнит-замки разбора/сохранения поля, правила (свой / одноголосая / многоголосая / не по форме) и единственности правила — красные до правки; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LCL1.2",
+      "phase": "1. Цвет полосы",
+      "title": "Форма полосы: общий пикер (вынос из VoiceCreateDialog), строка «Цвет полосы» в обеих формах, подсказки, действие set-lane-color",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LCL1.1"],
+      "artifacts": [],
+      "verify": "юнит-замки формы, снимка, действий; замки диалога создания голоса зелёные без правки; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LCL1.3",
+      "phase": "2. Цвет голоса",
+      "title": "Точка голоса в форме полосы — пикер: действие set-voice-color, патч voiceState (LCL-D4, LCL-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LCL1.2"],
+      "artifacts": [],
+      "verify": "юнит-замки формы и действия (красные до правки); GnauralCore bun run test; MindWaveCore/server bun run test + typecheck; typecheck и build обоих хостов",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LCL1.4",
+      "phase": "2. Цвет голоса",
+      "title": "Закреплённая палитра при создании голоса и дубле (LCL-D5)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LCL1.3"],
+      "artifacts": [],
+      "verify": "юнит-замки: создание и дубль с null дают свой цвет по индексу вставки, удаление голоса выше не меняет его, существующие null не тронуты — красные до правки; цвет переживает перезагрузку проекта; GnauralCore bun run test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LCL1.5",
+      "phase": "3. Приёмка",
+      "title": "uitest (gnauralcity): цвет полосы, цвет голоса с точки, палитра после удаления голоса",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LCL1.4"],
+      "artifacts": [],
+      "verify": "сценарий красный на сборке до правки, зелёный дважды; соседи T-194 и сценарии создания голоса; tests.json; validate-qa",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LCL1.6",
+      "phase": "3. Приёмка",
+      "title": "PAUSE — владелец смотрит цвет полосы, пикер на точке голоса, палитру после удаления голоса; решения LCL-D3, LCL-D6",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LCL1.5"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.1",
+      "note": "План по вопросу владельца о цветах голосов и полос и трём развилкам того же дня."
+    }
+  ]
+}
