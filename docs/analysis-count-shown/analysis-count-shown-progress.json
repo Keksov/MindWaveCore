@@ -77,15 +77,17 @@
       "id": "ACS1.3",
       "phase": "1. Исправление",
       "title": "PAUSE — владелец смотрит свою раскладку ForestMeditation: общий спектр L рисуется",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["ACS1.2"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом, на коде ACS1.1/ACS1.2 (GnauralCore da330c5, MindWaveCore 21ffe41; UI не менялся с LNP5.6 — GnauralCore c0c751f): GnauralCore bun run test — 3106 pass / 9 skip / 0 fail; MindWaveCore/server bun run test — 118 pass / 0 fail, bun run typecheck — 0 (сервер модуля GnauralCore в его программе); HostKitCore bun test — 190 / 0 и typecheck/build обоих хостов — на коде LNP5.6, с тех пор UI и HostKitCore не менялись; validate-qa OK; uitest T-196 ×2, T-150, T-153, T-93 зелёные. Правка серверная — запущенная программа владельца подхватит её после перезапуска. Ждёт владельца."
+      ]
     }
   ],
   "log": [
