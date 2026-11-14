@@ -260,7 +260,9 @@
       "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом, на коде LCL1.7 (GnauralCore b399ae1, MindWaveCore c99e76c): GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; HostKitCore bun test — 190 / 0 и MindWaveCore/server bun run test 118 / 0, typecheck 0 — на LCL1.6, с тех пор HostKitCore и сервер не менялись; validate-qa OK; uitest T-194 ×2, T-197 ×2, T-190, T-192, T-193 зелёные. Правки только в UI — программе владельца достаточно перезагрузить страницу. Ждёт владельца: плотность формы, строка цвета с крестиком; решения LCL-D3, LCL-D6, LCL-D8."
+      ]
     }
   ],
   "log": [
