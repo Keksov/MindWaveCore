@@ -69,6 +69,13 @@
       "decidedAt": "2026-11-14",
       "by": "owner",
       "rationale": "Владелец (п. 3.2): «Кружок с выбором цвета перенеси влево, а на его месте сделай кнопку-крестик для закрыти япанели настроек». Путь закрытия — то же состояние панели, что у кнопки тулбара (PW-D6, LNP-D8)."
+    },
+    {
+      "id": "LCL-D10",
+      "title": "Крестик строки цвета закрывает только форму выбранной полосы: действие select с null (форма уходит, список на всю панель, LNP-D17); панель «Параметры полос» и отсоединённое окно остаются; close-panel и closePanel удалены",
+      "decidedAt": "2026-11-14",
+      "by": "owner",
+      "rationale": "Владелец (п. 4): «Крестик должен закрывать только панель натроек полосы/голоса, а не всю большую панель\"Параметры полос\"». Заменяет путь закрытия в LCL-D9; место крестика прежнее."
     }
   ],
   "steps": [
@@ -252,17 +259,46 @@
       "id": "LCL1.8",
       "phase": "4. Замечания PAUSE LCL1.6",
       "title": "PAUSE — владелец смотрит форму: плотность, строку цвета, крестик; решения LCL-D3, LCL-D6, LCL-D8",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.7"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
       "evidence": [
-        "Полная цепочка наборов перед показом, на коде LCL1.7 (GnauralCore b399ae1, MindWaveCore c99e76c): GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; HostKitCore bun test — 190 / 0 и MindWaveCore/server bun run test 118 / 0, typecheck 0 — на LCL1.6, с тех пор HostKitCore и сервер не менялись; validate-qa OK; uitest T-194 ×2, T-197 ×2, T-190, T-192, T-193 зелёные. Правки только в UI — программе владельца достаточно перезагрузить страницу. Ждёт владельца: плотность формы, строка цвета с крестиком; решения LCL-D3, LCL-D6, LCL-D8."
+        "Полная цепочка наборов перед показом, на коде LCL1.7 (GnauralCore b399ae1, MindWaveCore c99e76c): GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; HostKitCore bun test — 190 / 0 и MindWaveCore/server bun run test 118 / 0, typecheck 0 — на LCL1.6, с тех пор HostKitCore и сервер не менялись; validate-qa OK; uitest T-194 ×2, T-197 ×2, T-190, T-192, T-193 зелёные. Правки только в UI — программе владельца достаточно перезагрузить страницу. Ждёт владельца: плотность формы, строка цвета с крестиком; решения LCL-D3, LCL-D6, LCL-D8.",
+        "Владелец 2026-11-14: «Крестик должен закрывать только панель натроек полосы/голоса, а не всю большую панель\"Параметры полос\"» (план, п. 4). Не принят: → LCL-D10 (крестик снимает выбор строки, панель остаётся), шаги LCL1.9–LCL1.10. LCL-D3, LCL-D6, LCL-D8 владелец не обсуждал — остаются на PAUSE LCL1.10."
       ]
+    },
+    {
+      "id": "LCL1.9",
+      "phase": "5. Замечание PAUSE LCL1.8",
+      "title": "Замечание п. 4: крестик снимает выбор строки (select с null), панель остаётся; close-panel удалён (LCL-D10)",
+      "status": "active",
+      "executor": "opus",
+      "dependsOn": ["LCL1.8"],
+      "artifacts": [],
+      "verify": "юнит-замок формы (крестик → одно действие select с null) — красный до правки; uitest T-197 [5] (после крестика панель открыта, формы и выбора нет, список на месте) — красный на сборке до правки, зелёный дважды; сосед T-190; GnauralCore bun run test; typecheck и build обоих хостов",
+      "startedAt": "2026-11-14",
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LCL1.10",
+      "phase": "5. Замечание PAUSE LCL1.8",
+      "title": "PAUSE — владелец смотрит крестик; решения LCL-D3, LCL-D6, LCL-D8",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": ["LCL1.9"],
+      "artifacts": [],
+      "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
     }
   ],
   "log": [
@@ -305,6 +341,11 @@
       "at": "2026-11-14",
       "step": "LCL1.7",
       "note": "LCL1.7 done: форма разрежена (LCL-D8), кружок цвета слева и крестик закрытия панели справа (LCL-D9); GnauralCore b399ae1, MindWaveCore c99e76c. Следующий — LCL1.8 (PAUSE)."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.8",
+      "note": "LCL1.8 не принят: замечание п. 4 (крестик закрывает только форму полосы, не панель) → LCL-D10, шаги LCL1.9–LCL1.10. Следующий — LCL1.9."
     }
   ]
 }
