@@ -198,7 +198,9 @@
       "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка наборов перед показом, на коде LCL1.1–LCL1.5 (GnauralCore aee5a43, MindWaveCore e4f8c52): GnauralCore bun run test — 3130 pass / 9 skip / 0 fail (LCL1.4; LCL1.5 GnauralCore не трогал); HostKitCore bun test — 190 / 0; MindWaveCore/server bun run test — 118 / 0, bun run typecheck — 0 (LCL1.3; сервер с тех пор не менялся); typecheck MindWaveCore/ui и Gnauralcity/ui — 0, bun run build обоих — Build succeeded (Gnauralcity пересобран на HEAD после красного прогона LCL1.5); validate-qa OK; uitest T-197 ×2, T-194, T-119 зелёные. Запущенная программа владельца подхватит UI после перезагрузки страницы (правки только в UI). Ждёт владельца: цвет полосы, пикер на точке голоса, палитра после удаления голоса; подтвердить LCL-D3 и LCL-D6."
+      ]
     }
   ],
   "log": [
