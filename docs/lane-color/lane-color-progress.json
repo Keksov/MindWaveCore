@@ -117,26 +117,43 @@
       "id": "LCL1.3",
       "phase": "2. Цвет голоса",
       "title": "Точка голоса в форме полосы — пикер: действие set-voice-color, патч voiceState (LCL-D4, LCL-D6)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.2"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/ColorSwatchPicker.vue",
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/gtrack-voice-color.ts",
+        "GnauralCore/ui/composables/gtrack-voice-color.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-model.test.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "GnauralCore/ui/composables/lane-panel-host.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
       "verify": "юнит-замки формы и действия (красные до правки); GnauralCore bun run test; MindWaveCore/server bun run test + typecheck; typecheck и build обоих хостов",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore a4dbfd6. LCL-D4: точка голоса в строке формы полосы — ColorSwatchPicker size=\"sm\" (кружок 12px, сплошной; сброс — кнопкой внизу всплывашки, ПОСЛЕ «закрыть», чтобы первая кнопка всплывашки оставалась закрытием — на это опирается T-119), значение — свой цвет голоса (voiceOwnColor) или null, показ — dotColor; подсказка gtrackVoiceColorTip («один на весь проект»), подпись сброса gtrackVoiceColorReset. Жест → одно действие set-voice-color {voiceId, color} → контекст setVoiceColor → TracksPanel.colorVoice: хвост правок (saveEdits), затем emit patch-voice-state {voiceId, color} — тот же путь страницы, что mute (applyScheduleVoiceStatePatches → секция voiceState). LCL-D6: сброс пикера (null) форма превращает в paletteColor голоса — цвет палитры по ТЕКУЩЕМУ индексу (voicePaletteColor), null наружу не уходит, тип действия — string. gtrack-voice-color.ts: voiceOwnColor, voicePaletteColor; voiceDotColor собран из них (единственность палитры и hex-правила — прежний замок). Снимок голоса формы — ownColor, paletteColor (вход LanePanelVoiceInput из TracksPanel.laneFormVoices). LCL-D7 сверено: патчи voiceState (mute, цвет) пишутся в секцию проекта и журналом правок не ведутся — цвет голоса так же. Точки голосов в разделе «Голоса» панели (LanePanelView) остаются показом.",
+        "Замки написаны ДО правки, на коде LCL1.2 5 непрошедших: gtrack-voice-color.test.ts (нет экспорта voiceOwnColor), lane-panel-actions «set-voice-color → setVoiceColor», lane-panel-model «цвет голоса в снимке формы», lane-form «у каждой строки голоса — пикер» и «выбор → set-voice-color; сброс → цвет палитры, не null». После правки 105/0 (шесть файлов). GnauralCore bun run test: 3126 pass / 9 skip / 0 fail (3135 тестов, 237 файлов); MindWaveCore/server bun run test 118/0, typecheck 0; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded. uitest T-194 scenario-lnp-audio-lane-form на этой сборке — ЗЕЛЁНО (строка голоса формы изменилась). Доезд цвета с точки до кривой и общих графиков в браузере — сценарий LCL1.5."
+      ]
     },
     {
       "id": "LCL1.4",
       "phase": "2. Цвет голоса",
       "title": "Закреплённая палитра при создании голоса и дубле (LCL-D5)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LCL1.3"],
       "artifacts": [],
       "verify": "юнит-замки: создание и дубль с null дают свой цвет по индексу вставки, удаление голоса выше не меняет его, существующие null не тронуты — красные до правки; цвет переживает перезагрузку проекта; GnauralCore bun run test",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -185,6 +202,11 @@
       "at": "2026-11-14",
       "step": "LCL1.2",
       "note": "LCL1.2 done: строка «Цвет полосы» в форме полосы, общий пикер (LCL-D3); GnauralCore ac18d92, MindWaveCore b9733f5. Следующий — LCL1.3."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.3",
+      "note": "LCL1.3 done: точка голоса в форме полосы — пикер цвета голоса (LCL-D4, сброс — цвет палитры по индексу, LCL-D6); GnauralCore a4dbfd6. Следующий — LCL1.4."
     }
   ]
 }
