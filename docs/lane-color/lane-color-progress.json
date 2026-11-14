@@ -3,7 +3,7 @@
   "plan": "lane-color",
   "planDoc": "lane-color-plan.md",
   "title": "Свой цвет полосы, цвет голоса в форме полосы, закреплённая палитра",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-11-14",
   "updatedAt": "2026-11-14",
   "decisions": [
@@ -305,16 +305,17 @@
       "id": "LCL1.10",
       "phase": "5. Замечание PAUSE LCL1.8",
       "title": "PAUSE — владелец смотрит крестик; решения LCL-D3, LCL-D6, LCL-D8",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.9"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
       "evidence": [
-        "Полная цепочка наборов перед показом, на коде LCL1.9 (GnauralCore 2ff861c, MindWaveCore 5c25666): GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; HostKitCore bun test 190 / 0 и MindWaveCore/server bun run test 118 / 0, typecheck 0 — на LCL1.6, с тех пор не менялись; validate-qa OK; uitest T-197 ×2, T-190, T-194 зелёные. Правки только в UI — программе владельца достаточно перезагрузить страницу. Ждёт владельца: крестик; решения LCL-D3, LCL-D6, LCL-D8."
+        "Полная цепочка наборов перед показом, на коде LCL1.9 (GnauralCore 2ff861c, MindWaveCore 5c25666): GnauralCore bun run test — 3133 pass / 9 skip / 0 fail; typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; HostKitCore bun test 190 / 0 и MindWaveCore/server bun run test 118 / 0, typecheck 0 — на LCL1.6, с тех пор не менялись; validate-qa OK; uitest T-197 ×2, T-190, T-194 зелёные. Правки только в UI — программе владельца достаточно перезагрузить страницу. Ждёт владельца: крестик; решения LCL-D3, LCL-D6, LCL-D8.",
+        "Владелец 2026-11-14, ответ на доклад PAUSE LCL1.10 (крестик закрывает только форму полосы; плотность формы LCL-D8, строка «Цвет полосы» первой в обеих формах LCL-D3, сброс у точки голоса — цвет палитры по нынешнему номеру LCL-D6 — «принимаете ли как есть?»): «Проверил. Принял.» (план, п. 5). LCL-D3, LCL-D6, LCL-D8 подтверждены как есть. План lane-color исполнен."
       ]
     }
   ],
@@ -368,6 +369,11 @@
       "at": "2026-11-14",
       "step": "LCL1.9",
       "note": "LCL1.9 done: крестик закрывает только форму полосы (select с null), панель остаётся (LCL-D10); GnauralCore 2ff861c, MindWaveCore 5c25666. Следующий — LCL1.10 (PAUSE)."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.10",
+      "note": "LCL1.10 done: владелец — «Проверил. Принял.»; LCL-D3, LCL-D6, LCL-D8 подтверждены. План исполнен."
     }
   ]
 }
