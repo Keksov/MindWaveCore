@@ -221,26 +221,43 @@
       "id": "LCL1.7",
       "phase": "4. Замечания PAUSE LCL1.6",
       "title": "Замечание п. 3: форма разрежена (LCL-D8); кружок цвета слева, крестик закрытия панели справа (LCL-D9)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.6"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.ts",
+        "GnauralCore/ui/composables/lane-panel-actions.test.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "MindWaveCore/uitest/src/lane-form-kit.ts",
+        "MindWaveCore/uitest/src/scenario-lnp-audio-lane-form.ts",
+        "MindWaveCore/uitest/src/scenario-lane-color.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
       "verify": "юнит-замки формы (порядок строки цвета, крестик → одно действие close-panel) и применителя — красные до правки; uitest T-194 (зазоры и интервал аудиоформы) и T-197 (раскладка строки цвета, зазоры обычной формы, крестик закрывает панель) — красные на сборке до правки, зелёные дважды; GnauralCore bun run test; typecheck и build обоих хостов",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore b399ae1, MindWaveCore c99e76c. LCL-D8: .lane-view__block — flex-колонка с gap 4px (галки и тумблеры — align-self flex-start), строка режима — gap 4px, у пояснений line-height 1.45 (было 1.3) и margin 2px 0, кнопки «Блоки | Капсулы | Скрыть» — в рамке с отступом 2px, отступы подписей/чипов/«Полосы клипов» уменьшены на ширину зазора; разрушающий блок — общий зазор 4px вместо своего 2px. LCL-D9: строка «Цвет полосы» — кружок пикера, подпись (остаток строки), q-btn-крестик .lane-form__close с подписью и подсказкой «Закрыть панель» → действие close-panel → контекст closePanel → TracksPanel: tracksListPanel.open = false (то же состояние, что кнопка тулбара; отсоединённое окно PanelWindow закрывает само по open = false, PW-D6; действие из отсоединённого окна приходит по мосту тем же путём, что прочие, LNP-D8). Мера плотности — formCrowding в uitest/src/lane-form-kit.ts: в каждом блоке формы соседние видимые элементы (строка режима раскрыта) — наименьший вертикальный зазор, и наименьшее отношение межстрочного интервала пояснений к кеглю; пороги 4px и 1.4.",
+        "Юнит-замки написаны ДО правки: 3 непрошедших — lane-panel-actions «close-panel → closePanel», lane-form «порядок строки: кружок → подпись → крестик» (подпись стояла перед кружком), «крестик → одно действие close-panel» (крестика нет); после правки 92/0. uitest — КРАСНЫЕ на сборке до LCL1.7 (нынешняя сборка Gnauralcity была собрана на aee5a43, прогон до правки UI): T-194 [5] — обычная форма: зазор 0px (флажок «Gnaural расписание» → строка режима), аудиоформа: зазор 0px (пояснение «Клипов» → кнопки вида клипов — ровно снимок владельца); T-197 [5] — кружок справа (swatch l=1003, подпись l=548), крестика нет. После правки и пересборки ЗЕЛЁНЫЕ дважды: T-194 (наименьший зазор 4px в обеих формах, интервал пояснений ≥1.4), T-197 (кружок 548–576 → подпись 576–1007 → крестик 1007–1031 у правого края строки; нажатие — формы нет, кнопка тулбара aria-expanded=false). Снимки проверочной пробы (scratchpad lcl17-audio.png, lcl17-regular.png; проба не в репо) — обе формы просторнее, строка цвета как просил владелец. Соседи на этой сборке зелёные: T-190 scenario-lnp-lane-panel (в окне и в отсоединённом окне), T-192 scenario-lnp-pause-remarks (раскладка колонок, список голосов), T-193 scenario-lnp-strips-voices. GnauralCore bun run test — 3133 pass / 9 skip / 0 fail (3142 теста); typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded. tests.json — заметки T-194, T-197; QA-I106 — абзац LCL-D8, QA-I107 — LCL-D9; validate-qa OK."
+      ]
     },
     {
       "id": "LCL1.8",
       "phase": "4. Замечания PAUSE LCL1.6",
       "title": "PAUSE — владелец смотрит форму: плотность, строку цвета, крестик; решения LCL-D3, LCL-D6, LCL-D8",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LCL1.7"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -281,6 +298,11 @@
       "at": "2026-11-14",
       "step": "LCL1.6",
       "note": "LCL1.6 не принят: замечание п. 3 (плотность формы; кружок цвета слева, крестик закрытия справа) → LCL-D8, LCL-D9, шаги LCL1.7–LCL1.8. Следующий — LCL1.7."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.7",
+      "note": "LCL1.7 done: форма разрежена (LCL-D8), кружок цвета слева и крестик закрытия панели справа (LCL-D9); GnauralCore b399ae1, MindWaveCore c99e76c. Следующий — LCL1.8 (PAUSE)."
     }
   ]
 }
