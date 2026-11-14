@@ -3,7 +3,7 @@
   "plan": "lane-panel",
   "planDoc": "lane-panel-plan.md",
   "title": "Панель «Дорожки»: одна форма для вида дорожек вместо «Списка треков», «Настроек дорожки» и меню вида",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-11-11",
   "updatedAt": "2026-11-14",
   "decisions": [
@@ -790,16 +790,17 @@
       "id": "LNP5.7",
       "phase": "5. Уборка и приёмка",
       "title": "PAUSE — итоговая приёмка владельцем (повтор, после п. 16)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LNP5.6"],
       "artifacts": [],
       "verify": "полная цепочка наборов зелёная до показа; ответ владельца записан в план дословно",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
       "evidence": [
-        "Полная цепочка наборов перед показом (AGENTS п. 6a), на коде LNP5.6 (GnauralCore c0c751f, MindWaveCore 866fe0a): GnauralCore bun run test — 3104 pass / 9 skip / 0 fail; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/server bun run test — 118 pass / 0 fail; typecheck MindWaveCore/server 0, MindWaveCore/ui 0, Gnauralcity/ui 0; bun run build обоих хостов — succeeded; validate-qa OK. uitest на сборке LNP5.6 зелёные (состав — LNP5.6). Ждёт владельца."
+        "Полная цепочка наборов перед показом (AGENTS п. 6a), на коде LNP5.6 (GnauralCore c0c751f, MindWaveCore 866fe0a): GnauralCore bun run test — 3104 pass / 9 skip / 0 fail; HostKitCore bun test — 190 pass / 0 fail; MindWaveCore/server bun run test — 118 pass / 0 fail; typecheck MindWaveCore/server 0, MindWaveCore/ui 0, Gnauralcity/ui 0; bun run build обоих хостов — succeeded; validate-qa OK. uitest на сборке LNP5.6 зелёные (состав — LNP5.6). Ждёт владельца.",
+        "Владелец 2026-11-14, ответ на доклад с двумя приёмками (ACS1.3 и LNP5.7: шкала волны lin | dB, пояснения и подсказки в «Клипах» и «Аудио-графиках»): «Проверил. Принял.» (план, п. 17) — LNP-D25 и LNP-D26 подтверждены как есть. Перед показом — находка F-0118 (общий спектр L «no active analysis») исправлена планом analysis-count-shown, также принята."
       ]
     }
   ],
@@ -933,6 +934,11 @@
       "at": "2026-11-14",
       "step": "LNP5.6",
       "note": "LNP5.6 done: пояснения на форме и подсказки к контролам «Клипов» и «Аудио-графиков» (LNP-D26); GnauralCore c0c751f, MindWaveCore 866fe0a. Следующий — LNP5.7 (PAUSE), ждёт владельца."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LNP5.7",
+      "note": "LNP5.7 done: владелец — «Проверил. Принял.». План исполнен."
     }
   ]
 }
