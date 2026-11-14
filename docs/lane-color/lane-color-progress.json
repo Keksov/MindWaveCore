@@ -148,26 +148,33 @@
       "id": "LCL1.4",
       "phase": "2. Цвет голоса",
       "title": "Закреплённая палитра при создании голоса и дубле (LCL-D5)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": ["LCL1.3"],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/gtrack-model.test.ts",
+        "GnauralCore/ui/composables/np55-voice-state-reuse.test.ts"
+      ],
       "verify": "юнит-замки: создание и дубль с null дают свой цвет по индексу вставки, удаление голоса выше не меняет его, существующие null не тронуты — красные до правки; цвет переживает перезагрузку проекта; GnauralCore bun run test",
       "startedAt": "2026-11-14",
-      "finishedAt": null,
+      "finishedAt": "2026-11-14",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель Opus. GnauralCore aee5a43. LCL-D5: в GTrackModel.addVoice color = spec.color ?? voicePaletteColor(index) — индекс вставки известен только здесь (диалогу — нет). Вызывающих addVoice три, все пути нового голоса: AudioPage (создание из диалога) → use-gtrack-lanes.addVoice → модель, и duplicateVoice (дубль, индекс за оригиналом). Существующие голоса с null этим путём не проходят. Закрепление в модели = свой цвет голоса: он уходит в файл тегом mindwave_color тем же путём, что выбранный в диалоге (T-119 «ДУБЛЬ: выбранный цвет записан в ФАЙЛ»); запись voiceState для нового голоса шаг voice-add делает «записи нет» (voiceStateAfterLifecycleStep удаляет устаревшую запись переиспользованного id), так что сервер не перебьёт цвет файла null-ом секции.",
+        "Замки gtrack-model.test.ts «LCL-D5: новый голос закрепляет цвет палитры» написаны ДО правки: на коде LCL1.3 3 непрошедших (вставка в конец и в начало, удаление голоса выше, отмена/повтор) + NP7.10 с новым ожиданием; «свой цвет спецификации — как есть» зелёный и до правки — контроль. После правки gtrack-model + gtrack-voice-color 139/0. Полный набор поймал замок, державший прежнее правило: NP5.5 np55-voice-state-reuse «удалить голос с наибольшим id и добавить новый — новый получает ЧИСТОЕ состояние» ждал color null; переписан по LCL-D5 — новый голос с переиспользованным id имеет цвет палитры индекса 1 ('#fbbf24') и НЕ красный удалённого (суть замка); 8/0. GnauralCore bun run test: 3130 pass / 9 skip / 0 fail (3139 тестов, 237 файлов). typecheck MindWaveCore/ui и Gnauralcity/ui — 0; bun run build обоих — Build succeeded; uitest T-119 scenario-np52-voice-add-remove на этой сборке — OK. Перезагрузка проекта с закреплённым цветом в живом приложении — проверка сценария LCL1.5 (создать голос, удалить голос выше, перезагрузить — цвет прежний)."
+      ]
     },
     {
       "id": "LCL1.5",
       "phase": "3. Приёмка",
       "title": "uitest (gnauralcity): цвет полосы, цвет голоса с точки, палитра после удаления голоса",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": ["LCL1.4"],
       "artifacts": [],
       "verify": "сценарий красный на сборке до правки, зелёный дважды; соседи T-194 и сценарии создания голоса; tests.json; validate-qa",
-      "startedAt": null,
+      "startedAt": "2026-11-14",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -207,6 +214,11 @@
       "at": "2026-11-14",
       "step": "LCL1.3",
       "note": "LCL1.3 done: точка голоса в форме полосы — пикер цвета голоса (LCL-D4, сброс — цвет палитры по индексу, LCL-D6); GnauralCore a4dbfd6. Следующий — LCL1.4."
+    },
+    {
+      "at": "2026-11-14",
+      "step": "LCL1.4",
+      "note": "LCL1.4 done: новый голос закрепляет цвет палитры по индексу вставки (LCL-D5); GnauralCore aee5a43. Следующий — LCL1.5."
     }
   ]
 }
