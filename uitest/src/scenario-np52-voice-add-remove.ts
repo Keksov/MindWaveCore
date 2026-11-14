@@ -376,7 +376,7 @@ const readCreateForm = (aPage: Page): Promise<CreateForm> =>
       typeDisabled: field?.classList.contains("q-field--disabled") ?? false,
       pointsToggles: document.querySelectorAll('[data-testid="voice-create-points"]').length,
       pointEditors: document.querySelectorAll("[data-point-editor]").length,
-      colorAuto: document.querySelector('[data-testid="voice-create-color"]')?.classList.contains("voice-create__swatch--auto") ?? false,
+      colorAuto: document.querySelector('[data-testid="voice-create-color"]')?.classList.contains("color-swatch--auto") ?? false,
       confirmLabel: (document.querySelector('[data-testid="voice-create-confirm"]')?.textContent ?? "").trim(),
     }
   })
@@ -384,10 +384,10 @@ const readCreateForm = (aPage: Page): Promise<CreateForm> =>
 /** Открыть пикер цвета формы, кликнуть N-ю клетку палитры, закрыть пикер; вернуть цвет свотча (#rrggbb). */
 async function pickPaletteColor(aPage: Page, aCell: number): Promise<string> {
   await aPage.locator('[data-testid="voice-create-color"]').first().click({ timeout: 20_000 })
-  const cube = aPage.locator(".voice-create__color-popup .q-color-picker__cube").nth(aCell)
+  const cube = aPage.locator(".color-swatch__popup .q-color-picker__cube").nth(aCell)
   await cube.click({ timeout: 20_000 })
-  await aPage.locator(".voice-create__color-popup button").first().click({ timeout: 20_000 })
-  await aPage.locator(".voice-create__color-popup").first().waitFor({ state: "detached", timeout: 20_000 })
+  await aPage.locator(".color-swatch__popup button").first().click({ timeout: 20_000 })
+  await aPage.locator(".color-swatch__popup").first().waitFor({ state: "detached", timeout: 20_000 })
   return aPage.evaluate(() => {
     const swatch = document.querySelector('[data-testid="voice-create-color"]') as HTMLElement | null
     const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(swatch === null ? "" : getComputedStyle(swatch).backgroundColor)
