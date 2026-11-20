@@ -88,22 +88,26 @@
       "id": "FPU1.2",
       "phase": "1. Тулчейн и потребители",
       "title": "Пересборка потребителей с чистыми dcu/ppu: GnauralCore cli + три примера, BodyMonitorCore cli, SpectrumCore (cli, тестовые сборки, воркер с раскладкой в хосты)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FPU1.1"
       ],
       "artifacts": [],
       "verify": "все сборки зелёные; в exe строка FPC 3.3.1 [2026/11/20]",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Перед сборкой — процессов Gnaural/BodyMonitor/SpectrumCore*/bun/AppCore нет. Очищены выходы FPC (литеральными путями): GnauralCore/cli/build/x64/dcu (16 ppu + 17 o), BodyMonitorCore/cli/build/x64/dcu (15 ppu + 16 o + 2 libimp*.a), SpectrumCore/build/win64/dcu (21 ppu + 24 o), SpectrumCore/build/win64/native/dcu (26 ppu + 31 o); плюс бродячая пара SpectrumCoreFft.ppu/.o от 2026-07-04 прямо в SpectrumCore/src/core (гитигнорена, могла перехватить поиск юнита). scripts/clean.ps1 -Force НЕ применялся — он сносит и lib\\build (собранные ffmpeg/fftw).",
+        "Штатные батники: GnauralCore/cli/build_x64.bat, examples/{circle,hypnosis,solfeggio}/build.bat, BodyMonitorCore/cli/build_x64.bat — без ошибок; во всех пяти exe строка «FPC 3.3.1 [2026/11/20]», метки 02:55. SpectrumCore (cli, тестовые сборки, воркер default + native-link) пересобран суитами FPU1.4; воркер разложен в оба хоста (contract: «Bundling into host mindwave … wrote manifest», то же gnauralcity), в копии хоста «FPC 3.3.1 [2026/11/20]».",
+        "Отслеживаемый server/vendor/spectrumcore/win64/manifest.json хостов (размер и sha256 воркера: 2620039 → 2675375 байт) закоммичен в MindWaveCore и Gnauralcity коммитом «FPU1.2 (fpc-upgrade): бандл воркера…» — по прецеденту c1f1b1d/0e8cd30."
+      ]
     },
     {
       "id": "FPU1.3",
       "phase": "1. Тулчейн и потребители",
       "title": "Golden: run-parity-tests.ps1 -UpdateGolden, в коммит — только шесть эталонов FPU-D3",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FPU1.2"
       ],
@@ -111,10 +115,14 @@
         "SpectrumCore/cli/tests/golden (шесть файлов)"
       ],
       "verify": "golden 56/56; git diff --stat — ровно шесть файлов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "run-parity-tests.ps1 -Suite golden -UpdateGolden: 48 UPDATED, git показал 45 изменённых файлов — у всех заново записан inputFile (фикстуры переехали cli/tests → tests; Compare-JsonValue поле пропускает), у части только конец строки. Оставлены ровно шесть FPU-D3, остальные 39 возвращены к HEAD (до прогона SpectrumCore был чист — это только регенерированный вывод).",
+        "В шести файлах по две строки: inputFile и sha256; новые sha256 совпадают с полученными разведкой (m-mt-cbrt e300d363… → 28b1ab31…, m-mt-5thrt 309c332f… → 67cbb0fe…, m-mt-gauss35 98a250c5… → 855c43b2…, m-sine440-pitch e99bf4ca… → 9d2cf977…, m-melodic-pitch f97a5f36… → 1ae90a6c…, m-mt-pitch 922dff5a… → 023979e4…).",
+        "golden 56/56 (прогон FPU1.4). Коммит SpectrumCore «FPU1.3 (fpc-upgrade): шесть golden-эталонов под FPC main @ ea5abcd3» — 6 files changed, 12 insertions(+), 12 deletions(-)."
+      ]
     },
     {
       "id": "FPU1.4",
@@ -174,6 +182,16 @@
       "at": "2026-11-21",
       "step": "FPU1.1",
       "note": "done: тулчейн ea5abcd3 установлен переносом проверенной сборки, старый — в work\\ для отката."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "FPU1.2",
+      "note": "done: потребители пересобраны с чистыми dcu, воркер в хостах, манифесты закоммичены."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "FPU1.3",
+      "note": "done: шесть эталонов перегенерированы и закоммичены в SpectrumCore, golden 56/56."
     }
   ]
 }
