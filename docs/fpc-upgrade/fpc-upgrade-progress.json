@@ -66,24 +66,32 @@
       "id": "FPU1.1",
       "phase": "1. Тулчейн и потребители",
       "title": "Установка тулчейна (FPU-D2): старые fpc-main и sources\\main → work\\; сборка ea5abcd3 из scratchpad → fpc-main, sources\\main, sources\\sources-20261121; SourcePath в fpmkinst/*.fpm — на канонический путь",
-      "status": "pending",
-      "dependsOn": ["FPU0.1"],
+      "status": "done",
+      "dependsOn": [
+        "FPU0.1"
+      ],
       "artifacts": [
         "VendorsCore/fpc/fpc-main (гитигнорён)",
         "VendorsCore/fpc/sources (гитигнорён)"
       ],
       "verify": "fpc -iVD → 3.3.1 2026/11/20; ни одного пути scratchpad в fpc-main; старое лежит в work\\",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Перенос (один том, переименованием): VendorsCore/fpc/fpc-main → work/fpc-main-3.3.1-20260425, sources/main → work/sources-main-20260425; из scratchpad сборки разведки: fpc-main, sources/main (git @ ea5abcd3b757d87f7db67341120a430cc3a358af, 2026-11-20 18:20:42 +0100), sources/sources-20261121. Процессов из VendorsCore\\fpc перед переносом не было. git status VendorsCore чист (всё гитигнорено, work/ в .gitignore).",
+        "SourcePath= в fpmkinst/x86_64-win64/*.fpm: 118 файлов из 118, по одному вхождению, префикс scratchpad → c:\\projects\\KKMindWave\\VendorsCore\\fpc\\ (CRLF сохранён); каталоги sources\\main\\packages\\… существуют. grep -rli 'scratchpad|889788e0' по fpc-main — 0 файлов.",
+        "fpc-main/bin/x86_64-win64/fpc.exe -iVD → «3.3.1 2026/11/20»."
+      ]
     },
     {
       "id": "FPU1.2",
       "phase": "1. Тулчейн и потребители",
       "title": "Пересборка потребителей с чистыми dcu/ppu: GnauralCore cli + три примера, BodyMonitorCore cli, SpectrumCore (cli, тестовые сборки, воркер с раскладкой в хосты)",
       "status": "pending",
-      "dependsOn": ["FPU1.1"],
+      "dependsOn": [
+        "FPU1.1"
+      ],
       "artifacts": [],
       "verify": "все сборки зелёные; в exe строка FPC 3.3.1 [2026/11/20]",
       "startedAt": null,
@@ -96,7 +104,9 @@
       "phase": "1. Тулчейн и потребители",
       "title": "Golden: run-parity-tests.ps1 -UpdateGolden, в коммит — только шесть эталонов FPU-D3",
       "status": "pending",
-      "dependsOn": ["FPU1.2"],
+      "dependsOn": [
+        "FPU1.2"
+      ],
       "artifacts": [
         "SpectrumCore/cli/tests/golden (шесть файлов)"
       ],
@@ -111,7 +121,9 @@
       "phase": "1. Тулчейн и потребители",
       "title": "Полный verify на новом тулчейне",
       "status": "pending",
-      "dependsOn": ["FPU1.3"],
+      "dependsOn": [
+        "FPU1.3"
+      ],
       "artifacts": [],
       "verify": "пять суит SpectrumCore (cmd /c \"chcp 866 && …\"); GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server bun run test",
       "startedAt": null,
@@ -124,7 +136,9 @@
       "phase": "2. Публикация и приёмка",
       "title": "Публикация (FPU-D4): VendorsCore/fpc/README.md — ревизия и тег; fpc_release_pack.bat; релиз fpc-3.3.1-20261120 с fpc-main.zip",
       "status": "pending",
-      "dependsOn": ["FPU1.4"],
+      "dependsOn": [
+        "FPU1.4"
+      ],
       "artifacts": [
         "VendorsCore/fpc/README.md"
       ],
@@ -139,7 +153,9 @@
       "phase": "2. Публикация и приёмка",
       "title": "PAUSE — приёмка владельцем: приложение на новом компиляторе (воспроизведение, рендер, спектрограмма, BodyMonitor)",
       "status": "pending",
-      "dependsOn": ["FPU2.1"],
+      "dependsOn": [
+        "FPU2.1"
+      ],
       "artifacts": [],
       "verify": "слово владельца в log",
       "startedAt": null,
@@ -153,6 +169,11 @@
       "at": "2026-11-21",
       "step": "FPU0.1",
       "note": "План написан по итогам разведки (1854 коммита отставания, golden 50/56 из-за точного Exp, звук бит в бит) и слова владельца «принял, одобряю апгрейд»."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "FPU1.1",
+      "note": "done: тулчейн ea5abcd3 установлен переносом проверенной сборки, старый — в work\\ для отката."
     }
   ]
 }
