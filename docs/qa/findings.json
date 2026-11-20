@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-14",
-  "nextId": 119,
+  "updatedAt": "2026-11-21",
+  "nextId": 120,
   "findings": [
     {
       "id": "F-0017",
@@ -4424,6 +4424,35 @@
         "2026-11-14, PAUSE ACS1.3: владелец после перезапуска программы — «Проверил. Принял.» Исправление (ACS-D1, GnauralCore da330c5) принято на его раскладке ForestMeditation; замок T-196 (красный до правки, зелёный дважды), инвариант QA-I84. /qa close: fixed."
       ],
       "updatedAt": "2026-11-14"
+    },
+    {
+      "id": "F-0119",
+      "title": "T-21 красный после обновления Bun 1.3.13 → 1.4.5: замок L-W3 (GnauralCore/server/server-module.test.ts) — «не дождались условия за 5000 мс: движок получил load от API», 3 из 3",
+      "area": "GnauralCore/server/server-module.test.ts (L-W3: «open шлёт статус сессии модуля; audio_start/audio_stop по ws — подписчику, синхронно и раньше движка; API — не команда»); стенд gnaural-fake-engine.ts",
+      "severity": "low",
+      "status": "rejected",
+      "discoveredAt": "2026-11-20",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-20-01",
+        "detail": "Verify после замены bun.exe в MindWaveCore/server и Gnauralcity/server на 1.4.5 (официальный релиз bun-v1.4.5, SHA-256 zip сверен с SHASUMS256.txt): cd GnauralCore && bun run test — 3132 pass / 9 skip / 1 fail / 1 error; упал L-W3 по таймауту 5001 мс. Тот же файл: под 1.4.5 красный 3/3, под 1.3.13 (bun.exe.bak-1.3.13) зелёный 3/3."
+      },
+      "repro": [
+        "cd GnauralCore/server && NO_PROXY=127.0.0.1,localhost,::1 ../../MindWaveCore/server/bun.exe test server-module.test.ts --timeout 60000 -t \"open шлёт\" — падает не по таймауту теста, а в waitFor: «не дождались условия за 5000 мс: движок получил load от API» (server-module.test.ts:433).",
+        "Проба (временный zz-probe-bun145.test.ts рядом с тестом, настоящий модуль и стенд; удалена): под 1.4.5 команды движка [load, start, stop], затем api.start → [.., start] — второго load нет, сессия playing; под 1.3.13 — [load, stop], ack на load ещё не прочитан, когда приходит ws-стоп, и сценарий идёт веткой стопа в окне старта.",
+        "Причина в коде: gnaural-session.ts:455 canStartLoadedFileDirectly — тот же файл с тем же mtime уже загружен у движка → только `start`, «Команду `load` слать НЕЛЬЗЯ — файл у движка уже загружен». Ветку выбирает момент доставки ack-а фальшивого движка из ReadableStream; Bun 1.4.5 доставляет его раньше."
+      ],
+      "expected": "L-W3 проверяет, что вызов публичного API доходит до движка и не считается командой транспорта, — при любой допустимой ветке запуска.",
+      "actual": "Тест ждал именно второй `load`; это верно только для ветки, где ws-стоп опередил ack на первый `load`. Под Bun 1.4.5 ack приходит раньше, запуск от API идёт быстрой веткой (`start` без `load`) — тест красный, программа права.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "Отклонено: дефект теста, не программы — быстрая ветка запуска задумана (gnaural-session.ts:455-480), второй `load` в ней запрещён. Починено в GnauralCore/server/server-module.test.ts: ждать, что ПОСЛЕ снимка числа команд до движка дошёл `load` ИЛИ `start` (до вызова API там пусто — проверка сама собой не проходит). Исправленный файл — 3/3 зелёный под 1.4.5 и 3/3 под 1.3.13 (обе ветки); полный набор GnauralCore под 1.4.5 — 3133 pass / 9 skip / 0 fail.",
+        "Владелец 2026-11-20 выбрал «Находка в QA + правка» на вопрос о красном замке после обновления Bun. Там же обновлены @types/bun → ^1.4.5 в четырёх пакетах; bun-types 1.4 сделал WebSocketHandler.message необязательным — 13 ошибок typecheck в тестах каркаса и хоста сняты типом HostWebSocketHandler (HostKitCore/server/start.ts), не правкой тестов."
+      ],
+      "updatedAt": "2026-11-21"
     }
   ]
 }

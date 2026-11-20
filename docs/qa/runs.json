@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-03",
+  "updatedAt": "2026-11-21",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -9864,6 +9864,24 @@
           "detail": "корпус-раннер: тест=0, откат=0, 28 с",
           "artifacts": "uitest/artifacts/forest-2026-11-02-20-52-20/T-161.log"
         }
+      ]
+    },
+    {
+      "id": "R-2026-11-20-01",
+      "startedAt": "2026-11-20",
+      "finishedAt": "2026-11-21",
+      "profile": "targeted",
+      "build": "Verify после обновления Bun 1.3.13 → 1.4.5 (bun.exe MindWaveCore/server и Gnauralcity/server, глобальный ~/.bun) и @types/bun 1.3.12 → 1.4.5: T-21 (cd GnauralCore && bun run test), плюс вне реестра — MindWaveCore/server bun run test, HostKitCore bun test, server typecheck, typecheck и build обоих UI, bun install --frozen-lockfile в семи пакетах. HEAD MindWaveCore 485e276, GnauralCore 2ff861c, HostKitCore fce23a2, Gnauralcity 43c4318, BodyMonitorCore de92e6b (до коммитов обновления).",
+      "results": [
+        {
+          "test": "T-21",
+          "result": "fail",
+          "detail": "3132 pass / 9 skip / 1 fail / 1 error — L-W3 (server-module.test.ts), F-0119 (дефект теста, отклонена); после починки ожидания — 3133 pass / 9 skip / 0 fail, 212 с. MindWaveCore/server 118/118, HostKitCore 190/190.",
+          "artifacts": null
+        }
+      ],
+      "findings": [
+        "F-0119"
       ]
     }
   ]
