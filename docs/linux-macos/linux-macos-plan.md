@@ -1,10 +1,11 @@
 # linux-macos — Gnauralcity на Linux (x86_64) и macOS (arm64): рабочее место на самой платформе
 
-> **Статус: active, 2026-11-21. Редакция r2** — переписана по своду критики этапа A (130 находок,
-> шесть опровергнутых несущих предпосылок) и восьми ответам владельца (требования 12–19).
+> **Статус: active, 2026-11-21. Редакция r2.1** — переписана по своду критики этапа A (130 находок,
+> шесть опровергнутых несущих предпосылок) и восьми ответам владельца (требования 12–19), затем
+> поправлена по проверочному критику дельты (35 находок, раздел «Проверочная критика r2» в конце).
 > Раскритикованная редакция r1 заморожена в [linux-macos-plan-r1.md](linux-macos-plan-r1.md); на её
-> номера шагов ссылается раздел «Критика». Сейчас — шаг `LMX0.5` (проверочный критик на дельту),
-> затем остановка `LMX0.6`. **Ни одной строки кода до слова владельца на `LMX0.6`.**
+> номера шагов ссылается раздел «Критика». Сейчас — остановка `LMX0.6`.
+> **Ни одной строки кода до слова владельца на `LMX0.6`.**
 > Авторитетный леджер — [linux-macos-progress.json](linux-macos-progress.json).
 
 ## Требования владельца (дословно)
@@ -90,16 +91,23 @@
 - **Рабочее пространство и GitHub.** Восемь репо, свой `.sh`, Makefile и CI — ни в одном. Локальные
   ветки опережают origin: корень на 54 коммита (на GitHub — 2026-07-23, ещё без `hosts.json`),
   MindWaveCore на 253, GnauralCore на 88, Gnauralcity на 7, SpectrumCore на 5, HostKitCore на 3,
-  VendorsCore на 1 (2026-04-28); отстающих нет. SpectrumCore — единственный приватный.
+  VendorsCore на 1 (2026-04-28), BodyMonitorCore на 1; отстающих нет. SpectrumCore — единственный
+  приватный и единственный на ветке `master`. `push-workspace.bat` обходит только
+  `workspace-repos.txt` — корень KKMindWave он не пушит.
 - **Репо, нужные Gnauralcity вне Windows:** Gnauralcity, GnauralCore, HostKitCore, SharedPasCore
   (движок: `-Fu..\..\SharedPasCore`; JsonLineProtocol/LogCore в четырёх юнитах), SpectrumCore,
   VendorsCore (тулчейн), MindWaveCore — uitest, `docs/qa`, `validate-qa.js` берёт TypeScript из
   `MindWaveCore/ui/node_modules`, и только программа `MindWaveCore/server` типизирует
-  `Gnauralcity/server`. Сам хост MindWave вне Windows не запускается.
+  `Gnauralcity/server`. Эта программа включает и `BodyMonitorCore/server/**/*.ts`
+  (`MindWaveCore/server/tsconfig.json:49`), поэтому BodyMonitorCore нужен исходниками. Плюс корень
+  KKMindWave (`hosts.json`, `validate-qa.js`, будущие `bootstrap.ts` и `bun-version`). Итого девять
+  репо. Сам хост MindWave вне Windows не запускается.
 - **Тулчейн.** `VendorsCore/fpc/fpc-main` — только `x86_64-win64`; скрипты только `win_x64`. Релиз
   `fpc-3.3.1-20261120` несёт ОДИН ассет `fpc-main.zip`; его тег смотрит на апрельский коммит
   1624481; снимок исходников внутри — Windows-дерево (CRLF у 26 211 из 27 102 файлов, без битов
-  исполнения). Локальный `VendorsCore/fpc/sources/main` — git-клон с ревизией `ea5abcd3`.
+  исполнения). Локальный `VendorsCore/fpc/sources/main` — git-клон с ревизией `ea5abcd3`; его
+  `.gitattributes` — `* text=auto !eol`, поэтому `git archive` на Windows отдаёт CRLF, пока не задан
+  `-c core.eol=lf`.
   `compiler/version.pas:41` — `date_string = {$I %DATE%}`: дата в баннере — это дата сборки, если
   не задан `SOURCE_DATE_EPOCH`. FPC main принимает в бутстрап ровно 3.2.2; для aarch64-darwin
   пригоден `fpc-3.2.2.aarch64-darwin.tar` (legacy-`.mpkg` из `.dmg` новые macOS отвергают),
@@ -138,8 +146,8 @@
     `bundle-worker.ps1` переписывает отслеживаемые `manifest.json` в ОБОИХ хостах.
 - **Числа.** На x86_64-linux `Extended` 80-битный и `sin`/`exp`/`ln` идут через x87, на win64 — SSE2
   и программные, на aarch64 — третья реализация RTL; clang на arm64 по умолчанию сливает умножение
-  со сложением (FMA). FPU уже сдвинул шесть golden последним битом от одной правки RTL на одной
-  платформе. Наборы GnauralCore сверяют sha256 Windows-рендеров
+  со сложением (FMA). FPU уже сдвинул шесть golden одной правкой RTL на одной платформе: пять —
+  последним битом float32, `m-mt-gauss35` — до 7,5·10⁻⁵ у пола 120-dB лог-шкалы. Наборы GnauralCore сверяют sha256 Windows-рендеров
   (`gnaural-longest-voice-end.test.ts:93–94`, `gnaural-no-duration.test.ts:139`).
 - **TS-слой.**
   - Гашение дерева на POSIX — SIGKILL одному PID (`dev-watch.ts:386–401`, `render-pass.ts:132–147`);
@@ -149,8 +157,9 @@
     `navigator`. `parseProjectDirectory` принимает только диск/UNC; `isAbsolutePath`/`joinBase`
     клеят через `\`; `resolve('/home/u')` на win32 даёт `C:\home\u`.
   - Свёртка регистра — `project-store.ts:103–106,575,1940`, `version-log-store.ts:662`,
-    `project-name-rules.ts:195`, `use-project.ts:213`, `audio-file-ref.ts:33,50`,
-    `request-failure-notice.ts:162`, `FileOpenPanel.vue:446`.
+    `gnaural-editor-store.ts:499,505`, `project-name-rules.ts:195`, `use-project.ts:213`,
+    `audio-file-ref.ts:33,50`, `request-failure-notice.ts:162`, `FileOpenPanel.vue:446`,
+    `FsEntryList.vue:516–525`.
   - «Показать в папке» — `explorer.exe`, иначе 501. Ctrl+клик — `ShellConnectionIndicator.vue:20`,
     `GnauralScheduleView.vue:2334`, состояние «Ctrl зажат» миникарты `:2369,2492,2500`.
   - Браузер: все тесты Gnauralcity уже идут в Chromium без AppCore. Но «Выход» в браузере ломает
@@ -158,15 +167,21 @@
     вкладки — F-0014.
   - Гипотеза: `schedule-watcher.ts:30` — `fs.watch` на один файл при записи temp+rename
     (`gnaural-editor-store.ts:427`) на Linux/macOS может «слепнуть».
-- **Тесты.** 37 из 231 тестового файла GnauralCore содержат литералы `C:\`/`D:\`. uitest:
+- **Тесты.** 39 из 237 тестовых файлов GnauralCore содержат литералы `C:\`/`D:\`. uitest:
   `taskkill` без обработчика ошибки (`sandbox.ts:233`), `bun.exe` в 13 файлах, CIM-запросы
-  процессов в четырёх, вшитые `c:/`/`d:\`. Хост gnauralcity — 113 тестов, 56 корпусных; корпус
-  `uitest/corpus` — 5,8 ГБ, гитигнорён, засеян из `d:\bin\Presets\Mindstates\ForestMeditation`
-  (`corpus-seed.ts:57`), имя папки проекта в нём — хэш Windows-пути. uitest идёт под node (на
-  машине 22.18). Около 11 сценариев требуют живой движок со звуком.
+  процессов в четырёх, вшитые `c:/`/`d:\`. Хост gnauralcity в `tests.json` (поле `host`) — 107
+  тестов: 55 корпусных, 52 некорпусных. Корпус гитигнорён:
+  - `corpus/forest` (MindWave) — засеваемая база `files` 115 МБ, `seed-persist` и
+    `initial-meta.json`, плюс накопленное состояние `localappdata` 3,0 ГБ;
+  - `corpus/gnauralcity-forest` засеян из него штатным `corpus-seed.ts --from-host=mindwave`
+    (`:121–124`).
+  - Исходная папка `d:\bin\…\ForestMeditation` с тех пор — ДРУГОЙ трек, и сеять из неё код
+    запрещает (`--from-host` не сочетается с `--source`, `:339–345`).
+  - uitest идёт под node (на машине 22.18). Около 11 сценариев требуют живой движок со звуком.
 - **Стенды.** VirtualBox 7.1.12. `kb-ubuntu` (Ubuntu 24.04.5 server, NAT, ssh `127.0.0.1:2221`,
-  снимок `clean`, `audio="none"`, ключ `~/.ssh/kbool_vmlab`, пользователь `kb`) — из стенда kbool,
-  который занимает порты 2221–2225. «Ubuntu 24.02.2» — bridged, `audio="default"`, общая папка
+  снимок `clean`, `audio="none"`, ключ `~/.ssh/kbool_vmlab`, пользователь `kb` — не в группе
+  `audio`, а `/dev/snd` — `root:audio 0660`) — из стенда kbool, который занимает порты 2221–2225;
+  порт 2231 свободен. «Ubuntu 24.02.2» — bridged, `audio="default"`, общая папка
   `C:\projects`, рабочий стол. Гостю отдаётся AVX2. GitHub: `macos-15` — arm64, `ubuntu-24.04` —
   x86_64 (`macos-14` снят 2026-11-02).
 - **AppCore** (`c:\projects\Games\AppCore`, вне рабочего пространства) — весь на WinAPI; вне плана.
@@ -177,20 +192,28 @@
 
 - **LMX-D1 (владелец, треб. 4). Объём — только Gnauralcity.** Компоненты: GnauralCore (ui, server,
   cli — движок и генераторы примеров), HostKitCore, SpectrumCore (воркер, one-shot CLI и их
-  тестовые программы), хост Gnauralcity. Вне Windows нужны репо: Gnauralcity, GnauralCore,
-  HostKitCore, SharedPasCore, SpectrumCore, VendorsCore, MindWaveCore (только uitest, `docs/qa`,
-  программа `server`-typecheck). MindWave и BodyMonitor остаются Windows-only, планы `bodymonitor-*`
-  — `deferred`. Всё, что общие компоненты меняют, держит MindWave зелёным на Windows (GCY-D19).
+  тестовые программы), хост Gnauralcity. Вне Windows нужны ДЕВЯТЬ репо: корень KKMindWave,
+  Gnauralcity, GnauralCore, HostKitCore, SharedPasCore, SpectrumCore, VendorsCore, MindWaveCore
+  (uitest, `docs/qa`, программа `server`-typecheck с зависимостями `ui` и `server`) и BodyMonitorCore
+  — только исходниками, потому что его `server/` входит в ту же программу typecheck. MindWave и
+  BodyMonitor остаются Windows-only (не собираются и не запускаются вне Windows), планы
+  `bodymonitor-*` — `deferred`. Всё, что общие компоненты меняют, держит MindWave зелёным на Windows (GCY-D19).
 - **LMX-D2 (владелец, треб. 5; схема имён — Claude). Цели — `linux-x86_64` (Ubuntu 24.04) и
   `macos-arm64` (раннер `macos-15`).** Одна схема имён платформ для каталогов сборки, бандлов и
-  ассетов — та, что уже в `workerPlatformDir()`: `win64`, `linux-x86_64`, `macos-arm64`. Существующие
-  Windows-раскладки (`GnauralCore/cli/build/x64`, `SpectrumCore/build/win64`) не переименовываются.
+  наших бинарей — та, что уже в `workerPlatformDir()`: `win64`, `linux-x86_64`, `macos-arm64`.
+  Существующие Windows-раскладки (`GnauralCore/cli/build/x64`, `SpectrumCore/build/win64`) не
+  переименовываются. Ассеты тулчейна FPC называются по требованию 8 дословно
+  (`fpc-main-linux-x86_64`, `fpc-main-darwin-aarch64`) — это схема имён самого FPC.
 - **LMX-D3 (владелец, треб. 6, 14). Интерфейс — системный браузер; «Выход» чинится.**
   - Скрипт хоста `bun run app` собирает UI, если сборки нет или исходники новее, поднимает сервер,
     ждёт порт и открывает браузер (`xdg-open` / `open` / `start`). Занятый порт — понятный отказ,
     а не второй сервер.
   - В браузерном режиме «Выход» сохраняет, гасит сервер и показывает экран «можно закрыть вкладку»;
-    режим определяется отсутствием `window.__appcoreExit`. Крестик при несохранённом — штатное
+    режим определяется отсутствием `window.__appcoreExit`. Для «гасит сервер» у каркаса нет действия:
+    в `HostKitCore/server/admin.ts` добавляется штатный останов (сегодня есть только
+    `restart-bun`/`build-ui`).
+  - `start` на Windows в `bun run app` — решение Claude ради единообразия, не слово владельца;
+    AppCore на Windows остаётся основным запуском. Крестик при несохранённом — штатное
     предупреждение `beforeunload`; F-0014 остаётся известным ограничением браузера, записанным в
     приёмке.
   - Сочетания, которые перехватывает браузер (Ctrl+Shift+J/C, Ctrl+1/2/3, на macOS Cmd+W/Q/N/T),
@@ -199,14 +222,17 @@
 - **LMX-D4 (владелец, треб. 7, 19). Уровень — рабочее место; системные пакеты бутстрап
   проверяет, но не ставит.** `bootstrap.sh` проверяет предпосылки и при нехватке печатает готовую
   команду (`sudo apt install …` / `brew install …`) и выходит с ненулевым кодом; `sudo` сам не зовёт.
-  Список — в одном месте (модуль TS): компилятор и линкер (`build-essential` / Xcode CLT), `unzip`,
-  `curl`, `git`, `libportaudio2`, `libsndfile1` / brew `portaudio`, `libsndfile`, Node ≥ 22.18,
-  системные библиотеки Chromium для Playwright (Linux). Снимок `kkmw-clean` = ОС + эти пакеты.
+  Список (состав — Claude) — в одном месте (модуль TS): компилятор и линкер (`build-essential` /
+  Xcode CLT), `cmake` и `ninja` (FFTW и avtx), `unzip`, `curl`, `git`, `libportaudio2`, `libsndfile1`
+  / brew `portaudio`, `libsndfile`, Node ≥ 22.18, системные библиотеки Chromium для Playwright
+  (Linux); `alsa-utils` и `xdg-utils` — для проверок на стендах. Снимок `kkmw-clean` = ОС + эти
+  пакеты.
   Пакетов, подписи и нотаризации нет.
 - **LMX-D5 (владелец, треб. 8, 17; устройство — Claude). FPC — родная сборка `ea5abcd3` на каждой
   платформе.**
-  - Исходники — ассет `fpc-main-src-ea5abcd3.tar.gz` из `git archive ea5abcd3` локального
-    `sources/main` (LF, биты исполнения), sha256 закреплён в скрипте.
+  - Исходники — ассет `fpc-main-src-ea5abcd3.tar.gz` из `git -c core.eol=lf archive ea5abcd3`
+    локального `sources/main` (без `core.eol=lf` архив выходит с CRLF — атрибут `text=auto !eol`),
+    биты исполнения из дерева git; sha256 закреплён в скрипте.
   - Бутстрап — официальный FPC 3.2.2: `x86_64-linux` tar и `fpc-3.2.2.aarch64-darwin.tar`; sha256
     наши, закреплены.
   - Сборка задаёт `SOURCE_DATE_EPOCH` = время коммита `ea5abcd3`. Verify ревизии — sha256 архива
@@ -214,14 +240,18 @@
   - Раскладка ассета = раскладке win64 (`bin/<cpu-os>`, `units/<cpu-os>`): продукты собираются с
     `-n @cfg` и относительными путями. На darwin путь SDK (`-XR`) скрипт сборки берёт у `xcrun` и
     передаёт сам.
-  - Ассеты `fpc-main-linux-x86_64.tar.gz`, `fpc-main-macos-arm64.tar.gz` и ассет исходников
-    загружаются в релиз VendorsCore `fpc-3.3.1-20261120` только с подтверждения владельца
-    (остановка). Опубликованный macOS-ассет ставит отдельная джоба CI со сверкой digest.
+  - В релиз VendorsCore `fpc-3.3.1-20261120` загружаются три ассета: исходники,
+    `fpc-main-linux-x86_64.tar.gz`, `fpc-main-darwin-aarch64.tar.gz`. Одна остановка владельца
+    (`LMX3.2`) утверждает загрузку исходников СРАЗУ: без опубликованных исходников раннеру macOS
+    собирать не из чего, а класть архив в ветку `lmx/*` нельзя. Там же утверждаются двоичные
+    ассеты — с загрузкой только после зелёного verify их сборки. Опубликованный macOS-ассет ставит
+    отдельная джоба CI со сверкой digest.
   - Скрипт не синхронизирует исходники с upstream (FXT, находка 3). Windows-установка не трогается.
 - **LMX-D6 (владелец, треб. 9; способ — Claude). Две ВМ, разные роли, чужой стенд неприкосновенен.**
   - Автоматика — клон `kkmw-ubuntu` из `kb-ubuntu@clean`: свой проброс `127.0.0.1:2231`, свой
     ssh-ключ (ключ kbool используется один раз — чтобы положить свой), свой `known_hosts`,
-    аудиоконтроллер с хост-драйвером `null` (гость видит звуковую карту, на хост не идёт ничего).
+    аудиоконтроллер с хост-драйвером `null` (гость видит звуковую карту, на хост не идёт ничего),
+    пользователь `kb` в группе `audio`, `alsa-utils`.
   - Драйвер ВМ работает только по allow-list UUID клона. sha256 `kb-ubuntu.vbox` и список ВМ и
     снимков kbool сверяются до и после каждого шага с драйвером.
   - Всё, что требует экрана или ушей (браузер, `xdg-open`, звук), — на «Ubuntu 24.02.2», с клоном во
@@ -229,14 +259,26 @@
     `node_modules` и бинари Windows-дерева. Это правило входит в AGENTS.md в том же шаге, где
     заводится стенд.
 - **LMX-D7 (владелец, треб. 2, 10, 12, 13, 16; устройство — Claude). Доставка кода и CI.**
-  - Владелец один раз синхронизирует GitHub (`push-workspace.bat`) — остановка до первого шага с CI.
-    `main` и дальше пушит только владелец.
-  - **На ВМ** код идёт из локального дерева, без GitHub: для каждого репо — `git bundle` HEAD плюс
-    архив рабочего дерева по `git ls-files -co --exclude-standard`. Так на ВМ проверяется ровно то,
-    что лежит на диске, включая ещё не закоммиченный шаг. В evidence записывается HEAD каждого репо.
+  - Владелец синхронизирует GitHub — остановка до первого шага с CI: `push-workspace.bat` для восьми
+    репо из `workspace-repos.txt` и отдельный `git push` КОРНЯ, который этот скрипт не пушит.
+    `main` (у SpectrumCore — `master`) и дальше пушит только владелец.
+  - **На ВМ** код идёт из локального дерева, без GitHub, для всех девяти репо:
+    - `git bundle` с веткой (не голый HEAD — иначе клон встаёт в detached HEAD);
+    - поверх — архив ОТСЛЕЖИВАЕМЫХ файлов в их нынешнем виде (`git ls-files -c`) плюс новые файлы
+      шага, помеченные `git add -N`. Прочее неотслеживаемое (сотни МБ `.bak` и т.п.) не едет;
+    - права исполнения восстанавливаются на ВМ по режиму из индекса git (`git ls-files -s`), а не по
+      ФС Windows (`core.filemode=false`);
+    - `.sh` закреплены `.gitattributes` `eol=lf` и режимом `100755` в индексе — с первого `.sh`
+      (LMX2.2);
+    - доказательство доставки — совпадение sha256 каждого файла на ВМ и локально и HEAD каждого
+      репо в evidence.
+  - **«С нуля» на ВМ** = откат к `kkmw-clean` + доставка; стадия «репо» бутстрапа пропускает
+    присутствующие репо. Путь «клон с GitHub» проверяется в приёмке, после того как владелец
+    синхронизирует GitHub ещё раз (`LMX8.5`).
   - **В CI** координатор пушит ветки шага `lmx/<id>` в затронутые репо; workflow (в корне
-    KKMindWave, `workflow_dispatch`) принимает ref на каждый репо, по умолчанию `main`. Файл
-    workflow обязан лежать в `main` корня — его пушит владелец (остановка).
+    KKMindWave, `workflow_dispatch`) принимает ref на каждый репо, по умолчанию — ветку по
+    умолчанию этого репо (`master` у SpectrumCore). Входов до 25 — хватает. Файл workflow обязан
+    лежать в `main` корня — его пушит владелец (остановка).
   - **Для macOS verify — это прогон CI, запущенный координатором**; ссылка на запуск и итоговые
     строки идут в evidence. Для Linux и Windows — прогоны координатора на ВМ и локально.
   - SpectrumCore публикует владелец, после аудита: `LICENSE` GPL-3.0-or-later и перечень сторонних
@@ -270,11 +312,14 @@
     в WAV, который этих библиотек не грузит.
   - Правка `runExternalCommand` доказывается стендом полного GPR0.3 (LMX4.1); unix-ветка — тем же
     стендом на ВМ (LMX4.6).
+  - Где правка меняет только не-Windows ветки (LMX4.3, LMX5.3), Windows-verify доказывает ТОЛЬКО
+    неизменность Windows. Доказательство самой правки — в шаге на платформе (LMX4.6, LMX5.6), и шаг
+    под Windows без него «зелёным» не считается.
 - **LMX-D12 (Claude). Честность доказательства.** Каждая приёмка говорит, чем доказан каждый пункт:
   «собралось на платформе», «прошло на ВМ», «прошло в CI», «человек видел/слышал». Тесты, которым
   нужно звуковое устройство, — отдельный объявленный класс: на ВМ они идут на null-карте, на
   раннере — по замеру `LMX1.7`. **На macOS звук не слышит никто.**
-- **LMX-D13 (Claude; числа — владелец). Числа на новых платформах сверяются с допуском — и
+- **LMX-D13 (Claude; числа утвердит владелец на LMX5.7). Числа на новых платформах сверяются с допуском — и
   golden SpectrumCore, и рендер движка.**
   - Причина расхождения — три разные математики RTL (x87 / SSE2 / aarch64) и FMA в C-коде на arm64,
     а не «последний бит».
@@ -283,8 +328,9 @@
   - Допуск выводится из замеренных расхождений и рассуждения о их источнике; подгонка под документ
     запрещена. Числа утверждает владелец на остановке `LMX5.7` — до любого шага, который гоняет на
     unix наборы, сверяющие Windows-эталоны. Windows-эталоны и их точный sha256 не меняются.
-  - FFTW на unix собирается с теми же опциями, что на Windows (float, без потоков, без SIMD), и с
-    `-ffp-contract=off`: снимается хотя бы тот источник расхождения, который в нашей власти.
+  - FFTW и avtx-мост на unix собираются с теми же опциями, что на Windows (FFTW — float, без
+    потоков, без SIMD), и с `-ffp-contract=off`: снимается хотя бы тот источник расхождения, который
+    в нашей власти.
 - **LMX-D14 (Claude). Идентичность проекта следует регистру ФС платформы по умолчанию:**
   нечувствительна на Windows и macOS, чувствительна на Linux. Одно место, полный список мест из
   «Контекста»; клиент берёт платформу у сервера (LMX-D17). Ограничение записывается в приёмку:
@@ -319,31 +365,46 @@
 - **LMX-D18 (владелец, треб. 15). Генератор с `.exe` на unix.** Движок, не найдя
   `generator="circle.exe"`, ищет `circle` рядом. Файлы `.gnaural` не меняются; генераторы
   собираются рядом с примером, как сейчас.
-- **LMX-D19 (владелец, треб. 13; способ — Claude). Корпус — только на локальной ВМ.** На ВМ копией
-  байтов по ssh едет ИСХОДНАЯ папка (`ForestMeditation`), а корпус засевается там штатным
-  `corpus-seed.ts --source=…`: засеянный корпус несёт хэши Windows-путей и на Linux не найдётся.
-  На GitHub и в CI корпус не попадает никогда; там идут только некорпусные сценарии.
+- **LMX-D19 (владелец, треб. 13; способ — Claude). Корпус — только на локальной ВМ, копией байтов.**
+  - На ВМ по ssh копией байтов едет засеваемая база корпуса MindWave: `corpus/forest/files` (115 МБ),
+    `seed-persist`, `initial-meta.json`. Корпус gnauralcity засевается на ВМ ровно так же, как на
+    Windows: `corpus-seed.ts --from-host=mindwave` (`corpus-seed.ts:121–124`).
+  - Исходная папка `ForestMeditation` не годится: это уже другой трек, и `--from-host` с `--source`
+    код не сочетает (`:339–345`). Редакция r2 этого не учла (находка r2-12).
+  - Накопленное состояние (`localappdata`, 3,0 ГБ — журнал правок прошлых прогонов) на ВМ не едет и
+    начинается с нуля. Зависят ли от него корпусные сценарии, проверяет `LMX7.6`; если да — вопрос
+    владельцу, а не копия.
+  - На GitHub и в CI корпус не попадает никогда; там идут только 52 некорпусных сценария.
 - **LMX-D20 (Claude). Общие бинари.** `Gnaural.exe`, генераторы, воркер, one-shot CLI и бандл в
   ОБОИХ хостах — gitignored и общие с живым приложением владельца. Копия `*.baseline` заводится
   первым шагом каждого потока и возвращается до каждой остановки; два параллельных потока никогда
   не собирают один бинарь; `manifest.json` после пересборки — коммит или откат, решается в шаге и
-  пишется в evidence.
+  пишется в evidence. Граф леджера сам это обеспечивает: Windows-шаги фазы 5 (суиты пересобирают
+  воркер и бандл, ветка `clean` сносит `build/win64`) идут после Windows-шагов фазы 4, чей verify
+  (GnauralCore) этим воркером пользуется; `LMX1.3` — после базы `LMX0.4`. Unix-манифесты бандла —
+  под git, как win64; коммитит шаг, который их пересобрал.
 - **LMX-D21 (Claude). Красное «до» на Linux.** Сразу после того, как бутстрап ставит зависимости
-  (`LMX2.4`), на ВМ снимается база всех наборов, которые там вообще запускаются. Каждый следующий
-  шаг показывает переход красного в зелёное против неё.
+  (`LMX2.4`), на ВМ снимается база всех наборов, которые там вообще запускаются (exe-замки — с
+  `GNAURAL_EXE_LOCKS=skip` / `SPECTRUMCORE_WORKER_LOCKS=skip`, пока движка и воркера на ВМ нет,
+  AGENTS.md п. 6b). Каждый шаг фаз 6–7 в verify показывает дельту на ВМ против неё.
+- **LMX-D22 (Claude). Правило сборки Паскаля в AGENTS.md меняется вместе с первым TS-скриптом
+  сборки.** «Pascal Files» сегодня разрешает только `build_x64.bat` с `-Twin64` (`AGENTS.md:457–468`).
+  `LMX3.3` (первая сборка не через `.bat`) дописывает туда TS-скрипты и unix-цели, чтобы ни один
+  шаг не нарушал правило, действующее в момент шага (находка B30).
 
 ## Шаги (редакция r2)
 
 Номера шагов r1 в разделе «Критика» относятся к замороженной копии
 [linux-macos-plan-r1.md](linux-macos-plan-r1.md). «ВМ» ниже — `kkmw-ubuntu` с доставкой по
-LMX-D7; «CI» — запуск workflow координатором по веткам `lmx/<id>`.
+LMX-D7; «CI» — запуск workflow координатором по веткам `lmx/<id>`. Текст verify каждого шага
+дословно совпадает с полем `verify` леджера; при расхождении прав леджер (W24, r2-32).
 
 ### Фаза 0 — план, защита, база
 
 - **LMX0.1** План + леджер. *(done)*
 - **LMX0.2** Критика этапа A. *(done)*
 - **LMX0.3 PAUSE.** Свод критики и восемь вопросов. *(done)*
-- **LMX0.5** Переписывание плана и леджера (r2) + проверочный критик на дельту.
+- **LMX0.5** Переписывание плана и леджера (r2) + проверочный критик на дельту. Verify: Новая редакция плана и леджера; находки проверочного критика сведены; validate-ledger.js.
 - **LMX0.6 PAUSE.** Переписанный план — слово владельца до первой строки кода.
 - **LMX0.4** База Windows.
   - Копии `*.baseline` (LMX-D20), затем пересборка из HEAD: Gnaural.exe, три генератора, воркер,
@@ -351,30 +412,33 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
   - sha256 бинарей; рендер трёх примеров и `--dump-schedule` — эталон LMX-D11.
   - Зелёное «до» Windows-verify из CLAUDE.md с числами, включая пять суит SpectrumCore (по одной,
     `chcp 866`) и uitest-аудио хоста gnauralcity (корпусные и некорпусные) с временем.
-  - Опись привязок SpectrumCore «файл:строка» (бывший SPR0.2).
+  - Опись привязок SpectrumCore «файл:строка» (бывший SPR0.2). Verify: Числа прогонов, время и sha256 в evidence.
 
 ### Фаза 1 — стенды, публикация, синхронизация, CI
 
-- **LMX1.1** Linux-стенд (LMX-D6): клон, порт 2231, null-аудио, свой ключ и `known_hosts`,
-  TS-драйвер ВМ (allow-list UUID; откат, старт, ssh, останов) в корне KKMindWave; правило ВМ и
-  общей папки — в AGENTS.md. Verify: из ВМ — `uname`, `os-release`, `aplay -l` видит карту; sha256
+- **LMX1.1** Linux-стенд (LMX-D6): клон, порт 2231, null-аудио, свой ключ и `known_hosts`, `kb` в
+  группе `audio`, `alsa-utils`; TS-драйвер ВМ (allow-list UUID; откат, старт, ssh, останов) в корне
+  KKMindWave; правило ВМ и общей папки — в AGENTS.md. Verify: из ВМ — `uname`, `os-release`,
+  `aplay -l` от имени `kb` видит карту; свободное место ≥ нужного (сборки + база корпуса); sha256
   `kb-ubuntu.vbox` и список ВМ и снимков kbool до и после идентичны.
-- **LMX1.2** Доставка на ВМ (LMX-D7): bundle + архив рабочего дерева для семи репо, распаковка в
-  `~/kkmw`, запись HEAD-ов. Verify: на ВМ `git -C <repo> rev-parse HEAD` и `git status --porcelain`
-  совпадают с локальными.
+- **LMX1.2** Доставка на ВМ (LMX-D7) для девяти репо: bundle с веткой, архив отслеживаемых файлов и
+  файлов `git add -N`, права по индексу, распаковка в `~/kkmw`. Verify: sha256 каждого доставленного
+  файла совпадает с локальным; HEAD каждого репо — в evidence; неотслеживаемое не доставлено.
 - **LMX1.3** Аудит и подготовка SpectrumCore (коммиты в SpectrumCore): `LICENSE` GPL-3.0-or-later,
   `THIRD_PARTY.md`, avtx `bridge`+`tx` — в git (снять из `lib/.gitignore`), поиск секретов и личных
-  путей в дереве и истории, размер истории. Verify: чистый клон SpectrumCore в scratchpad содержит
-  avtx; Windows-сборка воркера из этого клона побайтно равна базе.
+  путей в дереве и истории, размер истории. Verify: в чистом клоне `git ls-files` содержит avtx, и
+  sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны
+  (A/A), и сборка после шага равна базе `LMX0.4`.
 - **LMX1.4 PAUSE.** Отчёт аудита. Владелец публикует SpectrumCore и синхронизирует GitHub
-  (`push-workspace.bat`). Verify: `gh repo view --json visibility` = PUBLIC; `ahead` = 0 по всем
-  восьми репо.
-- **LMX1.5** Workflow в корне KKMindWave: `workflow_dispatch` с ref на каждый репо, джобы
-  `ubuntu-24.04` и `macos-15`, клон по `workspace-repos.txt`, факты среды (arch, clang, xcode,
-  наличие аудиоустройства, AVX2, лимиты). Коммитится только свой файл в `.github/workflows/`.
+  (`push-workspace.bat` + `git push` корня). Verify: `gh repo view --json visibility` = PUBLIC;
+  `ahead` = 0 по всем девяти репо.
+- **LMX1.5** Workflow в корне KKMindWave: `workflow_dispatch` с ref на каждый репо (по умолчанию —
+  ветка по умолчанию репо), джобы `ubuntu-24.04` и `macos-15`, клон по `workspace-repos.txt` плюс
+  корень, факты среды (arch, clang, xcode, наличие аудиоустройства, AVX2, лимиты). Коммитится только
+  свой файл в `.github/workflows/`. Verify: actionlint или эквивалентная проверка синтаксиса; файл в коммите корня.
 - **LMX1.6 PAUSE.** Владелец пушит `main` корня с workflow.
 - **LMX1.7** Первый ручной запуск: зелёный, факты среды — в evidence (на них опираются LMX-D12 и
-  фаза 3).
+  фаза 3). Verify: Зелёный запуск, ссылка и факты в evidence.
 
 ### Фаза 2 — Bun и бутстрап на TS
 
@@ -383,73 +447,87 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
   Gnauralcity typecheck и build.
 - **LMX2.2** `HostKitCore/scripts/init-host.ts` + `init-host.sh`: unix-режим; осмысленный dry-run
   (план действий: какой Bun, откуда, какие `bun install`); Windows-режим написан, но не подключён.
-  Verify: на ВМ — Bun 1.4.5, `bun install` в server и ui зелёный; замок плана действий для трёх
-  платформ гоняется под Windows; HostKitCore `bun test`.
+  Первый `.sh` — с `.gitattributes` `eol=lf` и режимом `100755` в индексе (LMX-D7). Verify: на ВМ —
+  Bun 1.4.5, `bun install` в server и ui зелёный, `./init-host.sh` исполняется без `sh` впереди;
+  замок плана действий для трёх платформ под Windows; HostKitCore `bun test`; Gnauralcity typecheck
+  и build.
 - **LMX2.3** Модуль предпосылок (LMX-D4) и снимок `kkmw-clean` = ОС + пакеты (на стенде пакеты
   ставит координатор, это не бутстрап). Verify: на ВМ без одного пакета — понятная команда и
   ненулевой код; с пакетами — ноль.
-- **LMX2.4** `bootstrap.ts` + `bootstrap.sh`, стадия «зависимости»: репо (наличие или клон по
-  `workspace-repos.txt`), предпосылки, Bun, init-host для хостов с этой платформой (поле `platforms`
-  в `hosts.json`, `validate-qa.js` его знает), `bun install` во всех компонентах (GnauralCore server
-  и ui, HostKitCore ui, uitest), Playwright chromium; ненулевой код при провале. Verify: с нуля на
-  `kkmw-clean`; под Windows `validate-qa.js` зелёный, `.bat` не тронуты.
+- **LMX2.4** `bootstrap.ts` + `bootstrap.sh`, стадия «зависимости»: репо (присутствующие
+  пропускаются, недостающие клонируются по `workspace-repos.txt`; BodyMonitorCore — исходниками),
+  предпосылки, Bun, init-host для хостов с этой платформой (поле `platforms` в `hosts.json`,
+  `validate-qa.js` его знает), `bun install` во всех компонентах (GnauralCore server и ui,
+  HostKitCore ui, uitest, MindWaveCore ui и server — ради программы typecheck), Playwright chromium;
+  ненулевой код при провале. Verify: с нуля на `kkmw-clean` (+ доставка); под Windows
+  `validate-qa.js` зелёный, `.bat` не тронуты; HostKitCore `bun test`; Gnauralcity typecheck и build.
 - **LMX2.5** `./bun.exe` → `"$npm_execpath"` в `Gnauralcity/server/package.json` и
   `MindWaveCore/server/package.json` (на Linux нужен его `typecheck`). AppCore зовёт
   `"<BunExe>" run start` — то есть тот же Bun. Verify: Windows — AppCore-запуск обоих хостов,
-  `bun run test` и `typecheck` MindWave-сервера; ВМ — сервер Gnauralcity отвечает на 3310,
-  `typecheck` MindWave-сервера идёт.
+  `bun run test` и `typecheck` MindWave-сервера, HostKitCore `bun test`, Gnauralcity typecheck и
+  build; ВМ — сервер Gnauralcity отвечает на 3310, `typecheck` MindWave-сервера идёт.
 
 ### Фаза 3 — тулчейн FPC
 
-- **LMX3.1** Ассет исходников: `git archive ea5abcd3` → tar.gz, sha256. Verify: в архиве LF у
-  `Makefile`, биты исполнения у `.sh`, хэш коммита в имени и в записи.
-- **LMX3.2** `VendorsCore/fpc/scripts/fpc-build.ts` (unix) на ВМ: бутстрап 3.2.2 со сверкой sha256,
-  исходники из ассета LMX3.1 (доставлен), `SOURCE_DATE_EPOCH`, make, упаковка в раскладку win64.
-  Verify: `fpc -iVD` = `3.3.1 2026/11/20`; проба с `cthreads`, `TThread`, `TProcess`, `fpjson`
-  собирается с `-n @cfg` и запускается.
-- **LMX3.3** То же на `macos-15` в CI (бутстрап `aarch64-darwin.tar`, `-XR` от `xcrun`), артефакт
-  джобы. Verify как LMX3.2 + `file` → Mach-O arm64.
-- **LMX3.4 PAUSE.** Подтверждение загрузки трёх ассетов в релиз VendorsCore.
-- **LMX3.5** Загрузка; стадия «тулчейн» в `bootstrap.ts` (скачать, сверить sha256 по API релиза,
-  распаковать в `VendorsCore/fpc/fpc-main`); свежая macOS-джоба ставит опубликованный ассет и
-  собирает пробу. Verify: бутстрап до этой стадии с нуля на `kkmw-clean`; запуск CI зелёный.
+- **LMX3.1** Ассет исходников: `git -c core.eol=lf archive ea5abcd3` → tar.gz, sha256. Verify: в
+  архиве LF у `Makefile` (`od -c` без `\r`), биты исполнения у `.sh`, хэш коммита в имени и записи.
+- **LMX3.2 PAUSE.** Владелец утверждает загрузку ассета исходников сейчас и двух двоичных ассетов —
+  после зелёного verify их сборки (LMX-D5).
+- **LMX3.3** Загрузка ассета исходников. `VendorsCore/fpc/scripts/fpc-build.ts` (unix) на ВМ:
+  бутстрап 3.2.2 со сверкой sha256, исходники из опубликованного ассета, `SOURCE_DATE_EPOCH`, make,
+  упаковка в раскладку win64. Правка «Pascal Files» в AGENTS.md (LMX-D22). Verify: `fpc -iVD` =
+  `3.3.1 2026/11/20`; проба с `cthreads`, `TThread`, `TProcess`, `fpjson` собирается с `-n @cfg` и
+  запускается.
+- **LMX3.4** То же на `macos-15` в CI из опубликованного ассета исходников (бутстрап
+  `aarch64-darwin.tar`, `-XR` от `xcrun`), артефакт джобы. Verify как LMX3.3 + `file` → Mach-O arm64.
+- **LMX3.5** Загрузка двух двоичных ассетов; стадия «тулчейн» в `bootstrap.ts` (скачать, сверить
+  sha256 по API релиза, распаковать в `VendorsCore/fpc/fpc-main`); свежая macOS-джоба ставит
+  опубликованный ассет и собирает пробу. Verify: бутстрап до этой стадии с нуля на `kkmw-clean`;
+  запуск CI зелёный.
 
 ### Фаза 4 — движок Gnaural (поглощает GPR; начинать с его «Критики (этап A)»)
 
 - **LMX4.1** Стенд `runExternalCommand` полного GPR0.3 под Windows: успех, ненулевой код,
   зависание дольше срока, путь с пробелом и кириллицей, аргумент с кавычкой, текст ошибки запуска,
-  генератор, читающий stdin, вывод больше буфера трубы; QA-I65/T-107. Зелёный на текущем коде.
+  генератор, читающий stdin, вывод больше буфера трубы; QA-I65/T-107. Зелёный на текущем коде. Verify: Стенд зелёный на текущем коде.
 - **LMX4.2** `runExternalCommand` → `TProcess` по пересмотренному GPR-D1; `fcl-process` в cfg в том
   же шаге; `quoteWindowsArgument` и `SkipCommandLineQuotes` под `WINDOWS`; unix-семантика: код 127,
   неисполняемый файл и смерть от сигнала — отказ, а не успех. `uses Windows` уходит из
   `GnauralSchedule.pas`. Verify: стенд LMX4.1 зелёный; рендер и дамп побайтно равны базе;
   GnauralCore `bun run test`.
 - **LMX4.3** Пути в движке (LMX-D17, LMX-D18): абсолютность по цели для генератора и PCM-голоса;
-  снятие `.exe` у генератора на unix. Verify: Windows-бинарь и рендер побайтно равны базе.
-- **LMX4.4** Библиотеки: PortAudio и libsndfile (пять мест) по платформе, явный поиск рядом с exe на
-  unix, тексты ошибок и справка без `.exe`/`.dll`; `winunits-base` и `fcl-registry` снимаются
-  проверкой сборки с откатом; `in 'core\…'` → `/`. Verify (LMX-D11): открытие устройства и чтение
+  снятие `.exe` у генератора на unix; случаи — в стенд LMX4.1. Verify: Windows-бинарь и рендер
+  побайтно равны базе — это доказывает только неизменность Windows (LMX-D11); сама правка
+  доказывается в LMX4.6.
+- **LMX4.4** Библиотеки: PortAudio и libsndfile (пять мест) по платформе; явный поиск: рядом с exe,
+  на macOS затем `/opt/homebrew/lib` и `/usr/local/lib` (dyld их по голому имени не ищет — B9),
+  затем системное имя; тексты ошибок и справка без `.exe`/`.dll`; `winunits-base` и `fcl-registry`
+  снимаются проверкой сборки с откатом; `in 'core\…'` → `/`. Каталог exe на darwin — от
+  `ParamStr(0)`, который там равен сырому `argv[0]`; хост спавнит движок абсолютным путём, поэтому
+  этого достаточно — ограничение записывается (B8). Verify (LMX-D11): открытие устройства и чтение
   FLAC под Windows; рендер побайтно равен базе.
-- **LMX4.5** `GnauralCore/cli/build.ts`: движок + генераторы (рядом с примерами), каталоги по
-  LMX-D2; `gnaural-path.ts` по платформе; стадия «движок» в `bootstrap.ts`. Verify: на Windows
-  `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок.
+- **LMX4.5** `GnauralCore/cli/build.ts`: движок + генераторы (рядом с примерами; unix-имена
+  генераторов — в `.gitignore` примеров), каталоги по LMX-D2; `gnaural-path.ts` по платформе; стадия
+  «движок» в `bootstrap.ts`. Verify: на Windows `build.ts` даёт побайтно тот же Gnaural.exe и
+  генераторы, что `.bat`; оба хоста находят движок.
 - **LMX4.6** Движок на ВМ: сборка бутстрапом; стенд LMX4.1 в unix-ветке; офлайн-рендер трёх примеров
   и дамп; замер расхождения с Windows-эталоном (побайтно ли, и если нет — сколько и откуда);
-  открытие PortAudio на null-карте; чтение FLAC.
+  открытие PortAudio на null-карте; чтение FLAC. Verify: Замеры в evidence; расхождение не подгоняется.
 - **LMX4.7** Движок на `macos-15` в CI: то же, без слушателя; открытие устройства — по факту
-  `LMX1.7`.
+  `LMX1.7`. Verify: Ссылка на запуск и замеры в evidence.
 
 ### Фаза 5 — SpectrumCore (поглощает SPR; начинать с его «Критики (этап A)»)
 
 - **LMX5.1** Блобы Windows-эталонов: выгрузка из прогона golden, sha256 против 38 манифестов,
-  выбор места хранения по размеру, числовой сравнитель (TS) с замком на самих Windows-блобах.
+  выбор места хранения по размеру, числовой сравнитель (TS) с замком на самих Windows-блобах. Verify: Все 38 sha256 совпали; замок сравнителя зелёный.
 - **LMX5.2** Переносимые исходники: `cthreads` во всех программах (воркер, one-shot, тестовые);
   имена библиотек и тексты ошибок (SPR-D2), включая `SpectrumCoreUosSmoke.pas:30`; `LINKLIB
   ucrt`/`msvcrt` — только под `WINDOWS`. Verify: Windows-бинари побайтно равны базе; пять суит.
-- **LMX5.3** Каталоги сборки по цели (SPR-D3); Windows-раскладка не меняется. Verify: пять суит.
+- **LMX5.3** Каталоги сборки по цели (SPR-D3); Windows-раскладка не меняется. Verify: пять суит
+  под Windows — только неизменность (LMX-D11); сама правка доказывается в LMX5.6.
 - **LMX5.4** FFTW 3.3.11 на unix (LMX-D13: те же опции + `-ffp-contract=off`): скачивание со сверкой
-  sha256, сборка на ВМ и в CI.
-- **LMX5.5** avtx-мост на unix (исходники в git с LMX1.3), сборка на ВМ и в CI.
+  sha256, сборка CMake+Ninja на ВМ и в CI. Verify: libfftw3f.a собрана на ВМ и в CI, опции записаны.
+- **LMX5.5** avtx-мост на unix (исходники в git с LMX1.3, `-ffp-contract=off`), сборка на ВМ и в CI. Verify: Библиотека моста собрана на ВМ и в CI.
 - **LMX5.6** `build-spectrum.ts` (воркер, one-shot, тестовые программы) и `bundle-worker.ts`: поставка
   библиотек на unix (`$ORIGIN` / `@executable_path`, спутники opusfile — SPR-находки 16, 18), бандл
   без `.dll`-имён, стадия «спектр» в `bootstrap.ts`. Verify: на Windows бинари побайтно равны базе,
@@ -457,14 +535,15 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
 - **LMX5.7 PAUSE. Числа.** Замеры LMX4.6, LMX4.7 и прогон сравнителя LMX5.1 по golden-случаям на ВМ
   и в CI; выведенные допуски для рендера движка и golden; какие из пяти суит идут на unix и в каком
   виде (раннеры на TS по треб. 18 или их сборки).
-- **LMX5.8** Раннер суит по решению LMX5.7; бандл в `Gnauralcity/server/vendor/spectrumcore/<dir>`.
-- **LMX5.9** Суиты на ВМ и в CI по решению LMX5.7.
+- **LMX5.8** Раннер суит по решению LMX5.7; бандл в `Gnauralcity/server/vendor/spectrumcore/<dir>`. Verify: Под Windows суиты как в базе.
+- **LMX5.9** Суиты на ВМ и в CI по решению LMX5.7. Verify: Итоги прогонов и ссылки в evidence.
 
 ### Фаза 6 — переносимый TS-слой
 
-- **LMX6.1** База «красное на Linux» (LMX-D21): на ВМ после LMX2.4 — GnauralCore `bun run test`,
-  HostKitCore `bun test`, Gnauralcity typecheck и build, MindWave-сервер typecheck; проба
-  `schedule-watcher` при temp+rename (W18).
+- **LMX6.1** База «красное на Linux» (LMX-D21): на ВМ после LMX2.4 — GnauralCore `bun run test`
+  (с `GNAURAL_EXE_LOCKS=skip` и `SPECTRUMCORE_WORKER_LOCKS=skip`), HostKitCore `bun test`,
+  Gnauralcity typecheck и build, MindWave-сервер typecheck; проба `schedule-watcher` при
+  temp+rename (W18). Каждый шаг LMX6.2–6.9 в verify показывает дельту на ВМ против этой базы. Verify: Итоги прогонов и результат пробы в evidence.
 - **LMX6.2** Гашение дерева (LMX-D15): `process-tree.ts`, `dev-watch.ts`, `render-pass.ts`,
   добивание сироты при выходе вотчера. Verify: замок «нет потомков» на ВМ и под Windows;
   Windows-verify.
@@ -474,47 +553,56 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
 - **LMX6.4** Платформа в UI (LMX-D17): поле в `/api/fs/info`, `parseProjectDirectory`, правила имён
   UI. Verify: замки на трёх платформах под Windows; оба хоста typecheck и build.
 - **LMX6.5** Регистр идентичности (LMX-D14), полный список мест. Verify: замки на трёх платформах.
-- **LMX6.6** «Показать в папке» через `open`/`xdg-open`; тексты i18n без привязки к ОС.
-- **LMX6.7** Модификатор macOS (LMX-D16).
+- **LMX6.6** «Показать в папке» через `open`/`xdg-open`; тексты i18n без привязки к ОС. Verify: Замок ручки на трёх платформах; Windows-verify.
+- **LMX6.7** Модификатор macOS (LMX-D16). Verify: Замки функции выбора модификатора; Windows-verify.
 - **LMX6.8** `schedule-watcher` — если проба LMX6.1 красная: правка и замок; если зелёная — шаг
-  закрывается этим фактом.
-- **LMX6.9** Браузерный режим (LMX-D3): «Выход», `beforeunload`, `bun run app`, проба перехватов.
+  закрывается этим фактом. Verify: Проба на ВМ зелёная после правки (или зелёная изначально).
+- **LMX6.9** Браузерный режим (LMX-D3): штатный останов в `admin.ts`, «Выход», `beforeunload`,
+  `bun run app`, проба перехватов.
   Verify: проба на Windows в Chromium; на «Ubuntu 24.02.2» — глазами владельца входит в приёмку.
 
 ### Фаза 7 — тесты на платформах
 
-- **LMX7.1** Наборы GnauralCore переносимы: 37 файлов с `C:\`/`D:\` — через `path.posix`/
+- **LMX7.1** Наборы GnauralCore переносимы: 39 файлов с `C:\`/`D:\` — через `path.posix`/
   `path.win32` или платформенные ожидания; ожидания рендера по решению LMX5.7; класс «требует
   устройства» (LMX-D12). Verify: под Windows набор как в базе.
 - **LMX7.2** GnauralCore `bun run test` на ВМ (`GNAURAL_AUDIO_TESTS=1`, null-карта), красные — через
-  QA-контур, против базы LMX6.1.
-- **LMX7.3** HostKitCore `bun test`, Gnauralcity typecheck и build, MindWave-сервер typecheck на ВМ.
+  QA-контур, против базы LMX6.1. Verify: Итог и разбор каждого красного в evidence.
+- **LMX7.3** HostKitCore `bun test`, Gnauralcity typecheck и build, MindWave-сервер typecheck на ВМ. Verify: Итоги прогонов.
 - **LMX7.4** uitest переносим: остановка и чистка через `process-tree.ts` и обработчики сигналов;
   Bun из платформы; `ps` вместо CIM; вшитые пути; Windows-only сценарии помечены с причиной;
   `verify-steps.ts` и `validate-qa.js` знают платформу. Verify: под Windows аудио-сценарии
   gnauralcity — как в базе LMX0.4.
-- **LMX7.5** Некорпусные аудио-сценарии gnauralcity на ВМ (серийно).
-- **LMX7.6** Корпус на ВМ (LMX-D19): копия исходной папки, посев там, корпусные сценарии серийно.
+- **LMX7.5** 52 некорпусных аудио-сценария gnauralcity на ВМ (серийно). Verify: Итог прогона в evidence.
+- **LMX7.6** Корпус на ВМ (LMX-D19): копия байтов засеваемой базы `corpus/forest`, посев
+  `--from-host=mindwave`, проверка, зависят ли сценарии от накопленного состояния, затем 55
+  корпусных сценариев серийно. Verify: Итог прогона в evidence; корпус не покидал ВМ.
 - **LMX7.7** Конвейер в CI на `ubuntu-24.04` и `macos-15`: бутстрап → сборки → наборы → некорпусные
-  сценарии; время против 6-часового лимита джобы.
+  сценарии; время против 6-часового лимита джобы. Verify: Ссылки на запуски; зелёный или известные красные с находками.
 
 ### Фаза 8 — Windows на TS, правила, приёмка
 
-- **LMX8.1** Windows-режим `bootstrap.ts` (зовёт `.bat` MindWave-частей и Windows-сборок FPC и FFTW).
-- **LMX8.2** Паритет: чистый клон, прогоны `.bat` и `.ts`; заранее — список исключений из сравнения
-  и замер двух сборок одного исходника; сценарии отказа; FPC не по `--latest`. Цена — гигабайты
-  загрузок и лимит GitHub API 60/ч — условие шага.
+- **LMX8.1** Windows-режим `bootstrap.ts` (зовёт `.bat` MindWave-частей и Windows-сборок FPC и FFTW). Verify: Прогон на Windows-клоне в scratchpad.
+- **LMX8.2** Паритет: чистый клон из локальных bundle (GitHub к этому моменту кода шагов не
+  содержит), прогоны `.bat` и `.ts`; заранее — список исключений из сравнения и замер двух сборок
+  одного исходника; сценарии отказа; FPC не по `--latest`. Воркер и AppCore на чистом клоне
+  `.bat`-бутстрап не собирает (воркер — только при готовом exe, AppCore — вне рабочего
+  пространства): сравнение это учитывает, а не «находит». Цена — гигабайты загрузок и лимит
+  GitHub API 60/ч — условие шага. Verify: Расхождения объяснены или устранены; цена загрузок записана.
 - **LMX8.3** `.bat` → тонкие обёртки (бутстрап, init-host, сборка движка, сборка и бандл воркера).
   Verify: полный Windows-verify, AppCore-запуск обоих хостов.
 - **LMX8.4** Правила: AGENTS.md/CLAUDE.md (CI — ручной, для macOS это и есть verify; доставка на ВМ;
-  verify на платформах; корпус только на ВМ; закрепление Bun), README, указатели в GPR/SPR/FXT.
-- **LMX8.5 PAUSE. Приёмка.** Владелец на «Ubuntu 24.02.2»: бутстрап с нуля, `bun run app`, открыть
-  и сохранить проект, Save As в `/home/…`, «Выход», воспроизведение — **слышно**, спектрограмма.
-  macOS — по CI. Таблица «что доказано чем» (LMX-D12) и ограничения (LMX-D3, D14, D15).
+  verify на платформах; корпус только на ВМ; закрепление Bun), README, указатели в GPR/SPR/FXT. Verify: validate-ledger.js; validate-qa.js.
+- **LMX8.5 PAUSE.** Владелец синхронизирует GitHub (`push-workspace.bat` + `git push` корня): только
+  после этого «бутстрап с нуля» на чистой машине означает клон с GitHub, а не доставку.
+- **LMX8.6 PAUSE. Приёмка.** Владелец на «Ubuntu 24.02.2»: бутстрап с нуля КЛОНОМ С GITHUB,
+  `bun run app`, открыть и сохранить проект, Save As в `/home/…`, «Выход», воспроизведение —
+  **слышно**, спектрограмма. macOS — по CI на `main`. Таблица «что доказано чем» (LMX-D12) и
+  ограничения (LMX-D3, D14, D15, D19).
 
 ## Риски
 
-- **Объём** — 60 шагов в семи репо и трёх внешних системах (VirtualBox, GitHub, релизы VendorsCore).
+- **Объём** — 61 шаг в девяти репо и трёх внешних системах (VirtualBox, GitHub, релизы VendorsCore).
   Каждая фаза оставляет дерево рабочим; фазы 1–3 меняют продукты только в двух местах
   (`init-host.bat` — закрепление Bun; `package.json` хостов — `"$npm_execpath"`).
 - **Чужой стенд** — allow-list UUID клона, sha256 `kb-ubuntu.vbox`, список ВМ и снимков до и после.
@@ -526,7 +614,9 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
 - **Windows-путь переписывается** (треб. 11, 18) — последним, после паритета и на сценариях отказа.
 - **Числа** — соблазн подогнать допуск; LMX-D13: выводится, утверждает владелец.
 - **На macOS никто не слушает** (LMX-D12).
-- **Корпус на ВМ** — 5,8 ГБ исходной папки по ssh; на диске клона нужно место (проверяется в LMX1.1).
+- **Корпус на ВМ** — 115 МБ засеваемой базы по ssh, плюс состояние, которое накопят прогоны; место
+  на диске клона проверяется в LMX1.1. Накопленный на Windows журнал (3,0 ГБ) на ВМ не едет —
+  если сценарии от него зависят, это вопрос владельцу (LMX-D19).
 
 ## Верификация
 
@@ -656,3 +746,42 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
 LMX7.4 в нынешней редакции. **План переписывается целиком** (`LMX0.5`) по этому своду и ответам на
 восемь вопросов, а переписанная редакция предъявляется владельцу (`LMX0.6`). Код начинается только
 после неё.
+
+## Проверочная критика r2 — находки и решения по ним
+
+Один критик (Opus) проверил ДЕЛЬТУ r1 → r2 (коммит d5be6f5): перенос принятых находок, ответы
+владельца 12–19, новые утверждения и механизмы r2, граф леджера. Отчёт —
+[critique/critic-r2-delta.md](critique/critic-r2-delta.md): 35 находок (2 блокера, 18 важных, 13
+желательных, 2 спорных). Код дальше — `r2-<№>`. Несущие перепроверены координатором:
+- `corpus-seed.ts:121–124` и `:339–345` — запрет сеять из исходной папки и сочетать `--from-host` с
+  `--source`;
+- `tests.json` по полю `host` — 107 / 55 / 52;
+- `corpus/forest/files` — 115 МБ, `localappdata` — 3,0 ГБ;
+- `push-workspace.bat:11,24,44` обходит только `workspace-repos.txt`;
+- `git archive ea5abcd3 Makefile` на этой машине содержит `\r` (атрибут `* text=auto !eol`);
+- BodyMonitorCore опережает origin на 1; ветка SpectrumCore — `master`;
+- `MindWaveCore/server/tsconfig.json:49` включает `BodyMonitorCore/server/**/*.ts`.
+
+**Принято всё, отклонённых нет.** Внесено в r2.1 так:
+
+| Находки | Что изменено |
+|---|---|
+| r2-12 (блокер), r2-13 | **LMX-D19 переписано**: на ВМ копией байтов едет засеваемая база `corpus/forest` (115 МБ), посев `--from-host=mindwave`; накопленный журнал не едет, его роль проверяет LMX7.6. Числа корпуса исправлены: 107 / 55 / 52, а не 113 / 56 / 57 — **неверные числа ушли владельцу в тексте вопроса на LMX0.3; сказано в докладе LMX0.6** |
+| r2-5 (блокер) | Фаза 3 перестроена: остановка LMX3.2 утверждает загрузку исходников сразу (раннеру macOS иначе не из чего собирать), двоичных — после зелёного verify; LMX-D5 |
+| r2-6, r2-28, r2-15, r2-16 | Девять репо (корень и BodyMonitorCore исходниками) — LMX-D1, LMX-D7, LMX1.2, LMX1.4, LMX2.4; корень пушится отдельно от `push-workspace.bat`; `bun install` в MindWaveCore ui и server |
+| r2-7, r2-17, r2-35 | Стенд: `kb` в группе `audio`, `alsa-utils`; в предпосылках `cmake`, `ninja`, `xdg-utils`; `-ffp-contract=off` и у avtx — LMX-D4, D6, D13 |
+| r2-8, r2-9, r2-29, r2-30 | Механика доставки: bundle с веткой, архив только отслеживаемого + `git add -N`, права по индексу, `.gitattributes eol=lf` для `.sh`; «с нуля» = снимок + доставка; путь «клон с GitHub» — в приёмке после новой синхронизации (новая остановка LMX8.5, приёмка — LMX8.6) |
+| r2-10 | LMX-D5 и LMX3.1: `git -c core.eol=lf archive` |
+| r2-11 | Verify LMX1.3: файлы avtx в клоне сверяются sha256 с нынешними; перед сравнением — A/A-замер двух сборок |
+| r2-1…r2-4 | Граф: LMX6.6 — предок LMX7.3; LMX1.3 зависит от LMX0.4; Windows-шаги фазы 5 идут после LMX4.5; LMX7.4 — после LMX7.2 (одна очередь в `docs/qa`) — LMX-D20 |
+| r2-19 (B9), r2-22 (B8) | LMX4.4: поиск в `/opt/homebrew/lib` и `/usr/local/lib` на macOS; `ParamStr(0)` на darwin — записанное ограничение |
+| r2-20 (B30) | Новое LMX-D22: правило «Pascal Files» правится в LMX3.3 — первом шаге со сборкой не через `.bat` |
+| r2-14 (C9) | Список свёртки регистра дополнен (`gnaural-editor-store.ts:499,505`, `FsEntryList.vue:516–525`) |
+| r2-18 (B32), r2-33 | «Контекст»: пять golden — последний бит, `gauss35` — до 7,5·10⁻⁵; 39 из 237 файлов, а не 37 из 231 |
+| r2-21 | LMX6.1 — флаги `*_LOCKS=skip`; дельта против базы — в verify LMX6.2–6.9 (LMX-D21) |
+| r2-23 | Ref по умолчанию — ветка по умолчанию репо (`master` у SpectrumCore) |
+| r2-24, r2-25 | `by`: LMX-D4 — owner+claude, LMX-D13 — claude; ассеты FPC — дословно по треб. 8 (`fpc-main-darwin-aarch64`); `start` на Windows — названо решением Claude |
+| r2-26 | LMX-D3, LMX6.9: штатный останов в `admin.ts` |
+| r2-27 | Unix-генераторы — в `.gitignore` примеров; unix-манифесты бандла — под git (LMX-D20) |
+| r2-31 (B24) | LMX-D11: Windows-verify LMX4.3 и LMX5.3 доказывает только неизменность; правка — в LMX4.6 и LMX5.6 |
+| r2-32 (W24), r2-34 (W23) | Verify плана и леджера сведены дословно (леджер — источник); CLAUDE.md-verify во всех шагах фазы 2 |

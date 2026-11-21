@@ -9,52 +9,52 @@
   "decisions": [
     {
       "id": "LMX-D1",
-      "title": "Объём — только Gnauralcity (GnauralCore ui/server/cli с генераторами, HostKitCore, SpectrumCore: воркер + one-shot CLI + их тестовые программы, хост Gnauralcity); вне Windows нужны репо Gnauralcity, GnauralCore, HostKitCore, SharedPasCore, SpectrumCore, VendorsCore, MindWaveCore (uitest, docs/qa, server-typecheck); MindWave держится зелёным на Windows",
+      "title": "Объём — только Gnauralcity (GnauralCore ui/server/cli с генераторами, HostKitCore, SpectrumCore: воркер + one-shot CLI + их тестовые программы, хост Gnauralcity); вне Windows нужны ДЕВЯТЬ репо: корень KKMindWave, Gnauralcity, GnauralCore, HostKitCore, SharedPasCore, SpectrumCore, VendorsCore, MindWaveCore (uitest, docs/qa, server-typecheck с зависимостями ui и server), BodyMonitorCore исходниками; MindWave держится зелёным на Windows",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 4 «Только Gnauralcity» (владелец). Состав репо — Claude по критике W2, C17."
+      "rationale": "Треб. 4 «Только Gnauralcity» (владелец). Состав репо — Claude по W2, C17, r2-15, r2-16 (tsconfig.json:49 включает BodyMonitorCore/server), r2-28 (корень)."
     },
     {
       "id": "LMX-D2",
-      "title": "Цели — linux-x86_64 (Ubuntu 24.04) и macos-arm64 (macos-15); одна схема имён платформ — workerPlatformDir() (win64, linux-x86_64, macos-arm64); Windows-раскладки не переименовываются",
+      "title": "Цели — linux-x86_64 (Ubuntu 24.04) и macos-arm64 (macos-15); схема имён наших бинарей — workerPlatformDir() (win64, linux-x86_64, macos-arm64); Windows-раскладки не переименовываются; ассеты FPC — дословно по треб. 8 (fpc-main-linux-x86_64, fpc-main-darwin-aarch64)",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 5 «Только arm64» (владелец). Схема имён — Claude по A27."
+      "rationale": "Треб. 5 «Только arm64» и 8 (владелец). Схема имён — Claude по A27; имена ассетов возвращены к тексту владельца по r2-25."
     },
     {
       "id": "LMX-D3",
-      "title": "Интерфейс — системный браузер через bun run app; «Выход» в браузерном режиме сохраняет, гасит сервер и показывает экран «можно закрыть вкладку»; крестик — beforeunload, F-0014 — известное ограничение; перехваты сочетаний браузером замеряются пробой; AppCore — будущий план",
+      "title": "Интерфейс — системный браузер через bun run app; «Выход» в браузерном режиме сохраняет, гасит сервер (новый штатный останов в admin.ts) и показывает экран «можно закрыть вкладку»; крестик — beforeunload, F-0014 — известное ограничение; перехваты сочетаний — пробой; start на Windows — решение Claude; AppCore — будущий план",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 6 «Сначала браузер» и 14 «Чинить выход» (владелец). Устройство bun run app и проба перехватов — Claude по C18–C21."
+      "rationale": "Треб. 6 и 14 (владелец). Устройство — Claude по C18–C21, r2-26 (нет действия останова), r2-25 (start назван решением Claude)."
     },
     {
       "id": "LMX-D4",
-      "title": "Уровень — рабочее место; bootstrap.sh проверяет системные пакеты и печатает готовую команду apt/brew, выходит с ненулевым кодом, sudo не зовёт; список в одном модуле TS; kkmw-clean = ОС + пакеты",
+      "title": "Рабочее место; bootstrap.sh проверяет системные пакеты, печатает команду apt/brew, выходит с ненулевым кодом, sudo не зовёт; список в одном модуле TS: build-essential/Xcode CLT, cmake, ninja, unzip, curl, git, PortAudio, libsndfile, Node ≥ 22.18, библиотеки Chromium; alsa-utils и xdg-utils — для стендов; kkmw-clean = ОС + пакеты",
       "decidedAt": "2026-11-21",
-      "by": "owner",
-      "rationale": "Треб. 7 «Рабочее место» и 19 «Проверить и подсказать»."
+      "by": "owner+claude",
+      "rationale": "Треб. 7 и 19 «Проверить и подсказать» (владелец). Состав списка — Claude (W5, r2-17, r2-35)."
     },
     {
       "id": "LMX-D5",
-      "title": "FPC — родная сборка ea5abcd3: исходники — ассет fpc-main-src-ea5abcd3.tar.gz из git archive (LF, биты), бутстрап 3.2.2 tar (linux, aarch64-darwin) с нашими sha256, SOURCE_DATE_EPOCH = время коммита, verify = sha256 исходников + fpc -iVD; раскладка ассета = win64; -XR от xcrun; загрузка в релиз — только с подтверждения владельца; macOS-ассет проверяет свежая джоба",
+      "title": "FPC — родная сборка ea5abcd3: исходники — ассет fpc-main-src-ea5abcd3.tar.gz из git -c core.eol=lf archive, бутстрап 3.2.2 tar с нашими sha256, SOURCE_DATE_EPOCH, verify = sha256 исходников + fpc -iVD; раскладка = win64; -XR от xcrun; одна остановка утверждает загрузку исходников сразу и двоичных — после зелёного verify; macOS-ассет проверяет свежая джоба",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 8 и 17 «Свой ассет в релизе» (владелец). Устройство — Claude по A1–3, A16–19, A26–27, B29."
+      "rationale": "Треб. 8 и 17 (владелец). Устройство — Claude по A1–3, A16–19, A26–27, B29, r2-5 (раннеру не из чего собирать до загрузки исходников), r2-10 (CRLF без core.eol=lf)."
     },
     {
       "id": "LMX-D6",
-      "title": "Две ВМ: клон kkmw-ubuntu (порт 2231, свой ключ и known_hosts, null-аудио, allow-list UUID, sha256 kb-ubuntu.vbox до/после) для автоматики; «Ubuntu 24.02.2» — экран и звук, клон во внутренней ФС, никогда в общей папке; правило — в AGENTS.md в шаге стенда",
+      "title": "Две ВМ: клон kkmw-ubuntu (порт 2231, свой ключ и known_hosts, null-аудио, kb в группе audio, alsa-utils, allow-list UUID, sha256 kb-ubuntu.vbox до/после) для автоматики; «Ubuntu 24.02.2» — экран и звук, клон во внутренней ФС, никогда в общей папке; правило — в AGENTS.md в шаге стенда",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 9 «Обе» (владелец). Способ — Claude по A4–6, A25, A30, W8, W20, W22, B10, C15, C34."
+      "rationale": "Треб. 9 «Обе» (владелец). Способ — Claude по A4–6, A25, A30, W8, W20, W22, B10, C15, C34, r2-7 (/dev/snd root:audio 0660)."
     },
     {
       "id": "LMX-D7",
-      "title": "Доставка и CI: владелец один раз синхронизирует GitHub и пушит main; на ВМ — git bundle + архив рабочего дерева по ssh; в CI — ветки lmx/<id> и workflow_dispatch с ref на каждый репо (workflow в main корня, пушит владелец); для macOS verify = прогон CI координатора; SpectrumCore публикует владелец после аудита (LICENSE GPL-3.0-or-later, THIRD_PARTY, avtx в git); корпус никогда на GitHub и в CI",
+      "title": "Доставка и CI: владелец синхронизирует GitHub (push-workspace.bat + git push корня) и пушит main/master; на ВМ — девять репо: bundle с веткой + архив отслеживаемых файлов и git add -N, права по индексу, sha256 каждого файла; «с нуля» = снимок + доставка, клон с GitHub — в приёмке после повторной синхронизации; в CI — ветки lmx/<id>, workflow_dispatch с ref (по умолчанию ветка репо); для macOS verify = прогон CI; SpectrumCore — после аудита (LICENSE GPL-3.0-or-later, THIRD_PARTY, avtx в git); корпус никогда на GitHub и в CI",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 2, 10, 12 «Синхронизация + ветки», 13, 16 «GPL-3.0-or-later» (владелец). Устройство — Claude по W1, W10–11, A14, A23, B19."
+      "rationale": "Треб. 2, 10, 12, 13, 16 (владелец). Устройство — Claude по W1, W10–11, A14, A23, B19, r2-6, r2-8, r2-9, r2-23, r2-28–30."
     },
     {
       "id": "LMX-D8",
@@ -79,10 +79,10 @@
     },
     {
       "id": "LMX-D11",
-      "title": "Windows не регрессирует: полный Windows-verify в шагах с общим кодом; не-Windows правки Паскаля — побайтное равенство бинарей, рендера и дампа с базой LMX0.4; имена библиотек — открытием устройства и чтением FLAC; runExternalCommand — стендом полного GPR0.3",
+      "title": "Windows не регрессирует: полный Windows-verify в шагах с общим кодом; не-Windows правки Паскаля — побайтное равенство бинарей, рендера и дампа с базой LMX0.4 (доказывает только неизменность; сама правка — в шаге на платформе); имена библиотек — открытием устройства и чтением FLAC; runExternalCommand — стендом полного GPR0.3",
       "decidedAt": "2026-11-21",
       "by": "claude",
-      "rationale": "B15: рендер в WAV не грузит PortAudio/libsndfile и доказывал бы ничего; B «вердикт» п. 2: PE детерминирован."
+      "rationale": "B15, B «вердикт» п. 2, r2-31 (B24)."
     },
     {
       "id": "LMX-D12",
@@ -93,10 +93,10 @@
     },
     {
       "id": "LMX-D13",
-      "title": "Числа на unix (golden SpectrumCore И рендер движка) — с допуском: Windows-блобы выгружаются со сверкой sha256, числовой сравнитель, допуск выводится из замеров и источника (x87/SSE2/aarch64 RTL, FMA); числа утверждает владелец на LMX5.7 до прогонов наборов против Windows-эталонов; FFTW на unix — опции Windows + -ffp-contract=off; Windows-эталоны не меняются",
+      "title": "Числа на unix (golden SpectrumCore и рендер движка) — с допуском: Windows-блобы со сверкой sha256, числовой сравнитель, допуск выводится из замеров и источника (x87/SSE2/aarch64, FMA); утверждает владелец на LMX5.7 до прогонов против Windows-эталонов; FFTW и avtx на unix — опции Windows + -ffp-contract=off; Windows-эталоны не меняются",
       "decidedAt": "2026-11-21",
-      "by": "owner+claude",
-      "rationale": "Claude по B2–3, B17–18, W9; утверждение чисел — владелец."
+      "by": "claude",
+      "rationale": "Claude по B2–3, B17–18, W9, r2-17; владелец утвердит числа на LMX5.7 (r2-24)."
     },
     {
       "id": "LMX-D14",
@@ -135,24 +135,31 @@
     },
     {
       "id": "LMX-D19",
-      "title": "Корпус — только на локальной ВМ: копией байтов едет исходная папка ForestMeditation, корпус засевается на ВМ штатным corpus-seed.ts; на GitHub и в CI — никогда, там только некорпусные сценарии",
+      "title": "Корпус — только на локальной ВМ, копией байтов: едет засеваемая база corpus/forest (files 115 МБ, seed-persist, initial-meta.json), посев --from-host=mindwave как на Windows; накопленный localappdata (3,0 ГБ) не едет, его роль проверяет LMX7.6; на GitHub и в CI — никогда, там 52 некорпусных сценария",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 13 «Только на локальной ВМ» (владелец). Посев на ВМ, а не копия засеянного — Claude: в засеянном корпусе имена папок — хэши Windows-путей (C14)."
+      "rationale": "Треб. 13 (владелец). Способ — Claude; r2 предписывала посев из исходной папки, что код запрещает (corpus-seed.ts:121–124, :339–345) — r2-12."
     },
     {
       "id": "LMX-D20",
-      "title": "Общие бинари (Gnaural.exe, генераторы, воркер, one-shot, бандл в обоих хостах): копия *.baseline первым шагом потока и возврат до каждой остановки; два параллельных потока не собирают один бинарь; судьба manifest.json — в evidence шага",
+      "title": "Общие бинари: копия *.baseline первым шагом потока и возврат до каждой остановки; два параллельных потока не собирают один бинарь — граф это обеспечивает (Windows-шаги фазы 5 после LMX4.5, LMX1.3 после LMX0.4); судьба manifest.json — в evidence; unix-манифесты бандла под git",
       "decidedAt": "2026-11-21",
       "by": "claude",
-      "rationale": "W16, A21; правило 6 серии 2026-09."
+      "rationale": "W16, A21, r2-2, r2-3, r2-27."
     },
     {
       "id": "LMX-D21",
-      "title": "Красное «до» на Linux снимается на ВМ сразу после стадии зависимостей бутстрапа (LMX6.1 после LMX2.4); каждый следующий шаг показывает переход против неё",
+      "title": "Красное «до» на Linux снимается на ВМ после стадии зависимостей бутстрапа (LMX6.1 после LMX2.4), exe-замки — с *_LOCKS=skip; каждый шаг фаз 6–7 в verify показывает дельту против неё",
       "decidedAt": "2026-11-21",
       "by": "claude",
-      "rationale": "C26: без базы нет бисекции."
+      "rationale": "C26, r2-21."
+    },
+    {
+      "id": "LMX-D22",
+      "title": "Правило «Pascal Files» в AGENTS.md (только build_x64.bat с -Twin64) правится в LMX3.3 — первом шаге со сборкой не через .bat",
+      "decidedAt": "2026-11-21",
+      "by": "claude",
+      "rationale": "B30, r2-20: иначе TS-сборки нарушали бы действующее правило с LMX3.3 до LMX8.4."
     }
   ],
   "steps": [
@@ -220,28 +227,36 @@
       "id": "LMX0.5",
       "phase": "0. План, защита, база",
       "title": "Переписывание плана и леджера по своду критики и ответам LMX0.3: новые решения вместо помеченных «пересматривается», состав и порядок шагов, dependsOn; проверочный критик на дельту",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "LMX0.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/docs/linux-macos/linux-macos-plan.md",
+        "MindWaveCore/docs/linux-macos/linux-macos-plan-r1.md",
+        "MindWaveCore/docs/linux-macos/linux-macos-progress.json",
+        "MindWaveCore/docs/linux-macos/critique/critic-r2-delta.md"
+      ],
       "verify": "Новая редакция плана и леджера; находки проверочного критика сведены; validate-ledger.js",
       "startedAt": "2026-11-21",
-      "finishedAt": null,
+      "finishedAt": "2026-11-21",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Редакция r2 (d5be6f5): решения D1–D21, 60 шагов, r1 заморожена. Проверочный критик дельты (Opus): 35 находок — 2 блокера (D19 подменяло ответ 13 посевом из исходной папки, который код запрещает; LMX3.3 без источника исходников FPC на раннере), 18 важных, 13 желательных, 2 спорных; все приняты, несущие перепроверены координатором (corpus-seed.ts:121–124/:339–345, tests.json host=gnauralcity 107/55/52, push-workspace.bat без корня, git archive с CRLF, tsconfig.json:49 с BodyMonitorCore).",
+        "Редакция r2.1: D19 переписано, фаза 3 перестроена (LMX3.2 PAUSE до сборки на macOS), девять репо, механика доставки (bundle с веткой, отслеживаемое + git add -N, права по индексу), граф (LMX6.6→7.3, 0.4→1.3, 4.5→5.1, 7.2→7.4), LMX-D22, LMX8.5 PAUSE синхронизации + LMX8.6 приёмка; verify плана и леджера сведены дословно скриптом (28 из плана, 24 в план). validate-ledger: 61 шаг, 22 решения, DAG без циклов."
+      ]
     },
     {
       "id": "LMX0.6",
       "phase": "0. План, защита, база",
       "title": "PAUSE: переписанный план — слово владельца до первой строки кода",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "LMX0.5"
       ],
       "artifacts": [],
       "verify": "Слово владельца",
-      "startedAt": null,
+      "startedAt": "2026-11-21",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -264,13 +279,13 @@
     {
       "id": "LMX1.1",
       "phase": "1. Стенды, публикация, синхронизация, CI",
-      "title": "Linux-стенд: клон kkmw-ubuntu (порт 2231, null-аудио, свой ключ и known_hosts), TS-драйвер ВМ с allow-list UUID; правило ВМ и общей папки — в AGENTS.md",
+      "title": "Linux-стенд: клон kkmw-ubuntu (порт 2231, null-аудио, kb в группе audio, alsa-utils, свой ключ и known_hosts), TS-драйвер ВМ с allow-list UUID; правило ВМ и общей папки — в AGENTS.md",
       "status": "pending",
       "dependsOn": [
         "LMX0.6"
       ],
       "artifacts": [],
-      "verify": "uname/os-release/aplay -l из ВМ; sha256 kb-ubuntu.vbox и список ВМ и снимков kbool до и после идентичны; место на диске клона",
+      "verify": "из ВМ — `uname`, `os-release`, `aplay -l` от имени `kb` видит карту; свободное место ≥ нужного (сборки + база корпуса); sha256 `kb-ubuntu.vbox` и список ВМ и снимков kbool до и после идентичны",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -279,13 +294,13 @@
     {
       "id": "LMX1.2",
       "phase": "1. Стенды, публикация, синхронизация, CI",
-      "title": "Доставка на ВМ: git bundle + архив рабочего дерева семи репо по ssh, запись HEAD-ов",
+      "title": "Доставка на ВМ девяти репо: bundle с веткой + архив отслеживаемых файлов и git add -N, права по индексу, sha256 каждого файла, HEAD-ы",
       "status": "pending",
       "dependsOn": [
         "LMX1.1"
       ],
       "artifacts": [],
-      "verify": "На ВМ rev-parse HEAD и status --porcelain совпадают с локальными",
+      "verify": "sha256 каждого доставленного файла совпадает с локальным; HEAD каждого репо — в evidence; неотслеживаемое не доставлено",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -297,10 +312,10 @@
       "title": "Аудит и подготовка SpectrumCore: LICENSE GPL-3.0-or-later, THIRD_PARTY.md, avtx bridge+tx в git, секреты и личные пути в дереве и истории, размер истории",
       "status": "pending",
       "dependsOn": [
-        "LMX0.6"
+        "LMX0.4"
       ],
       "artifacts": [],
-      "verify": "Чистый клон SpectrumCore содержит avtx; Windows-сборка воркера из него побайтно равна базе LMX0.4",
+      "verify": "в чистом клоне `git ls-files` содержит avtx, и sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны (A/A), и сборка после шага равна базе `LMX0.4`",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -309,14 +324,14 @@
     {
       "id": "LMX1.4",
       "phase": "1. Стенды, публикация, синхронизация, CI",
-      "title": "PAUSE: отчёт аудита; владелец публикует SpectrumCore и синхронизирует GitHub (push-workspace.bat)",
+      "title": "PAUSE: отчёт аудита; владелец публикует SpectrumCore и синхронизирует GitHub (push-workspace.bat + git push корня)",
       "status": "pending",
       "dependsOn": [
         "LMX1.3",
         "LMX0.4"
       ],
       "artifacts": [],
-      "verify": "gh repo view --json visibility = PUBLIC; ahead = 0 по всем восьми репо",
+      "verify": "`gh repo view --json visibility` = PUBLIC; `ahead` = 0 по всем девяти репо",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -325,7 +340,7 @@
     {
       "id": "LMX1.5",
       "phase": "1. Стенды, публикация, синхронизация, CI",
-      "title": "Workflow в корне KKMindWave: workflow_dispatch с ref на каждый репо, ubuntu-24.04 + macos-15, клон по workspace-repos.txt, факты среды; коммит только своего файла в .github/workflows/",
+      "title": "Workflow в корне KKMindWave: workflow_dispatch с ref на каждый репо (по умолчанию ветка репо), ubuntu-24.04 + macos-15, клон восьми репо + корень, факты среды; коммит только своего файла в .github/workflows/",
       "status": "pending",
       "dependsOn": [
         "LMX1.4"
@@ -376,7 +391,7 @@
         "LMX0.4"
       ],
       "artifacts": [],
-      "verify": "dry-run печатает URL версии; bun.exe другой версии во временном хосте распознан и заменён; HostKitCore bun test; Gnauralcity typecheck и build",
+      "verify": "dry-run печатает URL версии; временный хост с `bun.exe` другой версии — версия распознана и заменена; HostKitCore `bun test`; Gnauralcity typecheck и build",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -385,14 +400,14 @@
     {
       "id": "LMX2.2",
       "phase": "2. Bun и бутстрап на TS",
-      "title": "HostKitCore/scripts/init-host.ts + init-host.sh: unix-режим, осмысленный dry-run (план действий), Windows-режим написан, но не подключён",
+      "title": "HostKitCore/scripts/init-host.ts + init-host.sh: unix-режим, осмысленный dry-run, Windows-режим написан, но не подключён; первый .sh — с .gitattributes eol=lf и 100755 в индексе",
       "status": "pending",
       "dependsOn": [
         "LMX2.1",
         "LMX1.2"
       ],
       "artifacts": [],
-      "verify": "ВМ: Bun 1.4.5, bun install в server и ui зелёный; замок плана действий трёх платформ под Windows; HostKitCore bun test",
+      "verify": "на ВМ — Bun 1.4.5, `bun install` в server и ui зелёный, `./init-host.sh` исполняется без `sh` впереди; замок плана действий для трёх платформ под Windows; HostKitCore `bun test`; Gnauralcity typecheck и build",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -407,7 +422,7 @@
         "LMX2.2"
       ],
       "artifacts": [],
-      "verify": "ВМ без одного пакета — команда apt и ненулевой код; с пакетами — ноль",
+      "verify": "на ВМ без одного пакета — понятная команда и ненулевой код; с пакетами — ноль",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -416,14 +431,14 @@
     {
       "id": "LMX2.4",
       "phase": "2. Bun и бутстрап на TS",
-      "title": "bootstrap.ts + bootstrap.sh, стадия «зависимости»: репо, предпосылки, Bun, init-host по полю platforms в hosts.json (validate-qa.js знает), bun install во всех компонентах, Playwright chromium; ненулевой код при провале",
+      "title": "bootstrap.ts + bootstrap.sh, стадия «зависимости»: репо (присутствующие пропускаются, BodyMonitorCore исходниками), предпосылки, Bun, init-host по полю platforms в hosts.json, bun install во всех компонентах (включая MindWaveCore ui и server), Playwright chromium; ненулевой код при провале",
       "status": "pending",
       "dependsOn": [
         "LMX2.3",
         "LMX1.4"
       ],
       "artifacts": [],
-      "verify": "С нуля на kkmw-clean; под Windows validate-qa.js зелёный, .bat не тронуты",
+      "verify": "с нуля на `kkmw-clean` (+ доставка); под Windows `validate-qa.js` зелёный, `.bat` не тронуты; HostKitCore `bun test`; Gnauralcity typecheck и build",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -438,7 +453,7 @@
         "LMX2.4"
       ],
       "artifacts": [],
-      "verify": "Windows: AppCore-запуск обоих хостов, MindWave-сервер bun run test и typecheck; ВМ: Gnauralcity на 3310, MindWave-сервер typecheck",
+      "verify": "Windows — AppCore-запуск обоих хостов, `bun run test` и `typecheck` MindWave-сервера, HostKitCore `bun test`, Gnauralcity typecheck и build; ВМ — сервер Gnauralcity отвечает на 3310, `typecheck` MindWave-сервера идёт",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -447,13 +462,13 @@
     {
       "id": "LMX3.1",
       "phase": "3. Тулчейн FPC",
-      "title": "Ассет исходников FPC: git archive ea5abcd3 → tar.gz, sha256",
+      "title": "Ассет исходников FPC: git -c core.eol=lf archive ea5abcd3 → tar.gz, sha256",
       "status": "pending",
       "dependsOn": [
         "LMX0.6"
       ],
       "artifacts": [],
-      "verify": "LF у Makefile, биты исполнения у .sh, хэш коммита в имени и записи",
+      "verify": "в архиве LF у `Makefile` (`od -c` без `\\r`), биты исполнения у `.sh`, хэш коммита в имени и записи",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -462,11 +477,10 @@
     {
       "id": "LMX3.2",
       "phase": "3. Тулчейн FPC",
-      "title": "VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ: бутстрап 3.2.2 со сверкой sha256, исходники из ассета LMX3.1, SOURCE_DATE_EPOCH, make, раскладка win64",
+      "title": "PAUSE: владелец утверждает загрузку ассета исходников FPC сейчас и двух двоичных — после зелёного verify их сборки",
       "status": "pending",
       "dependsOn": [
-        "LMX3.1",
-        "LMX2.3"
+        "LMX3.1"
       ],
       "artifacts": [],
       "verify": "fpc -iVD = 3.3.1 2026/11/20; проба с cthreads/TThread/TProcess/fpjson собирается с -n @cfg и запускается",
@@ -478,14 +492,14 @@
     {
       "id": "LMX3.3",
       "phase": "3. Тулчейн FPC",
-      "title": "Тот же скрипт на macos-15 в CI (aarch64-darwin.tar, -XR от xcrun), артефакт джобы",
+      "title": "Загрузка ассета исходников; VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ из опубликованного ассета: бутстрап 3.2.2 со сверкой sha256, SOURCE_DATE_EPOCH, make, раскладка win64; правка «Pascal Files» в AGENTS.md (LMX-D22)",
       "status": "pending",
       "dependsOn": [
         "LMX3.2",
-        "LMX1.7"
+        "LMX2.3"
       ],
       "artifacts": [],
-      "verify": "Как LMX3.2 + file → Mach-O arm64; ссылка на запуск",
+      "verify": "`fpc -iVD` = `3.3.1 2026/11/20`; проба с `cthreads`, `TThread`, `TProcess`, `fpjson` собирается с `-n @cfg` и запускается",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -494,13 +508,14 @@
     {
       "id": "LMX3.4",
       "phase": "3. Тулчейн FPC",
-      "title": "PAUSE: подтверждение загрузки трёх ассетов (исходники, linux-x86_64, macos-arm64) в релиз VendorsCore fpc-3.3.1-20261120",
+      "title": "Тот же скрипт на macos-15 в CI из опубликованного ассета исходников (aarch64-darwin.tar, -XR от xcrun), артефакт джобы",
       "status": "pending",
       "dependsOn": [
-        "LMX3.3"
+        "LMX3.3",
+        "LMX1.7"
       ],
       "artifacts": [],
-      "verify": "Слово владельца",
+      "verify": "как LMX3.3 + `file` → Mach-O arm64",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -509,14 +524,14 @@
     {
       "id": "LMX3.5",
       "phase": "3. Тулчейн FPC",
-      "title": "Загрузка ассетов; стадия «тулчейн» в bootstrap.ts со сверкой sha256 по API релиза; свежая macOS-джоба ставит опубликованный ассет",
+      "title": "Загрузка двух двоичных ассетов; стадия «тулчейн» в bootstrap.ts со сверкой sha256 по API релиза; свежая macOS-джоба ставит опубликованный ассет",
       "status": "pending",
       "dependsOn": [
         "LMX3.4",
         "LMX2.4"
       ],
       "artifacts": [],
-      "verify": "Бутстрап до стадии «тулчейн» с нуля на kkmw-clean; запуск CI зелёный",
+      "verify": "бутстрап до этой стадии с нуля на `kkmw-clean`; запуск CI зелёный",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -546,7 +561,7 @@
         "LMX4.1"
       ],
       "artifacts": [],
-      "verify": "Стенд LMX4.1 зелёный; рендер и дамп побайтно равны базе; GnauralCore bun run test",
+      "verify": "стенд LMX4.1 зелёный; рендер и дамп побайтно равны базе; GnauralCore `bun run test`",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -555,13 +570,13 @@
     {
       "id": "LMX4.3",
       "phase": "4. Движок Gnaural",
-      "title": "Пути в движке (LMX-D17, LMX-D18): абсолютность по цели для генератора и PCM, снятие .exe у генератора на unix",
+      "title": "Пути в движке (LMX-D17, LMX-D18): абсолютность по цели для генератора и PCM, снятие .exe у генератора на unix, случаи — в стенд LMX4.1",
       "status": "pending",
       "dependsOn": [
         "LMX4.2"
       ],
       "artifacts": [],
-      "verify": "Windows-бинарь и рендер побайтно равны базе",
+      "verify": "Windows-бинарь и рендер побайтно равны базе — это доказывает только неизменность Windows (LMX-D11); сама правка доказывается в LMX4.6",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -570,13 +585,13 @@
     {
       "id": "LMX4.4",
       "phase": "4. Движок Gnaural",
-      "title": "Библиотеки: PortAudio и libsndfile (пять мест) по платформе, явный поиск рядом с exe на unix, тексты и справка без .exe/.dll, снятие winunits-base/fcl-registry проверкой, in 'core/…'",
+      "title": "Библиотеки: PortAudio и libsndfile (пять мест) по платформе, поиск рядом с exe → на macOS /opt/homebrew/lib, /usr/local/lib → системное имя; тексты и справка без .exe/.dll; снятие winunits-base/fcl-registry проверкой; in 'core/…'; ParamStr(0) на darwin — ограничение",
       "status": "pending",
       "dependsOn": [
         "LMX4.3"
       ],
       "artifacts": [],
-      "verify": "Открытие устройства и чтение FLAC под Windows; рендер побайтно равен базе",
+      "verify": "(LMX-D11): открытие устройства и чтение FLAC под Windows; рендер побайтно равен базе",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -585,14 +600,14 @@
     {
       "id": "LMX4.5",
       "phase": "4. Движок Gnaural",
-      "title": "GnauralCore/cli/build.ts (движок + генераторы рядом с примерами), каталоги по LMX-D2, gnaural-path.ts по платформе, стадия «движок» в bootstrap.ts",
+      "title": "GnauralCore/cli/build.ts (движок + генераторы рядом с примерами, unix-имена в .gitignore), каталоги по LMX-D2, gnaural-path.ts по платформе, стадия «движок» в bootstrap.ts",
       "status": "pending",
       "dependsOn": [
         "LMX4.4",
         "LMX3.5"
       ],
       "artifacts": [],
-      "verify": "Windows: build.ts даёт побайтно те же Gnaural.exe и генераторы, что .bat; оба хоста находят движок",
+      "verify": "на Windows `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -634,7 +649,7 @@
       "title": "Блобы Windows-эталонов: выгрузка из прогона golden, sha256 против 38 манифестов, место хранения по размеру, числовой сравнитель TS с замком на Windows-блобах",
       "status": "pending",
       "dependsOn": [
-        "LMX0.4"
+        "LMX4.5"
       ],
       "artifacts": [],
       "verify": "Все 38 sha256 совпали; замок сравнителя зелёный",
@@ -649,7 +664,7 @@
       "title": "Переносимые исходники SpectrumCore: cthreads во всех программах, имена библиотек и тексты ошибок (SPR-D2, включая UosSmoke), LINKLIB ucrt/msvcrt только под WINDOWS",
       "status": "pending",
       "dependsOn": [
-        "LMX0.4"
+        "LMX5.1"
       ],
       "artifacts": [],
       "verify": "Windows-бинари побайтно равны базе; пять суит",
@@ -667,7 +682,7 @@
         "LMX5.2"
       ],
       "artifacts": [],
-      "verify": "Пять суит под Windows",
+      "verify": "пять суит под Windows — только неизменность (LMX-D11); сама правка доказывается в LMX5.6",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -676,7 +691,7 @@
     {
       "id": "LMX5.4",
       "phase": "5. SpectrumCore",
-      "title": "FFTW 3.3.11 на unix: скачивание со сверкой sha256, опции Windows + -ffp-contract=off, сборка на ВМ и в CI",
+      "title": "FFTW 3.3.11 на unix: скачивание со сверкой sha256, опции Windows + -ffp-contract=off, CMake+Ninja на ВМ и в CI",
       "status": "pending",
       "dependsOn": [
         "LMX5.3",
@@ -692,7 +707,7 @@
     {
       "id": "LMX5.5",
       "phase": "5. SpectrumCore",
-      "title": "avtx-мост на unix (исходники в git с LMX1.3), сборка на ВМ и в CI",
+      "title": "avtx-мост на unix (исходники в git с LMX1.3, -ffp-contract=off), сборка на ВМ и в CI",
       "status": "pending",
       "dependsOn": [
         "LMX5.4",
@@ -714,7 +729,7 @@
         "LMX5.5"
       ],
       "artifacts": [],
-      "verify": "Windows: бинари побайтно равны базе, манифест совпадает кроме generatedAtUtc; ВМ и CI собирают всё",
+      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и в CI всё собирается",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -770,7 +785,7 @@
     {
       "id": "LMX6.1",
       "phase": "6. Переносимый TS-слой",
-      "title": "База «красное на Linux» (LMX-D21) на ВМ: GnauralCore bun run test, HostKitCore bun test, Gnauralcity typecheck и build, MindWave-сервер typecheck; проба schedule-watcher при temp+rename",
+      "title": "База «красное на Linux» (LMX-D21) на ВМ: GnauralCore bun run test с *_LOCKS=skip, HostKitCore bun test, Gnauralcity typecheck и build, MindWave-сервер typecheck; проба schedule-watcher при temp+rename",
       "status": "pending",
       "dependsOn": [
         "LMX2.5"
@@ -791,7 +806,7 @@
         "LMX6.1"
       ],
       "artifacts": [],
-      "verify": "Замок «нет потомков» на ВМ и под Windows; Windows-verify",
+      "verify": "замок «нет потомков» на ВМ и под Windows; Windows-verify",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -807,7 +822,7 @@
         "LMX4.3"
       ],
       "artifacts": [],
-      "verify": "Замки обеих форм под Windows; прежние замки зелёные без правки",
+      "verify": "замки обеих форм под Windows; прежние замки зелёные без правки",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -822,7 +837,7 @@
         "LMX6.3"
       ],
       "artifacts": [],
-      "verify": "Замки на трёх платформах под Windows; оба хоста typecheck и build",
+      "verify": "замки на трёх платформах под Windows; оба хоста typecheck и build",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -837,7 +852,7 @@
         "LMX6.4"
       ],
       "artifacts": [],
-      "verify": "Замки на трёх платформах; Windows-verify",
+      "verify": "замки на трёх платформах",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -891,13 +906,13 @@
     {
       "id": "LMX6.9",
       "phase": "6. Переносимый TS-слой",
-      "title": "Браузерный режим (LMX-D3): «Выход», beforeunload, bun run app, проба перехватов сочетаний",
+      "title": "Браузерный режим (LMX-D3): штатный останов в admin.ts, «Выход», beforeunload, bun run app, проба перехватов сочетаний",
       "status": "pending",
       "dependsOn": [
         "LMX6.1"
       ],
       "artifacts": [],
-      "verify": "Проба на Windows в Chromium; глазами — в приёмке LMX8.5",
+      "verify": "проба на Windows в Chromium; на «Ubuntu 24.02.2» — глазами владельца входит в приёмку",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -906,14 +921,14 @@
     {
       "id": "LMX7.1",
       "phase": "7. Тесты на платформах",
-      "title": "Наборы GnauralCore переносимы: 37 файлов с C:\\/D:\\, ожидания рендера по LMX5.7, класс «требует устройства»",
+      "title": "Наборы GnauralCore переносимы: 39 файлов с C:\\/D:\\, ожидания рендера по LMX5.7, класс «требует устройства»",
       "status": "pending",
       "dependsOn": [
         "LMX5.7",
         "LMX6.3"
       ],
       "artifacts": [],
-      "verify": "Под Windows набор как в базе",
+      "verify": "под Windows набор как в базе",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -947,6 +962,7 @@
       "dependsOn": [
         "LMX6.2",
         "LMX6.4",
+        "LMX6.6",
         "LMX6.7"
       ],
       "artifacts": [],
@@ -962,10 +978,11 @@
       "title": "uitest переносим: process-tree.ts и обработчики сигналов, Bun из платформы, ps вместо CIM, вшитые пути, Windows-only сценарии помечены, verify-steps.ts и validate-qa.js знают платформу",
       "status": "pending",
       "dependsOn": [
-        "LMX6.2"
+        "LMX6.2",
+        "LMX7.2"
       ],
       "artifacts": [],
-      "verify": "Под Windows аудио-сценарии gnauralcity как в базе LMX0.4; validate-qa.js зелёный",
+      "verify": "под Windows аудио-сценарии gnauralcity — как в базе LMX0.4",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -974,7 +991,7 @@
     {
       "id": "LMX7.5",
       "phase": "7. Тесты на платформах",
-      "title": "Некорпусные аудио-сценарии gnauralcity на ВМ (серийно)",
+      "title": "52 некорпусных аудио-сценария gnauralcity на ВМ (серийно)",
       "status": "pending",
       "dependsOn": [
         "LMX7.4",
@@ -991,7 +1008,7 @@
     {
       "id": "LMX7.6",
       "phase": "7. Тесты на платформах",
-      "title": "Корпус на ВМ (LMX-D19): копия исходной папки, посев на ВМ, корпусные сценарии серийно",
+      "title": "Корпус на ВМ (LMX-D19): копия байтов засеваемой базы corpus/forest, посев --from-host=mindwave, проверка зависимости от накопленного состояния, 55 корпусных сценариев серийно",
       "status": "pending",
       "dependsOn": [
         "LMX7.5"
@@ -1041,7 +1058,7 @@
     {
       "id": "LMX8.2",
       "phase": "8. Windows на TS, правила, приёмка",
-      "title": "Паритет .bat и .ts на чистом клоне: список исключений, замер двух сборок одного исходника, сценарии отказа, FPC не по --latest",
+      "title": "Паритет .bat и .ts на чистом клоне из локальных bundle: список исключений, замер двух сборок одного исходника, сценарии отказа, FPC не по --latest, воркер и AppCore учтены",
       "status": "pending",
       "dependsOn": [
         "LMX8.1"
@@ -1062,7 +1079,7 @@
         "LMX8.2"
       ],
       "artifacts": [],
-      "verify": "Полный Windows-verify; AppCore-запуск обоих хостов",
+      "verify": "полный Windows-verify, AppCore-запуск обоих хостов",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -1088,10 +1105,25 @@
     {
       "id": "LMX8.5",
       "phase": "8. Windows на TS, правила, приёмка",
-      "title": "PAUSE: приёмка — владелец на «Ubuntu 24.02.2» (бутстрап с нуля, bun run app, проект, Save As в /home, «Выход», звук, спектрограмма), macOS по CI, таблица «что доказано чем», ограничения",
+      "title": "PAUSE: владелец синхронизирует GitHub (push-workspace.bat + git push корня) перед приёмкой",
       "status": "pending",
       "dependsOn": [
         "LMX8.4"
+      ],
+      "artifacts": [],
+      "verify": "ahead = 0 по всем девяти репо",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LMX8.6",
+      "phase": "8. Windows на TS, правила, приёмка",
+      "title": "PAUSE: приёмка — владелец на «Ubuntu 24.02.2» (бутстрап с нуля клоном с GitHub, bun run app, проект, Save As в /home, «Выход», звук, спектрограмма), macOS по CI на main, таблица «что доказано чем», ограничения",
+      "status": "pending",
+      "dependsOn": [
+        "LMX8.5"
       ],
       "artifacts": [],
       "verify": "Слово владельца",
@@ -1121,6 +1153,11 @@
       "at": "2026-11-21",
       "step": "LMX0.5",
       "note": "Редакция r2: план и леджер переписаны по своду критики и ответам 12–19; решения D1–D21 (D18–D21 новые), 60 шагов; r1 заморожена в linux-macos-plan-r1.md. Следующее — проверочный критик на дельту."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "LMX0.5",
+      "note": "Редакция r2.1 по проверочному критику дельты (35 находок, все приняты): D19 переписано (корпус — копия базы + --from-host), фаза 3 перестроена (исходники FPC публикуются до сборки на macOS), девять репо, механика доставки, граф, LMX-D22, LMX8.5 (синхронизация) + LMX8.6 (приёмка); verify плана и леджера сведены дословно."
     }
   ]
 }
