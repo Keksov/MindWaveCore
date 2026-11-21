@@ -128,16 +128,20 @@
       "id": "FPU1.4",
       "phase": "1. Тулчейн и потребители",
       "title": "Полный verify на новом тулчейне",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FPU1.3"
       ],
       "artifacts": [],
       "verify": "пять суит SpectrumCore (cmd /c \"chcp 866 && …\"); GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server bun run test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Пять суит SpectrumCore на настоящем репо, по одной, порядок ночи, cmd /c \"chcp 866 && pwsh …\", без SPECTRUMCORE_SKIP_BUNDLE, fpc -iVD «3.3.1 2026/11/20»: run-kernel-locks exit 0 «KERNEL LOCKS: OK (default + native-link)»; unit exit 0 «unit pass 5/5» (115/115, 13/13, 16/16, 21/21); golden exit 0 «golden pass 56/56»; contract exit 0 «contract pass 41/41», «blocks executed: 10/10 declared», раскладка в host mindwave и host gnauralcity без WARN; run-ensure-range-locks exit 0 «ensure-range locks: green».",
+        "GnauralCore: GNAURAL_AUDIO_TESTS=1 ../MindWaveCore/server/bun.exe run test → exit 0, «3142 pass, 0 fail», 237 файлов (звуковые замки и замки воркера на новом Gnaural.exe и новом воркере).",
+        "MindWaveCore/server: bun run test → exit 0, «118 pass, 0 fail», 12 файлов."
+      ]
     },
     {
       "id": "FPU2.1",
@@ -192,6 +196,11 @@
       "at": "2026-11-21",
       "step": "FPU1.3",
       "note": "done: шесть эталонов перегенерированы и закоммичены в SpectrumCore, golden 56/56."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "FPU1.4",
+      "note": "done: verify зелёный — SpectrumCore пять суит, GnauralCore 3142/0, MindWaveCore/server 118/0."
     }
   ]
 }
