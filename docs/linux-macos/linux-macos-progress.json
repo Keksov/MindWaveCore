@@ -37,28 +37,28 @@
     },
     {
       "id": "LMX-D5",
-      "title": "FPC — родная сборка ревизии ea5abcd3 на каждой платформе от официального 3.2.2; ассеты fpc-main-linux-x86_64 / fpc-main-darwin-aarch64 в релиз VendorsCore; без синхронизации исходников с upstream; Windows-установка не трогается",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: A1–3, A16–18, A26–27, B29] FPC — родная сборка ревизии ea5abcd3 на каждой платформе от официального 3.2.2; ассеты fpc-main-linux-x86_64 / fpc-main-darwin-aarch64 в релиз VendorsCore; без синхронизации исходников с upstream; Windows-установка не трогается",
       "decidedAt": "2026-11-21",
       "by": "owner",
       "rationale": "Требование 8: «Родная сборка на платформе». Запрет синхронизации — урок FXT, находка 3 (Claude)."
     },
     {
       "id": "LMX-D6",
-      "title": "Две ВМ: автоматические прогоны на КЛОНЕ kb-ubuntu (kkmw-ubuntu, снимок kkmw-clean; ВМ и снимки kbool не меняются); ручная приёмка на «Ubuntu 24.02.2» с клоном во внутренней ФС, никогда в общей папке C:\\projects",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: A4–6, A25, A30, W8, W20, W22, B10, C15] Две ВМ: автоматические прогоны на КЛОНЕ kb-ubuntu (kkmw-ubuntu, снимок kkmw-clean; ВМ и снимки kbool не меняются); ручная приёмка на «Ubuntu 24.02.2» с клоном во внутренней ФС, никогда в общей папке C:\\projects",
       "decidedAt": "2026-11-21",
       "by": "owner",
       "rationale": "Требование 9: «Обе». Способ (клон, запрет общей папки) — Claude: kb-* принадлежат проекту kbool; общая папка смешала бы Linux- и Windows-сборки в одном дереве."
     },
     {
       "id": "LMX-D7",
-      "title": "CI — GitHub Actions: SpectrumCore публикует владелец после аудита; workflow в корневом KKMindWave, только workflow_dispatch, джобы ubuntu-24.04 и macos-15; CI не заменяет локальный verify",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: W1, W10–11, A14] CI — GitHub Actions: SpectrumCore публикует владелец после аудита; workflow в корневом KKMindWave, только workflow_dispatch, джобы ubuntu-24.04 и macos-15; CI не заменяет локальный verify",
       "decidedAt": "2026-11-21",
       "by": "owner",
       "rationale": "Требования 2 и 10: «Сделать SpectrumCore публичным». Размещение и ручной запуск — Claude."
     },
     {
       "id": "LMX-D8",
-      "title": "Логика bootstrap и сборок — Bun/TS, одна на три ОС; .bat/.sh — тонкие обёртки; Windows-путь переключается последним, после паритета на чистом клоне; MindWave-only части Windows-режим зовёт существующими .bat",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: W13–14, A10, A29, C31–33] Логика bootstrap и сборок — Bun/TS, одна на три ОС; .bat/.sh — тонкие обёртки; Windows-путь переключается последним, после паритета на чистом клоне; MindWave-only части Windows-режим зовёт существующими .bat",
       "decidedAt": "2026-11-21",
       "by": "owner",
       "rationale": "Требование 11: «Общие скрипты на Bun/TS». Порядок переключения и граница MindWave-частей — Claude."
@@ -93,7 +93,7 @@
     },
     {
       "id": "LMX-D13",
-      "title": "Golden SpectrumCore на новых платформах — с выведенным допуском, а не по sha256; число утверждает владелец на LMX5.7; Windows-эталоны не меняются",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: B2–3, B17–18, W9] Golden SpectrumCore на новых платформах — с выведенным допуском, а не по sha256; число утверждает владелец на LMX5.7; Windows-эталоны не меняются",
       "decidedAt": "2026-11-21",
       "by": "claude",
       "rationale": "FPU сдвинул шесть эталонов последним битом float уже на одной платформе; подгонка под документ запрещена."
@@ -107,7 +107,7 @@
     },
     {
       "id": "LMX-D15",
-      "title": "Дерево процессов на POSIX гасится группой процессов (kill(-pgid)); одна реализация в HostKitCore; Windows-ветка taskkill /T /F не меняется",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: C1–5, C23] Дерево процессов на POSIX гасится группой процессов (kill(-pgid)); одна реализация в HostKitCore; Windows-ветка taskkill /T /F не меняется",
       "decidedAt": "2026-11-21",
       "by": "claude",
       "rationale": "dev-watch.ts:386–401 и render-pass.ts:132–147 на POSIX убивают один PID — внуки сиротеют."
@@ -121,7 +121,7 @@
     },
     {
       "id": "LMX-D17",
-      "title": "Разбор и склейка путей получают platform параметром (по умолчанию process.platform): замки обеих форм гоняются под Windows; на win32 поведение побайтно прежнее",
+      "title": "[ПЕРЕСМАТРИВАЕТСЯ — критика A: C6–10, B5] Разбор и склейка путей получают platform параметром (по умолчанию process.platform): замки обеих форм гоняются под Windows; на win32 поведение побайтно прежнее",
       "decidedAt": "2026-11-21",
       "by": "claude",
       "rationale": "parseProjectDirectory и isAbsolutePath/joinBase знают только диск/UNC; тесты запускаются на Windows."
@@ -150,24 +150,64 @@
       "id": "LMX0.2",
       "phase": "0. План, защита, база",
       "title": "Критика этапа A: предметные критики по фазам 1–3, 4–5, 6–8 и один по плану целиком; свод координатора, таблица «Критика (этап A)» в плане",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX0.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/docs/linux-macos/linux-macos-plan.md",
+        "MindWaveCore/docs/linux-macos/critique/critic-whole.md",
+        "MindWaveCore/docs/linux-macos/critique/critic-phases-1-3.md",
+        "MindWaveCore/docs/linux-macos/critique/critic-phases-4-5.md",
+        "MindWaveCore/docs/linux-macos/critique/critic-phases-6-8.md"
+      ],
       "verify": "Таблица в плане; принятые находки внесены в решения/шаги; validate-ledger.js",
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
+      "blockedReason": null,
+      "evidence": [
+        "Четыре критика (Opus) по редакции 20fdddf: W (весь план) 28 находок / 1 блокер, A (фазы 0–3) 32 / 2, B (фазы 4–5) 34 / 6, C (фазы 6–8) 36 / 4 — итого 130, 13 блокеров.",
+        "Несущие утверждения перепроверены координатором командами: ahead 54/253/88/7/5/3/1 против GitHub (gh api — KKMindWave 2026-07-23, VendorsCore 2026-04-28); один ассет fpc-main.zip у релиза fpc-3.3.1-20261120 (тег на 1624481), version.pas:41 {$I %DATE%}; kb-ubuntu audio=none; 10 generator=\"*.exe\" в examples; ExtractFileDrive в GnauralSchedule.pas:384,863; lib/vendor/avtx под gitignore; cthreads — 0 файлов в SpectrumCore; run-parity-tests.ps1:787–791 гоняет one-shot SpectrumCore.exe; 38 json + 10 jsonl в tests/golden, 0 .bin под git; корпус 5,8 ГБ из d:\\bin\\Presets\\Mindstates\\ForestMeditation, 56 из 113 тестов gnauralcity корпусные; в GnauralCore/ui вне тестов нет process.platform/navigator.",
+        "Опровергнуто шесть несущих предпосылок (доставка кода через GitHub; исходники FPC из релиза VendorsCore; LMX-D15; LMX-D17 и абсолютные пути движка; исполнимость фазы 5; корпус и звук для тестов). Решения LMX-D5, D6, D7, D8, D13, D15, D17 помечены «пересматривается». Отклонена одна находка (W21: AVX2 у гостя есть), одна принята как ограничение (C12). Раздел «Критика (этап A)» и восемь вопросов владельцу — в плане."
+      ]
+    },
+    {
+      "id": "LMX0.3",
+      "phase": "0. План, защита, база",
+      "title": "PAUSE: свод критики (шесть опровергнутых предпосылок) и восемь вопросов владельцу: доставка кода, корпус, «Выход»/крестик в браузере, generator=*.exe, лицензия SpectrumCore, исходники FPC, граница TS на Windows, системные пакеты",
+      "status": "active",
+      "dependsOn": [
+        "LMX0.2"
+      ],
+      "artifacts": [],
+      "verify": "Ответы владельца на восемь вопросов, записанные дословно в «Требования владельца»",
+      "startedAt": "2026-11-21",
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LMX0.5",
+      "phase": "0. План, защита, база",
+      "title": "Переписывание плана и леджера по своду критики и ответам LMX0.3: новые решения вместо помеченных «пересматривается», состав и порядок шагов, dependsOn; проверочный критик на дельту",
+      "status": "pending",
+      "dependsOn": [
+        "LMX0.3"
+      ],
+      "artifacts": [],
+      "verify": "Новая редакция плана и леджера; находки проверочного критика сведены; validate-ledger.js",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
     },
     {
-      "id": "LMX0.3",
+      "id": "LMX0.6",
       "phase": "0. План, защита, база",
-      "title": "PAUSE: план защищён — слово владельца до первой строки кода",
+      "title": "PAUSE: переписанный план — слово владельца до первой строки кода",
       "status": "pending",
       "dependsOn": [
-        "LMX0.2"
+        "LMX0.5"
       ],
       "artifacts": [],
       "verify": "Слово владельца",
@@ -182,7 +222,7 @@
       "title": "База Windows: пересборка Gnaural.exe и воркера из HEAD, sha256, эталон рендера трёх примеров и --dump-schedule, зелёное «до» всех Windows-verify с числами",
       "status": "pending",
       "dependsOn": [
-        "LMX0.3"
+        "LMX0.6"
       ],
       "artifacts": [],
       "verify": "Числа прогонов и sha256 в evidence",
@@ -197,7 +237,7 @@
       "title": "Linux-стенд: клон kkmw-ubuntu из kb-ubuntu@clean, снимок kkmw-clean, TS-драйвер ВМ (откат, старт, ssh, останов), свой ключ",
       "status": "pending",
       "dependsOn": [
-        "LMX0.3"
+        "LMX0.6"
       ],
       "artifacts": [],
       "verify": "uname/os-release/версии инструментов из ВМ; список ВМ и снимков kbool до и после идентичен",
@@ -212,7 +252,7 @@
       "title": "Аудит SpectrumCore перед публикацией: лицензии вендорских деревьев и DLL, секреты/личные пути в дереве и истории, размер истории",
       "status": "pending",
       "dependsOn": [
-        "LMX0.3"
+        "LMX0.6"
       ],
       "artifacts": [],
       "verify": "Отчёт с вердиктом и списком «убрать до публикации»",
@@ -783,6 +823,11 @@
       "at": "2026-11-21",
       "step": "LMX0.1",
       "note": "План написан по описи 2026-11-21 и восьми ответам владельца: только Gnauralcity, macOS arm64, браузер, рабочее место, родной FPC, обе ВМ, SpectrumCore публичный, скрипты на Bun/TS."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "LMX0.2",
+      "note": "Критика этапа A: 130 находок, 13 блокеров, шесть опровергнутых несущих предпосылок; план подлежит переписыванию (LMX0.5) после ответов владельца на LMX0.3. Заведены LMX0.5 и LMX0.6; код зависит от LMX0.6."
     }
   ]
 }
