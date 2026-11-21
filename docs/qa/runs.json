@@ -9883,6 +9883,82 @@
       "findings": [
         "F-0119"
       ]
+    },
+    {
+      "id": "R-2026-11-21-01",
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
+      "profile": "verify",
+      "build": "Verify апгрейда FPC (план docs/fpc-upgrade): тулчейн VendorsCore/fpc/fpc-main = FPC 3.3.1 main @ ea5abcd3 (2026-11-20); все потребители пересобраны с чистыми dcu (Gnaural.exe, примеры, BodyMonitor.exe, SpectrumCore cli/тесты/воркер, воркер разложен в оба хоста). HEAD SpectrumCore dccb849, GnauralCore 0048e99, MindWaveCore 3ede337, Gnauralcity — с FPU1.2. Сценарии uitest — на хосте своей записи.",
+      "results": [
+        {
+          "test": "T-96",
+          "result": "pass",
+          "detail": "run-kernel-locks exit 0 «KERNEL LOCKS: OK (default + native-link)»",
+          "artifacts": null
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "unit pass 5/5 (115/115, 13/13, 16/16, 21/21)",
+          "artifacts": null
+        },
+        {
+          "test": "T-91",
+          "result": "pass",
+          "detail": "golden pass 56/56 — после перегенерации шести эталонов FPU1.3 (SpectrumCore dccb849); до неё на новом тулчейне было 50/56 (разведка: точный Exp RTL d6bfb13a27)",
+          "artifacts": null
+        },
+        {
+          "test": "T-94",
+          "result": "pass",
+          "detail": "contract pass 41/41, blocks executed 10/10, раскладка в оба хоста без WARN",
+          "artifacts": null
+        },
+        {
+          "test": "T-95",
+          "result": "pass",
+          "detail": "ensure-range locks: green",
+          "artifacts": null
+        },
+        {
+          "test": "T-21",
+          "result": "pass",
+          "detail": "GNAURAL_AUDIO_TESTS=1 bun run test: 3142 pass / 0 fail, 237 файлов",
+          "artifacts": null
+        },
+        {
+          "test": "T-186",
+          "result": "pass",
+          "detail": "MindWaveCore/server bun run test: 118 pass / 0 fail, 12 файлов",
+          "artifacts": null
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "4/4 PASS: событие audio_schedule_loaded от нового Gnaural.exe пришло, «пуск» не стёр волю проекта",
+          "artifacts": null
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "полных рендеров одновременно нет; полных 1, сборок 1",
+          "artifacts": null
+        },
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "exit 0",
+          "artifacts": null
+        },
+        {
+          "test": "T-148",
+          "result": "pass",
+          "detail": "Итог pass, но нестабильно: первые три прогона на новых бинарниках упали по СЛЕПОТЕ (7, 2, 6 слепых снимков; C нарисован через 3,3–3,7 с), старые бинарники (GNAURAL_EXE + SPECTRUMCORE_WORKER_EXE на сборки старым FPC) — 5/5 pass (1,8–2,2 с); перекрёстные пары (старый движок + новый воркер, новый движок + старый воркер) — по одному падению и одному проходу; затем новые бинарники 3/3 pass подряд, тайминги как у старых (1,8–1,9 с против 1,8–2,0 с). Воспроизводимой регрессии нет; падения сгрудились в первых запусках свежесобранных exe (гипотеза: проверка новых файлов при первом старте / холодный кэш — не доказана). Счётчик flaky 0 → 1.",
+          "artifacts": null
+        }
+      ],
+      "findings": []
     }
   ]
 }
