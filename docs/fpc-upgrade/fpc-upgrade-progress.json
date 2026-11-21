@@ -147,7 +147,7 @@
       "id": "FPU2.1",
       "phase": "2. Публикация и приёмка",
       "title": "Публикация (FPU-D4): VendorsCore/fpc/README.md — ревизия и тег; fpc_release_pack.bat; релиз fpc-3.3.1-20261120 с fpc-main.zip",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FPU1.4"
       ],
@@ -155,10 +155,15 @@
         "VendorsCore/fpc/README.md"
       ],
       "verify": "fpc_release_setup.bat --tag fpc-3.3.1-20261120 в отдельной раскладке скачивает ассет, сверяет дайджест, fpc -iVD → 3.3.1 2026/11/20",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-21",
+      "finishedAt": "2026-11-21",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "VendorsCore/fpc/README.md — раздел «Current staged toolchain» (версия, main @ ea5abcd3, снимок исходников, тег, предыдущий тулчейн); коммит VendorsCore ea77fa6 «FPU2.1 (fpc-upgrade): README …».",
+        "fpc_release_pack.bat exit 0: sources-20261121.zip перепакован 7-Zip, fpc-main.zip 190567462 байт, sha256 18508bb49784c3595f62a93700e1a720e33e62ff87e6ed2a13a791ce8e65eb2c.",
+        "Публикация: первая попытка отклонена фильтром разрешений; по слову владельца «сделай всё сам» — gh release create fpc-3.3.1-20261120 (target origin/main 1624481266664304aca0a5260359f4c9c7b33639; сокращённый SHA API отверг HTTP 422) → https://github.com/Keksov/VendorsCore/releases/tag/fpc-3.3.1-20261120, Latest; fpc-3.3.1 остался.",
+        "Проверка потребителем — копия скриптов в scratchpad, fpc-main там отсутствовал: fpc_release_setup.bat --tag fpc-3.3.1-20261120 и без аргументов (latest) — оба скачали, сверили дайджест, распаковали, exit 0, fpc -iVD «3.3.1 2026/11/20»; дайджест релиза sha256:18508bb4… = sha256 скачанного = sha256 локального."
+      ]
     },
     {
       "id": "FPU2.2",
@@ -201,6 +206,11 @@
       "at": "2026-11-21",
       "step": "FPU1.4",
       "note": "done: verify зелёный — SpectrumCore пять суит, GnauralCore 3142/0, MindWaveCore/server 118/0."
+    },
+    {
+      "at": "2026-11-21",
+      "step": "FPU2.1",
+      "note": "done: релиз fpc-3.3.1-20261120 опубликован (Latest), fpc_release_setup.bat воспроизводит тулчейн."
     }
   ]
 }
