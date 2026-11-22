@@ -491,16 +491,24 @@
       "id": "LMX3.1",
       "phase": "3. Тулчейн FPC",
       "title": "Ассет исходников FPC: git -c core.eol=lf archive ea5abcd3 → tar.gz, sha256",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX0.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "VendorsCore/fpc/work/release-assets/fpc-main-src-ea5abcd3.tar.gz (локально, гитигнор work/; в релиз — по слову владельца на LMX3.2)"
+      ],
       "verify": "в архиве LF у `Makefile` (`od -c` без `\\r`), биты исполнения у `.sh`, хэш коммита в имени и записи",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Команда: git -C VendorsCore/fpc/sources/main -c core.autocrlf=false -c core.eol=lf archive --format=tar.gz --prefix=fpc-main-src-ea5abcd3/ -o …/fpc-main-src-ea5abcd3.tar.gz ea5abcd3 (коммит ea5abcd3b757d87f7db67341120a430cc3a358af, 2026-11-20 18:20:42 +0100, epoch 1795195242).",
+        "Архив: sha256 ba552cefa6fe8c4b5cf11a3e18271ce4caeef2d35877e7b418dbcc2c24c112d0, 78 103 356 байт, 29 155 записей; две сборки подряд побайтно одинаковы (тот же sha256); время записей = время коммита.",
+        "Хэш коммита в имени (fpc-main-src-ea5abcd3) и в записи: git get-tar-commit-id по архиву = ea5abcd3b757d87f7db67341120a430cc3a358af.",
+        "LF: Makefile из архива — 87 587 байт, CR 0, LF 3431; compiler/Makefile.fpc — CR 0, LF 1343 (счёт байтов node). Контроль: тот же Makefile через git archive БЕЗ core.eol=lf — CR 3431 (атрибут text=auto, eol не задан) — вот почему флаг обязателен (LMX-D5, r2-10).",
+        "Биты исполнения: в архиве .sh — 32 rwxrwxr-x и 5 rw-rw-r--, ровно как в дереве ea5abcd3 (32 × 100755, 5 × 100644)."
+      ]
     },
     {
       "id": "LMX3.2",
@@ -1211,6 +1219,11 @@
       "at": "2026-11-22",
       "step": "LMX1.2",
       "note": "Поправка evidence LMX1.1/LMX1.2: итоговый отпечаток kbool отличается по kb-debian (параллельная работа лаборатории); kb-ubuntu.vbox переписан clonevm теми же байтами (mtime)."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "LMX3.1",
+      "note": "done: fpc-main-src-ea5abcd3.tar.gz, sha256 ba552cef…, детерминирован, LF, биты исполнения по дереву; загрузка — после слова владельца на LMX3.2."
     }
   ]
 }
