@@ -4738,7 +4738,8 @@
       "ownerVerdict": null,
       "notes": [
         "Заведена по слову владельца 2026-11-22 «Находка + повтор T-05» (PTB1.4). Возможно, родственна F-0120 (T-02 красный ночью 2026-11-22, model-fuzz, не разобрана) — сверить при триаже.",
-        "Строки сервера «Ignoring non-JSON schedule dump prefix emitted by Gnaural» — давний вывод «Loaded PCM …»; дамп Forest на exe до и после PTB1.1 побайтно одинаков (612accb6cddb) — к таймаутам не относятся."
+        "Строки сервера «Ignoring non-JSON schedule dump prefix emitted by Gnaural» — давний вывод «Loaded PCM …»; дамп Forest на exe до и после PTB1.1 побайтно одинаков (612accb6cddb) — к таймаутам не относятся.",
+        "Повтор T-05 2026-11-22 (uitest/artifacts/forest-2026-11-22-13-55-16) — таймауты воспроизвелись: /api/projects/section — отказ после 8 попыток за 34–37 с (fuzz seed 1250807847–1250807849), /api/projects/open — 32 с, hang 35 с (seed 1250807845), model-fuzz seed 1250807855 — /api/audio/schedule без ответа 35545 мс. В том же повторе шли бесконечные повторы отвергнутой движком записи (дыра PTB1.2 в редакторе дорожки, закрыта, — план point-time-bound, PTB1.4); насколько они усиливают таймауты — сверить при триаже. Откат после T-05 снова не сошёлся: база журнала сменилась (smwrwsj7q-base вместо посевной smwrqho7q-base), файл 14f16f503faa ≠ посев."
       ],
       "updatedAt": "2026-11-22"
     }

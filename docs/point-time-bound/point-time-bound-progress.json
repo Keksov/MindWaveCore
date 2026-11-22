@@ -144,7 +144,7 @@
       "id": "PTB1.4",
       "phase": "3. Корпус",
       "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
-      "status": "active",
+      "status": "blocked",
       "executor": "opus",
       "dependsOn": [
         "PTB1.3"
@@ -153,7 +153,7 @@
       "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "Повтор T-05 (слово владельца «Находка + повтор T-05») нашёл дыру PTB1.2: ячейка времени таблицы РЕДАКТОРА ДОРОЖКИ шла мимо проверки — живая правка доносила время за пределом до модели, live-end фиксировал его шагом, движок отвергал запись бесконечно. Дыра закрыта (GnauralCore c623c17), но корпус mindwave снова не на посеве (откат не сошёлся: файл 14f16f503faa, база журнала smwrwsj7q-base) — пересев только с согласия владельца (PTB-D5).",
       "evidence": [
         "Страховочная копия до отката (байтами): ForestMeditation.gnaural (sha 610de1c87ad0), localappdata/KKSoundCore/projects (553 КБ, журналы), initial-meta.json, metrics.jsonl — в scratchpad сессии (…/scratchpad/ptb/corpus-backup).",
         "node src/corpus-rollback.ts --label=PTB1.4: exit 1; metrics: ok=false, presses=30, shaBefore=shaAfter=610de1c87ad0, shaSeed=4b9b5c72d516, headBefore=headAfter=mwr0h2vq-4, persistOk=true, sweptModelFuzz=1 (проект noname вне посева), prunedRenders=9. В ui-diag строки клиента «[journal] OPEN» для Forest нет (для noname — есть).",
@@ -162,7 +162,13 @@
         "Пересев (владелец «1. Пересев», треб. 4): старый корпус переименован в uitest/corpus/forest-retired-2026-11-22 (~6.2 ГБ, не удалён); HK_UITEST_HOST=mindwave corpus-seed.ts --from-host=gnauralcity — 32 файла, sha 4b9b5c72d516, байты сверены, проект forestmeditation-26e357ef заведён сервером, секции [mixExcluded, voiceState] из посева gnauralcity; corpus-seed-persist --yes --reason=… (voiceState 31 голос, muted [0]); corpus-warmup — open total 5722 мс; corpus-rollback --label=PTB1.4-PRE — ok (файл = посев, персист = посев; на пустом журнале head=null никогда не «устаивается» — прожато все 3000 Ctrl+Z, безвредно).",
         "corpus-runner --only=T-05,T-02 (артефакты uitest/artifacts/forest-2026-11-22-11-01-56): пре-ролл ok; T-05 exit=1 rollback=1 за 3500 с; T-02 exit=0 rollback=0 за 58 с (откат после T-02 вернул файл 00b1af77f56f → посев 4b9b5c72d516). Итог 1/2 OK — verify шага КРАСНЫЙ, шаг не done.",
         "Симптома F-0121 в T-05 нет: auto-write FAILED в T-05.ui-diag.log — 0; «engine limit»/«Invalid floating» в логах теста, сервера и следа — 0; 13 из 15 фазз-прогонов — 0 находок. Падения другого рода: seed 1311470304 — /api/audio/schedule без ответа 32274 мс и /api/projects/section — отказ после 8 попыток за 46867 мс; seed 1311470305 — hang, страница не ответила за 35 с; model-fuzz seed 1311470311 — после EditPoint(120) /api/audio/schedule без ответа 36480 мс. Откат после T-05 дошёл до базы журнала (headAfter smwrqho7q-base), но файл за 30 с ожидания не переписался (00b1af77f56f) — следующий откат его довёл. Строки сервера «Ignoring non-JSON schedule dump prefix» — давний вывод «Loaded PCM…»: дамп Forest на exe до и после PTB1.1 побайтно одинаков (612accb6cddb).",
-        "После отката T-02 корпус на посеве (4b9b5c72d516); GnauralCore bun run test целиком: 3149 pass / 9 skip / 0 fail (PCV1.3 зелёный на пересеянном корпусе)."
+        "После отката T-02 корпус на посеве (4b9b5c72d516); GnauralCore bun run test целиком: 3149 pass / 9 skip / 0 fail (PCV1.3 зелёный на пересеянном корпусе).",
+        "Повтор: corpus-runner --only=T-05 (артефакты uitest/artifacts/forest-2026-11-22-13-55-16): пре-ролл ok (файл = посев 4b9b5c72d516, head smwrqho7q-base); T-05 exit=1 rollback=1 за 3748 с; soak: 16 прогонов, 12 красных (summary uitest/artifacts/soak-2026-11-22-13-55-25/summary.json).",
+        "Симптом F-0121 ЕСТЬ: в T-05.log 92 строки «[gtrack] auto-write failed … Voice N is longer than the engine limit», в T-05.ui-diag.log 290 строк «file write FAILED — повтор … cause=rejected» / «auto-write FAILED»; серверный отказ — 400 от --dump-schedule (validateStagedFile). Первый — fuzz seed 1250807842 (сессия nz9e, 81 с): «Voice 0 … 149226 s at entry 36»; дальше то же на 30-м голосе (150033 s) в 10 прогонах подряд — значение осталось в журнале проекта, файл записать нельзя, каждый следующий прогон восстанавливает хвост журнала.",
+        "Путь найден по журналу корпуса (undo-log/seg-00000001.jsonl) и следу: время последней точки голоса 0 — point-move 1492 → 14922 (mwrwpjrt-1t) → 149226 (mwrwpmzu-21) → 1492268 (mwrwqcpg-3m), голоса 30 — 1500 → 15003 → 150033: фаззер дописывал цифры в ячейку времени. Ключ живой правки — row-time:0:37: это ветка 'apply-row-time' в ui/composables/use-track-editor.ts (applyTableAction → editField → m.movePoint), а не setPointTime слоя дорожек, где стоит отказ PTB1.2. Ячейка (PointTableView.commitRowTimeNow) на коммите отказывала и слала live-end — gtracks.settleLiveEdit фиксировал уже применённое живое значение одним шагом.",
+        "Исправление (GnauralCore c623c17, дополнение PTB1.2 в объёме PTB-D3 — «ячейка времени таблицы точек»): слой дорожек отдаёт refuseFieldEdit; ветки 'apply-row-time' и 'apply-all-rows' редактора дорожки судят набранное время pointTimeWithinEngineLimit до мутации и отказывают тем же refuseFieldEdit (открытая живая правка возвращается к состоянию до ввода, live-end ничего не фиксирует). Замок — ui/composables/track-editor.test.ts «track editor point table: time past the engine limit (PTB-D3)» на настоящих синглтонах: 14922 живьём → 149226 живьём → live-end — модель прежняя, шагов 0; 1.5e31 живьём и коммитом — то же; «Применить всё» с одной строкой 1e12 — отказ всей пачки; на пределе 97391.548 — один шаг. Красный до (копия use-track-editor.ts из HEAD): падает на живом 149226 (строка 168); зелёный после.",
+        "Другие отказы повтора — таймауты F-0130 снова: /api/projects/section — отказ после 8 попыток за 34–37 с (seed 1250807847, 1250807848, 1250807849), /api/projects/open — 32 с (1250807849), hang 35 с (1250807845); model-fuzz seed 1250807855 — /api/audio/schedule без ответа 35545 мс после SwitchTab(АУДИО) и клик по кнопке editor по сроку 30 с. Насколько их усиливают бесконечные повторы отвергнутой записи — не разобрано.",
+        "Откат после T-05: presses=150, sweptModelFuzz=113, prunedRenders=140, shaBefore 33f77596b515 → shaAfter 14f16f503faa ≠ посев, headBefore mwrxh2ok-1 → headAfter smwrwsj7q-base (база журнала уже НЕ посевная smwrqho7q-base), персист восстановлен из посева. Файл 14f16f503faa движок принимает (--validate-strict ok:true, --dump-schedule exit 0; голос 0 — 1492 с, голос 30 — 1500 с). Корпус в этом состоянии оставлен для разбора."
       ]
     },
     {
@@ -217,6 +223,11 @@
       "at": "2026-11-22",
       "step": "PTB1.4",
       "note": "Владелец: «1. Пересев» (треб. 4). PTB1.4 → active (было blocked: откат не сходился, F-0129). Пересев — corpus-seed.ts --from-host=gnauralcity (тот же трек 4b9b5c72d516), старый корпус переименовывается рядом."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.4",
+      "note": "PTB1.4 blocked: повтор T-05 красный — фаззер донёс время за пределом через ячейку времени редактора дорожки (дыра PTB1.2, движок отвергал запись бесконечно). Дыра закрыта в GnauralCore c623c17 с юнит-замком (красный до, зелёный после). Корпус mindwave не на посеве (откат не сошёлся, файл 14f16f503faa); для повтора T-05/T-02 нужен пересев — только с согласия владельца (PTB-D5). Доклад владельцу."
     }
   ]
 }
