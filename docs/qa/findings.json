@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-11-22",
-  "nextId": 130,
+  "nextId": 131,
   "findings": [
     {
       "id": "F-0017",
@@ -4709,6 +4709,36 @@
       "notes": [
         "Заведена по PTB-D5 (владелец 2026-11-22, «Откат после починки»: «Если и тогда не сойдётся, это отдельная находка и пересев с вашего согласия»). Корпус не тронут сверх штатного отката: файл и журнал прежние (sha 610de1c87ad0, head mwr0h2vq-4); откат по своему обыкновению подмёл проект noname вне посева и выселил 9 рендеров из кэша по бюджету.",
         "Пока корпус не откатан, PCV1.3 (GnauralCore ui/composables/pcm-clip-events-engine.test.ts) красный — он читает файл корпуса mindwave; на exe до PTB1.1 он был красным тоже (расхождение рендера)."
+      ],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0130",
+      "title": "T-05 на свежем корпусе mindwave: сервер не отвечает на /api/audio/schedule 32–36 с (и /api/projects/section — 8 попыток за 47 с), страница виснет на 35 с; откат после T-05 дошёл до базы журнала, но файл не переписался за 30 с",
+      "area": "MindWaveCore/server + GnauralCore/server (чтение расписания, очередь проекта); uitest soak/fuzz/model-fuzz, corpus-rollback.ts (ожидание write-through 30 с)",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": null,
+        "detail": "Шаг PTB1.4 плана docs/point-time-bound: HK_UITEST_HOST=mindwave node src/corpus-runner.ts --only=T-05,T-02 на корпусе, пересеянном от gnauralcity (sha 4b9b5c72d516). Артефакты uitest/artifacts/forest-2026-11-22-11-01-56: T-05 exit=1 rollback=1 (3500 с), T-02 exit=0 rollback=0."
+      },
+      "repro": [
+        "uitest/artifacts/forest-2026-11-22-11-01-56/T-05.log: fuzz seed 1311470304 — «[resilient-request] /api/audio/schedule: ответа нет за 32274 мс (timeout)» и «/api/projects/section: отказ после 8 попыток за 46867 мс (timeout)»; отчёт uitest/artifacts/2026-11-22-11-33-25-seed1311470304/report.json.",
+        "uitest/artifacts/forest-2026-11-22-11-01-56/T-05.log: fuzz seed 1311470305 — «[finding] hang: страница не ответила за 35с (chunk seed 1311470312)»; отчёт uitest/artifacts/2026-11-22-11-36-45-seed1311470305/report.json.",
+        "uitest/artifacts/forest-2026-11-22-11-01-56/T-05.log: model-fuzz seed 1311470311 — после EditPoint(120) «/api/audio/schedule: ответа нет за 36480 мс»; контрпример [Undo,SwitchTab(АРХИВ),…,EditPoint(310),EditPoint(120)]; отчёт uitest/artifacts/model-2026-11-22-11-57-46-seed1311470311/report.json.",
+        "uitest/artifacts/forest-2026-11-22-11-01-56/T-05.rollback.log: headAfter smwrqho7q-base (база журнала), но sha файла 00b1af77f56f ≠ посев после 30 с ожидания; откат после T-02 тот же файл довёл до посева."
+      ],
+      "expected": "Загрузка расписания отвечает в пределах срока клиента и под нагрузкой фазза; откат, дошедший до базы журнала, видит файл посева.",
+      "actual": "13 из 15 фазз-прогонов и 14 из 15 model-прогонов — без находок; в трёх — ответ сервера дольше 32 с или зависание страницы 35 с. Симптома F-0121 нет (auto-write FAILED — 0, «engine limit»/«Invalid floating» — 0).",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "Заведена по слову владельца 2026-11-22 «Находка + повтор T-05» (PTB1.4). Возможно, родственна F-0120 (T-02 красный ночью 2026-11-22, model-fuzz, не разобрана) — сверить при триаже.",
+        "Строки сервера «Ignoring non-JSON schedule dump prefix emitted by Gnaural» — давний вывод «Loaded PCM …»; дамп Forest на exe до и после PTB1.1 побайтно одинаков (612accb6cddb) — к таймаутам не относятся."
       ],
       "updatedAt": "2026-11-22"
     }
