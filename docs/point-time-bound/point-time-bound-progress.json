@@ -144,7 +144,7 @@
       "id": "PTB1.4",
       "phase": "3. Корпус",
       "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
-      "status": "blocked",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "PTB1.3"
@@ -153,7 +153,7 @@
       "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": "Пре-ролл перед четвёртым прогоном (под сторожем памяти) не сошёлся: журнал проекта после оборванного третьего прогона начинается с базы smwrzzvd9-base, а не с посева — Ctrl+Z до посева не дотягивается. Повтор T-05/T-02 — только после пересева, с согласия владельца (PTB-D5).",
+      "blockedReason": null,
       "evidence": [
         "Страховочная копия до отката (байтами): ForestMeditation.gnaural (sha 610de1c87ad0), localappdata/KKSoundCore/projects (553 КБ, журналы), initial-meta.json, metrics.jsonl — в scratchpad сессии (…/scratchpad/ptb/corpus-backup).",
         "node src/corpus-rollback.ts --label=PTB1.4: exit 1; metrics: ok=false, presses=30, shaBefore=shaAfter=610de1c87ad0, shaSeed=4b9b5c72d516, headBefore=headAfter=mwr0h2vq-4, persistOk=true, sweptModelFuzz=1 (проект noname вне посева), prunedRenders=9. В ui-diag строки клиента «[journal] OPEN» для Forest нет (для noname — есть).",
@@ -248,6 +248,11 @@
       "at": "2026-11-22",
       "step": "PTB1.4",
       "note": "PTB1.4 blocked: пре-ролл четвёртого прогона (под сторожем памяти) не сошёлся — журнал после оборванного прогона стоит на базе smwrzzvd9-base, не на посеве. Нужен пересев — только с согласия владельца (PTB-D5). Доклад владельцу."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.4",
+      "note": "Владелец: «Пересев + повтор под сторожем (Recommended)» (треб. 7). PTB1.4 → active. Корпус переименовывается в forest-retired-2026-11-22-3, пересев от gnauralcity, затем T-05/T-02 под сторожем памяти; нет признаков F-0121 — done, затем PAUSE PTB1.5."
     }
   ]
 }
