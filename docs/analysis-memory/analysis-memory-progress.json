@@ -48,19 +48,29 @@
       "id": "AMS1.1",
       "phase": "1. Сервер",
       "title": "Сессия: счётчик открытий анализа (AMS-D3); evictLru вытесняет закрытые анализы показанного файла по бюджету (AMS-D1); пределы из инъекции analysisMemory (умолчания: выключено, 3 ГБ); юнит-замки",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/server/spectrogram-session.ts",
-        "GnauralCore/server/spectrogram-session-eviction.test.ts",
-        "GnauralCore/server/spectrogram-session-keep-all.test.ts"
+        "GnauralCore/server/spectrogram-session-analysis-memory.test.ts",
+        "GnauralCore/ui/composables/use-spectrogram.ts",
+        "GnauralCore/ui/composables/f0131-orphan-open-close.test.ts"
       ],
       "verify": "юнит-замки: 40 смен соло при открытом общем спектре — живых закрытых анализов не больше бюджета, общий спектр и текущий соло живы (красный на HEAD); соседний график на тёплом попадании не теряет анализ после close первого; режим «не освобождать» — прежнее поведение; порог 10 ГБ держит больше; замки F-0107/F-0118 (T-151, ACS) зелёные без правки ожиданий; Save с локальной правкой — тот же id, патч живой; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus (executor opus). Коммит GnauralCore 18a1ef5.",
+        "Сервер (spectrogram-session.ts): у CachedAnalysis счёт openCount (AMS-D3): +1 в новой регистрации, тёплом попадании (openDecide и openRegister), заплатке IR8.2; переоткрытие с тем же id (IR4.1) переносит счёт старой записи; reconfigure — 1 (удержание переконфигурирующего графика); close — −1, не ниже нуля. evictLru: пределы из инъекции analysisMemory() в момент вытеснения (сбой/негодное — умолчания false/3e9); по бюджету щадятся keepId и анализы показанного файла со счётом > 0 (в режиме keepClosedShown — весь показанный файл, как прежде); анализ, чью копию samplesKey держит пощажённый, не трогается (байт не освободит); строки следа дополнены open=/shown=/budgetMB=; текст «analysis budget exceeded, only shown files left — nothing evicted» сохранён (на него опираются замок keep-all и будущий сценарий AMS1.4). Вытеснение — только при регистрации нового анализа (openRegister, reconfigure), не на close: Save закрывает и переоткрывает, заплатке нужен живой анализ; закрытый получает lastUse своего close и среди закрытых уходит последним.",
+        "Сверка вызовов close() клиента (риск плана): все вызыватели (SpectrogramView, WaveformView, SpectrogramMinimap, TracksPanel metaSpec) закрывают перед открытием, но ответ opened ПЕРЕБИТОГО открытия (close/новое open во время полёта, openSeq) и ответ открытия размонтированного экземпляра никто не закрывал — со счётом это навсегда невытесняемый анализ. use-spectrogram.ts: такой ответ возвращает +1 закрытием без ожидания (releaseOrphanOpen); размонтированный с открытием в полёте экземпляр дослушивает только свои open-ответы и снимает подписку после последнего; открытие поверх удерживаемого id (вызывателей таких нет) тоже возвращает старое удержание.",
+        "Замок сервера spectrogram-session-analysis-memory.test.ts (7 тестов; подставные источник с копией на набор соло и воркер с samplesKey; 25-мин трек = 264,6 МБ на копию, числа выведены copiesIn(budget)): на HEAD-коде 4 красных — «Expected: 9, Received: 39» (40 смен соло, закрытых живых), то же для соседнего графика, «Expected: 35, Received: 39» (10 ГБ), «Expected: 9, Received: 40» (смена настройки); 3 зелёных и на HEAD (режим «не освобождать», лишний close, Save с локальной правкой — подтверждают, что оснастка заплатки работает). После правки 7/7: 40 смен → живы общий спектр, текущий соло и ровно 9 закрытых (11 копий в 3 ГБ), 30 строк «analysis evicted reason=budget», давнейшие ушли первыми, «nothing evicted» нет; соседний график на тёплом попадании держит анализ после close первого; 10 ГБ — 35 закрытых; keepClosedShown — 41/41 живы, вытеснений 0, строка «nothing evicted» есть; смена настройки действует на следующем открытии; Save — тот же id, строка «patch … ranges=» +1.",
+        "Замок клиента ui/composables/f0131-orphan-open-close.test.ts (6 тестов): на HEAD-копии use-spectrogram.ts (подмена копией и возврат из scratchpad) 4 красных — перебитое закрытием, два открытия подряд, тот же id дважды, размонтирование в полёте; после правки 6/6; соседи et41-spectrogram-background и f0016-second-save-blanks-frame зелёные (12/12 вместе).",
+        "Замки F-0107/F-0118 без правки ожиданий: spectrogram-session-eviction (T-151, ACS), -keep-all, -reconfigure, -release-file + новый — 33 pass / 0 fail.",
+        "GnauralCore `bun run test` (ui + server): 3162 pass, 9 skip, 1 fail за 193,6 с. Красный — PCV1.3 pcm-clip-events-engine.test.ts «Expected: 30, Received: 27»: он читает корпус uitest/corpus/forest/…/ForestMeditation.gnaural, а тот изменён сегодня в 20:04 остановленным прогоном T-05 (sha ec3eb3bf…, 58046 байт против засеянных 4b9b5c72…, 63743 по initial-meta.json; пересев — PTB1.4 плана point-time-bound); правленых этим шагом файлов тест не импортирует. Контроль: на засеянной копии файла (подмена копией из corpus/gnauralcity-forest, возврат исходных байт — sha снова ec3eb3bf…) тот же файл 3 pass / 0 fail.",
+        "MindWaveCore/server: `bun run test` 118 pass / 0 fail; `bun run typecheck` (tsc 5.7.3, вся программа серверов) — чисто. GnauralCore/ui тронут (GCY-D19): MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` (app + tests) чисто, `bun run build` оба собраны."
+      ]
     },
     {
       "id": "AMS1.2",
@@ -141,6 +151,11 @@
       "at": "2026-11-22",
       "step": null,
       "note": "План написан по находке F-0131 (/qa plan F-0131): вердикт владельца «Баг: щадить только графики на экране» и уточнение «это нужно сделать настройкой программы… По умолчанию берём твой вариант». Исполнение — /fix analysis-memory в новой сессии."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "AMS1.1",
+      "note": "Сделано (GnauralCore 18a1ef5). Уточнение по тексту плана: AMS-D1 («в любом файле, показанном или фоновом») и AMS-D3 («ни одним пределом ни в одном режиме») расходятся с «Фоновые файлы — как сегодня (ET-D24, F-0107)» и с verify «замки F-0107/F-0118 зелёные без правки ожиданий» — эти замки открывают графики фонового файла без close и ждут их вытеснения. Исполнено по verify: счёт щадит анализы только у ПОКАЗАННОГО файла; «ни в одном режиме» — режимы настройки. Сверх артефактов плана — клиент use-spectrogram.ts (риск «Клиент закрыл…» обернулся обратным: незакрытые ответы перебитых открытий). На AMS1.4 проверить scenario-analysis-count-shown: его проверка [2] «нет вытеснения своего файла» после смены размера окна может покраснеть законно, если закрытые анализы ForestMeditation перевалят бюджет."
     }
   ]
 }
