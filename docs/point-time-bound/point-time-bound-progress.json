@@ -144,7 +144,7 @@
       "id": "PTB1.4",
       "phase": "3. Корпус",
       "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
-      "status": "blocked",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "PTB1.3"
@@ -153,7 +153,7 @@
       "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": "Повтор T-05 (слово владельца «Находка + повтор T-05») нашёл дыру PTB1.2: ячейка времени таблицы РЕДАКТОРА ДОРОЖКИ шла мимо проверки — живая правка доносила время за пределом до модели, live-end фиксировал его шагом, движок отвергал запись бесконечно. Дыра закрыта (GnauralCore c623c17), но корпус mindwave снова не на посеве (откат не сошёлся: файл 14f16f503faa, база журнала smwrwsj7q-base) — пересев только с согласия владельца (PTB-D5).",
+      "blockedReason": null,
       "evidence": [
         "Страховочная копия до отката (байтами): ForestMeditation.gnaural (sha 610de1c87ad0), localappdata/KKSoundCore/projects (553 КБ, журналы), initial-meta.json, metrics.jsonl — в scratchpad сессии (…/scratchpad/ptb/corpus-backup).",
         "node src/corpus-rollback.ts --label=PTB1.4: exit 1; metrics: ok=false, presses=30, shaBefore=shaAfter=610de1c87ad0, shaSeed=4b9b5c72d516, headBefore=headAfter=mwr0h2vq-4, persistOk=true, sweptModelFuzz=1 (проект noname вне посева), prunedRenders=9. В ui-diag строки клиента «[journal] OPEN» для Forest нет (для noname — есть).",
@@ -228,6 +228,11 @@
       "at": "2026-11-22",
       "step": "PTB1.4",
       "note": "PTB1.4 blocked: повтор T-05 красный — фаззер донёс время за пределом через ячейку времени редактора дорожки (дыра PTB1.2, движок отвергал запись бесконечно). Дыра закрыта в GnauralCore c623c17 с юнит-замком (красный до, зелёный после). Корпус mindwave не на посеве (откат не сошёлся, файл 14f16f503faa); для повтора T-05/T-02 нужен пересев — только с согласия владельца (PTB-D5). Доклад владельцу."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.4",
+      "note": "Владелец: «Пересев + повтор (Recommended)» (треб. 5). PTB1.4 → active (было blocked: дыра PTB1.2 в редакторе дорожки, закрыта GnauralCore c623c17; корпус не на посеве). Пересев тем же путём (corpus-seed.ts --from-host=gnauralcity), нынешний корпус переименовывается рядом; затем corpus-runner --only=T-05,T-02; нет признаков F-0121 — done, таймауты в F-0130; затем PAUSE PTB1.5."
     }
   ]
 }
