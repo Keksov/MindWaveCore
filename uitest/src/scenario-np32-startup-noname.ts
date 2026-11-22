@@ -209,7 +209,10 @@ try {
   // Настоящий жест: клик по вкладке хоста. Вкладки живут без keep-alive, поэтому это РЕАЛЬНОЕ
   // размонтирование и повторное монтирование AudioPage — то самое, что нельзя путать со стартом.
   await page.locator(".q-tab", { hasText: "Настройки" }).first().click()
-  await page.waitForTimeout(500)
+  // F-0122: было waitForTimeout(500) — в ночном прогоне под нагрузкой переход не успевал, и предусловие падало
+  // ложно. Ждём само размонтирование, со сроком.
+  const unmountDeadline = Date.now() + 15_000
+  while ((await page.locator(".audio-page").count()) > 0 && Date.now() < unmountDeadline) await page.waitForTimeout(100)
   const audioPageGone = (await page.locator(".audio-page").count()) === 0
   check("предусловие: уход на другую вкладку РАЗМОНТИРОВАЛ страницу Аудио", audioPageGone)
 
@@ -236,6 +239,12 @@ try {
   // прошлого запуска (noname и файл владельца, активен файл) лежат в ключе вида — они и возвращаются.
   await page.reload({ waitUntil: "load" })
   const restarted = await waitForSelected(page, fixture, NONAME_WAIT_MS)
+  // F-0122 (R-2026-11-22-01): вкладки восстанавливаются раньше, чем старт спрашивает путь noname, — чтение счётчика
+  // сразу после восстановления видело [] (гонка теста, не программы). Ждём само обращение, со сроком; потом ещё
+  // секунду — второе обращение, если оно есть, тоже должно попасть в счёт («ОДИН раз»).
+  const restartCallsDeadline = Date.now() + NONAME_WAIT_MS
+  while ((await readCreateDefaultCalls(page)).length === 0 && Date.now() < restartCallsDeadline) await page.waitForTimeout(200)
+  await page.waitForTimeout(1000)
   const restartCalls = await readCreateDefaultCalls(page)
 
   check(

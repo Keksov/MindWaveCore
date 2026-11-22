@@ -10753,6 +10753,52 @@
         "F-0127",
         "F-0128"
       ]
+    },
+    {
+      "id": "R-2026-11-22-02",
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
+      "profile": "triage",
+      "build": "Повторы триажа R-2026-11-22-01 на тех же бинарях и сборке UI (MindWaveCore uitest — с правками тестов T-116, T-185 этого прохода). Корпус mindwave не на посеве после T-05 (F-0121) — корпусные тесты mindwave не гонялись; T-02 (model-fuzz, seed 2074895511) повторён только вне корпуса — OK, в счёт прогона не входит (artifacts/model-2026-11-22-09-06-58-seed2074895511). T-159 не гонялся: свободно 4.2 ГБ при пороге 8 ГБ (параллельно ВМ kb-debian лаборатории kbool).",
+      "results": [
+        {
+          "test": "T-192",
+          "result": "pass",
+          "detail": "корпус-раннер --only, corpusSafe:false (своя песочница): тест=0, 11 с, 21 проверка",
+          "artifacts": "uitest/artifacts/forest-2026-11-22-09-04-16/T-192.log"
+        },
+        {
+          "test": "T-193",
+          "result": "pass",
+          "detail": "корпус-раннер --only, corpusSafe:false: тест=0, 4 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-22-09-04-16/T-193.log"
+        },
+        {
+          "test": "T-194",
+          "result": "pass",
+          "detail": "корпус-раннер --only, corpusSafe:false: тест=0, 5 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-22-09-04-16/T-194.log"
+        },
+        {
+          "test": "T-195",
+          "result": "pass",
+          "detail": "корпус-раннер --only, corpusSafe:false: тест=0, 8 с",
+          "artifacts": "uitest/artifacts/forest-2026-11-22-09-04-16/T-195.log"
+        },
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "до правки теста: корпус-раннер — 1 FAIL (счётчик create-default после перезапуска [] — гонка); после правки (ожидание условия вместо паузы 500 мс и мгновенного чтения) — 3 прогона подряд OK",
+          "artifacts": "uitest/artifacts/forest-2026-11-22-09-04-16/T-116.log"
+        },
+        {
+          "test": "T-185",
+          "result": "pass",
+          "detail": "отдельно OK, через корпус-раннер --only OK (artifacts/forest-2026-11-22-08-47-28), после правки логирования отдельно OK — 41/41 во всех сьютах",
+          "artifacts": null
+        }
+      ],
+      "findings": []
     }
   ]
 }

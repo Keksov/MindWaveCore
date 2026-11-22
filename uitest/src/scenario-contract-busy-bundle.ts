@@ -114,6 +114,12 @@ const runContractSuite = (aDestDir: string): SuiteRun => {
   const tail = out.trimEnd().split(/\r?\n/).slice(-3).join(" | ")
   info(`сьюта: exit ${r.status}, ${Math.round((Date.now() - started) / 1000)} с${r.error ? `, ошибка запуска: ${r.error.message}` : ""}`)
   info(`хвост (3 строки, как в сводке ночи): ${tail}`)
+  // F-0124 (R-2026-11-22-01): ночью сьюта упала на «crosscheck: one-shot build failed», а в логе теста был только
+  // хвост — вывод сборщика one-shot пропал, и причину установить было нельзя. Красная сьюта печатает весь вывод.
+  if (r.status !== 0) {
+    info(`ВЕСЬ вывод красной сьюты (${out.length} симв.):`)
+    for (const line of out.split(/\r?\n/)) console.log(`    > ${line}`)
+  }
   return { code: r.status, out, tail }
 }
 
