@@ -59,7 +59,7 @@
       "id": "PTB1.1",
       "phase": "1. Исправление",
       "title": "Движок: предел в GnauralSchedule.pas, проверка в calibrateVoice до Round, причина в --validate-strict (GnauralValidate.pas); пересборка Gnaural.exe; замок CLI на настоящем exe",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -68,9 +68,17 @@
       ],
       "verify": "замок CLI: 97391 с — оба режима exit 0, конец голоса верный; 97392, 1e12, 3e14, 1e31 — --validate-strict ok:false с находкой voice-too-long, --dump-schedule ненулевой код, текст причины и нет «Invalid floating point operation»; красный на exe HEAD (копия), зелёный дважды; GnauralCore bun run test; MindWaveCore/server bun run test + typecheck; эталон рендера трёх примеров побайтно прежний (.lmx-baseline/render)",
       "startedAt": "2026-11-22",
-      "finishedAt": null,
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 431a498. GnauralSchedule.pas: GNAURAL_MAX_VOICE_SAMPLES = High(Cardinal), GNAURAL_MAX_VOICE_DURATION_SEC = Double(…)/Double(GNAURAL_SAMPLE_RATE) ≈ 97391.5486394558; calibrateVoice — `not (totalDur <= MAX)` до Round, исключение «Voice N is longer than the engine limit: X s at entry j, limit 97391.549 s (2^32-1 samples at 44100 Hz, about 27 h)». GnauralValidate.pas: находка voice-too-long (entryIndex — где сумма перешла предел, value, actual, max), exit 0.",
+        "Ловушка, пойманная замком: без Double-приведений FPC посчитал нетипизированную константу в Single — предел 97391.54688, файл на 97391.548 с отклонялся. Комментарий у константы.",
+        "Замок server/gnaural-voice-duration-limit.test.ts (7 тестов, живой exe): под пределом 97381+10 и 97391.548 — strict ok, дамп exit 0, конец голоса верный; над пределом 97382+10 (entryIndex 1), 97391.549, 1e12, 3e14, 1.5003827962299739e+31 — strict ok:false voice-too-long, max ≈ 4294967295/44100, дамп exit≠0, «longer than the engine limit», нет «Invalid floating point operation».",
+        "Красный до: копия exe HEAD (sha a01cecafcec6, GNAURAL_EXE) — 2 pass / 5 fail (все пять «над пределом»: strict ok:true). Зелёный дважды на новой сборке (sha 4d27b1eafb5c) — 7/7, 7/7.",
+        "Эталон рендера .lmx-baseline/render побайтно прежний: wav circle a9191e347b8c, hypnosis dc8f33de37f9, solfeggio 10ab5af2f5b7; dump bd05d66fa050, 742bfeca6edd, 61ff34941b66; dump.err пусты. Копии *.baseline LMX0.4 по риску плана снимаются заново при перепрогоне шага (sha exe сменился a01cecafcec6 → 4d27b1eafb5c).",
+        "GnauralCore bun run test: 3137 pass / 9 skip / 1 fail. Единственный красный — PCV1.3 pcm-clip-events-engine.test.ts, он читает корпус mindwave Forest, испорченный самим F-0121 (sha 610de1c87ad0, голос 17 entry 20 duration 1500382794729.74707; откат — PTB1.4 по PTB-D5). Не регрессия шага: на копии exe HEAD тот же тест на том же файле тоже красный (1 pass / 2 fail — расхождение рендера у 21Nature и 18Nature); новый exe отказывает внятно на загрузке. Посев (копия корпуса gnauralcity, sha 4b9b5c72d516) новым exe: strict ok:true, дамп exit 0. Полный зелёный GnauralCore — в verify PTB1.4 после отката.",
+        "MindWaveCore/server bun run test: 118 pass / 0 fail; bun run typecheck: exit 0."
+      ]
     },
     {
       "id": "PTB1.2",
@@ -125,7 +133,7 @@
         "PTB1.3"
       ],
       "artifacts": [],
-      "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; не сошёлся — blocked, новая находка, доклад владельцу",
+      "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -158,6 +166,11 @@
       "at": "2026-11-22",
       "step": "PTB1.1",
       "note": "Перед шагом замер опроверг посылку PTB-D1 (Int64): счётчики сэмплов движка Cardinal, за 2^32 сэмплов (≈27 ч 03 мин) время молча заворачивается. Владелец: «27 ч, как в движке (Recommended)» — треб. 3, поправка PTB-D1; уточнение PTB-D2 (находка voice-too-long, exit 0). PTB1.1 → active."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.1",
+      "note": "PTB1.1 done (GnauralCore 431a498): предел в движке и в --validate-strict, замок CLI красный на exe HEAD и зелёный дважды, эталон рендера побайтно прежний. PCV1.3 красный из-за корпуса, испорченного F-0121 — полный зелёный GnauralCore перенесён в verify PTB1.4."
     }
   ]
 }
