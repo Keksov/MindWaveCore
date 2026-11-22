@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "plan": "point-time-bound",
+  "planDoc": "point-time-bound-plan.md",
+  "title": "Граница времени точки: поле и движок (F-0121)",
+  "status": "active",
+  "createdAt": "2026-11-22",
+  "updatedAt": "2026-11-22",
+  "decisions": [
+    {
+      "id": "PTB-D1",
+      "title": "Предел один и выводится из кода: absoluteEnd в Int64 сэмплов при GNAURAL_SAMPLE_RATE (запас на Round у границы — тоже формулой); TS — та же формула в одном модуле, замок согласия",
+      "decidedAt": "2026-11-22",
+      "by": "claude",
+      "rationale": "Причина F-0121 — Round(totalDur * 44100) за High(Int64), GnauralSchedule.pas:754; подобранная константа запрещена (память «No unexplained fitted constants»)."
+    },
+    {
+      "id": "PTB-D2",
+      "title": "Движок: calibrateVoice проверяет сумму длительностей до умножения и бросает внятную причину; --validate-strict отклоняет тем же текстом; --dump-schedule печатает причину, а не «Invalid floating point operation»",
+      "decidedAt": "2026-11-22",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-22: «Баг: граница в поле + движок (Recommended)» — «--validate-strict такой файл отклоняет, --dump-schedule отвечает внятной ошибкой, а не EInvalidOp»."
+    },
+    {
+      "id": "PTB-D3",
+      "title": "Поле: форма точки, ячейка времени таблицы и групповая правка отказывают локализованным текстом на значении больше предела; оно не попадает ни в живую правку (PCV-D18), ни в журнал, ни в файл",
+      "decidedAt": "2026-11-22",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-22: «Поле времени отказывает понятным текстом на значении, которое движок не посчитает»."
+    },
+    {
+      "id": "PTB-D4",
+      "title": "Замок uitest на настоящем жесте (1.5e31 в поле «Время» → отказ виден, модель и sha файла прежние, «auto-write FAILED» в следе нет) + замок движка (CLI) + юниты поля",
+      "decidedAt": "2026-11-22",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-22: «Плюс замок uitest»; QA-контур — находка не закрывается без регрессионного замка."
+    },
+    {
+      "id": "PTB-D5",
+      "title": "Корпус mindwave — штатный откат только после исправления; не сошёлся — новая находка и стоп, пересев только с согласия владельца",
+      "decidedAt": "2026-11-22",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-22: «Откат после починки (Recommended)»."
+    },
+    {
+      "id": "PTB-D6",
+      "title": "Вне объёма: бесконечные повторы отклонённой записи для файла, правленного снаружи — вопрос на PAUSE, если после PTB1.1–1.2 достижимо жестом",
+      "decidedAt": "2026-11-22",
+      "by": "claude",
+      "rationale": "Владелец выбрал границу в поле и движке; поведение серии повторов на отказе валидации не обсуждалось."
+    }
+  ],
+  "steps": [
+    {
+      "id": "PTB1.1",
+      "phase": "1. Исправление",
+      "title": "Движок: предел в GnauralSchedule.pas, проверка в calibrateVoice до Round, причина в --validate-strict (GnauralValidate.pas); пересборка Gnaural.exe; замок CLI на настоящем exe",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/cli/core/GnauralValidate.pas"
+      ],
+      "verify": "замок CLI: 1e14 — оба режима exit 0; 3e14 и 1e31 — --validate-strict ненулевой код и текст причины, --dump-schedule текст причины и нет «Invalid floating point operation»; красный на exe HEAD (копия), зелёный дважды; GnauralCore bun run test; MindWaveCore/server bun run test + typecheck; эталон рендера трёх примеров побайтно прежний (.lmx-baseline/render)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTB1.2",
+      "phase": "1. Исправление",
+      "title": "Поле: модуль предела в TS (та же формула), отказ в commitForm, commitRowTime, commitAllRows и в живой правке; текст отказа ru/en; юниты и замок согласия TS ↔ Pascal",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "PTB1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-point-inspector.ts",
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "юниты: над пределом модель не меняется и живая правка не открывается, на пределе — применяется; замок согласия TS ↔ Pascal; красные до правки, зелёные дважды; GnauralCore bun run test; typecheck и build обоих хостов; HostKitCore bun test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTB1.3",
+      "phase": "2. Замок",
+      "title": "Регрессионный замок uitest scenario-point-time-bound.ts (gnauralcity, своя песочница, corpusSafe:false); tests.json (guards QA-I108, fast + night); «Стережёт» у QA-I108",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "PTB1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-point-time-bound.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "красный на сборке до PTB1.2 (подмена копией), зелёный дважды на текущей; соседи T-116, T-197; validate-qa",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTB1.4",
+      "phase": "3. Корпус",
+      "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "PTB1.3"
+      ],
+      "artifacts": [],
+      "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; не сошёлся — blocked, новая находка, доклад владельцу",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "PTB1.5",
+      "phase": "4. Приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0121",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "PTB1.4"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-22",
+      "step": null,
+      "note": "План по F-0121 (R-2026-11-22-01, T-05) и вердикту владельца «Баг: граница в поле + движок»; корпус mindwave — «Откат после починки»."
+    }
+  ]
+}
