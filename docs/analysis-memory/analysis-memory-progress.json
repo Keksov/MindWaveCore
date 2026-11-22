@@ -76,21 +76,34 @@
       "id": "AMS1.2",
       "phase": "2. Настройка",
       "title": "Настройки компонента: поле analysisMemory в GnauralSettings (KNOWN_FIELDS, проверка, границы AMS-D4, умолчания), ручка чтения/записи, проводка в server-ws.ts (чтение в момент вытеснения), оба хоста",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "AMS1.1"
       ],
       "artifacts": [
+        "GnauralCore/ui/settings/analysis-memory.ts",
         "GnauralCore/server/gnaural-settings.ts",
+        "GnauralCore/server/gnaural-settings.test.ts",
+        "GnauralCore/server/server-routes.ts",
         "GnauralCore/server/server-ws.ts",
-        "GnauralCore/server/server-routes.ts"
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/server/server-module.test.ts",
+        "GnauralCore/server/spectrogram-session-analysis-memory.test.ts",
+        "MindWaveCore/server/gnaural-settings-migration.test.ts"
       ],
       "verify": "юниты стора (файл без поля — умолчания, вне границ — отказ) и ручки; смена порога действует на следующем вытеснении без перезапуска (юнит на сессии со стором); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Коммиты: GnauralCore 3387a88, MindWaveCore 9646b0e.",
+        "Правило настройки — ОДНО для формы и сервера: GnauralCore/ui/settings/analysis-memory.ts (AnalysisMemorySettings {keepClosedShown, budgetGb}; границы 1..64, умолчание {false, 3}; checkAnalysisMemory — строгая форма; normalizeAnalysisMemory — мягкое чтение по полю; analysisMemoryBudgetBytes — ГБ десятичные, ×1e9, как прежняя константа 3_000_000_000). Сервер импортирует его относительным путём, как noname-template.",
+        "Стор (gnaural-settings.ts): необязательное поле analysisMemory в GnauralSettings и KNOWN_FIELDS. Файл без поля (все до AMS1.2) — умолчания, схема та же (1); негодное значение в файле — умолчание по полю без отказа (AMS-D4), прочие поля по-прежнему с громким отказом; запись проверяет строго (GnauralSettingsError, файл прежний); пишется только заданное — поэтому прежние вызовы write({userDataRoot, newProjectDefaults}) и точные сверки файла в тестах обоих репо не тронуты. getAnalysisMemory/updateAnalysisMemory; updateUserDataRoot/updateNewProjectDefaults поле сохраняют. readAnalysisMemoryLimits(store) — пределы сессии; server-module.ts отдаёт () => readAnalysisMemoryLimits(gnauralSettings) в ws-контекст (поле analysisMemory, необязательное), server-ws.ts — в каждую SpectrogramSession; битый файл бросает — сессия берёт свои умолчания (AMS1.1 memoryLimits).",
+        "Ручка GET/PUT /api/analysis-memory (server-routes.ts, по образцу new-project-defaults): GET — действующее значение; PUT {analysisMemory} — 400 «analysis memory: budgetGb must be an integer from 1 to 64» / «keepClosedShown must be a boolean» / «settings must be an object»; ответ из хранилища; прочие методы 405; отказ стора — общий gnauralSettingsFailure.",
+        "Тесты: gnaural-settings.test.ts +4 (без поля и без файла — умолчания и 3e9 байт; запись поля не трогает корень/умолчания и переживает новый стор, файл ровно {schemaVersion,userDataRoot,newProjectDefaults,analysisMemory}; 7 негодных значений в файле — умолчание по полю, корень читается; запись 0/65/1.5 — отказ, файл побайтно прежний); server-module.test.ts +1 (GET умолчания; PUT 0/65/2.5/\"10\" → 400 тем текстом; без keepClosedShown, без объекта → 400; PUT {true,10} → 200, в файле поле, корень цел; GET → записанное; POST → 405); spectrogram-session-analysis-memory.test.ts +1 (сессия поверх НАСТОЯЩЕГО стора через readAnalysisMemoryLimits: «не освобождать» держит 40/40, затем updateAnalysisMemory({false, 2}) — следующее открытие оставляет copiesIn(2 ГБ) − 3 = 4 закрытых, в следе budgetMB=2000 — без перезапуска); MindWaveCore gnaural-settings-migration.test.ts +1 (перенос из базы поле не пишет, файл ровно прежней формы, getAnalysisMemory — умолчания; записанное {true,10} переживает повторный старт вместе с корнем). Набор AMS1.2 вместе: 39 pass / 0 fail.",
+        "GnauralCore `bun run test`: 3168 pass, 9 skip, 1 fail за 188,6 с — тот же единственный красный, что и в AMS1.1: PCV1.3 на корпусе Forest, изменённом остановленным прогоном T-05 (см. evidence AMS1.1; на засеянной копии зелёный). MindWaveCore/server `bun run test` 119 pass / 0 fail; `bun run typecheck` чисто. Хосты: MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` (app + tests) чисто; сборка не нужна — новый ui/settings/analysis-memory.ts в UI ещё никто не импортирует (форма — AMS1.3, там же сборки обоих хостов). validate-qa: OK (165 server .ts в программе, 23 имени модуля разрешаются)."
+      ]
     },
     {
       "id": "AMS1.3",
@@ -156,6 +169,11 @@
       "at": "2026-11-22",
       "step": "AMS1.1",
       "note": "Сделано (GnauralCore 18a1ef5). Уточнение по тексту плана: AMS-D1 («в любом файле, показанном или фоновом») и AMS-D3 («ни одним пределом ни в одном режиме») расходятся с «Фоновые файлы — как сегодня (ET-D24, F-0107)» и с verify «замки F-0107/F-0118 зелёные без правки ожиданий» — эти замки открывают графики фонового файла без close и ждут их вытеснения. Исполнено по verify: счёт щадит анализы только у ПОКАЗАННОГО файла; «ни в одном режиме» — режимы настройки. Сверх артефактов плана — клиент use-spectrogram.ts (риск «Клиент закрыл…» обернулся обратным: незакрытые ответы перебитых открытий). На AMS1.4 проверить scenario-analysis-count-shown: его проверка [2] «нет вытеснения своего файла» после смены размера окна может покраснеть законно, если закрытые анализы ForestMeditation перевалят бюджет."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "AMS1.2",
+      "note": "Сделано (GnauralCore 3387a88, MindWaveCore 9646b0e). Поле analysisMemory в файле настроек необязательное (пишется, только когда задано) — так файл и вызовы write() до AMS1.2 остаются действительными без миграции. Правило формы вынесено в ui/settings/analysis-memory.ts: его же возьмёт форма AMS1.3. Строка про ручку /api/analysis-memory в описании модуля (корневой CLAUDE.md, список fetch) не добавлена — файл рабочего пространства, правит владелец."
     }
   ]
 }
