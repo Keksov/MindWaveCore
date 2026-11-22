@@ -316,16 +316,23 @@
       "id": "LMX1.2",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "Доставка на ВМ девяти репо: bundle с веткой + архив отслеживаемых файлов и git add -N, права по индексу, sha256 каждого файла, HEAD-ы",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX1.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "vm/kkmw-deliver.ts"
+      ],
       "verify": "sha256 каждого доставленного файла совпадает с локальным; HEAD каждого репо — в evidence; неотслеживаемое не доставлено",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "vm/kkmw-deliver.ts (корень, коммиты 4858baf, f4644c0, bce7102): на репо — git bundle с веткой + tar (C:WindowsSystem32\tar.exe) отслеживаемых файлов по git ls-files -c в нынешнем виде; манифест «sha256  путь»; права по режиму индекса (100755 → 0755, прочее 0644; во всех девяти репо режимов кроме 100644 нет, symlink и подмодулей нет — доставка их отвергает громко); удалённое локально отслеживаемое удаляется и на ВМ; файлы в индексе, но не в HEAD (git add -N), помечаются git add -N и на ВМ. На ВМ: первый раз git clone из бандла, далее fetch → checkout -f -B → reset --hard → clean -fdq (игнорируемое не трогается) → tar → chmod → sha256sum -c.",
+        "Финальная доставка (ВМ kkmw-ubuntu, ~/kkmw, 152 МБ, свободно 15 ГБ): sha256 каждого файла сошёлся — KKMindWave 16 (main bce7102), MindWaveCore 607 (main ffa7086), BodyMonitorCore 84 (main de92e6b), GnauralCore 1102 (main 0048e99), SharedPasCore 9 (main ef852b6), VendorsCore 37 (main ea77fa6), SpectrumCore 408 (master dccb849), HostKitCore 78 (main 0a31a22), Gnauralcity 27 (main 14d643a) — всего 2368 файлов; HEAD и ветка каждого репо на ВМ равны локальным; неотслеживаемых на ВМ — 0 в каждом из девяти (git status --porcelain --untracked-files=all).",
+        "Проверены три пути: доставка с нуля (снимок kkmw-stand, клоны из бандлов), повторная (fetch из бандла; корень подтянул новый коммит), git add -N (пробный vm/zz-probe-add-n.txt доехал побайтно и на ВМ числится «A»; после git rm --cached локально следующая доставка его убрала — clean). Найдено и исправлено по ходу: git bundle verify требует репозитория (снят), неотслеживаемый остаток add -N (clean), checkout без -f поверх наложенного tar (checkout -f).",
+        "Неотслеживаемое не доставлено: локально в корне ?? .github/, schedule, в MindWaveCore/Gnauralcity — *.bak, AppCore.popups — на ВМ их нет (untracked=0, файлов ровно по git ls-files -c). Лаборатория kbool: отпечаток после шага = до LMX1.1 (cmp)."
+      ]
     },
     {
       "id": "LMX1.3",
@@ -1194,6 +1201,11 @@
       "at": "2026-11-22",
       "step": "LMX1.1",
       "note": "done: стенд kkmw-ubuntu (порт 2231, свой ключ, null-аудио на AC97), драйвер vm/kkmw-vm.ts, правило в AGENTS.md; лаборатория kbool не тронута."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "LMX1.2",
+      "note": "done: доставка девяти репо на kkmw-ubuntu — sha256 2368 файлов, HEAD и ветки равны, неотслеживаемых 0; пути с нуля / повторный / git add -N."
     }
   ]
 }
