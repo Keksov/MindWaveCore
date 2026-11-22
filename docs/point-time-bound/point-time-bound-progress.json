@@ -84,24 +84,34 @@
       "id": "PTB1.2",
       "phase": "1. Исправление",
       "title": "Поле: модуль предела в TS (та же формула), отказ в commitForm, commitRowTime, commitAllRows и в живой правке; текст отказа ru/en; юниты и замок согласия TS ↔ Pascal",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "PTB1.1"
       ],
       "artifacts": [
-        "GnauralCore/ui/composables/use-point-inspector.ts",
+        "GnauralCore/ui/composables/voice-duration-limit.ts",
+        "GnauralCore/ui/composables/voice-duration-limit.test.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
         "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/components/PointTableView.vue",
         "GnauralCore/ui/i18n/ru.json",
         "GnauralCore/ui/i18n/en.json",
         "GnauralCore/ui/components/TrackEditorView.vue",
         "GnauralCore/ui/protocol/editor.ts"
       ],
       "verify": "юниты: над пределом модель не меняется и живая правка не открывается, на пределе — применяется; замок согласия TS ↔ Pascal; красные до правки, зелёные дважды; GnauralCore bun run test; typecheck и build обоих хостов; HostKitCore bun test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore cdaa86d. voice-duration-limit.ts: GNAURAL_MAX_VOICE_SAMPLES = 2**32−1, GNAURAL_SAMPLE_RATE = 44100, GNAURAL_MAX_VOICE_DURATION_SEC = их частное, GNAURAL_MAX_POINT_TIME_SEC = 97391.548 (предел на сетке 1 мс: время уходит в файл квантованным, quantizeGnauralValue; 97391.5486 ≤ предела, но квантовалось бы в 97391.549). Запас до предела 0.00064 с против ошибки суммы double ≈ n·1.5e-11 с — выведен в комментарии модуля.",
+        "Где отказ: не в use-point-inspector.ts (артефакт плана), а слоем ниже — use-gtrack-lanes.ts applyPointEdit/setPointTime/setMultiplePointValues: commitForm/commitRowTime/commitAllRows зовут именно их, и так отказ держит любой вызывающий (отдельное окно инспектора — тоже). Новое refuseFieldEdit: при открытой живой правке того же поля — liveEdit с пустым мутатором (модель = состояние до ввода, правило PCV-D18), затем закрытие даёт no-op без шага. Ячейка судит НАБРАННОЕ время, до зажима соседями; «Применить» с одной строкой за пределом отказан целиком.",
+        "Видимость: PointInspectorView (поле «Время», data-point-time-field) и PointTableView (ячейка, data-point-row-time) — :error + error-message audio.gtrackPointTimeOverLimit (ru «Больше предела движка: голос не может длиться дольше {max} с (≈27 ч)», en «Beyond the engine limit: …»), hide-bottom-space; отказанное значение не коммитится и не пересевается из модели — отказ остаётся виден. TrackEditorView: слова находки voice-too-long (audio.trackEditorVoiceXmlVoiceTooLong); protocol/editor.ts — код в списке.",
+        "Замок voice-duration-limit.test.ts, 9 тестов: формула; проверка времени (97391.548/97391.5484 — да; 97391.549, 97391.5486, 1e12, 1.5003827962299739e31, ∞, NaN, строка — нет); согласие с GnauralSchedule.pas по исходнику (44100.0, High(Cardinal), формула с Double, absoluteEnd : Cardinal) и по живому exe (max находки ≈ нашему до 1e-9; 97391.548 — ok, 97391.549 — отказ); слой дорожек — форма 1.5e31 сразу (false, модель прежняя, живая правка не открылась, шагов 0), «1500» → «1.5e31» живьём (модель вернулась к [0,10,20,30,40,60], коммит отказан, шагов 0), на пределе — применено, один шаг; ячейка — то же живьём и на коммите; «Применить» — отказ всей пачки.",
+        "Красный до правки слоя дорожек: 5 pass / 4 fail (все четыре замка отказа; формула, согласие и «на пределе» зелёные). Зелёный дважды: voice-duration-limit + live-field-edit — 23/23, 23/23.",
+        "GnauralCore bun run test: 3146 pass / 9 skip / 1 fail — тот же PCV1.3 на корпусе, испорченном F-0121 (см. PTB1.1; зелёный — в verify PTB1.4). MindWaveCore/ui typecheck (app + tests) exit 0, build exit 0; Gnauralcity/ui typecheck exit 0, build exit 0; HostKitCore bun test 190 pass / 0 fail."
+      ]
     },
     {
       "id": "PTB1.3",
@@ -171,6 +181,11 @@
       "at": "2026-11-22",
       "step": "PTB1.1",
       "note": "PTB1.1 done (GnauralCore 431a498): предел в движке и в --validate-strict, замок CLI красный на exe HEAD и зелёный дважды, эталон рендера побайтно прежний. PCV1.3 красный из-за корпуса, испорченного F-0121 — полный зелёный GnauralCore перенесён в verify PTB1.4."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.2",
+      "note": "PTB1.2 done (GnauralCore cdaa86d): предел в TS, отказ в слое дорожек с возвратом живой правки к состоянию до ввода, отказ виден в форме и ячейке (ru/en). Артефакты расширены: use-gtrack-lanes.ts, PointTableView.vue, voice-duration-limit.ts(+test); use-point-inspector.ts не правился — отказ слоем ниже."
     }
   ]
 }
