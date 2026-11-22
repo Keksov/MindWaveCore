@@ -117,7 +117,7 @@
       "id": "PTB1.3",
       "phase": "2. Замок",
       "title": "Регрессионный замок uitest scenario-point-time-bound.ts (gnauralcity, своя песочница, corpusSafe:false); tests.json (guards QA-I108, fast + night); «Стережёт» у QA-I108",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "PTB1.2"
@@ -128,10 +128,17 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "красный на сборке до PTB1.2 (подмена копией), зелёный дважды на текущей; соседи T-116, T-197; validate-qa",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore 1bb7d28 (сценарий, T-198 в tests.json — fast/full/night, «Стережёт» и поправка предела у QA-I108), GnauralCore ad402bd (снятие data-атрибутов: Quasar отдаёт их самому <input>, класс ошибки — на .q-field).",
+        "scenario-point-time-bound.ts, хост gnauralcity, порт 3466, своя песочница и файл ptb-<отметка>.gnaural (1 голос, точки 0/30/60/90), дорожки «Громкость» ×2, окно 0..100 с. Жест: клик по вершине t=30 на холсте → «Параметры точки»; время с клавиатуры по символу (delay 60). [1] контроль «45»: холст до ухода фокуса изменился (176 пикс.), Tab — шаг, файл переписан, «Отменить» — холст 0 пикс.; [2] «1.5e31»: поле q-field--error с подписью «Больше предела движка: голос не может длиться дольше 97391.548 с (≈27 ч)», фокус в поле; холст как до ввода (0 пикс.) до и после Tab; шага нет; поле после Tab держит отказ («1.5e+31»); sha файла за 4 с тишины прежний; в следе ui-diag и консоли нет auto-write FAILED/failed; [3] уход на точку 1 и возврат — в поле модельное 30 без ошибки.",
+        "corpusSafe:false с причиной (правит время точки и меряет sha файла; корпус не нужен, HK_SANDBOX_DIR снимается) — как велит план.",
+        "Красный до: GnauralCore/ui-файлы cdaa86d~1 подставлены копией (текущие сохранены в scratchpad, новые voice-duration-limit* убраны туда же), сборка Gnauralcity/ui — 9 pass / 8 fail: ошибки нет, холст сдвинут 13175 пикс., шаг есть, после Tab отказа нет, «#00021 [journal] auto-write FAILED error=ERROR: Voice 0 is longer than the engine limit: 1.5E31 s at entry 2 …» (и повтор #00025) в следе, то же в консоли, точка в модели ушла в конец («60»). Файлы возвращены (git diff — только снятие атрибутов), сборка пересобрана.",
+        "Зелёный на текущей сборке: 17/0 до подмены, затем после возврата 17/0 и 17/0 (exit 0). Соседи на свежих сборках: T-116 (mindwave) 24/0, T-197 (gnauralcity) 17/0. validate-qa: OK (108 invariants, 198 tests).",
+        "Попутно: tests.json nextId стоял 189 при последнем T-197 — поднят до 199."
+      ]
     },
     {
       "id": "PTB1.4",
@@ -186,6 +193,11 @@
       "at": "2026-11-22",
       "step": "PTB1.2",
       "note": "PTB1.2 done (GnauralCore cdaa86d): предел в TS, отказ в слое дорожек с возвратом живой правки к состоянию до ввода, отказ виден в форме и ячейке (ru/en). Артефакты расширены: use-gtrack-lanes.ts, PointTableView.vue, voice-duration-limit.ts(+test); use-point-inspector.ts не правился — отказ слоем ниже."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.3",
+      "note": "PTB1.3 done (MindWaveCore 1bb7d28, GnauralCore ad402bd): замок T-198 — красный на сборке до PTB1.2 (8 непрошедших, F-0121 воспроизведён: auto-write FAILED с повтором), зелёный дважды; соседи T-116, T-197 зелёные."
     }
   ]
 }
