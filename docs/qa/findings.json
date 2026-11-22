@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-21",
-  "nextId": 120,
+  "updatedAt": "2026-11-22",
+  "nextId": 129,
   "findings": [
     {
       "id": "F-0017",
@@ -4453,6 +4453,204 @@
         "Владелец 2026-11-20 выбрал «Находка в QA + правка» на вопрос о красном замке после обновления Bun. Там же обновлены @types/bun → ^1.4.5 в четырёх пакетах; bun-types 1.4 сделал WebSocketHandler.message необязательным — 13 ошибок typecheck в тестах каркаса и хоста сняты типом HostWebSocketHandler (HostKitCore/server/start.ts), не правкой тестов."
       ],
       "updatedAt": "2026-11-21"
+    },
+    {
+      "id": "F-0120",
+      "title": "T-02 красный в ночном прогоне 2026-11-22 (профиль night): model-fuzz seed=2074895511 FAILURE, отчёт uitest/artifacts/model-2026-11-21-21-54-46-seed2074895511/report.json",
+      "area": "uitest/src/model-fuzz.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост mindwave: тест=1, откат=0, 459 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-02.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0121",
+      "title": "T-05 красный в ночном прогоне 2026-11-22 (профиль night): soak: 7 прогонов fuzz/model (seed 1492304433…1492304439) — все exit 1; откат: «ОТКАТ НЕ СОШЁЛСЯ: файл 610de1c87ad0… != посев 4b9b5c72d516…»",
+      "area": "uitest/src/soak.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост mindwave: тест=1, откат=1, 2861 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-05.log, лог отката uitest/artifacts/forest-2026-11-21-21-28-38/T-05.rollback.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0122",
+      "title": "T-116 красный в ночном прогоне 2026-11-22 (профиль night): scenario-np32-startup-noname: 7 FAILURES",
+      "area": "uitest/src/scenario-np32-startup-noname.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост mindwave: тест=1, откат=0, 129 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-116.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0123",
+      "title": "T-159 красный в ночном прогоне 2026-11-22 (профиль night): scenario-et-background-modes: НЕ ПРОШЛО ПРОВЕРОК: 1 (бюджетная фаза: свободно 7.7 ГБ, нужно ≥ 8 ГБ)",
+      "area": "uitest/src/scenario-et-background-modes.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост gnauralcity: тест=1, откат=0, 39 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-159.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0124",
+      "title": "T-185 красный в ночном прогоне 2026-11-22 (профиль night): scenario-contract-busy-bundle: 4 FAILURES (сьюта exit 1, «declared but never executed: S1.3»)",
+      "area": "uitest/src/scenario-contract-busy-bundle.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост mindwave: тест=1, откат=0, 7 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-185.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0125",
+      "title": "T-192 красный в ночном прогоне 2026-11-22 (профиль night): scenario-lnp-pause-remarks: TimeoutError locator.getAttribute button[aria-label=\"Параметры полос\"]",
+      "area": "uitest/src/scenario-lnp-pause-remarks.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост gnauralcity: тест=1, откат=0, 72 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-192.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0126",
+      "title": "T-193 красный в ночном прогоне 2026-11-22 (профиль night): scenario-lnp-strips-voices: TimeoutError locator.click button[aria-label=\"Параметры полос\"]",
+      "area": "uitest/src/scenario-lnp-strips-voices.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост gnauralcity: тест=1, откат=0, 72 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-193.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0127",
+      "title": "T-194 красный в ночном прогоне 2026-11-22 (профиль night): scenario-lnp-audio-lane-form: TimeoutError locator.click",
+      "area": "uitest/src/scenario-lnp-audio-lane-form.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост gnauralcity: тест=1, откат=0, 72 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-194.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
+    },
+    {
+      "id": "F-0128",
+      "title": "T-195 красный в ночном прогоне 2026-11-22 (профиль night): scenario-lnp-waveform-form: TimeoutError locator.waitFor",
+      "area": "uitest/src/scenario-lnp-waveform-form.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-22",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-22-01",
+        "detail": "node src/night-run.ts --profile=night (шаг LMX0.4 плана linux-macos). Корпус-раннер, хост gnauralcity: тест=1, откат=0, 72 с. Лог теста uitest/artifacts/forest-2026-11-21-21-28-38/T-195.log; сводка uitest/artifacts/night-2026-11-21-21-21-01/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [],
+      "updatedAt": "2026-11-22"
     }
   ]
 }
