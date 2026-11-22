@@ -291,16 +291,26 @@
       "id": "LMX1.1",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "Linux-стенд: клон kkmw-ubuntu (порт 2231, null-аудио, kb в группе audio, alsa-utils, свой ключ и known_hosts), TS-драйвер ВМ с allow-list UUID; правило ВМ и общей папки — в AGENTS.md",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX0.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "vm/kkmw-vm.ts",
+        "AGENTS.md"
+      ],
       "verify": "из ВМ — `uname`, `os-release`, `aplay -l` от имени `kb` видит карту; свободное место ≥ нужного (сборки + база корпуса); sha256 `kb-ubuntu.vbox` и список ВМ и снимков kbool до и после идентичны",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Клон kkmw-ubuntu {2fbf8bbb-a943-4f35-8659-1818653c8d5f} из kb-ubuntu@clean (clonevm --snapshot clean --mode machine, папка C:\\var\\vbox\\kkmw): проброс ssh 127.0.0.1:2231 (kbool — 2221), свой ключ ~/.ssh/kkmw_vm (ed25519) и свой ~/.ssh/kkmw_vm_known_hosts; ключ kbool использован один раз — положить свой — и удалён с клона (authorized_keys — 1 строка, наш ключ); имя хоста kkmw-ubuntu; общих папок у клона нет. Снимок стенда — kkmw-stand (kkmw-clean кладёт LMX2.3).",
+        "Звук: хост-драйвер null, контроллер AC97 (AD1980), а не HDA — на HDA гость наглухо вставал при настройке alsa-utils (ssh молчал после «Offering public key», dpkg half-configured; дважды). На AC97 alsactl init и dpkg --configure прошли за секунды. Отражено в драйвере и в AGENTS.md.",
+        "Драйвер vm/kkmw-vm.ts (корень KKMindWave; status/fingerprint/create/setup/start/stop/restore/snapshot/ssh/push): изменяющие VBoxManage — только над UUID клона (проверено: modifyvm kb-ubuntu отклонён «цель не клон»); каждое изменяющее действие в рамке «отпечаток лаборатории до == после» (sha256 kb-ubuntu.vbox и всех .vbox kb-lab, список ВМ, снимки ВМ kb-*), иначе exit 3; у каждого внешнего вызова срок (ssh-проба 30 с), ServerAliveInterval.",
+        "Verify с отката (restore kkmw-stand → start → ssh от kb): hostname kkmw-ubuntu; uname «Linux 6.8.0-147-generic x86_64»; os-release «Ubuntu 24.04.5 LTS»; aplay -l — «card 0: I82801AAICH [Intel 82801AA-ICH], device 0»; kb в группах sudo, audio; alsa-utils «install ok installed»; df / — 20G, свободно 16G (нужно: база корпуса 115 МБ + сборки и node_modules — единицы ГБ).",
+        "Лаборатория kbool: отпечаток до create и после verify побайтно одинаков (cmp lab-fp-before.json lab-fp-after.json); sha256 kb-ubuntu.vbox c70de3f2d069… до и после. Во время шага параллельно работала ВМ kb-debian лаборатории (не наша, не трогали).",
+        "Правило стендов и общей папки — раздел «Linux/macOS: стенды и общая папка» в AGENTS.md (клон и драйвер, неприкосновенность kbool, «Ubuntu 24.02.2» только с клоном во внутренней ФС, никогда сборка в C:\\projects из гостя, AC97, память хоста при запущенном клоне vs T-159)."
+      ]
     },
     {
       "id": "LMX1.2",
@@ -1179,6 +1189,11 @@
       "at": "2026-11-22",
       "step": "LMX0.4",
       "note": "blocked: база собрана (копии, A/A-пересборка, эталон рендера, опись), но ночной профиль красный — 9 тестов корпуса и несошедшийся откат корпуса mindwave после T-05; ждёт решения владельца."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "LMX1.1",
+      "note": "done: стенд kkmw-ubuntu (порт 2231, свой ключ, null-аудио на AC97), драйвер vm/kkmw-vm.ts, правило в AGENTS.md; лаборатория kbool не тронута."
     }
   ]
 }
