@@ -308,7 +308,7 @@
         "Звук: хост-драйвер null, контроллер AC97 (AD1980), а не HDA — на HDA гость наглухо вставал при настройке alsa-utils (ssh молчал после «Offering public key», dpkg half-configured; дважды). На AC97 alsactl init и dpkg --configure прошли за секунды. Отражено в драйвере и в AGENTS.md.",
         "Драйвер vm/kkmw-vm.ts (корень KKMindWave; status/fingerprint/create/setup/start/stop/restore/snapshot/ssh/push): изменяющие VBoxManage — только над UUID клона (проверено: modifyvm kb-ubuntu отклонён «цель не клон»); каждое изменяющее действие в рамке «отпечаток лаборатории до == после» (sha256 kb-ubuntu.vbox и всех .vbox kb-lab, список ВМ, снимки ВМ kb-*), иначе exit 3; у каждого внешнего вызова срок (ssh-проба 30 с), ServerAliveInterval.",
         "Verify с отката (restore kkmw-stand → start → ssh от kb): hostname kkmw-ubuntu; uname «Linux 6.8.0-147-generic x86_64»; os-release «Ubuntu 24.04.5 LTS»; aplay -l — «card 0: I82801AAICH [Intel 82801AA-ICH], device 0»; kb в группах sudo, audio; alsa-utils «install ok installed»; df / — 20G, свободно 16G (нужно: база корпуса 115 МБ + сборки и node_modules — единицы ГБ).",
-        "Лаборатория kbool: отпечаток до create и после verify побайтно одинаков (cmp lab-fp-before.json lab-fp-after.json); sha256 kb-ubuntu.vbox c70de3f2d069… до и после. Во время шага параллельно работала ВМ kb-debian лаборатории (не наша, не трогали).",
+        "Лаборатория kbool: отпечаток до create и после verify побайтно одинаков (cmp lab-fp-before.json lab-fp-after.json); sha256 kb-ubuntu.vbox c70de3f2d069… до и после. Во время шага параллельно работала ВМ kb-debian лаборатории (не наша, не трогали). Уточнение 2026-11-22 (после LMX1.2): clonevm переписал kb-ubuntu.vbox ТЕМИ ЖЕ байтами — sha256 прежний, время изменения стало 11:45:33; .vbox-prev, Snapshots/, Logs/ kb-ubuntu не тронуты.",
         "Правило стендов и общей папки — раздел «Linux/macOS: стенды и общая папка» в AGENTS.md (клон и драйвер, неприкосновенность kbool, «Ubuntu 24.02.2» только с клоном во внутренней ФС, никогда сборка в C:\\projects из гостя, AC97, память хоста при запущенном клоне vs T-159)."
       ]
     },
@@ -331,7 +331,7 @@
         "vm/kkmw-deliver.ts (корень, коммиты 4858baf, f4644c0, bce7102): на репо — git bundle с веткой + tar (C:WindowsSystem32\tar.exe) отслеживаемых файлов по git ls-files -c в нынешнем виде; манифест «sha256  путь»; права по режиму индекса (100755 → 0755, прочее 0644; во всех девяти репо режимов кроме 100644 нет, symlink и подмодулей нет — доставка их отвергает громко); удалённое локально отслеживаемое удаляется и на ВМ; файлы в индексе, но не в HEAD (git add -N), помечаются git add -N и на ВМ. На ВМ: первый раз git clone из бандла, далее fetch → checkout -f -B → reset --hard → clean -fdq (игнорируемое не трогается) → tar → chmod → sha256sum -c.",
         "Финальная доставка (ВМ kkmw-ubuntu, ~/kkmw, 152 МБ, свободно 15 ГБ): sha256 каждого файла сошёлся — KKMindWave 16 (main bce7102), MindWaveCore 607 (main ffa7086), BodyMonitorCore 84 (main de92e6b), GnauralCore 1102 (main 0048e99), SharedPasCore 9 (main ef852b6), VendorsCore 37 (main ea77fa6), SpectrumCore 408 (master dccb849), HostKitCore 78 (main 0a31a22), Gnauralcity 27 (main 14d643a) — всего 2368 файлов; HEAD и ветка каждого репо на ВМ равны локальным; неотслеживаемых на ВМ — 0 в каждом из девяти (git status --porcelain --untracked-files=all).",
         "Проверены три пути: доставка с нуля (снимок kkmw-stand, клоны из бандлов), повторная (fetch из бандла; корень подтянул новый коммит), git add -N (пробный vm/zz-probe-add-n.txt доехал побайтно и на ВМ числится «A»; после git rm --cached локально следующая доставка его убрала — clean). Найдено и исправлено по ходу: git bundle verify требует репозитория (снят), неотслеживаемый остаток add -N (clean), checkout без -f поверх наложенного tar (checkout -f).",
-        "Неотслеживаемое не доставлено: локально в корне ?? .github/, schedule, в MindWaveCore/Gnauralcity — *.bak, AppCore.popups — на ВМ их нет (untracked=0, файлов ровно по git ls-files -c). Лаборатория kbool: отпечаток после шага = до LMX1.1 (cmp)."
+        "Неотслеживаемое не доставлено: локально в корне ?? .github/, schedule, в MindWaveCore/Gnauralcity — *.bak, AppCore.popups — на ВМ их нет (untracked=0, файлов ровно по git ls-files -c). Лаборатория kbool: каждое изменяющее действие драйвера прошло сверку «до == после»; итоговый отпечаток против утреннего ОТЛИЧАЕТСЯ только по kb-debian — в 12:05:55 у неё удалён снимок clean-bashes и переписан kb-debian.vbox, пока она работала (параллельная работа в лаборатории kbool, не драйвер: kb-debian вне allow-list, сверки до/после наших действий её не поймали). kb-ubuntu.vbox: sha256 прежний c70de3f2d069…, но время изменения — 2026-11-22 11:45:33: clonevm переписал файл теми же байтами (kb-ubuntu.vbox-prev не тронут, Snapshots/ и Logs/ не тронуты)."
       ]
     },
     {
@@ -1206,6 +1206,11 @@
       "at": "2026-11-22",
       "step": "LMX1.2",
       "note": "done: доставка девяти репо на kkmw-ubuntu — sha256 2368 файлов, HEAD и ветки равны, неотслеживаемых 0; пути с нуля / повторный / git add -N."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "LMX1.2",
+      "note": "Поправка evidence LMX1.1/LMX1.2: итоговый отпечаток kbool отличается по kb-debian (параллельная работа лаборатории); kb-ubuntu.vbox переписан clonevm теми же байтами (mtime)."
     }
   ]
 }
