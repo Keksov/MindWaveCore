@@ -144,7 +144,7 @@
       "id": "PTB1.4",
       "phase": "3. Корпус",
       "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
-      "status": "blocked",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "PTB1.3"
@@ -153,7 +153,7 @@
       "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": "Штатный откат не сошёлся (PTB-D5 → находка F-0129, стоп): испорченный F-0121 файл корпуса (голос 17 entry 20 duration 1.5e12) новый движок отказывается дампить, сервер отвечает 500, редактор Forest не открывает — Ctrl+Z отматывать нечего. Нужно решение владельца: пересев корпуса с его согласия или иной путь (F-0129, «expected»).",
+      "blockedReason": null,
       "evidence": [
         "Страховочная копия до отката (байтами): ForestMeditation.gnaural (sha 610de1c87ad0), localappdata/KKSoundCore/projects (553 КБ, журналы), initial-meta.json, metrics.jsonl — в scratchpad сессии (…/scratchpad/ptb/corpus-backup).",
         "node src/corpus-rollback.ts --label=PTB1.4: exit 1; metrics: ok=false, presses=30, shaBefore=shaAfter=610de1c87ad0, shaSeed=4b9b5c72d516, headBefore=headAfter=mwr0h2vq-4, persistOk=true, sweptModelFuzz=1 (проект noname вне посева), prunedRenders=9. В ui-diag строки клиента «[journal] OPEN» для Forest нет (для noname — есть).",
@@ -208,6 +208,11 @@
       "at": "2026-11-22",
       "step": "PTB1.4",
       "note": "PTB1.4 blocked: штатный откат корпуса mindwave не сошёлся — испорченный файл новый движок не дампит (500), редактор его не открывает, журнал не отмотать. Находка F-0129; пересев — только с согласия владельца (PTB-D5). Доклад владельцу."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.4",
+      "note": "Владелец: «1. Пересев» (треб. 4). PTB1.4 → active (было blocked: откат не сходился, F-0129). Пересев — corpus-seed.ts --from-host=gnauralcity (тот же трек 4b9b5c72d516), старый корпус переименовывается рядом."
     }
   ]
 }
