@@ -144,7 +144,7 @@
       "id": "PTB1.4",
       "phase": "3. Корпус",
       "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
-      "status": "active",
+      "status": "blocked",
       "executor": "opus",
       "dependsOn": [
         "PTB1.3"
@@ -153,7 +153,7 @@
       "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": null,
+      "blockedReason": "Пре-ролл перед четвёртым прогоном (под сторожем памяти) не сошёлся: журнал проекта после оборванного третьего прогона начинается с базы smwrzzvd9-base, а не с посева — Ctrl+Z до посева не дотягивается. Повтор T-05/T-02 — только после пересева, с согласия владельца (PTB-D5).",
       "evidence": [
         "Страховочная копия до отката (байтами): ForestMeditation.gnaural (sha 610de1c87ad0), localappdata/KKSoundCore/projects (553 КБ, журналы), initial-meta.json, metrics.jsonl — в scratchpad сессии (…/scratchpad/ptb/corpus-backup).",
         "node src/corpus-rollback.ts --label=PTB1.4: exit 1; metrics: ok=false, presses=30, shaBefore=shaAfter=610de1c87ad0, shaSeed=4b9b5c72d516, headBefore=headAfter=mwr0h2vq-4, persistOk=true, sweptModelFuzz=1 (проект noname вне посева), prunedRenders=9. В ui-diag строки клиента «[journal] OPEN» для Forest нет (для noname — есть).",
@@ -171,7 +171,9 @@
         "Откат после T-05: presses=150, sweptModelFuzz=113, prunedRenders=140, shaBefore 33f77596b515 → shaAfter 14f16f503faa ≠ посев, headBefore mwrxh2ok-1 → headAfter smwrwsj7q-base (база журнала уже НЕ посевная smwrqho7q-base), персист восстановлен из посева. Файл 14f16f503faa движок принимает (--validate-strict ok:true, --dump-schedule exit 0; голос 0 — 1492 с, голос 30 — 1500 с). Корпус в этом состоянии оставлен для разбора.",
         "Третий прогон (после пересева: corpus-seed --from-host=gnauralcity, seed-persist, warmup 447 мс, откат PTB1.4-PRE2 ok — файл и персист = посев; старый корпус — uitest/corpus/forest-retired-2026-11-22-2, 3,5 ГБ, не удалён): corpus-runner --only=T-05,T-02 (артефакты uitest/artifacts/forest-2026-11-22-15-28-36) оборван перезапуском машины в 19:21 (exit 0xC000013A), T-05 — 9 фазз-прогонов до обрыва, model-fuzz оборван; T-02 и откат не выполнены; корпус после обрыва не на посеве (расписание 9cf5987cb1b9, персист ≠ посев).",
         "В оборванном T-05 признаков F-0121 нет: «engine limit» — 0, «auto-write FAILED» — 0 (T-05.log + T-05.ui-diag.log). Таймауты есть: «ответа нет» — 15, «отказ после» — 17, [finding] hang — 4.",
-        "Нехватка памяти машины во всех трёх прогонах T-05 — SpectrumCoreFftwWorkerProbe.exe 5,3–10,6 ГБ (журнал Windows, событие 2004: 14:38, 14:54, 17:12, 18:37) — находка F-0131, связана с F-0130."
+        "Нехватка памяти машины во всех трёх прогонах T-05 — SpectrumCoreFftwWorkerProbe.exe 5,3–10,6 ГБ (журнал Windows, событие 2004: 14:38, 14:54, 17:12, 18:37) — находка F-0131, связана с F-0130.",
+        "Четвёртый прогон под сторожем памяти (scratchpad mem-guard.ps1: раннер запускает сам, замер раз в 10 с, стоп при свободной физической памяти < 4 ГБ): corpus-runner --only=T-05,T-02 (артефакты uitest/artifacts/forest-2026-11-22-16-31-47) — пре-ролл ok=false: presses=50, shaBefore 9cf5987cb1b9 → shaAfter ff0f636f3eab ≠ посев 4b9b5c72d516, headBefore mws1hbhn-1 → headAfter mws18u25-t (head перестал двигаться), prunedRenders=462; раннер вышел exit=1 до T-05. Сторож: minFree 12,72 ГБ, процесса спектрограммы за минуту не было, остановка не понадобилась.",
+        "След клиента отката (server/var/ui-diag.log, сессия 14jh): «journal ADOPTED steps=183 cursor=183 anchor=smwrzzvd9-base head=mws1hbhn-1» — база журнала сменилась во время оборванного прогона, посевной базы в журнале больше нет; одна запись файла — «Ответа нет 3000 мс» (cause=offline), затем записана."
       ]
     },
     {
@@ -241,6 +243,11 @@
       "at": "2026-11-22",
       "step": "PTB1.4",
       "note": "Владелец: «1 и 2» (треб. 6) — находка F-0131 (память процесса спектрограммы, связь с F-0130) и повтор T-05 только под сторожем памяти (замер раз в 10 с, остановка дерева раннера при свободной физической памяти < 4 ГБ). Третий прогон был оборван перезапуском машины; F-0121 в нём не проявилась."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.4",
+      "note": "PTB1.4 blocked: пре-ролл четвёртого прогона (под сторожем памяти) не сошёлся — журнал после оборванного прогона стоит на базе smwrzzvd9-base, не на посеве. Нужен пересев — только с согласия владельца (PTB-D5). Доклад владельцу."
     }
   ]
 }
