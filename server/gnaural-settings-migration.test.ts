@@ -232,3 +232,21 @@ describe("GCY3.4 (GCY-D24): однократный перенос настрое
     expect(log).toEqual([])
   })
 })
+
+// analysis-memory AMS1.2 (F-0131, риск плана «Миграция настроек MindWave»): настройка памяти анализов проходит через
+// мигрированный стор хоста. В базе журнала её никогда не было — перенос её не пишет, файл без поля читается
+// умолчаниями; записанная после переноса переживает перезапуск, а повторный старт её не затирает.
+describe("AMS1.2: analysisMemory через мигрированный стор MindWave", () => {
+  test("после переноса — умолчания без поля в файле; записанное переживает перезапуск вместе с корнем", () => {
+    const runtimeDir = nextRuntimeDir()
+    seedDatabase(runtimeDir, (aStore) => aStore.updateProjectSettings({ userDataRoot: OWNER_ROOT }))
+    const first = startLikeServer(runtimeDir, [])
+    expect(first.getAnalysisMemory()).toEqual({ keepClosedShown: false, budgetGb: 3 })
+    expect(fileJson(runtimeDir)).toEqual({ schemaVersion: 1, userDataRoot: OWNER_ROOT, newProjectDefaults: null })
+
+    expect(first.updateAnalysisMemory({ keepClosedShown: true, budgetGb: 10 })).toEqual({ keepClosedShown: true, budgetGb: 10 })
+    const second = startLikeServer(runtimeDir, [])
+    expect(second.getAnalysisMemory()).toEqual({ keepClosedShown: true, budgetGb: 10 })
+    expect(second.getProjectSettings()).toEqual({ userDataRoot: OWNER_ROOT })
+  })
+})
