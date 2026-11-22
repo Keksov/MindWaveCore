@@ -3238,14 +3238,21 @@ T-38 сверяет его начало), у каждого контрола э�
 отсоединённое окно остаются. T-197 [5].
 
 ### QA-I108 — Значение, которое движок не посчитает, не попадает ни в модель, ни в файл; проверка и дамп движка согласны
-- **Область:** поля времени точки — форма точки (`GnauralCore/ui/composables/use-point-inspector.ts`, `commitForm`,
-  `commitRowTime`, `commitAllRows`) и живая правка (`use-gtrack-lanes.ts`, PCV-D18); движок — `--validate-strict` и
-  `--dump-schedule` (`GnauralCore/cli/core/GnauralSchedule.pas`, `absoluteEnd := Round(totalDur * GNAURAL_SAMPLE_RATE)`)
-- **Стережёт:** нет замка — его заводит план исправления F-0121
+- **Область:** поля времени точки — форма точки, ячейка времени и «Применить» таблицы (`GnauralCore/ui/composables/use-point-inspector.ts`
+  → `use-gtrack-lanes.ts` `applyPointEdit`/`setPointTime`/`setMultiplePointValues`, `refuseFieldEdit`), живая правка (PCV-D18),
+  предел — `GnauralCore/ui/composables/voice-duration-limit.ts`; движок — `--validate-strict` (`GnauralValidate.pas`, находка
+  `voice-too-long`) и `--dump-schedule` (`GnauralSchedule.pas`, `calibrateVoice`, `GNAURAL_MAX_VOICE_DURATION_SEC`)
+- **Стережёт:** T-198 (uitest, настоящий жест в поле «Время»); юниты — `GnauralCore/ui/composables/voice-duration-limit.test.ts`
+  (формула, согласие TS ↔ Pascal по исходнику и exe, отказ в слое дорожек), замок движка —
+  `GnauralCore/server/gnaural-voice-duration-limit.test.ts`
 - **Происхождение:** F-0121 (R-2026-11-22-01, T-05): фазз набрал в поле «Время» 1.5e31 с; вердикт владельца 2026-11-22 —
   «Баг: граница в поле + движок»
 
-Длительность расписания у движка — целое число сэмплов в Int64: предел ≈ 2.09·10^14 с (9.22·10^18 / 44100). Значение за
+Время голоса движок считает в сэмплах типа Cardinal (`absoluteStart`/`absoluteEnd`, `FcurrentSampleCount`, `csc`): предел суммы
+длительностей голоса — (2^32 − 1) / 44100 ≈ 97391,5486 с (27 ч 03 мин), поле принимает время до 97391,548 с (сетка 1 мс файла).
+Первоначальная запись здесь называла Int64 и ≈ 2.09·10^14 с — замер PTB1.1 её опроверг: за 2^32 сэмплов время МОЛЧА
+заворачивалось (голос 97392 с кончался на 0,451 с), EInvalidOp был лишь дальним краем; владелец 2026-11-22 — «27 ч, как в
+движке». Значение за
 пределом поле времени не принимает (отказ понятным текстом), и в модель, журнал и файл оно не уходит — ни по Enter/blur,
 ни живой правкой по мере набора. Движок, получив такой файл (правка снаружи, старый файл), отвечает внятной ошибкой
 валидации, а не «Invalid floating point operation»; `--validate-strict` и `--dump-schedule` на одном и том же файле
