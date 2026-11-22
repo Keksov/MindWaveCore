@@ -109,19 +109,32 @@
       "id": "AMS1.3",
       "phase": "2. Настройка",
       "title": "Окно настроек, раздел «Аудио-кэш»: переключатель и порог в ГБ, тексты ru/en, отказ вне границ, сохранение через ручку AMS1.2",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "AMS1.2"
       ],
       "artifacts": [
-        "GnauralCore/ui/settings/GnauralSettingsTab.vue"
+        "GnauralCore/ui/settings/GnauralSettingsTab.vue",
+        "GnauralCore/ui/settings/analysis-memory-form.ts",
+        "GnauralCore/ui/settings/analysis-memory-form.test.ts",
+        "GnauralCore/ui/settings/settings-tab-actions.test.ts",
+        "GnauralCore/ui/audio-api.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/request-failure-voice.test.ts",
+        "GnauralCore/ui/request-idempotency.test.ts"
       ],
       "verify": "юнит формы (умолчания, отказ вне 1..64, сохранение); MindWaveCore/ui и Gnauralcity/ui — bun run typecheck и bun run build; GnauralCore bun run test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-22",
+      "finishedAt": "2026-11-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus. Коммит GnauralCore 64b16a4.",
+        "Раздел «Аудио-кэш» (GnauralSettingsTab.vue), над списком кэша: заголовок «Память анализов спектра» и пояснение; q-toggle «Не освобождать закрытые анализы показанного трека» (формулировка владельца, AMS-D2) с подсказкой — сохраняется сразу, отказ — откат к сохранённому; q-input «Порог памяти анализов, ГБ» (type=number, min 1, max 64, подсказка «От 1 до 64 ГБ, по умолчанию 3») с кнопкой «Сохранить» и Enter — вне 1..64 отказ формы на месте «Нужно целое число от 1 до 64», кнопка недоступна, на сервер негодное не уходит; успех — тост «Настройка памяти анализов сохранена»; отказ загрузки/записи — баннер на месте, без тоста (CALLER_TELLS), подробность — console.info. Логика — settings/analysis-memory-form.ts (граница — общая с сервером, ui/settings/analysis-memory.ts из AMS1.2); вкладка зовёт audioApi.fetchAnalysisMemory/putAnalysisMemory (новые, idempotent(CALLER_TELLS)). Тексты ru/en — 11 ключей settings.analysisMemory*.",
+        "Тесты: analysis-memory-form.test.ts 5 (умолчания до загрузки и при отказе; границы — 1/3/64 годны, «0», «65», «2.5», пусто, «abc», «-1», «1e1», «010x» — null, на сервер ни одного PUT; тело сохранения порога — {сохранённый переключатель, новый порог}; переключатель сохраняется с сохранённым, а не набранным порогом, набранное не затирается; отказ записи — откат и сообщение). settings-tab-actions.test.ts +4 на НАСТОЯЩЕЙ вкладке (compiler-sfc) и настоящем audioApi с подменённым fetch: загрузка {true,10} → поля, PUT → ответ сервера, тост, свидетель молчит; отказ загрузки 500 — memoryFailure LoadFailed, умолчания, без тоста; отказ записи — откат переключателя, SaveFailed, без тоста; шаблон раздела «Аудио-кэш» на ru и en — заголовок, пояснения, ключей settings.analysisMemory* в выводе нет, баннер отказа отрисован словами (render раздела — новый параметр renderTab). Описи: request-failure-voice (AUDIO_CASES 'silent' и два места вызова CALLER_TELLS с замками) и request-idempotency ('repeat'). Набор settings/ + описи: 70 pass / 0 fail.",
+        "GnauralCore `bun run test`: 3177 pass, 9 skip, 1 fail за 188,0 с — тот же PCV1.3 на корпусе, изменённом остановленным T-05 (evidence AMS1.1). MindWaveCore/ui и Gnauralcity/ui: `bun run typecheck` (app + tests) чисто, `bun run build` — Build succeeded оба (по одному, ни с чем параллельно). HostKitCore не тронут."
+      ]
     },
     {
       "id": "AMS1.4",
@@ -174,6 +187,11 @@
       "at": "2026-11-22",
       "step": "AMS1.2",
       "note": "Сделано (GnauralCore 3387a88, MindWaveCore 9646b0e). Поле analysisMemory в файле настроек необязательное (пишется, только когда задано) — так файл и вызовы write() до AMS1.2 остаются действительными без миграции. Правило формы вынесено в ui/settings/analysis-memory.ts: его же возьмёт форма AMS1.3. Строка про ручку /api/analysis-memory в описании модуля (корневой CLAUDE.md, список fetch) не добавлена — файл рабочего пространства, правит владелец."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "AMS1.3",
+      "note": "Сделано (GnauralCore 64b16a4). Порог сохраняется кнопкой, а не на каждое нажатие: «10» иначе уходило бы на сервер сначала как «1». В живом приложении форма ещё не смотрена — это AMS1.4 (сценарий на собранном UI) и AMS1.5 (владелец)."
     }
   ]
 }
