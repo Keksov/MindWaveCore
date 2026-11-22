@@ -168,7 +168,10 @@
         "Путь найден по журналу корпуса (undo-log/seg-00000001.jsonl) и следу: время последней точки голоса 0 — point-move 1492 → 14922 (mwrwpjrt-1t) → 149226 (mwrwpmzu-21) → 1492268 (mwrwqcpg-3m), голоса 30 — 1500 → 15003 → 150033: фаззер дописывал цифры в ячейку времени. Ключ живой правки — row-time:0:37: это ветка 'apply-row-time' в ui/composables/use-track-editor.ts (applyTableAction → editField → m.movePoint), а не setPointTime слоя дорожек, где стоит отказ PTB1.2. Ячейка (PointTableView.commitRowTimeNow) на коммите отказывала и слала live-end — gtracks.settleLiveEdit фиксировал уже применённое живое значение одним шагом.",
         "Исправление (GnauralCore c623c17, дополнение PTB1.2 в объёме PTB-D3 — «ячейка времени таблицы точек»): слой дорожек отдаёт refuseFieldEdit; ветки 'apply-row-time' и 'apply-all-rows' редактора дорожки судят набранное время pointTimeWithinEngineLimit до мутации и отказывают тем же refuseFieldEdit (открытая живая правка возвращается к состоянию до ввода, live-end ничего не фиксирует). Замок — ui/composables/track-editor.test.ts «track editor point table: time past the engine limit (PTB-D3)» на настоящих синглтонах: 14922 живьём → 149226 живьём → live-end — модель прежняя, шагов 0; 1.5e31 живьём и коммитом — то же; «Применить всё» с одной строкой 1e12 — отказ всей пачки; на пределе 97391.548 — один шаг. Красный до (копия use-track-editor.ts из HEAD): падает на живом 149226 (строка 168); зелёный после.",
         "Другие отказы повтора — таймауты F-0130 снова: /api/projects/section — отказ после 8 попыток за 34–37 с (seed 1250807847, 1250807848, 1250807849), /api/projects/open — 32 с (1250807849), hang 35 с (1250807845); model-fuzz seed 1250807855 — /api/audio/schedule без ответа 35545 мс после SwitchTab(АУДИО) и клик по кнопке editor по сроку 30 с. Насколько их усиливают бесконечные повторы отвергнутой записи — не разобрано.",
-        "Откат после T-05: presses=150, sweptModelFuzz=113, prunedRenders=140, shaBefore 33f77596b515 → shaAfter 14f16f503faa ≠ посев, headBefore mwrxh2ok-1 → headAfter smwrwsj7q-base (база журнала уже НЕ посевная smwrqho7q-base), персист восстановлен из посева. Файл 14f16f503faa движок принимает (--validate-strict ok:true, --dump-schedule exit 0; голос 0 — 1492 с, голос 30 — 1500 с). Корпус в этом состоянии оставлен для разбора."
+        "Откат после T-05: presses=150, sweptModelFuzz=113, prunedRenders=140, shaBefore 33f77596b515 → shaAfter 14f16f503faa ≠ посев, headBefore mwrxh2ok-1 → headAfter smwrwsj7q-base (база журнала уже НЕ посевная smwrqho7q-base), персист восстановлен из посева. Файл 14f16f503faa движок принимает (--validate-strict ok:true, --dump-schedule exit 0; голос 0 — 1492 с, голос 30 — 1500 с). Корпус в этом состоянии оставлен для разбора.",
+        "Третий прогон (после пересева: corpus-seed --from-host=gnauralcity, seed-persist, warmup 447 мс, откат PTB1.4-PRE2 ok — файл и персист = посев; старый корпус — uitest/corpus/forest-retired-2026-11-22-2, 3,5 ГБ, не удалён): corpus-runner --only=T-05,T-02 (артефакты uitest/artifacts/forest-2026-11-22-15-28-36) оборван перезапуском машины в 19:21 (exit 0xC000013A), T-05 — 9 фазз-прогонов до обрыва, model-fuzz оборван; T-02 и откат не выполнены; корпус после обрыва не на посеве (расписание 9cf5987cb1b9, персист ≠ посев).",
+        "В оборванном T-05 признаков F-0121 нет: «engine limit» — 0, «auto-write FAILED» — 0 (T-05.log + T-05.ui-diag.log). Таймауты есть: «ответа нет» — 15, «отказ после» — 17, [finding] hang — 4.",
+        "Нехватка памяти машины во всех трёх прогонах T-05 — SpectrumCoreFftwWorkerProbe.exe 5,3–10,6 ГБ (журнал Windows, событие 2004: 14:38, 14:54, 17:12, 18:37) — находка F-0131, связана с F-0130."
       ]
     },
     {
@@ -233,6 +236,11 @@
       "at": "2026-11-22",
       "step": "PTB1.4",
       "note": "Владелец: «Пересев + повтор (Recommended)» (треб. 5). PTB1.4 → active (было blocked: дыра PTB1.2 в редакторе дорожки, закрыта GnauralCore c623c17; корпус не на посеве). Пересев тем же путём (corpus-seed.ts --from-host=gnauralcity), нынешний корпус переименовывается рядом; затем corpus-runner --only=T-05,T-02; нет признаков F-0121 — done, таймауты в F-0130; затем PAUSE PTB1.5."
+    },
+    {
+      "at": "2026-11-22",
+      "step": "PTB1.4",
+      "note": "Владелец: «1 и 2» (треб. 6) — находка F-0131 (память процесса спектрограммы, связь с F-0130) и повтор T-05 только под сторожем памяти (замер раз в 10 с, остановка дерева раннера при свободной физической памяти < 4 ГБ). Третий прогон был оборван перезапуском машины; F-0121 в нём не проявилась."
     }
   ]
 }
