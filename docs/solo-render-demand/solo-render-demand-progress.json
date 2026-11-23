@@ -85,7 +85,7 @@
       "id": "SRD1.2",
       "phase": "1. Сервер",
       "title": "Протокол spectrogram:cancel-open, заявка модулем, карта открытий в полёте в сессии, проброс сигнала acquire → createEntry → renderOnce; ответ отменённому; юнит-замки сессии (SRD-D4)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SRD1.1"
@@ -98,10 +98,18 @@
         "GnauralCore/server/spectrogram-session-cancel-open.test.ts"
       ],
       "verify": "юнит-замки на настоящей SpectrogramSession (подставные рендер и воркер): cancel-open открытия в полёте — рендер брошен, ответ spectrogram:error «отменено»; второе открытие того же набора не задето; отмена после регистрации — анализ жив, openCount не тронут; неизвестный id — ничего; refs кэша WAV после отмены не утекают; красные до, зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-23",
+      "finishedAt": "2026-11-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus (executor opus). Коммит GnauralCore 14c2042.",
+        "Протокол (ui/protocol/spectrogram.ts): SpectrogramCancelOpenRequest { type: \"spectrogram:cancel-open\", requestId } в объединении клиента и SPECTROGRAM_CLIENT_TYPES (гард: только с requestId-строкой); SPECTROGRAM_OPEN_CANCELLED = \"open cancelled by client\". server-ws.ts: cancel-open — мимо очереди и без ответа, socketSpectrogram.get(socket)?.cancelOpen(id) (сессию ради него не заводит); заявка по форме — тот же isSpectrogramClientMessage.",
+        "Сессия (spectrogram-session.ts): openCancels requestId → AbortController от прихода открытия до ответа (снимается в finally, своё); cancelOpen(id) — abort + след «open cancelled requestId=… (client: superseded or unmounted)», неизвестный/повторный — ничего; проверка отмены после ожидания в цепочке графика (SWR1.2), перед acquire и перед регистрацией (хэндл отпускается); RenderWithdrawnError из acquire → spectrogram:error «open cancelled by client»; в dispatch — ветка cancel-open (мимо очереди, как open). Источник (spectrogram-audio-source.ts): SpectrogramAcquireOptions.signal → createEntry → wavCache({signal}); audio-render.ts spectrogramWavCache → renderOnce({signal}) — файл ВНЕ artifacts шага (мост кэша WAV к пропуску), правка в одну строку.",
+        "Замки: новый spectrogram-session-cancel-open.test.ts (настоящая сессия + настоящий createRenderPass в подставном источнике): (1) четыре открытия разных наборов в полёте, три отменены — ответы «отменено», оборван старейший (killed [pid «0»]), stats {inFlight:3, abandoned:2}, живой не понижен, след «open cancelled requestId=o1»; (2) два открытия одного набора с разными окнами (разные графики, один рендер) — отмена первого: priorities [], abandoned 0, второе — opened; (3) отмена после регистрации — анализ жив (point-query), следа отмены нет; (4) отмена открытия, ждущего в цепочке своего графика, — ответ «отменено», acquire не вызван (1 вызов на два открытия); (5) неизвестный id — ничего, гард. render-priority.test.ts + «SRD1.2»: настоящая цепочка SpectrogramAudioSource → createAudioRenderer.spectrogramWavCache → renderPass — отозванный acquire: RenderWithdrawnError, idle по PID рендера, {inFlight:1, abandoned:1}; после досчёта следующее открытие берёт WAV из кэша без второго процесса. spectrogram-session-render-demand.test.ts: ожидание параметров acquire сверяет activate и наличие несработавшего signal (раньше toEqual({activate:true}) — теперь в параметрах ещё и сигнал).",
+        "Красный до: пять правленых файлов шага (session, audio-source, audio-render, server-ws, ui/protocol/spectrogram.ts) из HEAD копией, свои — в scratchpad, затем возвращены: cancel-open.test — файл не загружается (0 pass / 1 fail: нет экспорта SPECTROGRAM_OPEN_CANCELLED; до добавления протокола — 0 pass / 5 fail: cancelOpen is not a function, сигнал не доходит до acquire), render-priority — 5/1 fail (новый тест), render-demand — 5/1 fail. Зелёный: четыре файла (cancel-open, render-priority, render-demand, render-pass) 30 pass / 0 fail дважды; после правки типа в замке (pidOf(...)!) cancel-open 5/0 ещё дважды.",
+        "GnauralCore bun run test: 3188 pass / 9 skip / 0 fail, 3197 тестов в 243 файлах, 176 с. MindWaveCore/server bun run test: 119 pass / 0 fail. MindWaveCore/server bun run typecheck: первый прогон — TS2769 в замке (number | undefined в toEqual), исправлено, повтор — чисто. Дополнительно (протокол в ui/): MindWaveCore/ui bun run typecheck (app + tests) — exit 0.",
+        "Вне объёма (замечено): prewarmChunks (IR8.3) при открытии запускает синтез кусков спектра мимо очереди и отменой не останавливается — это короткие рендеры участков, не полные; не в SRD-D1."
+      ]
     },
     {
       "id": "SRD2.1",
@@ -190,6 +198,16 @@
       "at": "2026-11-23",
       "step": "SRD1.1",
       "note": "SRD1.1 done: отзыв ждущего в render-pass (GnauralCore 037364c); замки красные до (3 fail), зелёные дважды; GnauralCore 3182/0 fail, MindWaveCore/server 119/0, typecheck чисто."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD1.2",
+      "note": "SRD1.2 → active."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD1.2",
+      "note": "SRD1.2 done: spectrogram:cancel-open (GnauralCore 14c2042); замки красные до, зелёные дважды; GnauralCore 3188/0 fail, MindWaveCore/server 119/0, typecheck сервера и UI MindWave чисто."
     }
   ]
 }
