@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-11-22",
-  "nextId": 133,
+  "nextId": 134,
   "findings": [
     {
       "id": "F-0017",
@@ -4826,7 +4826,37 @@
       "regressionTest": null,
       "ownerVerdict": null,
       "notes": [
-        "Заведена 2026-11-23 из F-0130 (вердикт владельца), без анализа: факты трёх прогонов PTB1.4. В F-0130 записано, что бурей рендеров симптом не объясняется — откат идёт на новом сервере песочницы."
+        "Заведена 2026-11-23 из F-0130 (вердикт владельца), без анализа: факты трёх прогонов PTB1.4. В F-0130 записано, что бурей рендеров симптом не объясняется — откат идёт на новом сервере песочницы.",
+        "2026-11-23, SRD3.2 (T-05 после solo-render-demand, артефакты uitest/artifacts/forest-2026-11-23-09-33-30): откат после T-05 — ok=false, presses=120, shaBefore f3b0606e1393 → shaAfter de42fc5a3b1d, headAfter smwse3smr-base (посевная база), persistRestored=1. Повторный откат SRD3.2-after: headBefore mwtc3bjn-0 (в журнале снова шаг) → smwse3smr-base, файл de42fc5a3b1d → 280bf16242c2 ≠ посев. Третий SRD3.2-after2: head на базе до и после, файл 280bf16242c2 до и после — устойчиво ≠ посев 4b9b5c72d516 (в прошлых прогонах «следующий откат доводил» — здесь нет). Корпус оставлен так (пересев — только с согласия владельца)."
+      ],
+      "updatedAt": "2026-11-23"
+    },
+    {
+      "id": "F-0133",
+      "title": "T-05 на корпусе mindwave (после solo-render-demand): 16 «chunk render 0-66150000» (кусок во весь файл, 1500 с) одновременно по 38–58 с — рендеры кусков идут мимо единого пропуска рендеров",
+      "area": "GnauralCore/server/spectrogram-session.ts (renderChunkOnce → audioSource.renderRangeToWav; заплатка IR8.2 / прогрев IR8.3)",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-23",
+      "source": {
+        "layer": "scenario",
+        "run": null,
+        "detail": "Шаг SRD3.2 плана docs/solo-render-demand: HK_UITEST_HOST=mindwave corpus-runner --only=T-05 под сторожем памяти, корпус на посеве (4b9b5c72d516). Артефакты uitest/artifacts/forest-2026-11-23-09-33-30."
+      },
+      "repro": [
+        "uitest/artifacts/forest-2026-11-23-09-33-30/T-05.ui-diag.log: 156 строк «chunk render», из них 16 — «chunk render 0-66150000» (весь файл) с ms=38618…58747, концы 13:52:25–13:52:58 UTC; наибольшее число одновременных рендеров кусков — 16 (13:52:25). Медиана всех «chunk render» прогона — 2270 мс.",
+        "Перед ними (13:50:08–13:50:17 UTC) — строки «patch solo=<набор> … ranges=…» для многих наборов соло (заплатки IR8.2 по графикам с разными наборами).",
+        "Рендеры кусков идут через audioSource.renderRangeToWav, а не через renderOnce единого пропуска (render-pass.ts): приоритет и потолок брошенных SWR-D5 / SRD-D1 на них не действуют.",
+        "В этом прогоне таймаутов сервера нет («отказ после» 0, «ответа нет» 0); одновременных полных рендеров через пропуск — не больше 5."
+      ],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "Заведена 2026-11-23 из замера SRD3.2 (solo-render-demand), без анализа. Связана с F-0130 (та же машина, тот же жест фазза), но путь другой: SRD-D7 выводил скорость и прочие рендеры за объём плана; prewarmChunks отменой не останавливается (замечено в SRD1.2)."
       ],
       "updatedAt": "2026-11-23"
     }
