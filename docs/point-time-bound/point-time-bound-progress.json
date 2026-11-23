@@ -3,7 +3,7 @@
   "plan": "point-time-bound",
   "planDoc": "point-time-bound-plan.md",
   "title": "Граница времени точки: поле и движок (F-0121)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-11-22",
   "updatedAt": "2026-11-23",
   "decisions": [
@@ -196,7 +196,7 @@
       "id": "PTB1.5",
       "phase": "4. Приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0121",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "PTB1.4"
@@ -204,9 +204,11 @@
       "artifacts": [],
       "verify": "слово владельца",
       "startedAt": "2026-11-23",
-      "finishedAt": null,
+      "finishedAt": "2026-11-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-11-23 (треб. 10): «Принято». Закрытие находки — /qa close F-0121."
+      ]
     }
   ],
   "log": [
@@ -304,6 +306,11 @@
       "at": "2026-11-23",
       "step": "PTB1.5",
       "note": "PTB1.5 (PAUSE) active: приёмка владельцем — доклад, ждём слова."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "PTB1.5",
+      "note": "Приёмка владельца: «Принято» (треб. 10). PTB1.5 done, план done; далее /qa close F-0121."
     }
   ]
 }
