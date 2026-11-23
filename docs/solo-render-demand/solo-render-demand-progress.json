@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "plan": "solo-render-demand",
+  "planDoc": "solo-render-demand-plan.md",
+  "title": "Рендер прежнего набора соло, которого никто не ждёт, уходит в idle и под потолок брошенных (F-0130)",
+  "status": "active",
+  "createdAt": "2026-11-23",
+  "updatedAt": "2026-11-23",
+  "decisions": [
+    {
+      "id": "SRD-D1",
+      "title": "Рендер, который не ждёт ни один график и ни один проигрыватель, сразу «брошен»: idle и потолок SWR-D5 (2, старейший обрывается); живой спрос — как сегодня",
+      "decidedAt": "2026-11-23",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-23 (треб. 1), «Баг: понижать старые (Recommended)»: «Рендер прежнего набора соло, которого больше никто не ждёт, сразу уходит в низкий приоритет и под потолок «брошенных» (не больше двух, старейший обрывается) — как с F-0131 для анализов.»"
+    },
+    {
+      "id": "SRD-D2",
+      "title": "Спрос — у открытия, а не у файла: отозванный ждущий выбывает из расчёта уровня; другое открытие того же рендера свой спрос сохраняет",
+      "decidedAt": "2026-11-23",
+      "by": "claude",
+      "rationale": "spectrogram-audio-source.ts:612 — fileKey = projectIdentityKey(path), без набора соло; несколько графиков одного файла законно открыты с разными наборами (F-0118), устаревание — свойство графика, знает его только клиент."
+    },
+    {
+      "id": "SRD-D3",
+      "title": "render-pass: renderOnce принимает сигнал отзыва своего ждущего; отзыв — убрать ждущего, recomputeAll, отвергнуть его обещание RenderWithdrawnError; рендер идёт для остальных или как брошенный",
+      "decidedAt": "2026-11-23",
+      "by": "claude",
+      "rationale": "Шапка render-pass.ts: «рендер с живым спросом потолком не ограничен и не обрывается никогда» — уровень считается по ждущим; ждущего сегодня не убрать до завершения рендера."
+    },
+    {
+      "id": "SRD-D4",
+      "title": "Протокол: spectrogram:cancel-open { requestId } — сессия отзывает спрос открытия в полёте, отвечает ему spectrogram:error «отменено»; после регистрации и для неизвестного id — ничего; заявка по форме",
+      "decidedAt": "2026-11-23",
+      "by": "claude",
+      "rationale": "Пока рендер идёт, analysisId нет — закрыть нечего (releaseOrphanOpen AMS-D3 срабатывает только после ответа); в ui/protocol/spectrogram.ts нет сообщения «открытие больше не нужно»."
+    },
+    {
+      "id": "SRD-D5",
+      "title": "Клиент use-spectrogram.ts шлёт cancel-open для перебитого открытия (mySeq !== openSeq) и для открытий размонтированного графика; поздний opened по-прежнему закрывается (AMS-D3)",
+      "decidedAt": "2026-11-23",
+      "by": "claude",
+      "rationale": "Клиент уже знает о перебитых открытиях (openSeq, «opened SUPERSEDED (ignored)») и открытиях в полёте (openRequests) — сообщает серверу только после ответа."
+    },
+    {
+      "id": "SRD-D6",
+      "title": "Совместимость: invalid-message старого MindWave / отброс Gnauralcity на cancel-open — без console.error; старый клиент с новым сервером — как сегодня",
+      "decidedAt": "2026-11-23",
+      "by": "claude",
+      "rationale": "Фазз заводит находку на любой console.error; память «Новая ручка ломает mounted»."
+    },
+    {
+      "id": "SRD-D7",
+      "title": "Вне объёма: откат после T-05 (F-0132), рендеры проигрывателя, спрос «фон», скорость рендера",
+      "decidedAt": "2026-11-23",
+      "by": "claude",
+      "rationale": "Второй симптом F-0130 по вердикту владельца выделен в F-0132; остальное не названо в требовании."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SRD1.1",
+      "phase": "1. Сервер",
+      "title": "Пропуск: отзыв ждущего в render-pass.ts (сигнал, RenderWithdrawnError, пересчёт и потолок), шапка модуля; юнит-замки (SRD-D1–D3)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/render-pass.ts",
+        "GnauralCore/server/render-pass.test.ts"
+      ],
+      "verify": "юнит-замки: active, пять наборов, четыре отозваны — живой один (normal), брошенных ≤ 2, старейшие оборваны, отозванные обещания — RenderWithdrawnError; два ждущих одного рендера, отозван один — рендер живой, второй получает путь; отзыв после завершения — ничего; dropOwner/release-file — прежнее; красные до (копия, не checkout), зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRD1.2",
+      "phase": "1. Сервер",
+      "title": "Протокол spectrogram:cancel-open, заявка модулем, карта открытий в полёте в сессии, проброс сигнала acquire → createEntry → renderOnce; ответ отменённому; юнит-замки сессии (SRD-D4)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRD1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/protocol/spectrogram.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/spectrogram-session-cancel-open.test.ts"
+      ],
+      "verify": "юнит-замки на настоящей SpectrogramSession (подставные рендер и воркер): cancel-open открытия в полёте — рендер брошен, ответ spectrogram:error «отменено»; второе открытие того же набора не задето; отмена после регистрации — анализ жив, openCount не тронут; неизвестный id — ничего; refs кэша WAV после отмены не утекают; красные до, зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRD2.1",
+      "phase": "2. Клиент",
+      "title": "use-spectrogram.ts: cancel-open перебитого открытия и открытий размонтированного графика; ответ старого сервера без console.error; юнит-замки (SRD-D5, SRD-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRD1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-spectrogram.ts",
+        "GnauralCore/ui/composables/srd-cancel-open.test.ts"
+      ],
+      "verify": "юнит-замки: два открытия подряд — отмена с requestId первого; размонтирование с открытием в полёте — отмена; поздний opened перебитого — close (AMS-D3); красные до, зелёные дважды; GnauralCore bun run test; typecheck и build обоих хостов (GCY-D19); HostKitCore bun test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRD3.1",
+      "phase": "3. Замок и замер",
+      "title": "Регрессионный замок uitest scenario-solo-render-demand.ts (gnauralcity, QA-I109): серия смен соло кнопкой графика — прежние рендеры понижены и под потолком при открытой вкладке; контроль без смен; tests.json fast/night",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRD2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-solo-render-demand.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "красный на сборке ДО SRD1.1 (подмена копией, затем возврат), зелёный дважды на текущей; длительность фикстуры — замером рендера, причина в шапке; соседи T-199, T-196 зелёные",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRD3.2",
+      "phase": "3. Замок и замер",
+      "title": "Замер на корпусе mindwave: corpus-runner --only=T-05 под сторожем памяти; одновременные рендеры, chunk render, находки-сроки против прогона 2026-11-23",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRD3.1"
+      ],
+      "artifacts": [],
+      "verify": "числа в evidence (корзины одновременных рендеров, медиана/выбросы chunk render, «отказ после»/«ответа нет»/hang) против 2026-11-23 (до 19, медиана 4574 мс, 4 «отказ после»); буря > живые графики + 2 брошенных не повторяется; сроки остаются — новая находка, доклад на PAUSE",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRD3.3",
+      "phase": "4. Приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0130",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRD3.2"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-23",
+      "step": null,
+      "note": "План написан по находке F-0130 (/qa plan F-0130): вердикт владельца «Баг: понижать старые». Исполнение — /fix solo-render-demand в новой сессии."
+    }
+  ]
+}
