@@ -115,7 +115,7 @@
       "id": "SRD2.1",
       "phase": "2. Клиент",
       "title": "use-spectrogram.ts: cancel-open перебитого открытия и открытий размонтированного графика; ответ старого сервера без console.error; юнит-замки (SRD-D5, SRD-D6)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SRD1.2"
@@ -125,10 +125,16 @@
         "GnauralCore/ui/composables/srd-cancel-open.test.ts"
       ],
       "verify": "юнит-замки: два открытия подряд — отмена с requestId первого; размонтирование с открытием в полёте — отмена; поздний opened перебитого — close (AMS-D3); красные до, зелёные дважды; GnauralCore bun run test; typecheck и build обоих хостов (GCY-D19); HostKitCore bun test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-23",
+      "finishedAt": "2026-11-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus (executor opus). Коммит GnauralCore 3adb928.",
+        "use-spectrogram.ts: cancelOpensInFlight(why) — всем открытиям из openRequests, которым отмена ещё не уходила (cancelledOpens), шлёт {type:\"spectrogram:cancel-open\", requestId} и пишет resynthDiag «open superseded -> cancel-open»; зовётся там, где экземпляр сам считает открытие перебитым: в open() перед новым запросом («new open»), в close() после openSeq+=1 («close»), в dispose() («unmount»). forgetOpen снимает учёт при ответе/отказе. Поздний opened перебитого по-прежнему закрывается releaseOrphanOpen (AMS-D3). Ответ «отменено» идёт по существующей ветке перебитого открытия (reject «open superseded», вызывающие глотают) — error.value не трогается.",
+        "Замки ui/composables/srd-cancel-open.test.ts (фальшивый ws, ответы вручную): (1) два открытия подряд — отмена ровно первого, поздний opened перебитого закрыт (closes [A]), анализ B; (2) три подряд — отмены [o0, o1] по одному разу; (3) close({keepFrame}) с открытием в полёте — отмена; (4) размонтирование (scope.stop) без close — отмена, поздний opened закрыт; (5) контроль: ответ «отменено» — error.value null, console.error не вызван; (6) контроль: обычная пара open → close — отмен нет. Красный до (use-spectrogram.ts из HEAD копией, затем возвращён): 2 pass / 4 fail — проходят только контроли (5) и (6). Зелёный: вместе с f0131-orphan-open-close.test.ts 12 pass / 0 fail дважды.",
+        "GnauralCore bun run test: 3194 pass / 9 skip / 0 fail. MindWaveCore/ui bun run typecheck (app + tests) exit 0, bun run build — Build succeeded. Gnauralcity/ui bun run typecheck exit 0, bun run build — Build succeeded. HostKitCore bun test (без пути): 190 pass / 0 fail.",
+        "Пограничный случай (замечено при ревью, для замера SRD3.2): «закрыть и сразу открыть тот же набор» без правки звука — отмена на миг делает рендер брошенным, новое открытие возвращает ему спрос; если в этот миг уже два других брошенных, потолок может оборвать именно его, и рендер начнётся заново. Редко (нужны два брошенных одновременно); замер T-05 покажет, есть ли такие перезапуски."
+      ]
     },
     {
       "id": "SRD3.1",
@@ -208,6 +214,16 @@
       "at": "2026-11-23",
       "step": "SRD1.2",
       "note": "SRD1.2 done: spectrogram:cancel-open (GnauralCore 14c2042); замки красные до, зелёные дважды; GnauralCore 3188/0 fail, MindWaveCore/server 119/0, typecheck сервера и UI MindWave чисто."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD2.1",
+      "note": "SRD2.1 → active."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD2.1",
+      "note": "SRD2.1 done: клиент шлёт cancel-open (GnauralCore 3adb928); замки красные до (4 fail), зелёные дважды; GnauralCore 3194/0, оба хоста typecheck+build, HostKitCore 190/0."
     }
   ]
 }
