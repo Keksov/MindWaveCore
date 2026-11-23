@@ -3,9 +3,9 @@
   "plan": "solo-render-demand",
   "planDoc": "solo-render-demand-plan.md",
   "title": "Рендер прежнего набора соло, которого никто не ждёт, уходит в idle и под потолок брошенных (F-0130)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-11-23",
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-11-24",
   "decisions": [
     {
       "id": "SRD-D1",
@@ -190,7 +190,7 @@
       "id": "SRD3.3",
       "phase": "4. Приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0130",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SRD3.2"
@@ -198,9 +198,11 @@
       "artifacts": [],
       "verify": "слово владельца",
       "startedAt": "2026-11-23",
-      "finishedAt": null,
+      "finishedAt": "2026-11-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец 2026-11-24 (треб. 2): «Принято». Закрытие находки — /qa close F-0130. По корпусу mindwave (треб. 3): «Пересеять сейчас» — вне шагов плана, факты в F-0132."
+      ]
     }
   ],
   "log": [
@@ -263,6 +265,11 @@
       "at": "2026-11-23",
       "step": "SRD3.3",
       "note": "SRD3.3 (PAUSE) active: приёмка владельцем — доклад, ждём слова."
+    },
+    {
+      "at": "2026-11-24",
+      "step": "SRD3.3",
+      "note": "Приёмка владельца: «Принято» (треб. 2). SRD3.3 done, план done; далее /qa close F-0130. Корпус mindwave — «Пересеять сейчас» (треб. 3)."
     }
   ]
 }
