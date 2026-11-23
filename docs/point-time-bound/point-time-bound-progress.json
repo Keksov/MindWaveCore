@@ -144,7 +144,7 @@
       "id": "PTB1.4",
       "phase": "3. Корпус",
       "title": "Корпус mindwave: штатный откат corpus-rollback.ts, затем корпус-раннер --only=T-05,T-02 (PTB-D5)",
-      "status": "blocked",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "PTB1.3"
@@ -153,7 +153,7 @@
       "verify": "откат сошёлся: sha файла Forest = посев 4b9b5c72d516…, персист = посев; T-05 и T-02 — тест=0 откат=0; после отката GnauralCore bun run test целиком зелёный (PCV1.3 читает корпус mindwave — красный с PTB1.1 только из-за порчи F-0121); не сошёлся — blocked, новая находка, доклад владельцу",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": "Сторож памяти снова остановил T-05 (6-й фазз-прогон из 15, свободно 3,77 ГБ < 4 ГБ при 27,8 ГБ ОЗУ и фоне ~9–10 ГБ свободных — VS Code, два Firefox, Gnauralcity владельца, TransLab с вызовами claude -p). Процесс спектрограммы прогона — не выше 827 МБ (F-0131 исправлена). T-02 и откат не выполнены, корпус не на посеве. Нужно решение владельца: как гонять T-05 на этой машине.",
+      "blockedReason": null,
       "evidence": [
         "Страховочная копия до отката (байтами): ForestMeditation.gnaural (sha 610de1c87ad0), localappdata/KKSoundCore/projects (553 КБ, журналы), initial-meta.json, metrics.jsonl — в scratchpad сессии (…/scratchpad/ptb/corpus-backup).",
         "node src/corpus-rollback.ts --label=PTB1.4: exit 1; metrics: ok=false, presses=30, shaBefore=shaAfter=610de1c87ad0, shaSeed=4b9b5c72d516, headBefore=headAfter=mwr0h2vq-4, persistOk=true, sweptModelFuzz=1 (проект noname вне посева), prunedRenders=9. В ui-diag строки клиента «[journal] OPEN» для Forest нет (для noname — есть).",
@@ -283,6 +283,11 @@
       "at": "2026-11-23",
       "step": "PTB1.4",
       "note": "PTB1.4 blocked: сторож памяти остановил T-05 на 6-м фазз-прогоне (свободно 3,77 ГБ); спектрограмма ≤ 827 МБ — F-0131 исправлена, нехватку дают фон машины и рендеры прогона. Сторож по устаревшему снимку убил чужой процесс (claude -p TransLab) — исправлен. F-0121 не проявилась. Доклад владельцу: как гонять T-05."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "PTB1.4",
+      "note": "Владелец: «Повтор, когда освободите память» (треб. 9), затем «Продолжай» — TransLab, Firefox и Gnauralcity закрыты, свободно 14,3 ГБ (commit 20,8 ГБ). PTB1.4 → active: откат (пре-ролл раннера; не сойдётся — пересев) и полный T-05 + T-02 под исправленным сторожем, порог 4 ГБ."
     }
   ]
 }
