@@ -15,7 +15,8 @@
 // прогон иначе становятся входом первого теста. Не сошёлся — серия не начинается: результаты на
 // неизвестном входе стоят столько же, сколько непрогнанные. Перед каждым тестом в лог пишется
 // отпечаток входа (sha расписания, секции персиста против посева) — F-0058 была входом, которого
-// не видел никто.
+// не видел никто. F-0120: откат после теста не сошёлся — перед следующим корпусным тестом того же хоста
+// откат повторяется; не сошёлся и повтор — тест не запускается («НЕ ЗАПУЩЕН» в сводке, серия красная).
 //
 // GCY5.1 (план gnauralcity, GCY-D31): хост — у каждого теста свой, из поля `host` его записи. Раннер
 // ставит его тесту (и откату) в `HK_UITEST_HOST`, корпус берёт ЭТОГО хоста, след — сервера ЭТОГО хоста.
@@ -211,8 +212,14 @@ interface Row {
   readonly seconds: number
   /** GCY3.3: трасса теста потеряна (ui-diag.log исчез) — строка краснеет, как и при exit≠0. */
   readonly trailProblem: string | null
+  /** F-0120: тест НЕ запущен — вход корпуса не посевной и повторный откат не сошёлся. */
+  readonly notRun: string | null
 }
 const rows: Row[] = []
+// F-0120 (триаж 2026-11-23): хосты, чей корпус последний откат НЕ вернул к посеву. Без этого учёта
+// следующий корпусный тест хоста шёл на том, что оставил упавший предыдущий, — ровно то, что CP2.2
+// запрещает (оба красных T-02 F-0120 стартовали на ≠ посеве после несошедшегося отката T-05).
+const dirtyHosts = new Set<string>()
 
 console.log(`[runner] профиль: ${plan.map((aT) => aT.id).join(", ")}`)
 for (const host of [...new Set(plan.map(hostOf))]) {
@@ -268,8 +275,22 @@ for (const test of plan) {
   const uiDiagTrail = uiDiagTrailFor(host)
   console.log(`\n[runner] ${test.id} (${test.kind}, хост ${host}${corpusMode ? ", корпус" : ", своя песочница"}): ${test.cmd}`)
   if (!corpusMode) console.log(`[runner] корпус этому тесту не даётся: ${test.corpusUnsafeReason ?? "причина не записана"}`)
-  if (sandboxCorpus !== null) console.log(`[runner] вход ${test.id}: ${await describeCorpusInput(sandboxCorpus)}`)
   const t0 = Date.now()
+  // F-0120: прошлый откат хоста не сошёлся — ещё один откат до теста (второй, как показали прогоны PTB1.4,
+  // обычно доводит файл до посева); не сошёлся и он — тест не запускается, строка сводки говорит почему.
+  if (corpusMode && dirtyHosts.has(host)) {
+    const label = `PRE-${test.id}`
+    console.log(`[runner] вход ${test.id}: прошлый откат хоста ${host} не сошёлся — повторный откат (${label})`)
+    const retryExit = await run(`node src/corpus-rollback.ts --label=${label}`, join(runDir, `${label}.rollback.log`), childEnv(host))
+    if (retryExit !== 0) {
+      const reason = `вход не посевной: повторный откат ${label} не сошёлся (exit=${retryExit})`
+      console.error(`[runner] ${test.id}: НЕ ЗАПУЩЕН — ${reason}`)
+      rows.push({ id: test.id, exit: -1, rollbackExit: retryExit, seconds: Math.round((Date.now() - t0) / 1000), trailProblem: null, notRun: reason })
+      continue
+    }
+    dirtyHosts.delete(host)
+  }
+  if (sandboxCorpus !== null) console.log(`[runner] вход ${test.id}: ${await describeCorpusInput(sandboxCorpus)}`)
   const uiDiagExisted = await uiDiagTrail.exists()
   const uiDiagOffset = await uiDiagTrail.size()
   // GCY4.4 (GCY-D38): корпус — под новым именем; старое снимается всегда (childEnv). GCY5.1: хост — этого теста.
@@ -287,9 +308,10 @@ for (const test of plan) {
       join(runDir, `${test.id}.rollback.log`),
       childEnv(host),
     )
+    if (rollbackExit !== 0) dirtyHosts.add(host)
   }
   const seconds = Math.round((Date.now() - t0) / 1000)
-  rows.push({ id: test.id, exit, rollbackExit, seconds, trailProblem })
+  rows.push({ id: test.id, exit, rollbackExit, seconds, trailProblem, notRun: null })
   console.log(`[runner] ${test.id}: exit=${exit} rollback=${rollbackExit} за ${seconds}с`)
 }
 
@@ -298,6 +320,10 @@ console.log(`\n[runner] ===== СВОДКА (${runDir}) =====`)
 for (const row of rows) {
   const verdict = rowFailed(row) ? "FAIL" : "OK"
   const trail = row.trailProblem === null ? "" : ` СЛЕД: ${row.trailProblem}`
+  if (row.notRun !== null) {
+    console.log(`  ${row.id}: НЕ ЗАПУЩЕН — ${row.notRun} ${row.seconds}с FAIL`)
+    continue
+  }
   console.log(`  ${row.id}: тест=${row.exit} откат=${row.rollbackExit} ${row.seconds}с ${verdict}${trail}`)
 }
 const failed = rows.filter(rowFailed)
