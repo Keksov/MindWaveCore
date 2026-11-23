@@ -4484,7 +4484,7 @@
       "title": "Время точки без верхней границы: значение ≳ 2·10^14 с (набрано в форме точки, живая правка PCV-D18) — движок на дампе падает «ERROR: Invalid floating point operation», автозапись отклоняется и повторяется без конца, откат корпуса не сходится (T-05)",
       "area": "GnauralCore: ui/composables/use-point-inspector.ts (commitForm: timeSec только Math.max(0, …)), use-gtrack-lanes.ts (applyPointEdit/автозапись), cli/core/GnauralSchedule.pas:754 (Round(totalDur * GNAURAL_SAMPLE_RATE) в Int64); корпус-откат uitest/src/corpus-rollback.ts",
       "severity": "medium",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-11-22",
       "source": {
         "layer": "scenario",
@@ -4501,7 +4501,7 @@
       "actual": "Поле принимает любое число ≥ 0; значение ≳ 2·10^14 с уходит в живую правку и автозапись, движок на дампе бросает EInvalidOp («Invalid floating point operation»), сервер отклоняет запись, клиент повторяет её сериями, а откат корпуса после такого прогона не сходится (файл ≠ посев). --validate-strict тот же файл пропускает.",
       "invariant": "QA-I108",
       "plan": "docs/point-time-bound",
-      "regressionTest": null,
+      "regressionTest": "T-198",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-11-22",
@@ -4511,7 +4511,8 @@
       "notes": [
         "Триаж 2026-11-22: воспроизведено детерминированно на движке (проба в scratchpad: sed по duration + настоящий Gnaural.exe HEAD, sha a01cecafcec6). Не регрессия FPC: Round в Int64 за пределом диапазона — старая строка; новое с 31.10 — живая правка поля (PCV-D18), из-за которой набранное фаззом значение попадает в файл. 28.10 (R-2026-10-28-06) — 15 фазз-прогонов, 0 находок; 22.11 — 6 из 6 с этой ошибкой.",
         "Вердикт владельца 2026-11-22: «Баг: граница в поле + движок» — поле времени отказывает понятным текстом на значении, которое движок не посчитает; --validate-strict такой файл отклоняет, --dump-schedule отвечает внятной ошибкой, а не EInvalidOp; плюс замок uitest.",
-        "Корпус mindwave (владелец 2026-11-22, «Откат после починки»): не трогать до исправления F-0121, затем штатный откат; не сойдётся и тогда — отдельная находка и пересев только с согласия владельца."
+        "Корпус mindwave (владелец 2026-11-22, «Откат после починки»): не трогать до исправления F-0121, затем штатный откат; не сойдётся и тогда — отдельная находка и пересев только с согласия владельца.",
+        "2026-11-23, /qa close: план docs/point-time-bound done, приёмка владельца «Принято» (PTB1.5). Замок T-198 (scenario-point-time-bound.ts, хост gnauralcity, профили fast/full/night): красный на сборке до PTB1.2 и зелёный дважды — PTB1.3 (MindWaveCore 1bb7d28); повтор на текущем коде (после analysis-memory, Gnauralcity/ui пересобран) — 17/0, exit 0. Движок — замок CLI PTB1.1, юниты поля — voice-duration-limit.test.ts, ячейка таблицы точек — track-editor.test.ts (GnauralCore c623c17). Корпус mindwave на посеве; 34 фазз-прогона T-05 после c623c17 без отказа движка (PTB1.4)."
       ],
       "updatedAt": "2026-11-22"
     },
