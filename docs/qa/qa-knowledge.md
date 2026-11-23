@@ -3285,7 +3285,10 @@ T-38 сверяет его начало), у каждого контрола э�
 ### QA-I109 — Рендер, которого никто не ждёт, не держит машину: прежний набор соло уходит в idle и под потолок брошенных
 - **Область:** пропуск рендеров `GnauralCore/server/render-pass.ts` (уровни спроса «живой / фон / брошен», потолок брошенных
   SWR-D5), спрос вкладки на рендер — `GnauralCore/server/spectrogram-audio-source.ts` (`fileKey = projectIdentityKey(path)`)
-- **Стережёт:** нет замка (будет последним шагом плана по F-0130)
+- **Стережёт:** T-200 (`scenario-solo-render-demand.ts`, gnauralcity: 5 смен набора «в общем спектре» кнопкой — отмены,
+  отозванные ждущие, понижения и обрывы при открытой вкладке, после серии обычный приоритет у ≤ 2 Gnaural.exe); юниты —
+  `GnauralCore/server/render-pass.test.ts` («SRD1.1»), `spectrogram-session-cancel-open.test.ts`, `render-priority.test.ts`
+  («SRD1.2»), `GnauralCore/ui/composables/srd-cancel-open.test.ts`
 - **Происхождение:** F-0130 (PTB1.4, T-05 2026-11-22/23); вердикт владельца 2026-11-23 — «Баг: понижать старые»
 
 Каждый новый набор «соло» (приглушение, видимость голосов) — свой полный рендер файла; у ForestMeditation это ~75 с и

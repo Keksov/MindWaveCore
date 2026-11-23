@@ -140,7 +140,7 @@
       "id": "SRD3.1",
       "phase": "3. Замок и замер",
       "title": "Регрессионный замок uitest scenario-solo-render-demand.ts (gnauralcity, QA-I109): серия смен соло кнопкой графика — прежние рендеры понижены и под потолком при открытой вкладке; контроль без смен; tests.json fast/night",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SRD2.1"
@@ -151,10 +151,17 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "красный на сборке ДО SRD1.1 (подмена копией, затем возврат), зелёный дважды на текущей; длительность фикстуры — замером рендера, причина в шапке; соседи T-199, T-196 зелёные",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-23",
+      "finishedAt": "2026-11-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus (executor opus). Сценарий uitest/src/scenario-solo-render-demand.ts, T-200 в tests.json (guards QA-I109, профили fast/full/night, corpusSafe:false с причиной, nextId 201), «Стережёт: T-200» у QA-I109.",
+        "Длительность фикстуры — замер (scratchpad render-time.mjs, Gnaural.exe GnauralCore/cli/build/x64, «<in> -o <out>» как у сервера): 4 голоса — 600 с 1559 мс, 1800 с 4884 мс, 3600 с 10774 мс; 1 голос — 3600 с 7690 мс, 7200 с 15481 мс; 2 голоса — 3600 с 8954 мс, 7200 с 18195 мс. Взято SEC = 3000 (самый лёгкий набор ≈6,4 с против серии 5 × 600 мс); посылка проверяется прогоном ([0] рендеры промежуточных наборов к концу серии не досчитаны ≥ 3).",
+        "Жест: кнопка graphic_eq полосы (как T-199), путь наборов mix → 1,2,3 → 2,3 → 0,2,3 → 0,3 → 3. Свидетели: след сервера (source acquire по наборам, «open cancelled requestId=», «render ждущий отозван/понижен до idle (брошен)/ОБОРВАН брошенный (третий) файл=<свой>», «wav ОТРЕНДЕРЕН ЗАНОВО solo=<набор>») и ОС (PowerShell: Gnaural.exe с меткой каталога песочницы в командной строке + PriorityClass) через 800 мс после серии; итог — графики нарисованы, «no active analysis» и pageerror нет. Контроль: пока шёл первый рендер — обрывов своего файла 0.",
+        "Красный до: семь файлов GnauralCore (server: audio-render, render-pass, server-ws, spectrogram-audio-source, spectrogram-session; ui: composables/use-spectrogram, protocol/spectrogram) из 037364c~1 копией (свои — в scratchpad), Gnauralcity/ui пересобран: exit 1, 10 прошло / 5 не прошло — отмен 0, отзывов 0, понижений 0, обрывов 0, после серии Gnaural.exe песочницы 5 процессов, все Normal; посылка (4 из 4 наборов дошли, 4 в полёте) и итог зелёные. Файлы возвращены (git status GnauralCore чистый), UI пересобран, оставленная красным прогоном песочница удалена по полному пути.",
+        "Зелёный трижды на текущей сборке (прогон 1 до подмены, 2 и 3 после возврата): 15 прошло / 0, серия ~3,5 с; после серии 3 процесса — 1 Normal (последний набор), 2 Idle (брошенные под потолком); обрывов 2; отмен и отзывов по 16 на 4 промежуточных набора (по 4 графика-открытия на набор). До серии в каждом зелёном прогоне 1 понижение и 1 отмена (открытие, перебитое при загрузке раскладки), обрывов 0.",
+        "Соседи на той же сборке: T-199 scenario-analysis-memory — 15/0, T-196 scenario-analysis-count-shown — 9/0. validate-qa: OK (200 тестов, 273 тестовых файла достижимы verify)."
+      ]
     },
     {
       "id": "SRD3.2",
@@ -224,6 +231,16 @@
       "at": "2026-11-23",
       "step": "SRD2.1",
       "note": "SRD2.1 done: клиент шлёт cancel-open (GnauralCore 3adb928); замки красные до (4 fail), зелёные дважды; GnauralCore 3194/0, оба хоста typecheck+build, HostKitCore 190/0."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD3.1",
+      "note": "SRD3.1 → active."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD3.1",
+      "note": "SRD3.1 done: замок T-200 — красный на коде до SRD1.1 (5 не прошло, 5 Normal-процессов), зелёный трижды (1 Normal / 2 Idle, 2 обрыва); соседи T-199, T-196 зелёные."
     }
   ]
 }
