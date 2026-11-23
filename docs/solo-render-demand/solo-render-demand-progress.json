@@ -62,7 +62,7 @@
       "id": "SRD1.1",
       "phase": "1. Сервер",
       "title": "Пропуск: отзыв ждущего в render-pass.ts (сигнал, RenderWithdrawnError, пересчёт и потолок), шапка модуля; юнит-замки (SRD-D1–D3)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -70,10 +70,16 @@
         "GnauralCore/server/render-pass.test.ts"
       ],
       "verify": "юнит-замки: active, пять наборов, четыре отозваны — живой один (normal), брошенных ≤ 2, старейшие оборваны, отозванные обещания — RenderWithdrawnError; два ждущих одного рендера, отозван один — рендер живой, второй получает путь; отзыв после завершения — ничего; dropOwner/release-file — прежнее; красные до (копия, не checkout), зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-23",
+      "finishedAt": "2026-11-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus (executor opus). Коммит GnauralCore 037364c.",
+        "render-pass.ts: RenderRequest.signal (AbortSignal) — отзыв ЭТОГО ждущего; withdraw(job, waiter): ждущий удалён из набора, строка следа «render ждущий отозван (осталось N) файл=… pid=… ms=…», recompute + enforceCap; waitFor: обещание ждущего — путь кэша / отказ рендера / RenderWithdrawnError при отзыве (слушатель снимается по завершении); отозванный до вызова — RenderWithdrawnError без запуска и без присоединения. Новый класс RenderWithdrawnError (name). Шапка модуля — правило SRD-D2/D3. Живой спрос по-прежнему без потолка.",
+        "Замки render-pass.test.ts, describe «SRD1.1»: (1) пять наборов соло одной живой вкладки, четыре прежних отозваны — отозванные отвергнуты RenderWithdrawnError, оборваны mix и s046 (killed [101,102]), stats {inFlight:3, abandoned:2}, idle только у четырёх отозванных, живой без понижения, строка «ждущий отозван (осталось 0)»; (2) два ждущих одного рендера, отозван первый — priorities [], abandoned 0, waiterCount 1, второй получил путь кэша; (3) контроль: отзыв после завершения — ничего (проходит и до правки — так и задумано); (4) отозванный до вызова — рендер не запущен, к идущему не присоединился.",
+        "Красный до: render-pass.ts из HEAD копией (свой — в scratchpad, затем возвращён): 10 pass / 3 fail — (1) и (2) зависают по сроку 5 с (обещание отозванного не отвергается никогда), (4) — «Expected true / Received false». Зелёный после: 13 pass / 0 fail дважды.",
+        "GnauralCore bun run test (../MindWaveCore/server/bun.exe run test): 3182 pass / 9 skip / 0 fail, 3191 тест в 242 файлах, 179 с. MindWaveCore/server bun run test: 119 pass / 0 fail (12 файлов). MindWaveCore/server bun run typecheck (tsc 5.7.3): exit 0."
+      ]
     },
     {
       "id": "SRD1.2",
@@ -174,6 +180,16 @@
       "at": "2026-11-23",
       "step": null,
       "note": "План написан по находке F-0130 (/qa plan F-0130): вердикт владельца «Баг: понижать старые». Исполнение — /fix solo-render-demand в новой сессии."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD1.1",
+      "note": "SRD1.1 → active (/fix solo-render-demand, владелец вызвал в той же сессии)."
+    },
+    {
+      "at": "2026-11-23",
+      "step": "SRD1.1",
+      "note": "SRD1.1 done: отзыв ждущего в render-pass (GnauralCore 037364c); замки красные до (3 fail), зелёные дважды; GnauralCore 3182/0 fail, MindWaveCore/server 119/0, typecheck чисто."
     }
   ]
 }
