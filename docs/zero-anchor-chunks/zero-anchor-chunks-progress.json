@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "plan": "zero-anchor-chunks",
+  "planDoc": "zero-anchor-chunks-plan.md",
+  "title": "Первая точка голоса на 0 с, откат до базы байт в байт (F-0132); куски графика через единый пропуск рендеров (F-0133)",
+  "status": "active",
+  "createdAt": "2026-11-24",
+  "updatedAt": "2026-11-24",
+  "decisions": [
+    {
+      "id": "ZAC-D1",
+      "title": "Первая точка голоса всегда на 0 с — свойство модели; время первой точки только чтение (таблица, форма), перетаскивание — только по значению",
+      "decidedAt": "2026-11-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-24 (треб. 1), «Баг: первая точка на 0 (Recommended)»: «Первую точку голоса нельзя увести с 0 с (или файл обязан выражать то, что видно); откат до базы обязан давать файл базы байт в байт.»"
+    },
+    {
+      "id": "ZAC-D2",
+      "title": "Удаление первой точки при оставшихся — следующая переезжает на 0 с со своими значениями, остальные на месте; один шаг журнала (и при множественном удалении)",
+      "decidedAt": "2026-11-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-24 (треб. 4), «Следующая встаёт на 0 (Recommended)»: «После удаления первой точки следующая переезжает на 0 с со своими значениями; остальные точки стоят на месте. Всё это одним шагом журнала, файл равен редактору.»"
+    },
+    {
+      "id": "ZAC-D3",
+      "title": "Пересортировка и групповые правки времени не делают первой точку не с нуля; исполнитель обходит все мутаторы точек и перечисляет их в evidence",
+      "decidedAt": "2026-11-24",
+      "by": "claude",
+      "rationale": "gtrack-model.ts: movePoint (clampPointTime — у первой точки нет нижней границы), movePointCrossing (пересортировка — любая точка может стать первой), removePoint правило не держат; appendPoint пустого голоса держит («entries are counted from it»)."
+    },
+    {
+      "id": "ZAC-D4",
+      "title": "Последний рубеж: voiceEntryLines не пишет голос с первой точкой не на 0 — GTrackXmlError",
+      "decidedAt": "2026-11-24",
+      "by": "claude",
+      "rationale": "gtrack-xml.ts voiceEntryLines: duration = разность времён, время первой точки не пишется — модель с первой точкой на t>0 молча пишется голосом, сдвинутым на −t (проба триажа: point-move 0@0→0@100 → в файле 0/0/200). Громкий отказ лучше молчаливого сдвига."
+    },
+    {
+      "id": "ZAC-D5",
+      "title": "Откат до базы — файл базы байт в байт, в том числе через unlogged-write; причина несходящегося отката сначала воспроизводится проигрыванием сохранённого журнала T-05 без браузера",
+      "decidedAt": "2026-11-24",
+      "by": "owner",
+      "rationale": "Треб. 1 (вторая половина варианта). unlogged-write рождает и внешняя правка файла. Причина расхождения не разобрана: голос 22 после отката — две точки на 0 с вместо 104.892 с (артефакты триажа rollback-after-full-soak)."
+    },
+    {
+      "id": "ZAC-D6",
+      "title": "Старые журналы владельца со состояниями «первая точка не на 0» — ревизия только чтением; решение на паузе, если не ноль",
+      "decidedAt": "2026-11-24",
+      "by": "claude",
+      "rationale": "После ZAC-D4 отмена/повтор в такое состояние упрётся в отказ записи; в журнале T-05 такой шаг есть (seq 93)."
+    },
+    {
+      "id": "ZAC-D7",
+      "title": "renderRangeToWav запускает движок через renderOnce пропуска: ключ — путь куска, спрос — как у полного рендера открытия, метка куска в следе",
+      "decidedAt": "2026-11-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-24 (треб. 2), «Баг: куски через пропуск (Recommended)»: «Рендер куска подчиняется тому же единому пропуску, что и полный рендер: видимый график первым, брошенные под потолком, отменённое открытие свой кусок отзывает.» Код: renderGnauralRange = defaultRenderGnauralRange — прямой запуск Gnaural.exe."
+    },
+    {
+      "id": "ZAC-D8",
+      "title": "Отмена открытия отзывает его ждущего куска — у заплатки и у прогрева (отмена по requestId до очереди); отзыв только своего ждущего; RenderWithdrawnError → SPECTROGRAM_OPEN_CANCELLED",
+      "decidedAt": "2026-11-24",
+      "by": "owner",
+      "rationale": "Треб. 2. Проба триажа: cancelOpen сразу после 16 запросов — живых рендеров 16 (куски к открытию не привязаны); prewarmChunks идёт в handle() до очереди."
+    },
+    {
+      "id": "ZAC-D9",
+      "title": "Потолка «живых» кусков в этом плане нет; замер T-05 — числа для решения владельца на паузе",
+      "decidedAt": "2026-11-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-24 (треб. 5), «Сначала замер (Recommended)»: «В этом плане только пропуск, приоритет и отзыв. Замер T-05 покажет, сколько кусков остаётся одновременно; потолок — отдельным решением на финальной паузе, если понадобится.»"
+    }
+  ],
+  "steps": [
+    {
+      "id": "ZAC1.1",
+      "phase": "1. Первая точка и откат (F-0132)",
+      "title": "Модель: первая точка на 0 в GTrackModel и вызовах (ZAC-D1–D3), отказ записи (ZAC-D4); юнит-замки",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/gtrack-xml.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "замки красные до (копия, не checkout), зелёные дважды: movePoint/movePointCrossing первой точки время не меняют; другая точка к 0/левее встаёт после первой; removePoint(0) при оставшихся — следующая на 0 с, значения её, один шаг журнала; множественное удаление с первой — то же; групповая правка времени первую не двигает; voiceEntryLines с первой не на 0 — GTrackXmlError; запись = чтение кругом через segmentsToPoints; обход мутаторов в evidence; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build; HostKitCore bun test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC1.2",
+      "phase": "1. Первая точка и откат (F-0132)",
+      "title": "Экран: время первой точки только чтение (таблица, форма) с подсказкой ru/en; перетаскивание первой точки — только по значению",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/PointTableView.vue",
+        "GnauralCore/ui/components/PointInspectorView.vue"
+      ],
+      "verify": "проба в настоящем приложении (песочница, gnauralcity): ячейка и поле недоступны, подсказка видна, перетаскивание первой точки вправо — время 0, файл = редактор; композабл перетаскивания и локали названы в evidence; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build; GnauralCore bun run test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC1.3",
+      "phase": "1. Первая точка и откат (F-0132)",
+      "title": "Откат через unlogged-write до базы байт в байт (ZAC-D5): проигрывание журнала T-05 без браузера, причина, исправление, замки",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC1.1"
+      ],
+      "artifacts": [],
+      "verify": "причина названа с местом в коде и числами проигрывания (pass1-undo-log-before.json: база + 126 шагов → отмена до базы → первое расхождение с базой); артефакты названы до правки; замки красные до, зелёные дважды: внешняя правка файла со сдвигом голоса + правки после → отмена до базы = база байт в байт; сохранённый журнал T-05 → база; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC1.4",
+      "phase": "1. Первая точка и откат (F-0132)",
+      "title": "Ревизия настоящих журналов владельца только чтением: состояния «первая точка не на 0» (ZAC-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC1.1"
+      ],
+      "artifacts": [],
+      "verify": "число проектов, шагов и состояний «первая точка не на 0» по каждому проекту %LOCALAPPDATA%\\KKSoundCore\\projects; проба открывает файлы только на чтение; итог в evidence, не ноль — на паузу ZAC3.4",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC2.1",
+      "phase": "2. Куски через пропуск (F-0133)",
+      "title": "renderRangeToWav через renderOnce пропуска со спросом открытия и меткой куска (ZAC-D7); юнит-замки",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/audio-render.ts",
+        "GnauralCore/server/render-pass.ts"
+      ],
+      "verify": "юнит: куски разных наборов соло при вкладке фон/закрыта — idle и под потолком брошенных (≤ 2, старейшие оборваны), при активной — живые; общий кусок двух графиков — один рендер; строки следа пропуска у кусков; замки красные до, зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC2.2",
+      "phase": "2. Куски через пропуск (F-0133)",
+      "title": "Отмена открытия отзывает его кусок — у заплатки и у прогрева (ZAC-D8); юнит-замки",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session-cancel-open.test.ts"
+      ],
+      "verify": "проба F-0133 (uitest/artifacts/triage-2026-11-24-f0132-f0133/chunk-concurrency-probe.ts) на новом коде — отменённые отзывают свои куски, кусок другого открытия идёт; отказ отменённого — SPECTROGRAM_OPEN_CANCELLED; прогрев отменённого не держит рендер, отмена раньше прогрева — тоже; замки красные до, зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC3.1",
+      "phase": "3. Замер, замки, приёмка",
+      "title": "Замер T-05 на корпусе mindwave под сторожем памяти + штатный откат раннера",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC1.2",
+        "ZAC1.3",
+        "ZAC2.2"
+      ],
+      "artifacts": [],
+      "verify": "пересборка UI до прогона; откат после T-05 ok:true (файл = посев) — F-0132; по следу: наибольшее число одновременных chunk render, приоритет (Normal/Idle), отзывы и понижения кусков, медиана куска, таймауты сервера — сравнение с 2026-11-23 (16 разом, медиана 2270 мс) — F-0133, числа для ZAC-D9; пересев корпуса — только с согласия владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC3.2",
+      "phase": "3. Замер, замки, приёмка",
+      "title": "Регрессионный замок F-0132: uitest/src/scenario-first-point-zero.ts (порт 3469, gnauralcity)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC1.2",
+        "ZAC1.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-first-point-zero.ts"
+      ],
+      "verify": "время первой точки недоступно в ячейке и форме; перетаскивание вправо — 0; удаление первой — следующая на 0; после каждого жеста файл = редактор, повторное открытие без unlogged-write; Ctrl+Z до базы — исходник байт в байт; красный на коде до ZAC1.1 (копия, не checkout), зелёный дважды",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC3.3",
+      "phase": "3. Замер, замки, приёмка",
+      "title": "Регрессионный замок F-0133: uitest/src/scenario-chunk-render-pass.ts (порт 3470, gnauralcity)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC2.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-chunk-render-pass.ts"
+      ],
+      "verify": "несколько графиков с разными наборами соло, правка с начала голоса, отмена/закрытие графиков: куски через пропуск (строки пропуска с меткой куска), отменённые отозваны, брошенные ≤ 2 и idle, итог видимого графика верный, свидетель — Gnaural.exe песочницы с приоритетом; красный на коде до ZAC2.1, зелёный дважды",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ZAC3.4",
+      "phase": "4. Приёмка",
+      "title": "PAUSE — приёмка владельцем; решения по потолку «живых» кусков (ZAC-D9) и старым журналам (ZAC-D6); затем /qa close F-0132, F-0133",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ZAC3.1",
+        "ZAC3.2",
+        "ZAC3.3",
+        "ZAC1.4"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-24",
+      "step": null,
+      "note": "План написан по находкам F-0132 и F-0133 (/qa plan, одним планом по слову владельца): вердикты «Баг: первая точка на 0», «Баг: куски через пропуск»; удаление первой — «Следующая встаёт на 0»; потолок — «Сначала замер». Исполнение — /fix zero-anchor-chunks в новой сессии."
+    }
+  ]
+}
