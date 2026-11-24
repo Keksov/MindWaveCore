@@ -76,7 +76,7 @@
       "id": "ZAC1.1",
       "phase": "1. Первая точка и откат (F-0132)",
       "title": "Модель: первая точка на 0 в GTrackModel и вызовах (ZAC-D1–D3), отказ записи (ZAC-D4); юнит-замки",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -85,10 +85,17 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "замки красные до (копия, не checkout), зелёные дважды: movePoint/movePointCrossing первой точки время не меняют; другая точка к 0/левее встаёт после первой; removePoint(0) при оставшихся — следующая на 0 с, значения её, один шаг журнала; множественное удаление с первой — то же; групповая правка времени первую не двигает; voiceEntryLines с первой не на 0 — GTrackXmlError; запись = чтение кругом через segmentsToPoints; обход мутаторов в evidence; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build; HostKitCore bun test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-24",
+      "finishedAt": "2026-11-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore fb87a59. Правило в модели (gtrack-model.ts): clampPointTime(index 0) → 0, отсюда movePoint первой точки — время 0; movePointCrossing(0) — время 0, индекс 0, значение применяется; setPointField(0, timeSec) и setPointFields(0, {timeSec}) — время 0; removePoint(0) при оставшихся — следующая на 0 с со своими значениями и id (ZAC-D2); replaceVoicePoints и addVoice отказывают набору с первой точкой не на 0 (assertFirstPointAtZero, ZAC-D3). point-table-ops.ts deletePoints: первая в удаляемых — первая уцелевшая на 0 (оба режима). gtrack-xml.ts voiceEntryLines: первая не на 0 — GTrackXmlError «voice <id> («<имя>»): the first point is at <t> s, not 0» (ZAC-D4).",
+        "Обход мутаторов (ZAC-D3). GTrackModel: setPointField, setPointFields, movePoint, movePointCrossing, removePoint — держат правило; replaceVoicePoints, addVoice (и duplicateVoice через него) — отказ; insertPoint (только строго внутри сегмента — индекс ≥ 1) и appendPoint (пустой голос требует 0) — уже держали; setVoiceDescription/AudioRef/Mono, setCyclic/setScheduleMeta, fixPreparseVoice, removeVoice — времена не трогают; undo/redo/applyDelta и rebase проигрывают записанные состояния — не мутаторы намерения (старые журналы — ZAC1.4/ZAC-D6). Вызовы use-gtrack-lanes.ts: setPointTime и setMultiplePointValues (movePoint), moveSinglePoint (clampPointTime / movePointCrossing), applyPointEdit (movePointCrossing), applyGroupMove — ПРАВЛЕН: первая точка блока не двигается по времени и не ограничивает блок (раньше её «пол» 0 запрещал блоку ехать влево, а вправо уводил её с 0); removeMultiSelection (removePoint по убыванию индекса), deletePointAt/removeSelectedPoint (removePoint), insertPointAt/addFreeHandPoint (insertPoint/appendPoint), addPointAfter (addPointAfterOp — первая не трогается), checkout и branch merge (replaceVoicePoints — отказ на состоянии не с 0), setPointValues (без времени), addVoice/duplicateVoice. use-track-editor.ts: apply-row (без времени), apply-row-time/apply-all-rows (movePoint), delete-rows (deletePoints), insert-after (insertAfter — внутри), paste-rows (pasteAt: ripple на строке 0 кладёт блок с 0, in-place — после якоря), voice-xml (replaceVoicePoints; разбор записей даёт первую на 0). use-point-inspector.ts: commitForm (applyPointEdit), commitRowTime/commitAllRows, editVoicePoints (табличные опы через replaceVoicePoints). use-track-history-source.ts (checkout через replaceVoicePoints), undo-log-adoption.ts:461 (временная модель из файла — первая на 0 по построению), gtrack-lint.ts (setPointFields без времени; removePoint только i > pointIndex ≥ 0), point-inspector-actions.ts (addPointAfter), AudioPage.vue (addVoice/duplicateVoice). voice-create-model.ts: applyVoiceCreateForm — ПРАВЛЕН: время точки 0 черновика не правится (голос из диалога шёл в addVoice с первой точкой не на 0 — тот же F-0132); seedPoint(0), setVoiceCreatePointCount (стабильная сортировка) — держат. Другие репо (MindWaveCore, BodyMonitorCore, Gnauralcity, HostKitCore) этих мутаторов не зовут (git grep — пусто).",
+        "Замок ui/composables/zac-first-point-zero.test.ts, 20 тестов: модель (clampPointTime; movePoint первой ← 50 и ← 5000 — проба триажа — время 0; movePointCrossing(0 → 350) — индекс 0, время 0; другая точка к −40 и к 0 — на 0 ПОСЛЕ первой; setPointField(s) первой; removePoint(0) — [0,300,500], базы [200,300,400], id бывшей второй, 1 шаг, undo/redo; множественное удаление {2,0} одной транзакцией — [0,500]; deletePoints [0,1] in-place и ripple — [0,500], 1 шаг; replaceVoicePoints и addVoice со сдвигом — отказ, модель цела; serializeVoiceEntries первой на 100 — GTrackXmlError /voice 7.*100/), после каждой операции запись = чтение (строки <entry> → записи с началом от 0 → segmentsToPoints = точки модели); слой дорожек на настоящем useGtrackLanes (setPointTime(0 ← 5000), setMultiplePointValues с временем первой 40, applyPointEdit первой на 350, блок {0,1} Ctrl+стрелки +30 и −40 — первая стоит на 0, значения едут у обеих, removeSelectedPoint(0) — 1 шаг и Ctrl+Z назад, removeMultiSelection {0,2}); черновик голоса (время первой формы, вторая к 0 — после первой).",
+        "Красный до (новый файл на коде HEAD до правки — правка ещё не сделана, копия не нужна): 3 pass / 17 fail; зелёными были контроль самой проверки, «другая точка к 0 — после первой» (стабильная сортировка уже держала — ZAC-D3 «закрепить замком») и опустевший голос (GT10.33). После правки: 20 pass / 0 fail.",
+        "Старые тесты, закреплявшие увод первой точки с 0 (план, риск 1: «правится сценарий, а не правило») — полный прогон после правки дал 11 fail, все переписаны под правило: gtrack-model.test.ts «can update a value field while crossing» (теперь пересекает последняя точка; первый случай — отдельный тест ZAC-D1) и clampPointTime (первая: −5 → 0, 15 → 0); np62-free-hand.test.ts «левее первой» (проба-голос [5,15,25] — addVoice теперь отказывает; стало [0,15,25] и клик на −4); point-table-ops.test.ts (удаление первой ripple [0,10,20]−{0} → [0,20]; {0,1} → [0]); voice-create-model.test.ts NP5.1 «пересортировка не трогает точку за пределами» (единственная точка: t=0) и пять тестов NP7.9 (перестановки «первую увели позже второй» больше невозможны — проверяют время первой 0 и стабильную сортировку второй к нулю).",
+        "Verify: GnauralCore `bun run test` дважды — 3215 pass / 9 skip / 0 fail, 3224 теста в 245 файлах (208.7 с и 194.8 с); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` (оба прохода, app + tests) — без ошибок; `bun run build` обоих — exit 0; HostKitCore `bun test` — 190 pass / 0 fail."
+      ]
     },
     {
       "id": "ZAC1.2",
@@ -258,6 +265,16 @@
       "at": "2026-11-24",
       "step": null,
       "note": "План написан по находкам F-0132 и F-0133 (/qa plan, одним планом по слову владельца): вердикты «Баг: первая точка на 0», «Баг: куски через пропуск»; удаление первой — «Следующая встаёт на 0»; потолок — «Сначала замер». Исполнение — /fix zero-anchor-chunks в новой сессии."
+    },
+    {
+      "at": "2026-11-24",
+      "step": "ZAC1.1",
+      "note": "Шаг начат (/fix zero-anchor-chunks)."
+    },
+    {
+      "at": "2026-11-24",
+      "step": "ZAC1.1",
+      "note": "done: первая точка на 0 — правило модели (ZAC-D1–D3), отказ записи (ZAC-D4); замок zac-first-point-zero.test.ts 17 красных до / 20 зелёных; 11 старых тестов переписаны под правило; GnauralCore fb87a59."
     }
   ]
 }
