@@ -174,19 +174,27 @@
       "id": "ZAC2.1",
       "phase": "2. Куски через пропуск (F-0133)",
       "title": "renderRangeToWav через renderOnce пропуска со спросом открытия и меткой куска (ZAC-D7); юнит-замки",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/server/spectrogram-audio-source.ts",
         "GnauralCore/server/audio-render.ts",
-        "GnauralCore/server/render-pass.ts"
+        "GnauralCore/server/render-pass.ts",
+        "GnauralCore/server/server-ws.ts",
+        "GnauralCore/server/server-module.ts",
+        "GnauralCore/server/zac-chunk-render-pass.test.ts"
       ],
       "verify": "юнит: куски разных наборов соло при вкладке фон/закрыта — idle и под потолком брошенных (≤ 2, старейшие оборваны), при активной — живые; общий кусок двух графиков — один рендер; строки следа пропуска у кусков; замки красные до, зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-25",
+      "finishedAt": "2026-11-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 68a164f. spectrogram-audio-source.ts: опция renderPass (Pick<RenderPass,\"renderOnce\">); renderRangeToWav с пропуском запускает движок через renderOnce — ключ resolve(путь куска), спрос { kind: \"tab\", owner, fileKey: projectIdentityKey(файл) } (тот же, что у createEntry полного рендера; без renderDemand — player), метка «<файл> кусок <нач>-<кон>с solo=<набор|mix>», необязательный signal (отзыв своего ждущего — для ZAC2.2); второй вызов с тем же ключом — только ещё один ждущий в пропуске (общее окно rangeRenders); GnauralRangeRenderFn получил aHooks, умолчание зовёт onSpawn(child.pid). audio-render.ts отдаёт chunkRenderPass = { renderOnce: renderPass.renderOnce } (тот же экземпляр пропуска, что у полного рендера); server-module.ts → server-ws.ts (контекст chunkRenderPass) → источник звука сокета. render-pass.ts: у каждого нового рендера строка следа «render начат (обычный|фон|брошен)» — живой кусок раньше не оставлял в следе пропуска ни строки. Хосты (MindWaveCore, Gnauralcity) рендерер напрямую не собирают — правок там нет.",
+        "Замок server/zac-chunk-render-pass.test.ts (настоящие createRenderPass и SpectrogramAudioSource, движок — управляемая заглушка с PID): 16 кусков (15 наборов соло из 4 голосов + микс) при активной вкладке — 16 живых, приоритеты не трогались, stats {inFlight:16, abandoned:0}; вкладка в фон — 16× idle, обрывов 0, abandoned 0; вкладка закрыта — оборваны ровно 14 старейших по вызову (по PID их процессов), stats {inFlight:2, abandoned:2}, 14 ожиданий — RenderAbortedError, 2 уцелевших отдают окно {0, 441000}; кусок закрытой вкладки рождается брошенным — те же 2 под потолком, idle; общий кусок (тот же путь) — 1 вызов движка, 2 ждущих, оба получают окно; след: 16 строк «начат» с «кусок», «понижен до idle (фон)», «ОБОРВАН брошенный», «solo=0,1».",
+        "Красный до: на коде HEAD (файлы подменены копией из git show, затем возвращены) 0 pass / 3 fail — уже после исправления самого теста (он сопоставлял PID по порядку запуска процессов, а пропуск считает старшинство по моменту вызова; теперь PID берётся по пути куска). Зелёный: 3 pass ×2 подряд.",
+        "Verify: GnauralCore `bun run test` с правкой — 5 полных прогонов: №2 и №5 — 3219 pass / 9 skip / 0 fail; №1 — 1 fail ui/view-keys.test.ts (таймаут 16.8 с под параллельным прогоном MindWaveCore/server; отдельно 6/6 за 0.36 с); №3 и №4 — 2–3 fail QF8 в server/project-store.test.ts (таймаут ожидания PowerShell-держателя файла, «holder exited before HELD»; отдельно файл 110/110 ×2; идёт раньше нового замка и пропуск/источник звука не использует; A/B на коде HEAD — один полный прогон 0 fail, так что чувствительность QF8 к нагрузке этим не исключена и не подтверждена). MindWaveCore/server `bun run test` — 119 pass / 0 fail; `bun run typecheck` — exit 0. Выводы — uitest/artifacts/zac-2026-11-24/zac21/."
+      ]
     },
     {
       "id": "ZAC2.2",
@@ -332,6 +340,16 @@
       "at": "2026-11-25",
       "step": "ZAC1.3",
       "note": "done по слову владельца («Вариант 1»): пункт T-05 → база заменён замером проигрывания; сходимость — ZAC3.1."
+    },
+    {
+      "at": "2026-11-25",
+      "step": "ZAC2.1",
+      "note": "Шаг начат."
+    },
+    {
+      "at": "2026-11-25",
+      "step": "ZAC2.1",
+      "note": "done: куски графика через единый пропуск (ключ — путь куска, спрос вкладки, метка, PID); замок 3 красных до / 3 зелёных ×2; GnauralCore 68a164f. Замечено: QF8 (project-store, PowerShell-держатель) таймаутит в 2 из 5 полных прогонов."
     }
   ]
 }
