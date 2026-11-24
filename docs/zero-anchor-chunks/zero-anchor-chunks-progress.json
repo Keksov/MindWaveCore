@@ -101,7 +101,7 @@
       "id": "ZAC1.2",
       "phase": "1. Первая точка и откат (F-0132)",
       "title": "Экран: время первой точки только чтение (таблица, форма) с подсказкой ru/en; перетаскивание первой точки — только по значению",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ZAC1.1"
@@ -111,10 +111,15 @@
         "GnauralCore/ui/components/PointInspectorView.vue"
       ],
       "verify": "проба в настоящем приложении (песочница, gnauralcity): ячейка и поле недоступны, подсказка видна, перетаскивание первой точки вправо — время 0, файл = редактор; композабл перетаскивания и локали названы в evidence; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build; GnauralCore bun run test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-24",
+      "finishedAt": "2026-11-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore f90e156. PointTableView.vue: ячейка времени строки с pointIndex 0 — readonly (+ data-first-point-time), Alt+стрелка (useFieldBigStep) её не шагает, подсказка AppTooltip. PointInspectorView.vue: поле «Время» при позиционном номере 1 (живая точка и редактор первой точки «Диалога создания голоса», voiceCreateSnapshots pointNumber = index+1) — readonly, Alt+стрелка не шагает, та же подсказка. Локали: audio.gtrackFirstPointTimeLocked в i18n/ru.json и en.json («Первая точка голоса всегда стоит на 0 с: файл хранит длительности, поэтому её время не правится (значения — правятся).»).",
+        "Перетаскивание: композабл — GTrackView.vue (emit drag-move: время и значение курсора) → TracksPanel.vue → use-gtrack-lanes.ts dragPoint → moveSinglePoint (clamp: clampPointTime, crossover: movePointCrossing) / applyGroupMove; время первой точки держат они с ZAC1.1, отрисовка идёт из модели — правки GTrackView не понадобилось (вершина остаётся на x оси нуля).",
+        "Проба в настоящем приложении: uitest/artifacts/zac-2026-11-24/zac12-probe.ts (HK_UITEST_HOST=gnauralcity, порт 3481, песочница в scratchpad, node; UI обоих хостов пересобран перед пробой), вывод zac12-probe-run1.txt — 14 PASS / 0 FAIL: Ctrl-драг первой вершины на 150 с и вверх → файл 202.233@0, 210@100, 220@300 (время 0, значение поменялось, журнал snapshot + point-move); ячейка 0:0 — значение 0, readonly, ячейка 0:1 правится; подсказка видна — текст ru выше; Alt+↑ на ячейке 0:0 — время 0, файл тот же; форма (щелчок по вершине 0) — поле «Время» readonly, подсказка видна; номер формы → 2 — поле правится (value 100); повторное открытие — журнал [snapshot, point-move], unlogged-write нет, файл тот же; Ctrl+Z ×6 — файл = посев байт в байт (sha cc168385612d).",
+        "Verify: MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` (оба прохода) — exit 0; `bun run build` обоих — exit 0; GnauralCore `bun run test` — 3215 pass / 9 skip / 0 fail (3224 теста, 245 файлов)."
+      ]
     },
     {
       "id": "ZAC1.3",
@@ -275,6 +280,16 @@
       "at": "2026-11-24",
       "step": "ZAC1.1",
       "note": "done: первая точка на 0 — правило модели (ZAC-D1–D3), отказ записи (ZAC-D4); замок zac-first-point-zero.test.ts 17 красных до / 20 зелёных; 11 старых тестов переписаны под правило; GnauralCore fb87a59."
+    },
+    {
+      "at": "2026-11-24",
+      "step": "ZAC1.2",
+      "note": "Шаг начат."
+    },
+    {
+      "at": "2026-11-24",
+      "step": "ZAC1.2",
+      "note": "done: время первой точки только читается (таблица, форма) с подсказкой ru/en; проба gnauralcity 14 PASS; GnauralCore f90e156."
     }
   ]
 }
