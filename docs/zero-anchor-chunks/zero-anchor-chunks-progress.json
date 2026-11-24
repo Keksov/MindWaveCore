@@ -200,20 +200,26 @@
       "id": "ZAC2.2",
       "phase": "2. Куски через пропуск (F-0133)",
       "title": "Отмена открытия отзывает его кусок — у заплатки и у прогрева (ZAC-D8); юнит-замки",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ZAC2.1"
       ],
       "artifacts": [
         "GnauralCore/server/spectrogram-session.ts",
-        "GnauralCore/server/spectrogram-session-cancel-open.test.ts"
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/zac-chunk-cancel-open.test.ts"
       ],
       "verify": "проба F-0133 (uitest/artifacts/triage-2026-11-24-f0132-f0133/chunk-concurrency-probe.ts) на новом коде — отменённые отзывают свои куски, кусок другого открытия идёт; отказ отменённого — SPECTROGRAM_OPEN_CANCELLED; прогрев отменённого не держит рендер, отмена раньше прогрева — тоже; замки красные до, зелёные дважды; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-25",
+      "finishedAt": "2026-11-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore d2a345f. spectrogram-session.ts: отзыв открытия (AbortController) заводится в handle() ДО прогрева и очереди и отдаётся и prewarmChunks, и onOpen (тот же сигнал; onOpen без него — свой); onOpen → openDecide → tryPatchInPlace → renderChunkOnce получают сигнал. Кусок сессии — запись ChunkRender { result, producer: AbortController, interest, pinned }: производитель — ждущий куска в едином пропуске (renderRangeToWav(..., { signal: producer.signal })); каждое открытие ждёт кусок своим сигналом (awaitChunk), отмена снимает только его интерес и отвергает только его ожидание RenderWithdrawnError; последний снятый интерес (и нет ждущего без сигнала — pinned) отзывает производителя → в пропуске кусок без ждущих становится брошенным (idle, потолок SWR-D5), след «chunk wait withdrawn … producer withdrawn». Кусок с отозванным производителем не переиспользуется (новое открытие заводит свой); отменённое до прихода открытие кусок не заводит и к идущему не присоединяется. RenderWithdrawnError в заплатке → Error(SPECTROGRAM_OPEN_CANCELLED) (полный путь не начинается). Папка отозванного куска удаляется только по концу его рендера: spectrogram-audio-source.ts rangeRenderSettled(путь куска). Удаление записи куска из chunkRenders — при отказе самого рендера, а не при отзыве одного ждущего.",
+        "Замок server/zac-chunk-cancel-open.test.ts (настоящие SpectrogramSession, SpectrogramAudioSource.renderRangeToWav и createRenderPass; движок — заглушка с PID): (1) заплатка: отмена открытия, ждущего кусок, — ответ spectrogram:error SPECTROGRAM_OPEN_CANCELLED за < 1 с, PID куска понижен до idle, abandoned 1, в следе «ждущий отозван» с меткой «кусок»; (2) два графика одного набора соло (окна 2048 и 4096) ждут ОДИН кусок — отмена первого: он отвечает «отменено», кусок без смены приоритета, abandoned 0, второй после завершения куска — spectrogram:opened; (3) отмена сразу за открытием (прогрев ещё разрешает источник) — «отменено», вызовов движка куска 0, inFlight 0. Красный до (код HEAD): 0 pass / 3 fail (отменённые открытия не отвечали 1 с — ждали кусок). Зелёный 3 pass ×2.",
+        "Проба F-0133 через настоящие открытия (uitest/artifacts/zac-2026-11-24/zac22/probe.ts, probe-out.txt): 16 графиков разных наборов соло (4 голоса), правка с начала голоса — 16 кусков «весь файл» (1500 с) идут разом (peak 16, живые до отмены 16). A — отменены все 16: 16 ответов «отменено клиентом», все 16 кусков понижены до idle, 14 оборваны потолком, в пропуске 2 брошенных. B — отменены 15 из 16: 15 кусков idle, 13 оборваны, в пропуске 3 (оставленный — обычный), оставленное открытие — spectrogram:opened; 15 ответов «отменено» приходят после того, как оставленная заплатка отпускает очередь сессии (заплатка ждёт кусок В очереди, IR8.2 — прежний порядок, отзыв спроса при этом мгновенный). Исходная проба триажа chunk-concurrency-probe.ts зовёт renderChunkOnce напрямую — без открытий, сигнала и пропуска — и на новом коде отдаёт прежнее {calls:16, peak:16, liveRightAfterCancelOpen:16}: ждущий без сигнала по-прежнему держит кусок (pinned).",
+        "Verify: MindWaveCore/server `bun run test` — 119 pass / 0 fail; `bun run typecheck` — exit 0; GnauralCore session-тесты (`bun test spectrogram-session`, 12 файлов) — 79 pass / 0 fail. GnauralCore `bun run test` — 5 полных прогонов с правкой: №3 — 3222 pass / 9 skip / 0 fail; №1 — 3 fail (ESR-D7 server/gnaural-stdin-latency p90, 2 × QF9 ui/composables/request-failure-notice), №2 — 3 fail (F-0026 ui/resilient-request), №4 — 1 fail (ESR-D7, p90 245 мс против ≤ 25), №5 — 1 fail (F-0026). Все упавшие — замеры сроков, и все исполняются РАНЬШЕ изменённого кода (`bun test ui server` — один процесс, файлы по порядку: ui/* и server/gnaural-* идут до server/spectrogram-session* и server/zac-*); отдельно: request-failure-notice 15/15, resilient-request 11/11, gnaural-stdin-latency 1/1 ×3 (p90 0.3 мс). A/B на коде HEAD при той же нагрузке — 1 полный прогон 0 fail (выборка из одного — чувствительность к нагрузке не исключает и не подтверждает). Нагрузка на машине в это время — msedgewebview2 (13 процессов, CPU ~48%), не процессы проб."
+      ]
     },
     {
       "id": "ZAC3.1",
@@ -350,6 +356,16 @@
       "at": "2026-11-25",
       "step": "ZAC2.1",
       "note": "done: куски графика через единый пропуск (ключ — путь куска, спрос вкладки, метка, PID); замок 3 красных до / 3 зелёных ×2; GnauralCore 68a164f. Замечено: QF8 (project-store, PowerShell-держатель) таймаутит в 2 из 5 полных прогонов."
+    },
+    {
+      "at": "2026-11-25",
+      "step": "ZAC2.2",
+      "note": "Шаг начат."
+    },
+    {
+      "at": "2026-11-25",
+      "step": "ZAC2.2",
+      "note": "done: отмена открытия отзывает своё ожидание куска (заплатка и прогрев), общий кусок другого открытия идёт; замок 3 красных до / 3 зелёных ×2; проба 16 открытий: отмена всех — 16 idle, 14 оборваны; GnauralCore d2a345f. Полный набор GnauralCore под нагрузкой машины: 1 зелёный из 5, падали только замеры сроков, исполняемые до изменённого кода."
     }
   ]
 }
