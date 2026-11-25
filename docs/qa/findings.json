@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-24",
-  "nextId": 134,
+  "updatedAt": "2026-11-25",
+  "nextId": 136,
   "findings": [
     {
       "id": "F-0017",
@@ -4880,6 +4880,63 @@
         "2026-11-24: план docs/zero-anchor-chunks (/qa plan, одним планом F-0132 + F-0133); удаление первой точки — «Следующая встаёт на 0», потолок «живых» кусков — «Сначала замер»."
       ],
       "updatedAt": "2026-11-24"
+    },
+    {
+      "id": "F-0134",
+      "title": "T-05 на корпусе mindwave: штатный откат не сошёлся — журнал на базе, а у PCM-голоса 30 точки в файле не по порядку времени, записаны отрицательные длительности",
+      "area": "GnauralCore/ui — журнал клиента (unlogged-write/external), откат, запись .gnaural (gtrack-xml.ts); не установлено",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-25",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-25-01",
+        "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 2: HK_UITEST_HOST=mindwave corpus-runner --only=T-05 под сторожем памяти, корпус на посеве 4b9b5c72d516; код HEAD (GnauralCore d2a345f, MindWaveCore UI собран 2026-11-25). Артефакты uitest/artifacts/forest-2026-11-25-12-18-11 (runner.log, T-05.log, T-05.ui-diag.log, T-05.server.log, T-05.rollback.log, ForestMeditation.after-rollback.gnaural, corpus-forest-after-T05/ — весь корпус с журналом), сводка фазза uitest/artifacts/soak-2026-11-25-12-18-22."
+      },
+      "repro": [
+        "uitest/artifacts/forest-2026-11-25-12-18-11/T-05.rollback.log: ok:false, 250 нажатий, head mww4vt42-2 → smww2abk6-base, shaBefore 3f29593a6b67, shaAfter ebe594f86b1a ≠ посев 4b9b5c72d516.",
+        "Расхождение с посевом (uitest/artifacts/forest-2026-11-25-12-18-11/ForestMeditation.after-rollback.gnaural против corpus/gnauralcity-forest/files/ForestMeditation/ForestMeditation.gnaural) — только PCM-голоса (тип 2): 30 «29Nature.wav» — 17 точек, точки 3↔4 переставлены, 13→14→15 сдвинуты по кругу (времена и значения каждой точки — как в посеве), entry с duration=\"-122.303\" и \"-113.011\"; 3 «02Nature.wav» — volume_right 0.019 вместо 0.018 у одной точки; 9 «08Nature.wav» и 10 «09Nature.wav» — длительности на тысячные и склейка/раздел entry. Голоса не PCM — = посев.",
+        "Не воспроизведено инструментально — триаж."
+      ],
+      "expected": "Откат после T-05 возвращает файл к посеву байт в байт (ZAC-D5, FR-D3); голос с точками не по порядку времени в файл не пишется.",
+      "actual": "Журнал откатан до базы, файл ≠ посев; в файле голос с отрицательными длительностями.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-11-25, заведена по слову владельца «Заводи находкой, защиту записи добавь сейчас» (план docs/zero-anchor-chunks, шаг ZAC3.1 blocked). Отрицательные длительности пропустил рубеж записи ZAC-D4 (проверяет только «первая точка на 0»); защита записи от точек не по порядку — шаг плана zero-anchor-chunks по тому же слову владельца.",
+        "ГИПОТЕЗА из чтения журнала корпуса (uitest/artifacts/forest-2026-11-25-12-18-11/corpus-forest-after-T05/localappdata/KKSoundCore/projects/forestmeditation-26e357ef/undo-log/seg-00000001.jsonl, 250 записей: point-edit 175, schedule-props 61, point-insert 4, point-remove 4, external 3, unlogged-write 2), не проверена: (1) фазз законно перетащил точки голоса 30 «gw» (19.81 с) и «h9» (1207.05 с) в конец (1428.802 с) — к шагу 212 (12:46:03) они в модели на индексах 15–16; (2) эти правки до файла не дошли — шаг 221 (12:47:26, начало следующего прогона фазза) unlogged-write: файл на диске держит точку на 19.814 с на индексе 1; (3) unlogged-write сопоставляет точки ПО ИНДЕКСУ — у 15 точек голоса 30 идентификаторы сдвинуты на одну позицию; (4) откат по идентификаторам кладёт «до» на чужие точки — порядок времени ломается, запись пишет отрицательные длительности. Почему правки не дошли до файла (обрыв автозаписи при закрытии страницы фаззом, отказ записи или иное) — по следу сервера не видно (записи файла в ui-diag не пишутся). Риск плана zero-anchor-chunks «сопоставление точек unlogged-write по индексу, а не по идентичности» — тот же механизм."
+      ],
+      "updatedAt": "2026-11-25"
+    },
+    {
+      "id": "F-0135",
+      "title": "T-05 на корпусе mindwave: 25 таймаутов клиента — /api/audio/solo-levels «ответа нет» 20, /api/audio/schedule «ответа нет» 4, /api/projects/open «отказ после» 1",
+      "area": "GnauralCore/server (solo-levels через acquire — полный рендер набора), пропуск рендеров; не установлено",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-11-25",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-11-25-01",
+        "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 2: HK_UITEST_HOST=mindwave corpus-runner --only=T-05 под сторожем памяти, корпус на посеве 4b9b5c72d516; код HEAD (GnauralCore d2a345f, MindWaveCore UI собран 2026-11-25). Артефакты uitest/artifacts/forest-2026-11-25-12-18-11 (runner.log, T-05.log, T-05.ui-diag.log, T-05.server.log, T-05.rollback.log, ForestMeditation.after-rollback.gnaural, corpus-forest-after-T05/ — весь корпус с журналом), сводка фазза uitest/artifacts/soak-2026-11-25-12-18-22."
+      },
+      "repro": [
+        "uitest/artifacts/soak-2026-11-25-12-18-22/summary.json: 16 прогонов, 9 с находками; все 25 находок — console.error [resilient-request] (ответа нет за 32–45 с / отказ после 8 попыток за 33,5 с), 12:26:12–12:57:43 UTC.",
+        "Таймауты solo-levels совпадают по времени с полными рендерами тяжёлых наборов (≈29 голосов) 50–58 с (uitest/artifacts/forest-2026-11-25-12-18-11/T-05.ui-diag.log, «wav ОТРЕНДЕРЕН ЗАНОВО … ms=»); полных рендеров > 25 с — 6, взято из кэша 39 (SRD3.2 2026-11-23 09:33 — 0 и 114, таймаутов 0; до плана 2026-11-23 04:05 — 52 и 53, таймауты 4 «отказ после» /api/projects/section).",
+        "Вызвано ли правкой ZAC2.1/ZAC2.2 (куски через пропуск) — не установлено: A/B-прогон T-05 на коде до ZAC2.1 (по слову владельца) идёт, артефакты uitest/artifacts/forest-2026-11-25-13-26-51."
+      ],
+      "expected": "Запросы страницы отвечают в срок клиента (как в SRD3.2: 0 таймаутов).",
+      "actual": "25 таймаутов за прогон.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-11-25, заведена из прогона R-2026-11-25-01 (ZAC3.1 попытка 2) по правилу QA-контура «каждое падение — находка new»; владелец назначил A/B «Да, прогнать A/B»."
+      ],
+      "updatedAt": "2026-11-25"
     }
   ]
 }
