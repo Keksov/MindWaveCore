@@ -91,7 +91,7 @@
       "id": "LER1.3",
       "phase": "1. Исправление",
       "title": "Обход замен модели и якоря формы по LER-D3",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LER1.1"
@@ -101,10 +101,16 @@
         "тест рядом"
       ],
       "verify": "В evidence — каждое место замены модели и сброса liveAnchor, что делает с открытой живой правкой и чем проверено; найденный пропуск — юнит красный до, зелёный дважды; GnauralCore `bun run test` (полный); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` + `bun run build`.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-26",
+      "finishedAt": "2026-11-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 469bafd. Места замены модели в use-gtrack-lanes.ts (`model.value =` — ровно два, git grep; других присваиваний модели слоя в GnauralCore/ui нет): (1) post-save REBASE — достижим только при !prev.inTransaction (сторож LER1.1 держит модель при открытой транзакции), а при отказе LER-D2 модель не меняется; проверено замками LER1.1 (живая правка, тяга → BEHIND) и LER1.2; перед заменой — dropOpenEditWith(prev) как единое место правила (здесь no-op). (2) Полная перестройка — ПРОПУСК найден: GTrackModel.liveEdit не пересчитывает dirty (recomputeDirty — только в commitEdit), поэтому внешняя правка того же файла во время ввода при чистой закоммиченной модели проходила мимо HELD (условие prev.isDirty) в FULL REBUILD: набранное терялось, транзакция старой модели висела, форма продолжала по индексу своей цели на новой модели. Выбрано «замены нет»: условие HELD — prev.isDirty || prev.inTransaction (строка следа HELD получила inTxn). Остальные входы полной перестройки (смена файла/написания пути, принятая внешняя версия после диалога, заготовка «Очистить», data=null) — «закрыть до замены»: dropOpenEditWith отменяет транзакцию на старой модели (cancelEdit; settle писал бы шаг в выбрасываемую историю, а при смене файла — в журнал НОВОГО пути через refreshEditState/filePath), строка «model replaced with an open edit — cancelled on the old model (LER-D3)».",
+        "liveAnchor: сброс был только в settleLiveEdit слоя; модель сама закрывает живую правку в beginEdit/undo/redo — тогда якорь оставался устаревшим, но читается он только при m.liveEditKey === aKey, а на модели без живой правки applyFieldEdit берёт якорь заново (BEGIN) — поэтому устаревший якорь не применялся ни разу; теперь он ещё и сбрасывается при каждой замене модели (dropOpenEditWith). Объявление `let liveAnchor` поднято выше buildModel: немедленный watch(schedule, buildModel) срабатывает в setup раньше прежней строки объявления (~4586) — обращение из buildModel попало бы в TDZ (память «Setup-order TDZ»).",
+        "Замок f0134-live-edit-reload.test.ts +2 (итого 12): «внешняя правка того же файла во время ввода» — живая правка B (индекс 1 → 350, dirty=false), внешняя версия (голос A база 999) через loadGnauralSchedule(…, true, ws-watcher) → строка «buildModel: HELD … inTxn=true», fileConflict поднят, model.value тот же, liveEditKey=point-form; Enter по цели формы (индекс 3) → id голоса [x0,x2,x3,x1,x4] (двинулась правленая); «Оставить моё» → запись, файл [0,200.001,300.001,350,400], dirty=false. «Принятая внешняя версия при открытой правке» — HELD, затем resolveFileConflict(reload) при всё ещё открытой правке → строка «model replaced with an open edit — cancelled…», старая модель inTransaction=false и с прежними временами, новая — внешние времена [0,100,200,300,400], не в транзакции, dirty=false.",
+        "Красный до правки: use-gtrack-lanes.ts редакции HEAD (LER1.2, git show в scratchpad) подменял файл, возврат копией, git diff --stat после — только мои 2 файла: 10 pass / 2 fail — оба новых варианта (нет строки HELD: Expected true / Received false; fileConflict null). Зелёный дважды: 12/0, 12/0; вместе с live-field-edit.test.ts — 26/0.",
+        "GnauralCore `bun run test` (полный, на итоговом файле): 3239 pass / 9 skip / 0 fail, 250 файлов, 198 с. MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` — exit 0 (первый прогон поймал тип параметра: prev — развёрнутая Vue модель, взят LiveGTrackModel); `bun run build` оба — exit 0 (по очереди, на итоговом коде). Попутно: `sed -i` Git Bash снял CRLF со всего use-gtrack-lanes.ts (11517 строк в diff) — возвращено node-скриптом, diff 41 строка."
+      ]
     },
     {
       "id": "LER1.4",
@@ -173,6 +179,11 @@
       "at": "2026-11-26",
       "step": "LER1.2",
       "note": "done: рубеж LER-D2 в adoptPointIdsFrom (позиционная пара — ближайшая по времени, всё или ничего) и отказ REBASE со строкой следа; GnauralCore 8d28196."
+    },
+    {
+      "at": "2026-11-26",
+      "step": "LER1.3",
+      "note": "done: пропуск на полной перестройке (открытая транзакция не считалась незаписанной правкой) закрыт HELD; замена модели отменяет открытую транзакцию старой и сбрасывает якорь формы; GnauralCore 469bafd."
     }
   ]
 }
