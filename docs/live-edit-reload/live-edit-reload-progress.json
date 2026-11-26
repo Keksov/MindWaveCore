@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "plan": "live-edit-reload",
+  "planDoc": "live-edit-reload-plan.md",
+  "title": "Перезагрузка после нашей записи не трогает идущую правку: ни содержимого, ни идентичностей точек (F-0134)",
+  "status": "active",
+  "createdAt": "2026-11-26",
+  "updatedAt": "2026-11-26",
+  "decisions": [
+    {
+      "id": "LER-D1",
+      "title": "Открытая правка — тоже «модель двинулась»: сторож post-save держит модель при новых шагах, сдвинутом курсоре, открытой транзакции (живая правка поля, тяга) или содержимом ≠ содержимому на момент записи",
+      "decidedAt": "2026-11-26",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-26 (треб. 3), «Баг (Recommended)» на вопрос «F-0134: правка времени точки в форме сразу после другой правки сдвигает чужую точку и портит журнал, так что откат не возвращается к началу. Это баг или так задумано?». Триаж: ветка «post-save REBASE» при открытой живой правке пересобирает модель по дампу и копирует id позиционно из модели с переставленной точкой; в T-05 67 из 67 REBASE — при открытой правке."
+    },
+    {
+      "id": "LER-D2",
+      "title": "Позиционный перенос id (adoptPointIdsFrom) — только если каждая позиционная пара ближайшая друг к другу по времени; иначе REBASE не делается, модель удержана, строка следа",
+      "decidedAt": "2026-11-26",
+      "by": "claude",
+      "rationale": "Рубеж на случай нового пути мимо сторожа LER-D1; без подгоняемых порогов. Громкий отказ лучше молча переставленных идентичностей (тот же принцип, что ZAC-D4/ZAC-D10 у записи)."
+    },
+    {
+      "id": "LER-D3",
+      "title": "Ни одна замена модели не перенаправляет идущую правку: открытая живая правка закрывается до замены или замены нет; якорь формы не переживает свою модель",
+      "decidedAt": "2026-11-26",
+      "by": "claude",
+      "rationale": "Из кода: model.value заменяется в use-gtrack-lanes.ts в двух местах (post-save REBASE, полная перестройка); форма после замены брала якорь из выбора, переехавшего за живой правкой, и двигала чужую точку."
+    },
+    {
+      "id": "LER-D4",
+      "title": "Вне плана — позиционные id шага unlogged-write (planExternalChangeAdoption)",
+      "decidedAt": "2026-11-26",
+      "by": "claude",
+      "rationale": "Ворота — точное равенство подписи с файлом; откат через шаг стережёт замок ZAC1.3. В механизме F-0134 — второй перенос уже испорченных id, не причина. Если LER1.4 найдёт иное — доклад и решение владельца."
+    }
+  ],
+  "steps": [
+    {
+      "id": "LER1.1",
+      "phase": "1. Исправление",
+      "title": "Сторож post-save по LER-D1 (шаги, курсор, открытая транзакция, содержимое на момент записи) + юнит-замок на синглтон-харнессе (holdSave)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/f0134-live-edit-reload.test.ts"
+      ],
+      "verify": "Замок: правка A, запись запаркована; живая правка формы точки B через соседей (0/100/200/300/400, 100→350, applyPointEdit aLive); запись отпущена → перезагрузка: модель та же (строка «BEHIND» с причиной), id голоса не изменились, Enter → шаг двигает точку B («до» 100 с), следующая автозапись — файл = модель; варианты: тяга открыта во время перезагрузки; содержимое изменено без шага. Красный до правки (копия, не git checkout), зелёный дважды; GnauralCore `bun run test` (полный); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` + `bun run build`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LER1.2",
+      "phase": "1. Исправление",
+      "title": "Рубеж LER-D2 в adoptPointIdsFrom (позиционная пара — ближайшая по времени) и отказ REBASE по нему",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LER1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "тесты рядом"
+      ],
+      "verify": "Юнит: дрейф формата переносит id как сегодня; перестановка (сценарий пробника триажа) — отказ, модель удержана, строка следа с голосом и временами; равные времена — перенос. Красный до, зелёный дважды; GnauralCore `bun run test` (полный); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` + `bun run build`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LER1.3",
+      "phase": "1. Исправление",
+      "title": "Обход замен модели и якоря формы по LER-D3",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LER1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts (если найдётся пропуск)",
+        "тест рядом"
+      ],
+      "verify": "В evidence — каждое место замены модели и сброса liveAnchor, что делает с открытой живой правкой и чем проверено; найденный пропуск — юнит красный до, зелёный дважды; GnauralCore `bun run test` (полный); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` + `bun run build`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LER1.4",
+      "phase": "1. Исправление",
+      "title": "Разбор остатка T-05: несогласованности журнала прогона 1 и голос 23 прогона A против перезагрузок при открытой правке",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [],
+      "verify": "Пробник в scratchpad, только чтение артефактов (uitest/artifacts/forest-2026-11-25-12-18-11, …-22-28-04, …-23-02-53). Таблица «несогласованность журнала → событие следа ui-diag (инстанс, время)» в evidence; необъяснённое механизмом F-0134 — доклад на паузе LER2.2 (новая находка через /qa), не расширение плана.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LER2.1",
+      "phase": "2. Замок и приёмка",
+      "title": "Регрессионный замок uitest/src/scenario-live-edit-reload.ts (порт 3471, gnauralcity): живая правка формы в окне перезагрузки после автозаписи",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LER1.1",
+        "LER1.2",
+        "LER1.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-live-edit-reload.ts"
+      ],
+      "verify": "Предусловие подтверждено следом (live BEGIN раньше строки post-save, live END позже, один инстанс); окно не поймано — повтор с базы до 3 раз, затем красный «окно не поймано». Проверки: двинулась точка B (100→350), точка 300 с на месте (файл по дампу сервера); журнал сервера согласован; перезагрузка страницы без unlogged-write; Ctrl+Z до базы — файл = исходник байт в байт. Красный на коде до LER1.1 (копия, не git checkout), зелёный дважды; UI пересобран перед прогонами; песочница, node-раннер.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LER2.2",
+      "phase": "2. Замок и приёмка",
+      "title": "PAUSE — приёмка владельцем; итог LER1.4; затем /qa close F-0134; дальше ZAC3.1 плана zero-anchor-chunks",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LER1.4",
+        "LER2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-26",
+      "step": null,
+      "note": "План написан по находке F-0134 (/qa plan): вердикт владельца «Баг»; ZAC3.1 плана zero-anchor-chunks ждёт исправления по слову «Ждать исправления F-0134». Исполнение — /fix live-edit-reload в новой сессии."
+    }
+  ]
+}
