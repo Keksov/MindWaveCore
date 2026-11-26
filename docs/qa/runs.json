@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-11-26",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -10817,6 +10817,30 @@
       "findings": [
         "F-0134",
         "F-0135"
+      ]
+    },
+    {
+      "id": "R-2026-11-26-01",
+      "startedAt": "2026-11-26",
+      "finishedAt": "2026-11-26",
+      "profile": "plan:zero-anchor-chunks ZAC3.1 A/B",
+      "build": "A/B по слову владельца: оба варианта на свежем посеве корпуса mindwave (from-host gnauralcity → seed-persist → warmup → PRE ok:true), UI MindWave собран с ZAC1.5 (GnauralCore f887030); вариант A — 6 серверных файлов GnauralCore из 68a164f^ (подмена копией, возвращены), вариант B — код HEAD. Сторож памяти, порог 4 ГБ.",
+      "results": [
+        {
+          "test": "T-05",
+          "result": "error",
+          "detail": "вариант A (без правок кусков): остановлен сторожем на 7-м прогоне фазза — воркер спектрограммы 7,6 ГБ, свободно 3,44 ГБ; 6 прогонов — 0 находок; откат после — ok:false (F-0134, PCM-голос 23)",
+          "artifacts": "uitest/artifacts/forest-2026-11-25-22-28-04"
+        },
+        {
+          "test": "T-05",
+          "result": "fail",
+          "detail": "вариант B (код HEAD): тест=0 — 15 прогонов фазза + model-based, 0 находок, 3085 с; откат=1 — ok:false (F-0134, PCM-голос 12); пик воркера 2621 МБ",
+          "artifacts": "uitest/artifacts/forest-2026-11-25-23-02-53"
+        }
+      ],
+      "findings": [
+        "F-0134"
       ]
     }
   ]
