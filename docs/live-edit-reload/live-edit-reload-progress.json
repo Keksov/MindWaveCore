@@ -65,7 +65,7 @@
       "id": "LER1.2",
       "phase": "1. Исправление",
       "title": "Рубеж LER-D2 в adoptPointIdsFrom (позиционная пара — ближайшая по времени) и отказ REBASE по нему",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LER1.1"
@@ -76,10 +76,16 @@
         "тесты рядом"
       ],
       "verify": "Юнит: дрейф формата переносит id как сегодня; перестановка (сценарий пробника триажа) — отказ, модель удержана, строка следа с голосом и временами; равные времена — перенос. Красный до, зелёный дважды; GnauralCore `bun run test` (полный); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` + `bun run build`.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-26",
+      "finishedAt": "2026-11-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 8d28196. gtrack-model.ts: positionalIdTransferRefusal(previous, rebuilt) — для каждой позиции i точка дампа r не дальше от пары p, чем от соседей пары p[i±1] в прежней модели (строгое «<» — равные расстояния, а с ними равные времена, законны; порогов нет). Формулировка плана буквально; обратная проверка («прежняя точка не дальше от соседей дампа») пробовалась и снята: она отказывает равным временам с неравным дрейфом. adoptPointIdsFrom проверяет ВСЕ голоса с совпавшим числом точек до копирования; первая скрещённая пара — возврат GTrackIdTransferRefusal {voiceId, index, previousSec, rebuiltSec, nearerSec} без единого скопированного id; иначе копирует как прежде и возвращает null (раньше void; другие вызыватели — только тесты, возврат не читали).",
+        "use-gtrack-lanes.ts, ветка post-save REBASE: модель строится в локальную rebuilt (конструктор лишь зажимает курсор общего history — уже в пределах), отказ → модель НЕ принимается, prev.rebaseSavedSignature(дамп) + refreshEditState(false), как в BEHIND; строка следа «buildModel: post-save REBASE REFUSED — positional ids would cross points; model kept, base rebased to the dump (LER-D2)» с voiceId/index/previousSec/rebuiltSec/nearerSec.",
+        "Замок f0134-live-edit-reload.test.ts дополнен (итого 10 тестов). Слой: «перестановка мимо сторожа» — разовая подмена дампа стаба (голос B разбирается на 0/100/200/300/400, модель записала точку 100 на 350, после записи не двигалась → сторож LER-D1 молчит, ветка REBASE) → строка «post-save REBASE REFUSED … voiceId=1 index=2 previousSec=300 rebuiltSec=200 nearerSec=200», model.value — тот же объект, id по временам целы; лечащая запись → файл [0,200,300,350,400], Ctrl+Z → id базы, файл [0,100,200,300,400]. Слой: «дрейф формата» (+0,001 с у внутренних точек B) → «post-save REBASE — new model on the dump», модель новая, времена [0,100.001,200.001,300.001,400], id B позиционно прежние, dirty=false. Модель: чистая функция (дрейф/равные времена/ровно посередине — null; пробник [0,200,300,350,400]→[0,100,200,300,400] — {index 2, 300, 200, 200}); перестановка — отказ, голос A тоже без переноса (всё или ничего); дрейф и равные времена — перенос.",
+        "Красный до правки: копии gtrack-model.ts и use-gtrack-lanes.ts редакции LER1.1 (scratchpad) подменяли файлы, возврат копией; полная копия замка на старом коде не грузится (нет экспорта positionalIdTransferRefusal) — поэтому временная копия замка без чистой функции (f0134-red-tmp.test.ts, удалена; git status после — только мои 3 файла): 5 pass / 1 skip / 4 fail. Решающие красные: слой-перестановка (получено «buildModel: post-save REBASE — new model on the dump, history carried steps=4 cursor=4» вместо REFUSED) и модель-перестановка. Контрольные «дрейф» и «равные времена» падают на старом коде лишь по контракту возврата (undefined вместо null) — перенос id там тот же, слой-дрейф на старом коде зелёный (так и задумано: «как сегодня»). Зелёный дважды: 10/0, 10/0.",
+        "GnauralCore `bun run test` (полный): 3237 pass / 9 skip / 0 fail, 250 файлов, 211 с. MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` — exit 0; `bun run build` — exit 0 оба (по очереди)."
+      ]
     },
     {
       "id": "LER1.3",
@@ -162,6 +168,11 @@
       "at": "2026-11-26",
       "step": "LER1.1",
       "note": "done: сторож post-save держит модель при открытой транзакции и при содержимом ≠ записанному (LER-D1); замок f0134-live-edit-reload.test.ts красный до / зелёный дважды; GnauralCore 467268b."
+    },
+    {
+      "at": "2026-11-26",
+      "step": "LER1.2",
+      "note": "done: рубеж LER-D2 в adoptPointIdsFrom (позиционная пара — ближайшая по времени, всё или ничего) и отказ REBASE со строкой следа; GnauralCore 8d28196."
     }
   ]
 }
