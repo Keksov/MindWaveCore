@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "plan": "voice-block-restore",
+  "planDoc": "voice-block-restore-plan.md",
+  "title": "Отмена удаления голоса возвращает в файл его прежний блок байт в байт (F-0137)",
+  "status": "active",
+  "createdAt": "2026-11-27",
+  "updatedAt": "2026-11-27",
+  "decisions": [
+    {
+      "id": "VBR-D1",
+      "title": "Отмена удаления голоса возвращает прежний блок байт в байт — все теги, порядок, значения, отступы, включая незнакомые модели и voice_mute; правленый после отмены голос — прежняя шапка, новые записи (пообъектный патч прохода 1)",
+      "decidedAt": "2026-11-27",
+      "by": "owner",
+      "rationale": "Владелец 2026-11-27 (треб. 2), «Баг: возвращать прежний блок (Recommended)»: «Отмена удаления голоса возвращает в файл его прежний блок байт в байт: все теги, их порядок и значения, включая voice_mute. Откат до базы — снова байт в байт (ZAC-D5). Исправление — своим планом, затем повтор T-05 для ZAC3.1.»"
+    },
+    {
+      "id": "VBR-D2",
+      "title": "Блок едет в шаге журнала: поле lifecycle-дельты remove, передаётся вызывающим в записи removeVoice тем же путём, что voiceState/mixExcluded; шаг без поля — сегодняшний serializeVoiceBlock",
+      "decidedAt": "2026-11-27",
+      "by": "claude",
+      "rationale": "Из кода: текста блока нет ни в модели, ни в шаге; откат корпуса и отмена после переоткрытия идут в новой сессии — блок обязан пережить перезапуск, журнал сервера его переживает (сервер дельту не толкует — mixExcluded в GnauralCore/server нет)."
+    },
+    {
+      "id": "VBR-D3",
+      "title": "Источник текста блока при удалении называет исполнитель до правки: удаление — один синхронный жест и один шаг; текст — из содержимого файла, известного клиенту как текущее, со сверкой актуальности; неизвестно — шаг без поля и строка ui-diag",
+      "decidedAt": "2026-11-27",
+      "by": "claude",
+      "rationale": "Слой дорожек документ синхронно не держит (saveEdits берёт его fetchEditorDocument перед патчем; ownWrite.content помнит последний записанный текст). Блок из устаревшего файла хуже отсутствия блока: возвращает чужое."
+    },
+    {
+      "id": "VBR-D4",
+      "title": "Запись: при возврате голоса patchGnauralXml вставляет сохранённый блок через пообъектный патч прохода 1 на место прохода 3; блока нет — serializeVoiceBlock; блок с чужим <id> или без <entries> — GTrackXmlError",
+      "decidedAt": "2026-11-27",
+      "by": "claude",
+      "rationale": "Проход 1 на неправленом голосе — тождество (контроль триажа: модель ForestMeditation без правок пишет исходник байт в байт), поэтому прежний блок + патч = прежние байты; громкий отказ — тот же принцип, что ZAC-D4/ZAC-D10."
+    },
+    {
+      "id": "VBR-D5",
+      "title": "Вне плана: дублирование и новый голос (блок из модели, как сегодня); старые шаги voice-remove без поля — отменяются как сегодня, ревизия не нужна",
+      "decidedAt": "2026-11-27",
+      "by": "claude",
+      "rationale": "У нового голоса нет прежнего блока; старый шаг без поля даёт прежнее поведение — не хуже."
+    }
+  ],
+  "steps": [
+    {
+      "id": "VBR1.1",
+      "phase": "1. Исправление",
+      "title": "Поле блока в дельте remove (VBR-D2), источник текста в слое дорожек (VBR-D3), запись (VBR-D4); юнит-замки на настоящих частях",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/gtrack-xml.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/f0137-voice-block-restore.test.ts"
+      ],
+      "verify": "Источник текста (VBR-D3) и точный набор файлов названы в evidence до правки. Замок на настоящих частях (Gnaural.exe --dump-schedule, GTrackModel, patchGnauralXml, развилка перезагрузки после записи): копия посева ForestMeditation — удалить голос → запись → отмена → запись = исходник байт в байт (та же модель и перезагрузка после записи); копия с <voice_mute>1 — после отмены <voice_mute>1; правка точки возвращённого голоса — шапка прежняя, записи новые; повтор удаления — блок снова уходит; шаг без поля — serializeVoiceBlock как прежде; блок с чужим <id> — GTrackXmlError; поле переживает сериализацию журнала и проигрывание чужой моделью; слой дорожек на настоящем useGtrackLanes: removeVoice кладёт в шаг блок текущего файла, при неизвестном тексте — шаг без поля и строка следа. Замки красные до (копия, не git checkout), зелёные дважды; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build; HostKitCore bun test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VBR2.1",
+      "phase": "2. Замок и приёмка",
+      "title": "Регрессионный замок F-0137: uitest/src/scenario-voice-remove-undo-block.ts (порт 3472, gnauralcity)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "VBR1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-voice-remove-undo-block.ts"
+      ],
+      "verify": "Свой файл в песочнице (3 голоса, у среднего <voice_state>, <voice_hide>, <entrycount>, порядок description/id/type, <voice_mute>1); настоящие жесты: удалить средний голос → автозапись (блока нет) → Ctrl+Z → автозапись — файл = исходник байт в байт (sha); повторное открытие без unlogged-write, голос заглушён; правка точки возвращённого голоса — шапка прежняя; Ctrl+Z до базы — исходник байт в байт. Красный на коде до VBR1.1 (копия, не checkout; шапка serializeVoiceBlock, <voice_mute>0), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "VBR2.2",
+      "phase": "2. Замок и приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0137 и разблокировка ZAC3.1 (повтор T-05 на свежем посеве)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "VBR1.1",
+        "VBR2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-27",
+      "step": null,
+      "note": "План написан по находке F-0137 (/qa plan F-0137): вердикт «Баг: возвращать прежний блок»; инвариант QA-I113. Исполнение — /fix voice-block-restore в новой сессии; ZAC3.1 ждёт этот план."
+    }
+  ]
+}
