@@ -41,7 +41,7 @@
       "id": "LER1.1",
       "phase": "1. Исправление",
       "title": "Сторож post-save по LER-D1 (шаги, курсор, открытая транзакция, содержимое на момент записи) + юнит-замок на синглтон-харнессе (holdSave)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -49,10 +49,17 @@
         "GnauralCore/ui/composables/f0134-live-edit-reload.test.ts"
       ],
       "verify": "Замок: правка A, запись запаркована; живая правка формы точки B через соседей (0/100/200/300/400, 100→350, applyPointEdit aLive); запись отпущена → перезагрузка: модель та же (строка «BEHIND» с причиной), id голоса не изменились, Enter → шаг двигает точку B («до» 100 с), следующая автозапись — файл = модель; варианты: тяга открыта во время перезагрузки; содержимое изменено без шага. Красный до правки (копия, не git checkout), зелёный дважды; GnauralCore `bun run test` (полный); MindWaveCore/ui и Gnauralcity/ui `bun run typecheck` + `bun run build`.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-11-26",
+      "finishedAt": "2026-11-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 467268b. use-gtrack-lanes.ts buildModel, ветка post-save: к stepsMoved (JF7.4) и cursorMoved (F-0004) добавлены txnOpen = prev.inTransaction и contentMoved = prev.currentSignature !== подписи, снятой в saveEdits вместе с patchedAtStepId/patchedAtCursor (m.currentSignature перед POST; едет и в OwnWrite.signature — для перезагрузки, решённой settleUnansweredWrite). Любая из четырёх — ветка «BEHIND» (модель держится, база на дамп, dirty пересчитан, refreshEditState(false)); строка следа несёт reasons=шаги/курсор/транзакция/содержимое (через +) и liveKey.",
+        "Замок GnauralCore/ui/composables/f0134-live-edit-reload.test.ts (4 теста: подготовка + 3 варианта). Харнесс — СВОЙ экземпляр useGtrackLanes в effectScope поверх стора активной пинии (приём np713-own-write-race): первая редакция на общем синглтоне (как f0004) в полном прогоне мерила чужой файл (точки 0/30/60 соседа, 4 fail), соло была зелёной. Стаб записи = файл: дамп после записи — model.toSchedule() в момент запроса; запись паркуется (holdSave). Голос B 0/100/200/300/400, правка A — голос 0.",
+        "Вариант «живая правка формы»: applyPointEdit(B,1→350, live) — времена [0,200,300,350,400], выделение на индексе 3; запись отпущена → строка «post-save reload BEHIND … reasons=транзакция+содержимое», model.value — тот же объект, liveEditKey=point-form, id по временам не изменились; Enter applyPointEdit(B, индекс 3, 350) → id точки на 350 = id бывшей точки 100, id точек 0/200/300/400 — свои; автозапись №2 → файл [0,200,300,350,400], dirty=false; Ctrl+Z → id/времена базы, запись №3 → файл [0,100,200,300,400]. Вариант «тяга»: beginPointDrag + dragPoint(350) открыты во время перезагрузки → BEHIND, «транзакция», inTransaction=true, id целы; endPointDrag → файл [0,200,300,350,400]; отмена → база. Вариант «содержимое без шага»: current голоса B точка 2 baseFreq=777 прямо в модели, шага нет → BEHIND с «содержимое» и без «транзакция», 777 в модели и в записанном файле.",
+        "Красный до правки (копия use-gtrack-lanes.ts до правки из scratchpad подменяла файл, возврат копией, git diff --stat после — только моя правка): каждый вариант отдельно (-t «подготовка|<вариант>») — 1 pass / 1 fail, падение на ожидании BEHIND: получена строка «buildModel: post-save REBASE — new model on the dump, history carried steps=1 cursor=1». Зелёный дважды соло (4/0, 4/0) и с соседями auto-file-write/f0004/f0024/np14 (30 pass / 0 fail).",
+        "GnauralCore `bun run test` (полный): 3231 pass / 9 skip / 0 fail, 250 файлов, 253 с. MindWaveCore/ui `bun run typecheck` — exit 0, Gnauralcity/ui `bun run typecheck` — exit 0 (первый прогон поймал типы в моём тесте: модель из ref развёрнута Vue — помощники приняли { schedule }); `bun run build` MindWaveCore/ui — exit 0, Gnauralcity/ui — exit 0 (по очереди).",
+        "Риск плана «сценарии ждали строку post-save REBASE»: git grep «post-save REBASE|post-save reload BEHIND|base rebased to the dump» по MindWaveCore/GnauralCore/HostKitCore/BodyMonitorCore/Gnauralcity (кроме docs) — только комментарии (uitest probe-voice-name-commit.ts, scenario-voice-name-commit.ts; юниты f0004, gtrack-xml, zac-rollback-unlogged-write); в коде uitest/src совпадений с REBASE/BEHIND нет. Текст строки BEHIND дополнен «/LER-D1» и полями reasons/liveKey."
+      ]
     },
     {
       "id": "LER1.2",
@@ -150,6 +157,11 @@
       "at": "2026-11-26",
       "step": null,
       "note": "План написан по находке F-0134 (/qa plan): вердикт владельца «Баг»; ZAC3.1 плана zero-anchor-chunks ждёт исправления по слову «Ждать исправления F-0134». Исполнение — /fix live-edit-reload в новой сессии."
+    },
+    {
+      "at": "2026-11-26",
+      "step": "LER1.1",
+      "note": "done: сторож post-save держит модель при открытой транзакции и при содержимом ≠ записанному (LER-D1); замок f0134-live-edit-reload.test.ts красный до / зелёный дважды; GnauralCore 467268b."
     }
   ]
 }
