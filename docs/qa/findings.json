@@ -4982,9 +4982,9 @@
     {
       "id": "F-0137",
       "title": "Отмена удаления голоса возвращает его в файл «новым» блоком: теряются теги исходного блока (<voice_state>, <voice_hide>, <entrycount>) и порядок тегов — откат до базы не байт в байт",
-      "area": "GnauralCore/ui — gtrack-xml.ts patchGnauralXml / serializeVoiceBlock (блок для голоса, которого в файле нет, NP1.3/NP-D6) при отмене шага voice-remove журнала",
-      "severity": null,
-      "status": "new",
+      "area": "GnauralCore/ui — gtrack-xml.ts patchGnauralXml: проход 2 (removeVoiceBlocks) стирает блок удалённого голоса целиком, проход 3 (insertVoiceBlock → serializeVoiceBlock, :341) при отмене удаления пишет блок заново из модели; исходный блок нигде не хранится (ни в модели, ни в шаге voice-remove журнала)",
+      "severity": "medium",
+      "status": "triage",
       "discoveredAt": "2026-11-26",
       "source": {
         "layer": "scenario",
@@ -4992,19 +4992,19 @@
         "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 3 после исправления F-0134: HK_UITEST_HOST=mindwave corpus-runner --only=T-05 под сторожем памяти, свежий посев корпуса 4b9b5c72d516 (corpus-seed --from-host=gnauralcity → seed-persist → warmup), MindWaveCore UI собран 2026-11-26, GnauralCore 469bafd. T-05 — 0 находок; штатный откат corpus-rollback — ok:false, shaAfter dce06d59a6eb ≠ посев. Артефакты uitest/artifacts/forest-2026-11-26-19-50-50 (runner.log, T-05.log, T-05.ui-diag.log, T-05.server.log, T-05.rollback.log, ForestMeditation.after-rollback.gnaural, undo-log/, storm.json). Заведена по слову владельца 2026-11-27: «/qa отмена удаления голоса теряет теги исходного блока»."
       },
       "repro": [
-        "Факт прогона: после отката до базы (head smwxz5319-base) строки <entry> всех 31 голоса совпадают с посевом; отличаются только шапки голосов 10, 17, 18, 22, 27, 29 (09/16/17/21/26/28Nature.wav, все PCM): в посеве <description>, <id>, <type>, <voice_state>0, <voice_hide>0, <voice_mute>, <voice_mono>, <entrycount>; после отката — <id>, <type>, <description>, <voice_mute>, <voice_mono>, без <voice_state>, <voice_hide>, <entrycount>.",
-        "В журнале прогона (undo-log/seg-00000001.jsonl) ровно 6 шагов voice-remove — голоса 18, 22, 17, 10, 27, 29 (2026-11-26 19:57–20:23 UTC, жесты фазза); откат отменил их все. Набор и порядок тегов после отката совпадают с serializeVoiceBlock (gtrack-xml.ts:341-364: «Tag order and tag set are copied from STANDARD_XML…», <entrycount> намеренно не пишется).",
-        "Не воспроизведено инструментально (гипотеза по совпадению и коду): руками — открыть файл, где у голоса есть <voice_state>/<voice_hide>/<entrycount> (как у голосов ForestMeditation), удалить голос, дождаться автозаписи, Ctrl+Z, дождаться автозаписи — ожидается файл ≠ исходник ровно в шапке этого голоса.",
-        "Звук не меняется: <voice_state>/<voice_hide> парсер движка не читает (в GnauralCore/cli их нет), <entrycount> производный (gnaural-audible-scope.ts INAUDIBLE_VOICE_TAGS). Нарушено требование ZAC-D5 / треб. 1 плана zero-anchor-chunks: «откат до базы обязан давать файл базы байт в байт»."
+        "Руками: 1) открыть файл, в котором у голоса есть теги, которых нет в модели редактора, — например ForestMeditation.gnaural (у каждого голоса <voice_state>, <voice_hide>, <entrycount>, порядок description/id/type) или файл оригинального Gnaural с заглушённым голосом (<voice_mute>1</voice_mute>); 2) удалить голос; 3) дождаться автозаписи; 4) Ctrl+Z (голос вернулся на экране); 5) дождаться автозаписи; 6) сравнить файл с исходником.",
+        "Пробник на настоящем коде (scratchpad сессии, f0137/probe.ts; вывод probe-out-v10.txt, -v10-run2.txt, -v10-mute.txt, -v0.txt): посев ForestMeditation (только чтение) → Gnaural.exe --dump-schedule (createScheduleDumper сервера) → GTrackModel → edit(removeVoice) → patchGnauralXml → undo() → patchGnauralXml; два варианта — та же модель и перезагрузка после записи (модель по дампу записанного файла с переносом истории, как buildModel). Контроль: модель без правок пишет исходник байт в байт (true).",
+        "Детерминировано: 100% — функции чистые, гонки нет; повтор того же прогона — вывод идентичен (diff пуст); голос 10 (PCM) и голос 0 (бинауральный) — одна картина, оба варианта."
       ],
-      "expected": null,
-      "actual": null,
+      "expected": "Удаление голоса и его отмена возвращают файл к исходнику байт в байт: блок голоса — тот же, что был (теги, их порядок и значения), в том числе теги, которых модель не знает; откат до базы — файл базы байт в байт (ZAC-D5, треб. 1 плана zero-anchor-chunks).",
+      "actual": "После «удалить → запись → отменить → запись» блок голоса пишется заново serializeVoiceBlock: порядок id/type/description, теряются <voice_state>, <voice_hide>, <entrycount> (у голоса 10 ForestMeditation — 63659 байт против 63743; <entries> и остальной файл идентичны). <voice_mute> пишется всегда 0: голос, заглушённый в самом файле (<voice_mute>1</voice_mute> — парсер читает его, GnauralSchedule.pas:847), после отмены удаления ЗВУЧИТ (проверено пробником: 1 → 0). voice_state/voice_hide парсер не читает, entrycount производный — в корпусе ForestMeditation (все voice_mute = 0) звук не меняется, меняются только байты.",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
       "notes": [
-        "2026-11-27, заведена по слову владельца после доклада ZAC3.1 (попытка 3; варианты: «завести находку и ждать исправления, затем повтор T-05» / «принять ZAC3.1 с переносом условия в находку») — «/qa отмена удаления голоса теряет теги исходного блока». ZAC3.1 остаётся blocked до её исправления. В прежних прогонах T-05 фазз голосов не удалял (журнал прогона B 2026-11-26 — 0 voice-remove), поэтому расхождение не всплывало. Ждёт триажа (/qa triage): пробник на настоящих модели, журнале и patchGnauralXml — удалить голос с этими тегами, записать, отменить, записать, сравнить байты."
+        "2026-11-27, заведена по слову владельца после доклада ZAC3.1 (попытка 3; варианты: «завести находку и ждать исправления, затем повтор T-05» / «принять ZAC3.1 с переносом условия в находку») — «/qa отмена удаления голоса теряет теги исходного блока». ZAC3.1 остаётся blocked до её исправления. В прежних прогонах T-05 фазз голосов не удалял (журнал прогона B 2026-11-26 — 0 voice-remove), поэтому расхождение не всплывало. Ждёт триажа (/qa triage): пробник на настоящих модели, журнале и patchGnauralXml — удалить голос с этими тегами, записать, отменить, записать, сравнить байты.",
+        "2026-11-27, /qa triage: воспроизведено инструментально (см. repro). Механизм подтверждён кодом patchGnauralXml: блок удалённого голоса стирается проходом 2, а при возврате голоса проход 3 пишет новый блок (комментарий: «a voice that came back (an undone removal, NP1.4) has only its expanded points left to write»). Попутно найдено следствие, которого не было в прогоне T-05: <voice_mute>1 из файла не переживает удаления с отменой — слышимое изменение. Ждёт вердикта владельца."
       ],
       "updatedAt": "2026-11-27"
     }
