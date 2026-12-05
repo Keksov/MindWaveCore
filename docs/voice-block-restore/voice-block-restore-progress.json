@@ -76,7 +76,7 @@
       "id": "VBR2.1",
       "phase": "2. Замок и приёмка",
       "title": "Регрессионный замок F-0137: uitest/src/scenario-voice-remove-undo-block.ts (порт 3472, gnauralcity)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "VBR1.1"
@@ -85,7 +85,7 @@
         "MindWaveCore/uitest/src/scenario-voice-remove-undo-block.ts"
       ],
       "verify": "Свой файл в песочнице (3 голоса, у среднего <voice_state>, <voice_hide>, <entrycount>, порядок description/id/type, <voice_mute>1); настоящие жесты: удалить средний голос → автозапись (блока нет) → Ctrl+Z → автозапись — файл = исходник байт в байт (sha); повторное открытие без unlogged-write, голос заглушён; правка точки возвращённого голоса — шапка прежняя; Ctrl+Z до базы — исходник байт в байт. Красный на коде до VBR1.1 (копия, не checkout; шапка serializeVoiceBlock, <voice_mute>0), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
-      "startedAt": null,
+      "startedAt": "2026-12-05",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -123,6 +123,11 @@
       "at": "2026-12-05",
       "step": "VBR1.1",
       "note": "VBR1.1 done: GnauralCore 63b7491 — fileBlock в дельте remove, knownDocument в слое дорожек, restoredVoiceBlocks + проход 3 через патч прохода 1; замок 14/14, красный до 13/14; verify зелёный. Следующий — VBR2.1 (сценарий uitest)."
+    },
+    {
+      "at": "2026-12-05",
+      "step": "VBR2.1",
+      "note": "Шаг взят в работу: сценарий uitest scenario-voice-remove-undo-block.ts (порт 3472, gnauralcity)."
     }
   ]
 }
