@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-26",
-  "nextId": 203,
+  "updatedAt": "2026-12-05",
+  "nextId": 205,
   "profiles": {
     "fast": [
       "T-85",
@@ -100,7 +100,9 @@
       "T-199",
       "T-200",
       "T-201",
-      "T-202"
+      "T-202",
+      "T-203",
+      "T-204"
     ],
     "full": [
       "T-85",
@@ -234,7 +236,9 @@
       "T-199",
       "T-200",
       "T-201",
-      "T-202"
+      "T-202",
+      "T-203",
+      "T-204"
     ],
     "soak": [
       "T-05",
@@ -374,7 +378,9 @@
       "T-199",
       "T-200",
       "T-201",
-      "T-202"
+      "T-202",
+      "T-203",
+      "T-204"
     ]
   },
   "tests": [
@@ -4007,6 +4013,42 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Замок F-0134, шаги LER1.1–LER1.3 (GnauralCore 467268b, 8d28196, 469bafd). Каждый вариант красный на коде до своего шага (копии файлов, не git checkout): до LER1.1 — «post-save REBASE» вместо BEHIND в трёх вариантах; до LER1.2 — REBASE вместо REFUSED; до LER1.3 — нет HELD при открытой правке. Зелёный дважды на каждом шаге (12/0); полный bun run test GnauralCore 3239 pass / 9 skip / 0 fail. Свой экземпляр слоя дорожек поверх активной пинии (приём np713): на общем синглтоне в полном прогоне мерил бы чужой файл."
+    },
+    {
+      "id": "T-203",
+      "title": "Отмена удаления голоса возвращает в файл прежний блок байт в байт: свой файл (голоса A, B, C по дорожке; у среднего B порядок description/id/type, <voice_state>1, <voice_hide>0, <voice_mute>1, <entrycount>3), настоящие жесты — форма дорожки B → «Удалить голос» → подтверждение, автозапись (блока нет, остальной файл байт в байт); Ctrl+Z, автозапись — файл = исходник байт в байт (sha256), <voice_mute>1; повторное открытие — журнал без unlogged-write, файл не переписан, B заглушён на экране и в дампе; правка базы точки B в «Параметрах точки» — шапка блока прежняя, записи новые; Ctrl+Z до базы — исходник байт в байт (замок F-0137, voice-block-restore VBR-D1..D4)",
+      "file": "uitest/src/scenario-voice-remove-undo-block.ts",
+      "cmd": "node src/scenario-voice-remove-undo-block.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "state": "enabled",
+      "lastRun": "2026-12-05",
+      "lastResult": "pass",
+      "flaky": 0,
+      "guards": [
+        "QA-I113"
+      ],
+      "costSec": 35,
+      "notes": "Заведён шагом VBR2.1 плана docs/voice-block-restore (находка F-0137; MindWaveCore b3b90a2). Красный на коде до VBR1.1 (gtrack-model.ts, gtrack-xml.ts, use-gtrack-lanes.ts из GnauralCore 63b7491~1 копией, сборка Gnauralcity/ui, затем возврат со сверкой sha256 и пересборка): 4 непрошедших — [2] вернувшийся блок «<id>1</id> <type>0</type> <description>… <voice_mute>0</voice_mute> …» без voice_state/voice_hide/entrycount, файл ≠ исходник; [2] voice_mute=1 нет; [4] шапка не прежняя; [5] Ctrl+Z до базы ≠ исходник. Зелёный дважды, пересборка перед каждым прогоном (15/15). Проверка «заглушён на экране и в дампе» проходит и ДО правки — приглушение держит секция проекта voiceState; различает только файл. Свой файл с отметкой прогона. Порт 3472.",
+      "corpusSafe": false,
+      "corpusUnsafeReason": "Сценарий пишет свою фикстуру из трёх голосов и мерит байты СВОЕГО файла; корпус ему не нужен, а удаление голоса и журнал легли бы в проект корпуса."
+    },
+    {
+      "id": "T-204",
+      "title": "Отмена удаления голоса — прежний блок байт в байт на настоящих частях (Gnaural.exe --dump-schedule, GTrackModel, patchGnauralXml; развилка «та же модель / перестройка по файлу с переносом истории»): свой файл и копия посева ForestMeditation (sha256 4b9b5c72…; голоса 10 и 0) — удалить → запись → отмена → запись = исходник байт в байт, повтор удаления и снова отмена; копия с <voice_mute>1 — после отмены <voice_mute>1; правка точки возвращённого голоса (и до записи, с отрезанным хвостом повтора) — шапка прежняя; шаг без поля — serializeVoiceBlock как прежде; блок чужого голоса / без <entries> — GTrackXmlError; поле переживает журнал сервера и отмену чужой моделью после переоткрытия; слой дорожек на настоящем useGtrackLanes — в шаге блок текущего файла, текст неизвестен — шаг без поля и строка следа, внешняя правка — новый блок (юнит F-0137)",
+      "file": "../GnauralCore/ui/composables/f0137-voice-block-restore.test.ts",
+      "cmd": "bun test ui/composables/f0137-voice-block-restore.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I113"
+      ],
+      "costSec": 4,
+      "state": "enabled",
+      "lastRun": "2026-12-05",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Замок F-0137, шаг VBR1.1 (GnauralCore 63b7491). Красный на коде до правки (три файла из HEAD копией, возврат со сверкой sha256): 13 fail / 1 pass — проходит только «шаг без поля» (старое поведение), проверка voice_mute=1 показала блок serializeVoiceBlock с <voice_mute>0. Зелёный дважды (14/0); полный bun run test GnauralCore 3253 pass / 9 skip / 0 fail. Часть ForestMeditation читает посев из MindWaveCore/uitest/corpus/gnauralcity-forest (корпус гитигнорен): без него — красная строка, GNAURAL_EXE_LOCKS=skip — громкий пропуск. Свой экземпляр слоя дорожек в своём effectScope (образец np76)."
     }
   ]
 }

@@ -3346,7 +3346,7 @@ T-38 сверяет его начало), у каждого контрола э�
 - **Область:** запись `.gnaural` из модели редактора при смене состава голосов — `GnauralCore/ui/composables/gtrack-xml.ts`
   `patchGnauralXml` (проход 2 `removeVoiceBlocks`, проход 3 `insertVoiceBlock` → `serializeVoiceBlock`), шаг журнала
   `voice-remove` и его отмена; следствие — откат корпуса `MindWaveCore/uitest/src/corpus-rollback.ts`
-- **Стережёт:** нет замка (находка F-0137 подтверждена, исправление не начато)
+- **Стережёт:** T-203 (uitest scenario-voice-remove-undo-block.ts), T-204 (юнит f0137-voice-block-restore.test.ts); F-0137 fixed 2026-12-05 (план voice-block-restore)
 - **Происхождение:** F-0137 (ZAC3.1, T-05 2026-11-26, попытка 3; триаж 2026-11-27); вердикт владельца 2026-11-27 — «Баг: возвращать прежний блок»
 
 Блок `<voice>` в файле хранит больше, чем знает модель редактора: теги оригинального Gnaural (`<voice_state>`,

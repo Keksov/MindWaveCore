@@ -3,7 +3,7 @@
   "plan": "voice-block-restore",
   "planDoc": "voice-block-restore-plan.md",
   "title": "Отмена удаления голоса возвращает в файл его прежний блок байт в байт (F-0137)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-11-27",
   "updatedAt": "2026-12-05",
   "decisions": [
@@ -98,7 +98,7 @@
       "id": "VBR2.2",
       "phase": "2. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0137 и разблокировка ZAC3.1 (повтор T-05 на свежем посеве)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "VBR1.1",
@@ -106,10 +106,12 @@
       ],
       "artifacts": [],
       "verify": "слово владельца",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-05",
+      "finishedAt": "2026-12-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "2026-12-05, слово владельца: после доклада паузы VBR2.2 («проверить в приложении… если подтверждаете — /qa close F-0137 и разблокировка ZAC3.1») владелец вызвал `/qa close F-0137` — приёмка. Находка закрыта тем же днём: замки T-203 (uitest scenario-voice-remove-undo-block.ts, fast) и T-204 (юнит f0137-voice-block-restore.test.ts), стерегут QA-I113. ZAC3.1 (повтор T-05 на свежем посеве) больше не ждёт этот план."
+      ]
     }
   ],
   "log": [
@@ -137,6 +139,11 @@
       "at": "2026-12-05",
       "step": "VBR2.1",
       "note": "VBR2.1 done: сценарий b3b90a2 — красный до правки 4 провала (картина F-0137), зелёный 15/15 дважды с пересборкой. Дальше VBR2.2 — PAUSE, приёмка владельцем."
+    },
+    {
+      "at": "2026-12-05",
+      "step": "VBR2.2",
+      "note": "Приёмка владельцем (/qa close F-0137). План закрыт: 3/3 done. F-0137 fixed, замки T-203/T-204."
     }
   ]
 }
