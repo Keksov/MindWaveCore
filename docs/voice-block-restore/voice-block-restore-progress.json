@@ -76,7 +76,7 @@
       "id": "VBR2.1",
       "phase": "2. Замок и приёмка",
       "title": "Регрессионный замок F-0137: uitest/src/scenario-voice-remove-undo-block.ts (порт 3472, gnauralcity)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "VBR1.1"
@@ -86,9 +86,13 @@
       ],
       "verify": "Свой файл в песочнице (3 голоса, у среднего <voice_state>, <voice_hide>, <entrycount>, порядок description/id/type, <voice_mute>1); настоящие жесты: удалить средний голос → автозапись (блока нет) → Ctrl+Z → автозапись — файл = исходник байт в байт (sha); повторное открытие без unlogged-write, голос заглушён; правка точки возвращённого голоса — шапка прежняя; Ctrl+Z до базы — исходник байт в байт. Красный на коде до VBR1.1 (копия, не checkout; шапка serializeVoiceBlock, <voice_mute>0), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
       "startedAt": "2026-12-05",
-      "finishedAt": null,
+      "finishedAt": "2026-12-05",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель: Opus. Сценарий — MindWaveCore b3b90a2, uitest/src/scenario-voice-remove-undo-block.ts (порт 3472, HK_UITEST_HOST=gnauralcity, своя песочница с HK_WRITE_FENCE, раннер node). Свой файл vbr-<отметка>.gnaural: голоса A, B, C по дорожке; у среднего B порядок description/id/type, <voice_state>1, <voice_hide>0, <voice_mute>1, <entrycount>3. Жесты настоящие: форма дорожки B → «Удалить голос» → подтверждение; Ctrl+Z; закрыть и открыть страницу; вершина 100 с дорожки B (база 310) → «Параметры точки» → база 333, Enter; Ctrl+Z. Оракул — байты файла (sha256), дамп сервера, журнал сервера.",
+        "Красный до правки (содержимое трёх файлов GnauralCore из 63b7491~1 копией на место, текущие — в scratchpad, затем возврат со сверкой sha256 — OK ×3, рабочее дерево чистое; Gnauralcity/ui пересобран с кодом до правки): НЕ ПРОШЛО 4 — [2] файл bc9aa3ade915 против исходника 83ec3c7adcb2, вернувшийся блок «<voice> <id>1</id> <type>0</type> <description>… <voice_mute>0</voice_mute> <voice_mono>0</voice_mono> <entries>…» (ровно serializeVoiceBlock, без voice_state/voice_hide/entrycount); [2] voice_mute=1 нет; [4] шапка блока не прежняя; [5] Ctrl+Z до базы — не исходник. Наблюдение: [3] «голос B заглушён на экране и в дампе» проходит и ДО правки — приглушение на экране держит секция проекта voiceState (NP5.5 возвращает её отменой), хотя файл уже говорил voice_mute=0 (Gnaural.exe сам по себе играл бы голос); проверка оставлена как предписанная планом проверка вида, различает только файл — записано в шапке сценария.",
+        "Зелёный дважды, Gnauralcity/ui пересобран перед КАЖДЫМ прогоном (Build succeeded ×2): 15/15 ПРОШЛО оба раза — [0] три дорожки, B заглушён файлом; [1] блока B нет, остальной файл = исходник без блока байт в байт; [2] Ctrl+Z → файл = исходник байт в байт (sha 7eac71286acc = 7eac71286acc во 2-м прогоне), voice_mute=1; [3] повторное открытие: журнал [\"snapshot\",\"voice-remove\"] без unlogged-write, файл не переписан, B снова средняя дорожка и заглушён (экран и дамп); [4] правка легла (basefreq=\"333\"), шапка блока прежняя (все теги и порядок, voice_mute=1), остальной файл не тронут; [5] Ctrl+Z до базы = исходник байт в байт; ошибок страницы нет. validate-qa.js — OK (QA-I113 пока без включённого замка — регистрация в /qa close)."
+      ]
     },
     {
       "id": "VBR2.2",
@@ -128,6 +132,11 @@
       "at": "2026-12-05",
       "step": "VBR2.1",
       "note": "Шаг взят в работу: сценарий uitest scenario-voice-remove-undo-block.ts (порт 3472, gnauralcity)."
+    },
+    {
+      "at": "2026-12-05",
+      "step": "VBR2.1",
+      "note": "VBR2.1 done: сценарий b3b90a2 — красный до правки 4 провала (картина F-0137), зелёный 15/15 дважды с пересборкой. Дальше VBR2.2 — PAUSE, приёмка владельцем."
     }
   ]
 }
