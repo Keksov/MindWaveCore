@@ -10842,6 +10842,30 @@
       "findings": [
         "F-0134"
       ]
+    },
+    {
+      "id": "R-2026-12-05-01",
+      "startedAt": "2026-12-05",
+      "finishedAt": "2026-12-06",
+      "profile": "plan:zero-anchor-chunks ZAC3.1 попытки 4–5",
+      "build": "После исправления F-0137 (GnauralCore 63b7491). Свежий посев корпуса mindwave по слову владельца «Пересеять» (from-host gnauralcity → seed-persist → warmup, exit 0); UI MindWave собран 2026-12-05 (exit 0). Сторож памяти, порог 4 ГБ.",
+      "results": [
+        {
+          "test": "T-05",
+          "result": "error",
+          "detail": "попытка 4: пре-ролл ok:true; остановлен сторожем через ≈ 8 мин фазза (4-й прогон из 15) — чужой shellcheck.exe (xargs другой сессии) +2,7 ГБ за 24 с, свободно 3,44 ГБ; 2 прогона фазза — 0 находок; откат после — ok:true (= посев, 3 шага voice-remove в журнале)",
+          "artifacts": "uitest/artifacts/forest-2026-12-05-20-18-07"
+        },
+        {
+          "test": "T-05",
+          "result": "error",
+          "detail": "попытка 5: пре-ролл ok:true; старт 8,0 ГБ свободных; остановлен сторожем через ≈ 5 мин фазза (3-й прогон из 15) — свободно 3,9 ГБ, воркер 509 → 1524 МБ; откат после — ok:true (= посев)",
+          "artifacts": "uitest/artifacts/forest-2026-12-05-21-20-10"
+        }
+      ],
+      "findings": [
+        "F-0138"
+      ]
     }
   ]
 }
