@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "plan": "wav-memory-map",
+  "planDoc": "wav-memory-map-plan.md",
+  "title": "Анализ спектрограммы читает WAV через отображение в память, а не держит копию трека (F-0138)",
+  "status": "active",
+  "createdAt": "2026-12-07",
+  "updatedAt": "2026-12-07",
+  "decisions": [
+    {
+      "id": "WMM-D1",
+      "title": "Звук анализа — отображение WAV в память (PCM16/float32), перевод в Single тем же множителем, что WavReadFrames; одно отображение на файл для всех анализов обоих каналов (refcount); FILE_SHARE_READ|FILE_SHARE_DELETE, функции …W",
+      "decidedAt": "2026-12-06",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-06 (треб. 2, 4): «А можно использовать memory map для доступа к WAV …»; вердикт «Баг: memory map WAV (Recommended)»: «Анализ читает WAV через отображение в память, а не держит свою копию; заплатки — наложением, кэш не перезаписывает отображённое, сторож мерит собственную память. Не-WAV источники — решением плана.» Проба mmap-probe-2026-12-06: побитно то же, частная память 254,1 → 1,6 МБ."
+    },
+    {
+      "id": "WMM-D2",
+      "title": "Все потребители FSamples (STFT ленивый и параллельный, EAC, пики, жадный путь) берут отсчёты через один источник «блок с позиции в буфер Single»; перевод один раз на отсчёт",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "Из кода SpectrumCoreFftwAnalysis.pas: Samples[FrameOffset + Index] (≈834/872/877), рабочие ComputeStandardStftParallel (≈390/468), Eac.ComputeFrame(FSamples + FrameOffset) (≈937), ComputePeaks; проба: наивный перевод в каждом окне 750 мс против 500 мс скользящим окном."
+    },
+    {
+      "id": "WMM-D3",
+      "title": "Заплатка куском — наложение поверх отображения базы (свои буферы длиной куска); версии — по ключу содержимого (SWR-D13); случай 4 PatchSamples больше не копирует весь канал",
+      "decidedAt": "2026-12-06",
+      "by": "owner",
+      "rationale": "Вердикт владельца 2026-12-06: «заплатки — наложением». Сегодня TakeSamplesForWrite (случай 4) — GetMem + Move всего канала ради куска."
+    },
+    {
+      "id": "WMM-D4",
+      "title": "Отображаются WAV, которыми владеет программа (кэш рендеров, кэш кусков, временные рендеры проекта); wav/flac пользователя и не-WAV форматы — прежним путём",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "Вердикт: «Не-WAV источники — решением плана». Рост — по наборам соло рендеров .gnaural; файл пользователя — один анализ на открытый файл, а его отображение мешало бы другим программам укорачивать файл."
+    },
+    {
+      "id": "WMM-D5",
+      "title": "Вызовы ОС отображения — в одном модуле; не-Windows — прежний путь (копия), явно на этапе компиляции, до появления сборки под эту ОС",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "SpectrumCore собирается только под win64 (scripts/build_*_x64.bat, build/win64): ветку другой ОС нечем собрать и проверить."
+    },
+    {
+      "id": "WMM-D6",
+      "title": "Кэш не перезаписывает отображённое: rename поверх с EPERM — успех (файл с тем же хешем = то же содержимое), как audio-render.ts ≈251/≈299; удаление отображённого (unlink, rm папки) проходит, анализ читает дальше — замками на настоящем воркере",
+      "decidedAt": "2026-12-06",
+      "by": "owner",
+      "rationale": "Вердикт: «кэш не перезаписывает отображённое». Проба: bun unlinkSync отображённого — проходит, renameSync поверх — EPERM; рекурсивное rm не проверялось."
+    },
+    {
+      "id": "WMM-D7",
+      "title": "decodedBytes — только частная память отсчётов (копии прежнего пути и наложения); отображённые байты — отдельное поле mappedBytes для следа; бюджет 3 ГБ и предел числа анализов без изменений",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "spectrogram-session.ts считает бюджет по decodedBytes (≈765–851); с отображением в бюджет должно попадать только то, что действительно лежит в частной памяти."
+    },
+    {
+      "id": "WMM-D8",
+      "title": "Сторож памяти прогонов корпуса — часть uitest; пишет частную память дерева раннера (воркер отдельно) и commit; остановка по свободной физической памяти (защита машины) остаётся",
+      "decidedAt": "2026-12-06",
+      "by": "owner",
+      "rationale": "Вердикт: «сторож мерит собственную память». Сейчас сторож — скрипт в артефактах ZAC3.1 (forest-2026-12-05-20-18-07/mem-guard.ps1); страницы отображённого файла видны в «свободной» памяти как занятые."
+    }
+  ],
+  "steps": [
+    {
+      "id": "WMM1.1",
+      "phase": "1. Воркер",
+      "title": "SpectrumCore: модуль отображения WAV (WMM-D1, WMM-D5), источник отсчётов анализа и перевод всех потребителей (WMM-D2), decodedBytes/mappedBytes (WMM-D7)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas"
+      ],
+      "verify": "Новый модуль, тесты SpectrumCore и перечень потребителей FSamples названы в evidence до правки. Побитное равенство отсчётов отображения и WavLoadChannel на фикстурах (PCM16, float32, лишние чанки до data, WAVE_FORMAT_EXTENSIBLE, нечётная длина) и на копии WAV Forest; пять суит SpectrumCore зелёные (golden — побитно прежние спектры); настоящий воркер на копии WAV Forest и на её первой половине: частная память анализа одна и та же с точностью до буферов БПФ (прежний путь — 254 и 127 МБ), время открытия не хуже прежнего пути (числа ×2 в evidence); воркер собран build_fftw_worker_probe_x64.bat, копия vendor/spectrumcore/win64 совпадает по sha; GnauralCore bun run test (T-152 — по новой семантике decodedBytes, правка теста с записью в evidence)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "WMM1.2",
+      "phase": "1. Воркер",
+      "title": "Заплатка куском — наложение (WMM-D3)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "WMM1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas"
+      ],
+      "verify": "Спектр после заплатки побитно равен спектру полного открытия пропатченного WAV — у единственного держателя, у общего с другим анализом (старая версия не видит заплатки) и у второго анализа той же новой версии; частная память после заплатки растёт на длину куска, а не на канал (числа в evidence); пять суит SpectrumCore; замки заплаток GnauralCore (spectrogram-session*, IR8.x) зелёные; GnauralCore bun run test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "WMM2.1",
+      "phase": "2. Сервер и прогоны",
+      "title": "Кэш и чистка при отображённых файлах (WMM-D6), учёт mappedBytes на сервере (WMM-D7); замки на настоящем воркере",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "WMM1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/server/audio-render.ts",
+        "GnauralCore/server/spectrogram-session.ts"
+      ],
+      "verify": "Настоящий воркер держит отображение файла кэша рендеров: повторный рендер того же содержимого (rename поверх → EPERM) — успех, анализ читает прежнее; pruneDirectoryToBudget удаляет отображённый файл — окна анализа до и после удаления равны, место освобождается после закрытия анализа; rm временной папки проекта с отображённым WAV проходит; строка следа сессии с mappedMB; бюджет 3 ГБ считает только частную память (юнит); GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "WMM2.2",
+      "phase": "2. Сервер и прогоны",
+      "title": "Сторож памяти прогонов корпуса в uitest (WMM-D8)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/scripts/mem-guard.ps1",
+        "MindWaveCore/uitest/README.md"
+      ],
+      "verify": "Сторож запускает раннер, в каждом замере пишет частную память процессов дерева (воркер отдельно), commit и свободную память; останавливает только дерево раннера по записанным PID со сверкой времени старта непосредственно перед остановкой, порт песочницы — только если слушатель в дереве; без раннера — выход; пробный запуск на коротком корпусном тесте (не T-05), журнал в evidence",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "WMM3.1",
+      "phase": "3. Замок и приёмка",
+      "title": "Регрессионный замок F-0138: uitest/src/scenario-analysis-memory-map.ts (порт 3474, gnauralcity)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "WMM2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-analysis-memory-map.ts"
+      ],
+      "verify": "Байтовая копия Forest в песочнице, у 8 дорожек графики-спектры с разными наборами соло; после всех открытий частная память воркера песочницы (PID из дерева сервера песочницы) за 8 наборов выросла меньше одной копии канала (254 МБ; порог из определения QA-I115, сегодня ≈ 8 копий); графики нарисованы, ошибок страницы нет; правка точки с заплаткой куском — рост на длину куска. Красный на коде до WMM1.1 (воркер прежней сборки копией exe, не checkout; ожидаемо — ступени по ≈ 254 МБ), зелёный дважды; пересборка Gnauralcity/ui перед прогоном",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "WMM3.2",
+      "phase": "3. Замок и приёмка",
+      "title": "PAUSE — приёмка владельцем (числа WMM1.1/WMM3.1); затем /qa close F-0138 и разблокировка ZAC3.1",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "WMM2.2",
+        "WMM3.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-07",
+      "step": null,
+      "note": "План написан по находке F-0138 (/qa plan; владелец 2026-12-07: «Давай сразу спланируем оба плана»); вердикт 2026-12-06 «Баг: memory map WAV». Ждёт его ZAC3.1 (docs/zero-anchor-chunks). Исполнение — /fix wav-memory-map в новой сессии."
+    }
+  ]
+}
