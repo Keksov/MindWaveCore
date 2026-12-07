@@ -120,7 +120,7 @@
       "id": "EPM2.1",
       "phase": "2. Сервер",
       "title": "Сервер читает итоговую строку рендера и пишет пик памяти и счёт голосов в след единого пропуска; потоки сервера при отображённых файлах",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "EPM1.2"
@@ -132,7 +132,7 @@
         "тесты GnauralCore/server"
       ],
       "verify": "Строка следа завершённого рендера — peakPrivateMB=… pcm=mapped:N,copied:K,skipped:M (полный и кусок; юнит на разбор, замок на настоящем exe); без строки (exe до правки, обрыв) — след без полей, рендер не падает; ошибка рендера по-прежнему несёт текст stderr; живой движок держит отображение WAV проекта → удаление проекта (рекурсивное rm папки) проходит, проигрывание не падает до остановки (замок на настоящем exe); перечень потоков сервера над PCM-WAV проекта (EPM-D7) в evidence; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
-      "startedAt": null,
+      "startedAt": "2026-12-07",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
