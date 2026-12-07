@@ -167,7 +167,7 @@
       "id": "WMM3.1",
       "phase": "3. Замок и приёмка",
       "title": "Регрессионный замок F-0138: uitest/src/scenario-analysis-memory-map.ts (порт 3474, gnauralcity)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "WMM2.1"
@@ -176,7 +176,7 @@
         "MindWaveCore/uitest/src/scenario-analysis-memory-map.ts"
       ],
       "verify": "Байтовая копия Forest в песочнице, у 8 дорожек графики-спектры с разными наборами соло; после всех открытий частная память воркера песочницы (PID из дерева сервера песочницы) за 8 наборов выросла меньше одной копии канала (254 МБ; порог из определения QA-I115, сегодня ≈ 8 копий); графики нарисованы, ошибок страницы нет; правка точки с заплаткой куском — рост на длину куска. Красный на коде до WMM1.1 (воркер прежней сборки копией exe, не checkout; ожидаемо — ступени по ≈ 254 МБ), зелёный дважды; пересборка Gnauralcity/ui перед прогоном",
-      "startedAt": null,
+      "startedAt": "2026-12-07",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
