@@ -3392,7 +3392,7 @@ T-05 воркер рос ступенями по 254 МБ (509 → 763 → 1016 
 - **Область:** движок `GnauralCore/cli/core/GnauralSynth.pas` (загрузка PCM-голосов, ≈ :223 — `loadAudioFile` →
   `FpcmData`), `GnauralAudioFileReader.pas` / `GnauralWavReader.pas` `loadWavFile`; число одновременных процессов — единый
   пропуск рендеров `GnauralCore/server/render-pass.ts`
-- **Стережёт:** нет замка (F-0139 planned — `docs/engine-pcm-memory`, замок — шаг EPM3.1)
+- **Стережёт:** T-207 (сценарий: пик и счёт голосов процессов рендера на копии Forest — микс, наборы, кусок)
 - **Происхождение:** F-0139 (ZAC3.1 попытка 7, 2026-12-07; триаж 2026-12-07 — проба на настоящем Gnaural.exe); вердикт
   владельца 2026-12-07 — «Заводи находку на память Gnaural.exe», «Делаем оба пункта»
 
