@@ -3,7 +3,7 @@
   "plan": "wav-memory-map",
   "planDoc": "wav-memory-map-plan.md",
   "title": "Анализ спектрограммы читает WAV через отображение в память, а не держит копию трека (F-0138)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-07",
   "updatedAt": "2026-12-07",
   "decisions": [
@@ -192,7 +192,7 @@
       "id": "WMM3.2",
       "phase": "3. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем (числа WMM1.1/WMM3.1); затем /qa close F-0138 и разблокировка ZAC3.1",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "WMM2.2",
@@ -200,10 +200,14 @@
       ],
       "artifacts": [],
       "verify": "слово владельца",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-07",
+      "finishedAt": "2026-12-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Доклад владельцу 2026-12-07 (простыми словами, затем числа): 8 наборов соло на Forest — частная память воркера +9,4 / +9,6 МБ при пороге в копию канала 264,6 МБ; воркер прежней сборки — база 535,5 МБ и +265,3 МБ на первом же наборе; заплатка — +291,6 МБ = 3 копии × кусок 97,0 МБ против 793,8 МБ копированием; WMM1.1 — открытие 1–2 мс / +0,8 МБ против 303–312 мс / +253 МБ.",
+        "Слово владельца 2026-12-07: «принимаю, закрывай F-0138».",
+        "/qa close F-0138 — MindWaveCore 53687ef: замки T-205 (scenario-analysis-memory-map.ts) и T-206 (spectrogram-worker-mapped-files.test.ts) в tests.json, профили fast/full/night; F-0138 fixed, regressionTest T-205; у QA-I115 «Стережёт: T-205, T-206»; validate-qa — OK. ZAC3.1 (docs/zero-anchor-chunks): в blockedReason записано, что причина снята; статус остаётся blocked до повтора T-05 — validate-ledger не допускает pending у начатого шага (startedAt, evidence), active ставит сессия, которая запускает прогон (как WMM3.1)."
+      ]
     }
   ],
   "log": [
@@ -246,6 +250,11 @@
       "at": "2026-12-07",
       "step": "WMM3.1",
       "note": "done: замок F-0138 — 8 наборов соло на Forest +9,4/+9,6 МБ частной памяти воркера (до WMM1.1 — +265 МБ на первом же наборе), заплатка — ровно куски по копиям. Следующий — WMM3.2 PAUSE (приёмка владельцем)."
+    },
+    {
+      "at": "2026-12-07",
+      "step": "WMM3.2",
+      "note": "done: владелец принял числа («принимаю, закрывай F-0138»); F-0138 закрыта замками T-205/T-206 (53687ef); у ZAC3.1 причина блокировки снята. План wav-memory-map исполнен целиком (status done)."
     }
   ]
 }
