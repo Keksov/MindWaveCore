@@ -3376,7 +3376,7 @@ T-38 сверяет его начало), у каждого контрола э�
   `AudioLoadChannel` → `SpectrumCoreWavReader.pas` `WavLoadChannel`), бюджет анализов
   `GnauralCore/server/spectrogram-session.ts` `ANALYSIS_CACHE_BUDGET_BYTES`, кэш рендеров (`audio-render.ts`), сторож памяти
   прогонов корпуса
-- **Стережёт:** нет замка (F-0138 planned — план wav-memory-map, замок WMM3.1)
+- **Стережёт:** T-205 (сценарий: наборы соло и заплатка на Forest), T-206 (юнит: отображённые файлы против кэша и уборки)
 - **Происхождение:** F-0138 (ZAC3.1 попытки 4–5, 2026-12-05/06; проба memory map; триаж 2026-12-06); вердикт владельца
   2026-12-06 — «Баг: memory map WAV»
 
