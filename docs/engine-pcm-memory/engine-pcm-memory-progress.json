@@ -3,9 +3,9 @@
   "plan": "engine-pcm-memory",
   "planDoc": "engine-pcm-memory-plan.md",
   "title": "Процесс рендера Gnaural.exe читает PCM-WAV через отображение в память и не грузит заглушённые голоса (F-0139)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-07",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "decisions": [
     {
       "id": "EPM-D1",
@@ -174,17 +174,23 @@
       "id": "EPM3.2",
       "phase": "3. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем (числа EPM1.1/EPM1.2/EPM3.1); затем /qa close F-0139 и разблокировка ZAC3.1 (повтор T-05 под сторожем)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "EPM3.1"
       ],
       "artifacts": [],
       "verify": "Владелец принял числа; /qa close F-0139 (сценарий EPM3.1 в tests.json, guards QA-I116, профиль fast); ZAC3.1 снова active",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-08",
+      "finishedAt": "2026-12-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Доклад владельцу 2026-12-08 (простыми словами): пик памяти процесса рендера на копии Forest 221 → 44,9–45,4 МБ во всех видах рендера, набор без PCM — 0 загружено / 30 пропущено, звук побайтно тот же (12/12 рендеров Forest и фикстуры), полный рендер 6,5 → 6,3 с; замок EPM3.1 красный на двух старых сборках, зелёный трижды; наборы GnauralCore 3279/0, со звуком 0 упавших; MindWaveCore/server 119/0, typecheck чист. Открытые вопросы доклада: (2) удаление/переименование проекта и сброс noname — rename папки, честный отказ «занято» при WAV, отображённом играющим движком внутри папки проекта (сейчас 0 таких WAV); (3) после «Стоп» удалённый файл — обычное «файл не найден»; (4) красный «221» буквально не наблюдаем — старый exe итогов не печатает; (5) текст ошибки открытия «Cannot open audio file (error N)», фраза AGENTS.md п. 6b про один звуковой файл.",
+        "Ответ владельца 2026-12-08: «Принимаю числа, закрывай F-0139 и обнови AGENTS.md». По пункту (2) отдельного ответа нет — оставлено как есть (поведение — честный отказ без порчи), записано в notes F-0139.",
+        "/qa close F-0139 (MindWaveCore af86108): замок T-207 = uitest/src/scenario-engine-pcm-memory.ts, guards QA-I116, профили fast/full/night (как T-205), host gnauralcity, costSec 60; F-0139 → fixed, regressionTest T-207; QA-I116 «Стережёт: T-207»; validate-qa.js OK — у QA-I116 включённый замок (NOTE QA-D2 больше её не называет).",
+        "AGENTS.md п. 6b (KKMindWave e9f68a5): звук открывают два файла наборов — gnaural-start-cancel.test.ts (33 запуска) и gnaural-render-stats.test.ts (1 запуск, тихий WAV, EPM2.1).",
+        "ZAC3.1 (docs/zero-anchor-chunks): blocked → active, blockedReason снят (F-0139 fixed) — как требует verify EPM3.2 (pending validate-ledger не допускает у начатого шага). Сам повтор T-05 под сторожем (попытка 8) этой сессией не начат — его ведёт следующий /fix zero-anchor-chunks."
+      ]
     }
   ],
   "log": [
@@ -212,6 +218,11 @@
       "at": "2026-12-08",
       "step": "EPM3.1",
       "note": "done: замок scenario-engine-pcm-memory.ts (MindWaveCore 590c209) — набор без PCM 44,9 МиБ, mapped 0 / skipped 30, звучащие +0,0…+0,4 МиБ при пороге 0,71; зелёный трижды на финальной редакции, красный на exe до EPM1.1 (нет итогов) и на exe EPM1.1 без EPM1.2 (mapped 30 везде)."
+    },
+    {
+      "at": "2026-12-08",
+      "step": "EPM3.2",
+      "note": "done: владелец принял числа («Принимаю числа, закрывай F-0139 и обнови AGENTS.md»); F-0139 fixed, замок T-207 (QA-I116, fast); AGENTS.md п. 6b обновлён; ZAC3.1 снова active (прогон T-05 не начат) — повтор T-05."
     }
   ]
 }
