@@ -120,7 +120,7 @@
       "id": "EPM2.1",
       "phase": "2. Сервер",
       "title": "Сервер читает итоговую строку рендера и пишет пик памяти и счёт голосов в след единого пропуска; потоки сервера при отображённых файлах",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "EPM1.2"
@@ -133,9 +133,18 @@
       ],
       "verify": "Строка следа завершённого рендера — peakPrivateMB=… pcm=mapped:N,copied:K,skipped:M (полный и кусок; юнит на разбор, замок на настоящем exe); без строки (exe до правки, обрыв) — след без полей, рендер не падает; ошибка рендера по-прежнему несёт текст stderr; живой движок держит отображение WAV проекта → удаление проекта (рекурсивное rm папки) проходит, проигрывание не падает до остановки (замок на настоящем exe); перечень потоков сервера над PCM-WAV проекта (EPM-D7) в evidence; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
       "startedAt": "2026-12-07",
-      "finishedAt": null,
+      "finishedAt": "2026-12-08",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Код (GnauralCore 75d1215): render-pass.ts — RenderStats, parseRenderStats (целая строка `Render stats: peakPrivateBytes=<n> pcm=mapped:<a>,copied:<b>,skipped:<c>` из всего stdout, CRLF; -1 → пик null), formatRenderStatsFields, RenderJobContext.reportStats; конец рендера пишется строкой следа `render завершён файл=<метка> pid=<pid> ms=<ms> peakPrivateMB=45.2 pcm=mapped:30,copied:0,skipped:0`, без строки движка — та же строка без полей; провал — `render ошибка … (<первая строка ошибки>)`, ждущему уходит прежняя ошибка с текстом stderr; оборванный (ОБОРВАН) строки «завершён/ошибка» не пишет. audio-render.ts (полный рендер плеера и набор solo через spectrogramWavCache) и spectrogram-audio-source.ts (defaultRenderGnaural, defaultRenderGnauralRange — куски) читают stdout целиком (было stdout: \"ignore\") и отдают разбор в пропуск (onStats). Экспорт (-o в createCachedAudioOutput) идёт мимо пропуска и не тронут.",
+        "Юнит render-stats.test.ts (6/6): разбор буквального stdout движка (CRLF) → {47394816,1,0,29} и «peakPrivateMB=45.2 pcm=mapped:1,copied:0,skipped:29»; нет строки → null; -1 → только pcm=…; цитата внутри другой строки не считается; пропуск с подставным рендером: строка с полями, строка без полей (рендер вернул путь), «render ошибка файл=c.gnaural pid=103 ms=0 (gnaural render failed (exit 1): ERROR: schedule has no duration)» + ждущий получил исходную ошибку, оборванный — нет «завершён».",
+        "Замок на настоящем exe gnaural-render-stats.test.ts (настоящие createRenderPass → createAudioRenderer → SpectrogramAudioSource): полный рендер плеера (createAudioFileResponse wav) → строка «render завершён файл=stats.gnaural … peakPrivateMB=… pcm=mapped:2,copied:0,skipped:0»; набор solo [0] (acquire) → mapped:1,copied:0,skipped:1; кусок renderRangeToWav 0,5–1,5 с solo=0 → mapped:1,copied:0,skipped:1; пустое расписание → ошибка с текстом движка «ERROR: schedule has no duration; pass --fallback-duration <seconds> to render it», строка «render ошибка файл=empty.gnaural …» без peakPrivateMB. Новый exe: 4/4 дважды подряд с GNAURAL_AUDIO_TESTS=1 (без флага 3 pass + 1 skip).",
+        "Красный до правки (exe из HEAD 431a498, копия в scratchpad, GNAURAL_EXE): полный рендер плеера ПРОШЁЛ (HTTP 200), строка следа без полей (тест падает на ожидании «2,0,0» — получено undefined) — т.е. exe без итоговой строки рендер не роняет; EPM-D7-замок красный: старый движок печатает «Loaded PCM» (копия), а не «PCM mapped», и файл не держит (r+ открывается).",
+        "EPM-D7, проба на живом движке (--server, load WAV из папки проекта, scratchpad probe-live-hold.ts): новый exe — запись на месте (open r+) EBUSY; rename самого WAV проходит; rename другого файла ПОВЕРХ WAV — EPERM; рекурсивное rm папки проходит; rename ПАПКИ (как надгробие) — EPERM. Старый exe — все пять проходят. Замок: load → «PCM mapped», r+ → EBUSY, rm(папка,{recursive}) проходит, quit → 0, stderr пуст. Звуковой замок (флаг): папка удалена ВО ВРЕМЯ игры (pos ≥ 0,5) → прогресс идёт ещё ≥ 1 с, stderr пуст; `stop` сбрасывает к началу через rebuildSynth (GnauralApp) и перечитывает голоса — файла уже нет, отсюда ровно одна строка «WARNING: Failed to load PCM file \"…voice.wav\": Audio file not found: …voice.wav», голос молчит, движок жив, quit → 0. `start` голоса не перечитывает (держит загруженный синт).",
+        "EPM-D7, перечень потоков сервера над PCM-WAV проекта: (1) удаление проекта project-store.ts:1647–1660 — НЕ rm папки, а rename(dir → надгробие в resetTrashDir) + rm; так же сброс noname (:1165–1221) и переименование проекта (:1498). При WAV, отображённом живым движком ВНУТРИ папки проекта, rename папки даёт EPERM → mapRenameError: честный отказ «занято», ничего не изменено (не порча). Папки проектов — %LOCALAPPDATA%\\<root>\\projects\\<slug-hash8>, пользовательские .gnaural и WAV лежат вне их: проверено 29 папок KKSoundCore и 33 Gnauralcity — WAV внутри 0. Посылка плана «удаление проекта = рекурсивное rm папки» неточна — на доклад владельцу (EPM3.2). (2) copyProjectExtras/copyDirRecursive — copyFile, только чтение, совместимо с FILE_SHARE_READ (не мерилось отдельно). (3) gnaural-schedule-refs writeFile и writeTextFileAtomic — текст .gnaural, не WAV. (4) рабочие копии расписаний в tmp/ и WAV кэша рендера — не входы PCM. (5) удаления в файловом браузере нет.",
+        "Наборы: GnauralCore `bun run test` без флага — 3279 pass / 10 skip / 0 fail (3289 тестов, 255 файлов, 202,6 с); с GNAURAL_AUDIO_TESTS=1 — первый прогон 3288 pass / 1 fail (мой звуковой замок проверял порядок «rm до start», где stop даёт предупреждение — замок переписан на «rm во время игры» с явным ожиданием предупреждения после stop; файл после этого 4/4 дважды). MindWaveCore/server `bun run test` — 119 pass / 0 fail (12 файлов); `bun run typecheck` (tsc 5.7.3, все server/ репо) — чисто. Новые файлы LF, как HEAD.",
+        "Заметка для правил: AGENTS.md п. 6b говорит «звук открывается в одном файле наборов (gnaural-start-cancel)» — теперь звуковой замок есть и в gnaural-render-stats.test.ts (подключён через gnaural-audio-locks.ts, как требует тот же пункт); фраза устарела — на доклад владельцу."
+      ]
     },
     {
       "id": "EPM3.1",
@@ -187,6 +196,11 @@
       "at": "2026-12-07",
       "step": "EPM1.2",
       "note": "done: заглушённые PCM-голоса не грузятся в рендере в файл, живой движок отображает все (GnauralCore 4a5ea22); Forest без PCM — skipped 30, пик 44,9 МБ; замок EPM1.2 в gnaural-pcm-map.test.ts."
+    },
+    {
+      "at": "2026-12-08",
+      "step": "EPM2.1",
+      "note": "done: след единого пропуска несёт peakPrivateMB и pcm=mapped/copied/skipped для полного рендера, наборов solo и кусков (GnauralCore 75d1215); EPM-D7 — живой движок держит WAV, rm папки проходит, а rename папки (так удаляет project-store) даёт EPERM → честный отказ; WAV в папках проектов не найдено."
     }
   ]
 }
