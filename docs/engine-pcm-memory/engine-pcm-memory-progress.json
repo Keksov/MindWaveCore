@@ -150,7 +150,7 @@
       "id": "EPM3.1",
       "phase": "3. Замок и приёмка",
       "title": "Регрессионный замок F-0139: uitest/src/scenario-engine-pcm-memory.ts (порт 3475, gnauralcity)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "EPM2.1"
@@ -159,7 +159,7 @@
         "MindWaveCore/uitest/src/scenario-engine-pcm-memory.ts"
       ],
       "verify": "Байтовая копия Forest в песочнице (HK_WRITE_FENCE); жестами — полный рендер микса, наборы соло голоса 0 (без PCM) и одного PCM-голоса, правка точки PCM-голоса (кусок); по строкам следа: [1] рендеры со звучащими PCM-голосами — пик минус пик набора без PCM < упакованной копии самого маленького WAV Forest (из заголовков файлов песочницы); [2] пик набора без PCM < суммы упакованных копий заглушённых в нём WAV; [3] счёт набора без PCM — mapped 0 / skipped 30; графики нарисованы, ошибок страницы нет; пороги из определения QA-I116, не подобраны. Красный на exe до EPM1.1 (копия exe через GNAURAL_EXE, не checkout; ожидаемо — [2] 221 ≥ 174,8 МБ, нет полей счёта), зелёный дважды; пересборка Gnauralcity/ui перед прогоном",
-      "startedAt": null,
+      "startedAt": "2026-12-08",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
