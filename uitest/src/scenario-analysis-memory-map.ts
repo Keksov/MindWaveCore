@@ -20,8 +20,12 @@
 //       заново (строки «open solo=<голос> acquireMs=… analysisMs=…» для каждого) — иначе мерить нечего; тот же воркер;
 //   [1] за восемь наборов частная память воркера выросла меньше одной копии канала (и ни в одном промежуточном замере);
 //   [2] все графики спектра нарисованы, ошибок страницы нет;
-//   [3] правка точки голоса 0 прошла заплаткой: рост частной памяти после заплаток — не больше суммы длин кусков
-//       (кадры строк «patch … ranges=» × 4) плюс собственный разброс воркера в тишине перед правкой, и меньше копии канала.
+//   [3] правка точки голоса 0 прошла заплаткой: рост частной памяти после заплаток — не больше суммы кусков по разным
+//       копиям отсчётов (поле `copy=` строки «patch … ranges=»: анализы одного канала делят копию; кусок = кадры × 4) плюс
+//       собственный разброс воркера в тишине перед правкой плюс служебная память анализа (рост на одно открытие набора в
+//       этом же прогоне × число пропатченных анализов — структуры, не отсчёты), и меньше копии канала на каждую пропатченную копию — столько
+//       стоило бы копирование при записи (дефект «на канал, а не на кусок»). Кусок Forest при правке голоса 0 — ~37 %
+//       трека, так что три пропатченные копии (общий спектр L и R, соло голоса 0) законно больше ОДНОЙ копии канала.
 // На воркере до WMM1.1 (копия exe прежней сборки через SPECTRUMCORE_WORKER_EXE, не checkout) [1] падает ступенями по
 // копии канала. Красный останавливается на первом превышении — дальше открывать наборы незачем, а машину бережём; так же
 // прогон прерывается (без вердикта по памяти), если у системы осталось меньше 1 ГБ доступной памяти.
@@ -264,6 +268,8 @@ try {
   const after = sample("после всех наборов")
   const openedSets = laneVoices.filter((aVoiceId) => freshOpenLines(String(aVoiceId)).length > 0)
   const finalBytes = after?.privateBytes ?? peak
+  // Служебная память воркера на одно открытие анализа (структуры, не отсчёты) — замер этого же прогона; допуск правки ниже.
+  const perAnalysisBytes = Math.max(0, (finalBytes - base.privateBytes) / LANES)
   check(sameWorker, `[0] тот же воркер весь прогон (PID ${base.pid}, старт ${base.created})`)
   if (!sameWorker) throw new Error("воркер сменился — память не того процесса")
   if (overAt === null) {
@@ -315,16 +321,30 @@ try {
     await sleep(POLL_MS / 4)
   }
   const afterPatch = workersOf(sandbox.pid).find((aMem) => aMem.pid === base.pid)
-  const chunkBytes = patchLines().reduce((aSum, aLine) => {
-    const ranges = /ranges=(\S+)/u.exec(aLine)?.[1] ?? ""
-    return aSum + ranges.split(",").reduce((aAcc, aRange) => aAcc + Number(aRange.split("+")[1] ?? 0) * 4, 0)
-  }, 0)
-  for (const line of patchLines()) say(`    ${line.replace(/^.* server \| /u, "").slice(0, 200)}`)
+  // Анализы одного канала делят одну копию отсчётов (SWR-D12): заплатка пишет её один раз, второй анализ той же версии
+  // присоединяется. Поэтому кусок считается на КОПИЮ (поле `copy=` строки следа), а не на строку.
+  const chunkByCopy = new Map<string, number>()
+  for (const line of patchLines()) {
+    const copy = /\scopy=(\S+)/u.exec(line)?.[1]
+    const ranges = /ranges=(\S+)/u.exec(line)?.[1] ?? ""
+    if (copy === undefined) continue
+    chunkByCopy.set(copy, ranges.split(",").reduce((aAcc, aRange) => aAcc + Number(aRange.split("+")[1] ?? 0) * 4, 0))
+  }
+  const chunkBytes = [...chunkByCopy.values()].reduce((aSum, aBytes) => aSum + aBytes, 0)
+  const copies = chunkByCopy.size
+  for (const line of patchLines()) say(`    ${line.replace(/^.* server \| /u, "").slice(0, 220)}`)
   const grown = (afterPatch?.privateBytes ?? Number.NaN) - beforeEdit
-  check(patchLines().length > 0 && chunkBytes > 0, `[3] правка прошла заплаткой: строк «patch … ranges=» ${patchLines().length}, сумма кусков ${MB(chunkBytes)} МБ`)
+  // Каждый пропатченный анализ (строка) может нести свою служебную память — столько же, сколько его открытие.
+  const overhead = perAnalysisBytes * patchLines().length
   check(
-    afterPatch !== undefined && grown <= chunkBytes + drift && grown < copyBytes,
-    `[3] рост после заплаток +${MB(grown)} МБ — не больше кусков ${MB(chunkBytes)} МБ + разброс ${MB(drift)} МБ и меньше копии канала ${MB(copyBytes)} МБ`,
+    patchLines().length > 0 && patchLines().every((aLine) => /\scopy=\S+/u.test(aLine)) && chunkBytes > 0,
+    `[3] правка прошла заплаткой: строк «patch … ranges=» ${patchLines().length}, разных копий ${copies}, кусок на копию ${[...chunkByCopy.values()].map(MB).join("/")} МБ`,
+  )
+  check(
+    afterPatch !== undefined && grown <= chunkBytes + drift + overhead && grown < copies * copyBytes,
+    `[3] рост после заплаток +${MB(grown)} МБ — не больше кусков ${MB(chunkBytes)} МБ + разброс ${MB(drift)} МБ ` +
+      `+ служебная ${MB(overhead)} МБ (${patchLines().length} анализов × ${MB(perAnalysisBytes)} МБ на открытие в этом прогоне) ` +
+      `и меньше копии канала на каждую пропатченную копию (${copies} × ${MB(copyBytes)} = ${MB(copies * copyBytes)} МБ)`,
   )
 } catch (aError) {
   check(false, `сценарий дошёл до конца — ${String(aError)}`)
