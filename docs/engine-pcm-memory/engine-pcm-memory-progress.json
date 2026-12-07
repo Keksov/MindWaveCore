@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "plan": "engine-pcm-memory",
+  "planDoc": "engine-pcm-memory-plan.md",
+  "title": "Процесс рендера Gnaural.exe читает PCM-WAV через отображение в память и не грузит заглушённые голоса (F-0139)",
+  "status": "active",
+  "createdAt": "2026-12-07",
+  "updatedAt": "2026-12-07",
+  "decisions": [
+    {
+      "id": "EPM-D1",
+      "title": "Звук звучащего PCM-голоса — отображение WAV в память, а не копия; отсчёты в синтез побитно те же, что из FpcmData; файл только на чтение, FILE_SHARE_READ|FILE_SHARE_DELETE, функции …W; отображение снимает деструктор синтезатора",
+      "decidedAt": "2026-12-07",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-07 (треб. 3): «Делаем оба пункта» — пункт (1): memory map PCM-WAV в Gnaural.exe, процессы делят одну копию страниц файла. Триаж: 221 МБ на процесс при любом наборе соло и диапазоне, 30/30 PCM в копии (uitest/artifacts/triage-2026-12-07-f0139)."
+    },
+    {
+      "id": "EPM-D2",
+      "title": "FpcmData заменяется в состоянии голоса источником «кадр i → (L, R)» с числом кадров; все потребители (≈:184, ≈:359, ≈:502, ≈:868, ≈:1131) идут через него; граница «нет данных / за концом» — прежняя",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "Из кода: GnauralSynth.pas synthVoiceSample (FpcmData[FpcmPos] shr 16 / младшие 16), fillBuffer (≈:868), параллельный путь (≈:1131), деструктор (≈:184), initVoiceSynthState (GnauralVoiceSynth.pas ≈:359)."
+    },
+    {
+      "id": "EPM-D3",
+      "title": "Отображаются WAV PCM 16 бит 1–2 канала (набор и отказы loadWavFile); 44 100 Гц — напрямую, иная частота — интерполяция на лету теми же выражениями (побитно); не-WAV через sndfile.dll — прежняя копия",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "loadWavFile принимает только audioFormat=1, 16 бит, 1–2 канала, иную частоту интерполирует (srcIdx := Double(i)*ratio, Round); у декодера отображать нечего; PCM-голоса Forest — WAV 44 100 Гц."
+    },
+    {
+      "id": "EPM-D4",
+      "title": "В рендере в файл (-o, полный и --range) заглушённый голос звук не грузит и файл не открывает; в живом проигрывании (stdin, gctMuteVoice на лету) отображаются все PCM-голоса; режим задаёт создатель синтезатора явно",
+      "decidedAt": "2026-12-07",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-07 (треб. 3): «Делаем оба пункта» — пункт (2): не грузить голоса, которых нет в рендере. Из кода: Fmuted выставлен до загрузки (≈:202), но её не отменяет; gctMuteVoice (GnauralApp.pas ≈:1480) меняет заглушку живого движка без пересборки — там отказ от загрузки дал бы голос без звука или открытие файла в аудиопотоке."
+    },
+    {
+      "id": "EPM-D5",
+      "title": "Вызовы ОС отображения — в одном модуле движка; не-Windows — прежняя копия явно на этапе компиляции до сборки движка под эту ОС (план linux-macos, fpmmap); правило заглушённых — на всех ОС",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "Движок собирается только под win64 (cli/build_x64.bat); шаги движка в linux-macos — pending: ветку другой ОС нечем собрать и проверить. Образец — WMM-D5."
+    },
+    {
+      "id": "EPM-D6",
+      "title": "В конце рендера в файл движок печатает в stdout строку: пик частной памяти (PeakPagefileUsage) и счёт PCM-голосов mapped/copied/skipped; сервер читает stdout рендеров и дописывает поля в строку следа единого пропуска; строка Loaded PCM на голос — с режимом голоса",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "Опрос памяти каждые 20 мс (триаж) пропускает короткие процессы, а сервер stdout рендера не читает (audio-render.ts ≈:228 stdout: \"ignore\"); отчёт самого процесса точен и виден замку, сторожу и прогонам. Потребителей строки Loaded PCM вне движка нет (поиск по GnauralCore/server, MindWaveCore/server, uitest/src)."
+    },
+    {
+      "id": "EPM-D7",
+      "title": "Файл PCM-голоса держится открытым всю жизнь процесса; удаление файла и папки проекта проходит (FILE_SHARE_DELETE) — замком на настоящем exe; запись на месте другой программой при живом отображении получает отказ; исполнитель перечисляет потоки сервера, пишущие/переименовывающие/удаляющие PCM-WAV проекта",
+      "decidedAt": "2026-12-07",
+      "by": "claude",
+      "rationale": "Сегодня файл открыт только на миг загрузки (TFileStream fmShareDenyNone); проба WMM (mmap-probe-2026-12-06): unlink отображённого — проходит, renameSync поверх из Bun — EPERM. Запрет записи на месте сохраняет целость рендера (кэш не смешает два содержимых)."
+    }
+  ],
+  "steps": [
+    {
+      "id": "EPM1.1",
+      "phase": "1. Движок",
+      "title": "Модуль отображения WAV и источник отсчётов голоса; все потребители FpcmData переведены; строки режима голоса и итога процесса (сторона движка)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/cli/core/<новый модуль отображения>.pas",
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralVoiceSynth.pas",
+        "GnauralCore/cli/core/GnauralWavReader.pas",
+        "GnauralCore/server/<новый замок на настоящем exe>.test.ts"
+      ],
+      "verify": "WAV-фикстуры (моно и стерео; 44 100, 48 000, 22 050 Гц; лишние чанки до data; чанк нечётной длины): рендер новым exe побайтно равен рендеру exe до правки (копия exe через GNAURAL_EXE, не checkout) — полный и --range; то же на байтовой копии Forest (микс полный, кусок --range 1001.86 1114.561, набор одного PCM-голоса); отказы (не PCM, не 16 бит, 3 канала, нет data) — прежний текст; пик частной памяти по итоговой строке на Forest: микс полный и кусок ≤ пик варианта без звучащих PCM-голосов + упакованная копия самого маленького WAV Forest (порог из определения QA-I116; числа ×2; сегодня 221 МБ везде); время полного рендера Forest не хуже прежнего (×2); перечень потребителей FpcmData в evidence; exe собран build_x64.bat; GnauralCore bun run test (замки exe не пропускать)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "EPM1.2",
+      "phase": "1. Движок",
+      "title": "Заглушённые PCM-голоса не грузятся в рендере в файл; живое проигрывание отображает все",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "EPM1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/server/<замок на настоящем exe>.test.ts"
+      ],
+      "verify": "Forest: набор соло голоса 0 (без PCM) — итоговая строка mapped 0 / skipped 30; набор одного PCM-голоса — 1 / 29; рендеры наборов побайтно равны рендерам exe до правки (полный и --range); пик частной памяти варианта без звучащих PCM-голосов < суммы упакованных копий его заглушённых WAV (174,8 МБ; сегодня 221); заглушённый в рендере голос с WAV, открытым тестом без совместного доступа, — рендер без предупреждения о загрузке; живой движок (stdin): заглушённый PCM-голос → gctMuteVoice снимает заглушку → голос звучит без пересборки синтезатора (способ проверки — по имеющейся оснастке stdin, называет исполнитель); GnauralCore bun run test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "EPM2.1",
+      "phase": "2. Сервер",
+      "title": "Сервер читает итоговую строку рендера и пишет пик памяти и счёт голосов в след единого пропуска; потоки сервера при отображённых файлах",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "EPM1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/server/audio-render.ts",
+        "GnauralCore/server/spectrogram-audio-source.ts",
+        "GnauralCore/server/render-pass.ts",
+        "тесты GnauralCore/server"
+      ],
+      "verify": "Строка следа завершённого рендера — peakPrivateMB=… pcm=mapped:N,copied:K,skipped:M (полный и кусок; юнит на разбор, замок на настоящем exe); без строки (exe до правки, обрыв) — след без полей, рендер не падает; ошибка рендера по-прежнему несёт текст stderr; живой движок держит отображение WAV проекта → удаление проекта (рекурсивное rm папки) проходит, проигрывание не падает до остановки (замок на настоящем exe); перечень потоков сервера над PCM-WAV проекта (EPM-D7) в evidence; GnauralCore bun run test; MindWaveCore/server bun run test + bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "EPM3.1",
+      "phase": "3. Замок и приёмка",
+      "title": "Регрессионный замок F-0139: uitest/src/scenario-engine-pcm-memory.ts (порт 3475, gnauralcity)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "EPM2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-engine-pcm-memory.ts"
+      ],
+      "verify": "Байтовая копия Forest в песочнице (HK_WRITE_FENCE); жестами — полный рендер микса, наборы соло голоса 0 (без PCM) и одного PCM-голоса, правка точки PCM-голоса (кусок); по строкам следа: [1] рендеры со звучащими PCM-голосами — пик минус пик набора без PCM < упакованной копии самого маленького WAV Forest (из заголовков файлов песочницы); [2] пик набора без PCM < суммы упакованных копий заглушённых в нём WAV; [3] счёт набора без PCM — mapped 0 / skipped 30; графики нарисованы, ошибок страницы нет; пороги из определения QA-I116, не подобраны. Красный на exe до EPM1.1 (копия exe через GNAURAL_EXE, не checkout; ожидаемо — [2] 221 ≥ 174,8 МБ, нет полей счёта), зелёный дважды; пересборка Gnauralcity/ui перед прогоном",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "EPM3.2",
+      "phase": "3. Замок и приёмка",
+      "title": "PAUSE — приёмка владельцем (числа EPM1.1/EPM1.2/EPM3.1); затем /qa close F-0139 и разблокировка ZAC3.1 (повтор T-05 под сторожем)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "EPM3.1"
+      ],
+      "artifacts": [],
+      "verify": "Владелец принял числа; /qa close F-0139 (сценарий EPM3.1 в tests.json, guards QA-I116, профиль fast); ZAC3.1 снова active",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-07",
+      "step": null,
+      "note": "План написан по находке F-0139 (/qa plan F-0139); вердикт владельца 2026-12-07 «Делаем оба пункта» (memory map PCM-WAV в Gnaural.exe + не грузить заглушённые голоса). Ждёт его ZAC3.1 (docs/zero-anchor-chunks). Исполнение — /fix engine-pcm-memory в новой сессии."
+    }
+  ]
+}

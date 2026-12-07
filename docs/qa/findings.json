@@ -5073,7 +5073,7 @@
       "area": "GnauralCore/cli/core/GnauralSynth.pas:223-236 (для каждого голоса vtPCM: loadAudioFile → SetLength(FpcmData) + Move — весь файл в память процесса, без учёта набора соло и диапазона рендера); GnauralAudioFileReader.pas / GnauralWavReader.pas loadWavFile (TIntegerDynArray); число одновременных процессов — единый пропуск рендеров GnauralCore/server/render-pass.ts (потолка живых нет, ZAC-D9)",
       "severity": "medium",
       "invariant": "QA-I116",
-      "plan": null,
+      "plan": "docs/engine-pcm-memory",
       "regressionTest": null,
       "ownerVerdict": {
         "verdict": "bug",
@@ -5083,7 +5083,7 @@
       },
       "updatedAt": "2026-12-07",
       "discoveredAt": "2026-12-07",
-      "status": "confirmed",
+      "status": "planned",
       "source": {
         "layer": "scenario",
         "run": "R-2026-12-07-01",
