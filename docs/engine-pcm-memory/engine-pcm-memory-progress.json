@@ -62,21 +62,33 @@
       "id": "EPM1.1",
       "phase": "1. Движок",
       "title": "Модуль отображения WAV и источник отсчётов голоса; все потребители FpcmData переведены; строки режима голоса и итога процесса (сторона движка)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
-        "GnauralCore/cli/core/<новый модуль отображения>.pas",
+        "GnauralCore/cli/core/GnauralPcmSource.pas",
         "GnauralCore/cli/core/GnauralSynth.pas",
         "GnauralCore/cli/core/GnauralVoiceSynth.pas",
         "GnauralCore/cli/core/GnauralWavReader.pas",
-        "GnauralCore/server/<новый замок на настоящем exe>.test.ts"
+        "GnauralCore/cli/core/GnauralAudioFileReader.pas",
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/server/gnaural-pcm-map.test.ts"
       ],
       "verify": "WAV-фикстуры (моно и стерео; 44 100, 48 000, 22 050 Гц; лишние чанки до data; чанк нечётной длины): рендер новым exe побайтно равен рендеру exe до правки (копия exe через GNAURAL_EXE, не checkout) — полный и --range; то же на байтовой копии Forest (микс полный, кусок --range 1001.86 1114.561, набор одного PCM-голоса); отказы (не PCM, не 16 бит, 3 канала, нет data) — прежний текст; пик частной памяти по итоговой строке на Forest: микс полный и кусок ≤ пик варианта без звучащих PCM-голосов + упакованная копия самого маленького WAV Forest (порог из определения QA-I116; числа ×2; сегодня 221 МБ везде); время полного рендера Forest не хуже прежнего (×2); перечень потребителей FpcmData в evidence; exe собран build_x64.bat; GnauralCore bun run test (замки exe не пропускать)",
       "startedAt": "2026-12-07",
-      "finishedAt": null,
+      "finishedAt": "2026-12-07",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "исполнитель: Opus (сам). Модуль отображения — GnauralCore/cli/core/GnauralPcmSource.pas (EPM-D5: все вызовы ОС отображения и K32GetProcessMemoryInfo только здесь; не-Windows — копия, {$IFDEF MSWINDOWS}/{$NOTE}). TPcmSource (EPM-D2): Mode none/copied/mapped, FrameCount (0 = «нет данных»), PackedData для копии, TWavFrameSource для отображения; CreateFileW(GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_DELETE) по UnicodeString(path), CreateFileMappingW/MapViewOfFile, снимается pcmSourceRelease (деструктор синтезатора; initVoiceSynthState). Отображение — на голос (два голоса с одним файлом отображают его дважды, страницы общие у ОС). Не-WAV (sndfile) — прежняя копия, без лишнего Move.",
+        "Разбор заголовка общий (EPM-D3): GnauralWavReader.readWavLayout — тот же обход чанков, те же отказы с тем же текстом; длина data больше файла — EReadError(SReadError), как раньше давал ReadBuffer; отображение читает заголовок тем же парсером через THandleStream на своём же дескрипторе. Кадр — wavFrame/wavResampledFrame: прямое чтение при 44 100, иначе те же выражения (srcIdx := Double(i)*ratio, Trunc, frac, зажимы idx0/idx1, Round, n := Trunc(srcCount/ratio), n>=1). loadWavFile (копия: не-Windows и --convert-audio) построен на тех же функциях. checkAudioFileExists/isWavFileName вынесены из loadAudioFile (один текст «Audio file not found», одно правило «.wav»).",
+        "Потребители FpcmData (все переведены, поиск FpcmData по cli — 0): GnauralVoiceSynth.pas поле (≈:56) → Fpcm: TPcmSource; initVoiceSynthState (≈:359) → pcmSourceRelease; GnauralSynth.pas деструктор (≈:184) → pcmSourceRelease; initVoiceStates (≈:223) → pcmSourceLoad + счётчики; synthVoiceSample (≈:502) → pcmSourceFrame, граница FpcmPos < Fpcm.FrameCount; fillBuffer (≈:868) и параллельный путь (≈:1131) → Fpcm.FrameCount > 0. Других читателей нет (FpcmPos — только эти места и строка 1162 параллельного пути).",
+        "EPM-D6 (движок): строка голоса «  PCM mapped|copied: <путь> (N samples, Ss)» вместо «Loaded PCM» (поиск «Loaded PCM» по GnauralCore/server, GnauralCore/ui, MindWaveCore/server, MindWaveCore/uitest/src, Gnauralcity/server — 0); последняя строка рендера в файл (полный и --range) «Render stats: peakPrivateBytes=<PeakPagefileUsage> pcm=mapped:A,copied:B,skipped:C» — байты, без локали (skipped = 0 до EPM1.2).",
+        "Эталон: exe с HEAD 431a498 пересобран build_x64.bat ДО правки (sha256 4d27b1ea…, копия в scratchpad, GNAURAL_EXE), новый — build_x64.bat. A/B на фикстурах (ab-fixtures.ts): 9 WAV — стерео/моно 44 100, 48 000, 22 050; стерео 44 100 с LIST + чанком нечётной длины + fmt 18 байт; моно 48 000 с чанками; моно 11 025 нечётной длины — × (параллельный путь / последовательный через голос розового шума громкости 0) × (полный / --range 0.7 2.3) = 36 рендеров: все побайтно равны, коды выхода равны. Отказы — не PCM (format=3), 24 бита, 3 канала, нет data, data до fmt, data длиннее файла («Stream read error»), «WAV file too small», «Not a valid WAV file», пустой data 44 100 — текст предупреждения тот же, вывод побайтно равен. flac и ogg (sndfile, путь копии) — побайтно равны, строка «PCM copied». --convert-audio 9 WAV — побайтно равны.",
+        "Отклонение (одно, вырожденное): пустой data при частоте ≠ 44 100 — старый загрузчик давал n=1 и читал srcL[-1] (до начала буфера, мусор памяти: «Loaded PCM … (1 samples)», первый кадр — случайный отсчёт); новый — FrameCount 0, «нет данных», как пустой data при 44 100. Воспроизвести чтение за границей буфера нельзя и не нужно.",
+        "Forest (байтовая копия uitest/corpus/forest/files/ForestMeditation, 31 голос, 30 PCM; варианты — настоящая muteNonSoloVoices; forest-ab.ts), по 2 повтора: микс полный, микс кусок --range 1001.86 1114.561, один PCM-голос полный и кусок, без PCM полный и кусок — 12/12 побайтно равны старому exe, предупреждений 0/0. Пик частной памяти по итоговой строке: 45,2 МБ во всех 12 (было 221 МБ везде, триаж); порог QA-I116: микс/кусок/один PCM ≤ пик без звучащих PCM 45,2 + упакованная копия самого маленького WAV Forest (21Nature.wav, 0,71 МБ) = 45,9 МБ — выполнен (сумма упакованных копий 174,8 МБ). pcm=mapped:30 везде (заглушённые пропускает EPM1.2). Время полного микса: до 6,55/6,53 с, после 6,32/6,29 с; куски быстрее на 0,2 с (нет копирования). Холодный диск не мерили — файлы тёплые в кэше ОС.",
+        "Замок GnauralCore/server/gnaural-pcm-map.test.ts (настоящий exe, GCY-D34): 6 фикстур (стерео/моно, 44 100/48 000/22 050, чанки до data, нечётный чанк) — кадры расписания (громкость 1, мастер 1) равны эталону СТАРОГО загрузчика, написанному в тесте (Round половин к чётному), на параллельном и последовательном пути, полный и --range; строка «PCM mapped», итоговая строка с mapped:1,copied:0,skipped:0; 8 отказов — прежний текст, mapped:0. Новый exe: 7/7 зелёный (162 expect). Старый exe (GNAURAL_EXE): 7/7 красный — на строке «PCM mapped»/итоговой строке, сравнение отсчётов перед ней прошло (эталон теста = старый загрузчик).",
+        "GnauralCore bun run test (Bun 1.4.5, GNAURAL_EXE_LOCKS не задан — замки exe шли), два полных прогона под посторонней нагрузкой ЦП до 100% (десятки чужих bash, не этой сессии): 1) 3276 тестов, 6 fail + 3 errors за 687 с; 2) 3264 pass / 9 skip / 3 fail за 741 с. Все падения — таймауты в TS-коде, которого коммит не трогает (diff — только cli/ и новый замок), набор меняется от прогона к прогону: audio-cache-manifest (держатель файла не успел), clip-summary PCV1.1 (чистый расчёт, с --timeout 300000 зелёный), version-log-fuzz seed 1000/1028 (свой предел 60 с; падает и в одиночку при 19% нагрузки — близко к пределу, к движку не относится), version-log-crash S6 (122 с), undo-log-append-stub-contract, единственность палитры VSF-D5. Перепрогон отдельно: audio-cache-manifest и undo-log-append-stub-contract зелёные. Все замки настоящего exe (gnaural-range-render, gnaural-pcm-map, clip-summary engine, solo-render, longest-voice-end и др.) зелёные в ОБОИХ прогонах. 9 skip — звуковые замки без GNAURAL_AUDIO_TESTS."
+      ]
     },
     {
       "id": "EPM1.2",
@@ -159,6 +171,11 @@
       "at": "2026-12-07",
       "step": null,
       "note": "План написан по находке F-0139 (/qa plan F-0139); вердикт владельца 2026-12-07 «Делаем оба пункта» (memory map PCM-WAV в Gnaural.exe + не грузить заглушённые голоса). Ждёт его ZAC3.1 (docs/zero-anchor-chunks). Исполнение — /fix engine-pcm-memory в новой сессии."
+    },
+    {
+      "at": "2026-12-07",
+      "step": "EPM1.1",
+      "note": "done: PCM-WAV отображается (GnauralCore 4fc4fb7); Forest 12/12 побайтно равны exe до правки, пик частной памяти 45,2 МБ вместо 221; замок gnaural-pcm-map.test.ts. Полный набор GnauralCore — только таймауты не тронутого TS под посторонней нагрузкой (см. evidence)."
     }
   ]
 }
