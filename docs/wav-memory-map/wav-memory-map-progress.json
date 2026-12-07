@@ -69,7 +69,7 @@
       "id": "WMM1.1",
       "phase": "1. Воркер",
       "title": "SpectrumCore: модуль отображения WAV (WMM-D1, WMM-D5), источник отсчётов анализа и перевод всех потребителей (WMM-D2), decodedBytes/mappedBytes (WMM-D7)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -77,10 +77,14 @@
         "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas"
       ],
       "verify": "Новый модуль, тесты SpectrumCore и перечень потребителей FSamples названы в evidence до правки. Побитное равенство отсчётов отображения и WavLoadChannel на фикстурах (PCM16, float32, лишние чанки до data, WAVE_FORMAT_EXTENSIBLE, нечётная длина) и на копии WAV Forest; пять суит SpectrumCore зелёные (golden — побитно прежние спектры); настоящий воркер на копии WAV Forest и на её первой половине: частная память анализа одна и та же с точностью до буферов БПФ (прежний путь — 254 и 127 МБ), время открытия не хуже прежнего пути (числа ×2 в evidence); воркер собран build_fftw_worker_probe_x64.bat, копия vendor/spectrumcore/win64 совпадает по sha; GnauralCore bun run test (T-152 — по новой семантике decodedBytes, правка теста с записью в evidence)",
-      "startedAt": null,
+      "startedAt": "2026-12-07",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "До правки (2026-12-07). Новые модули: SpectrumCore/src/core/SpectrumCoreWavMap.pas — отображение WAV (CreateFileW GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_DELETE; CreateFileMappingW/MapViewOfFile; заголовок — настоящей WavOpen; реестр одно отображение на путь с refcount; ветка не-Windows — константа WAV_MAP_AVAILABLE=False и {$NOTE} при компиляции, WMM-D5) и SpectrumCore/src/core/SpectrumCoreSampleSource.pas — источник отсчётов TSampleSource («блок с позиции в буфер Single», реализации: копия в частной памяти и отображённый канал PCM16/float32) и скользящий блок-читатель (перевод один раз на отсчёт, WMM-D2). Включение отображения — флаг open-analysis `mapInput` (по умолчанию выключен; слать его для рендеров/кусков — сервер, WMM2.1, WMM-D4); ответы open/patch получают `mapped` (этот анализ) и `mappedBytes` (WMM-D7).",
+        "До правки: перечень потребителей FSamples/Samples в SpectrumCoreFftwAnalysis.pas @ dccb849 — (1) TStftFrameWorker.Execute ≈390 (`Samples[FrameOffset + Index]`) через ComputeStandardStftParallel из EnsureRange ≈1151 и EnsureColumns ≈1202 (EnsureColumnsMaxPooled идёт через EnsureColumns); (2) жадный путь (reassignment) в конструкторе ≈834/872/877; (3) EAC ≈937 `Eac.ComputeFrame(FSamples + FrameOffset, …)`; (4) ComputePeaks ≈1334/1344; (5) PatchSamples ≈1041–1042 (случай 4 — копия всего канала) и ≈1079 (запись куска); (6) реестр GSharedSamples: SharedSamplesAcquire/Release, DecodedSamplesBytes, TakeSamplesForWrite; сосед SpectrumCoreFftwWorkerProbe.pas ≈1109 входит по SamplesKey. LoadChannelSegment воркера (≈1159, mdct-edit-preview) — не потребитель FSamples, читает файл сам. В WMM1.1 заплатка отображённого анализа материализует частную копию канала (как случай 4 сегодня); наложение — WMM1.2.",
+        "До правки: тесты — новая программа SpectrumCore/tests/SpectrumCoreWavMapTests.pas (+ scripts/build_wav_map_tests_x64.bat, нативная линковка FFTW, кэш build\\win64\\native\\dcu), вызывается из run-parity-tests.ps1 -Suite unit: фикстуры синтезируются во временной папке (PCM16 моно/стерео, float32 стерео, LIST нечётной длины с выравниванием до data, WAVE_FORMAT_EXTENSIBLE PCM16 и float32, нечётное число отсчётов, data длиннее файла) — отсчёты отображения против WavLoadChannel побитно по каждому каналу; анализы копией и отображением на фикстурах репо во всех режимах (magnitude/phase/uphase/pitch/reassignment): EnsureRange, EnsureColumns, EnsureColumnsMaxPooled, ComputePeaks, PatchSamples — побитно; реестр (два канала — одно отображение, decodedBytes 0, снятие на последнем держателе); необязательный аргумент — большой WAV (копия Forest) для сверки всех отсчётов."
+      ]
     },
     {
       "id": "WMM1.2",
