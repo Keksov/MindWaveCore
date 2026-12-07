@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-07",
-  "nextId": 139,
+  "nextId": 142,
   "findings": [
     {
       "id": "F-0017",
@@ -5066,6 +5066,84 @@
         "2026-12-07 /qa close (владелец: «принимаю, закрывай F-0138» — приёмка WMM3.2): исправление — план docs/wav-memory-map, все шаги done (SpectrumCore 161c1e0, 3cdce80; GnauralCore 721a27b, f72371a; MindWaveCore 2dbe895, f7f138e). Замок T-205 (scenario-analysis-memory-map.ts): красный на воркере до WMM1.1 — +265,3 МБ на первом наборе; зелёный дважды — +9,4 / +9,6 МБ за 8 наборов, заплатка ровно куски по копиям. Юнит T-206 — отображённые файлы против кэша и уборки (WMM-D6). Сторож памяти прогонов корпуса — uitest/scripts/mem-guard.ps1 (WMM-D8). Следом — ZAC3.1 (повтор T-05 под сторожем)."
       ],
       "updatedAt": "2026-12-07"
+    },
+    {
+      "id": "F-0139",
+      "title": "Память процесса рендера Gnaural.exe: каждый процесс грузит в свою память все PCM-WAV проекта целиком — и для куска графика, и для набора соло без этих голосов (Forest ~200 МБ на процесс); 13 одновременных рендеров T-05 — ≈ 2,6 ГБ",
+      "area": "GnauralCore/cli/core/GnauralSynth.pas:223-236 (для каждого голоса vtPCM: loadAudioFile → SetLength(FpcmData) + Move — весь файл в память процесса, без учёта набора соло и диапазона рендера); GnauralAudioFileReader.pas / GnauralWavReader.pas loadWavFile (TIntegerDynArray); число одновременных процессов — единый пропуск рендеров GnauralCore/server/render-pass.ts (потолка живых нет, ZAC-D9)",
+      "severity": "medium",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "updatedAt": "2026-12-07",
+      "discoveredAt": "2026-12-07",
+      "status": "new",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-07-01",
+        "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 7: uitest/scripts/mem-guard.ps1 -Only T-05 -StopFreeGB 4 -SandboxPort 3377 (HK_UITEST_HOST=mindwave, корпус Forest = посев 4b9b5c72d516, пре-ролл ok:true), UI MindWave собран 2026-12-07, GnauralCore f72371a (после memory map WAV в воркере, F-0138). Артефакты uitest/artifacts/mem-guard-zac31-r7-2026-12-07 (mem-guard.log, runner.log) и uitest/artifacts/forest-2026-12-07-17-17-42 (T-05.log, T-05.ui-diag.log, T-05.server.log, PRE.rollback.log). Заведена по слову владельца 2026-12-07: «Заводи находку на память Gnaural.exe»."
+      },
+      "repro": [
+        "Попытка 7 (uitest/artifacts/mem-guard-zac31-r7-2026-12-07/mem-guard.log): старт 7,57 ГБ свободных; в 20:18:48 (≈ 15 с фазза 2/15) частная память дерева раннера 3259 МБ (пик 3547), из них 13 одновременных Gnaural.exe по 172–221 МБ; воркер спектрограммы 288 МБ (после F-0138); свободно 4,9 → 2,94 ГБ за 10 с — сторож остановил прогон. По следу uitest/artifacts/forest-2026-12-07-17-17-42/T-05.ui-diag.log (17:18:35–17:18:48 UTC): 3 полных рендера и 6 живых кусков (наборы mix и 17 голосов × участки 0–73,9 / 1001,9–1114,6 / 1224,1–1313,6 с) плюс брошенные/оборванные, ещё не вышедшие.",
+        "Попытка 6 (первая минута фазза до паузы владельца): дерево раннера пик 1553 МБ при 3–4 одновременных Gnaural.exe по 180–221 МБ, воркер 3 МБ.",
+        "Механизм (код, гипотеза до замера): GnauralSynth.pas:223 — для каждого PCM-голоса расписания loadAudioFile(voice.AudioFilePath) читает весь WAV, затем SetLength(FvoiceStates[v].FpcmData) + Move — копия в память процесса (на время копирования — две). У Forest 30 PCM-голосов *Nature.wav, 115 МБ на диске; размер процесса почти не зависит от длины куска (кусок 113 с — те же ~200 МБ). Не измерено: размер одного процесса по наборам соло и диапазонам — нужен пробник (триаж)."
+      ],
+      "expected": "Память процесса рендера не тратится на копии одних и тех же WAV в каждом процессе и на голоса, которых нет в рендере (владелец 2026-12-07: «Делаем оба пункта» — memory map PCM-WAV в Gnaural.exe и загрузка только голосов, звучащих в рендере); T-05 на корпусе Forest помещается в машину с умеренным запасом памяти.",
+      "actual": "Каждый процесс Gnaural.exe на Forest — 172–221 МБ частной памяти независимо от длины куска; при 13 одновременных рендерах ≈ 2,6 ГБ; T-05 с порогом сторожа 4 ГБ требует ≥ ~9 ГБ свободных на старте (попытка 7 остановлена при старте с 7,57 ГБ).",
+      "notes": [
+        "2026-12-07: вопрос владельца после попытки 7: «Как узнать реальную потребность в памяти? Мы же сделали memory map» — memory map сделан в воркере спектрограммы (F-0138), рендерер Gnaural.exe грузит PCM-WAV по-прежнему. Предложены два пути: (1) memory map PCM-WAV в Gnaural.exe — процессы делят одну копию страниц файла; (2) не грузить голоса, которых нет в рендере (набор соло / заглушённые). Владелец: «Заводи находку на память Gnaural.exe», затем «Делаем оба пункта»."
+      ]
+    },
+    {
+      "id": "F-0140",
+      "title": "T-05 фазз 1/15: страница безголового браузера упала («page crashed») через ≈ 30 с после открытия Forest — причина не установлена",
+      "area": "MindWave UI (страница #/audio в chrome-headless-shell песочницы) под фаззом T-05 на корпусе Forest; источник не установлен",
+      "severity": "medium",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "updatedAt": "2026-12-07",
+      "discoveredAt": "2026-12-07",
+      "status": "new",
+      "source": {
+        "layer": "fuzz",
+        "run": "R-2026-12-07-01",
+        "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 7: uitest/scripts/mem-guard.ps1 -Only T-05 -StopFreeGB 4 -SandboxPort 3377 (HK_UITEST_HOST=mindwave, корпус Forest = посев 4b9b5c72d516, пре-ролл ok:true), UI MindWave собран 2026-12-07, GnauralCore f72371a (после memory map WAV в воркере, F-0138). Артефакты uitest/artifacts/mem-guard-zac31-r7-2026-12-07 (mem-guard.log, runner.log) и uitest/artifacts/forest-2026-12-07-17-17-42 (T-05.log, T-05.ui-diag.log, T-05.server.log, PRE.rollback.log). Заведена по слову владельца 2026-12-07: «Завести находкой (Recommended)»."
+      },
+      "repro": [
+        "uitest/artifacts/forest-2026-12-07-17-17-42/T-05.log: «=== soak: fuzz 1/15 (seed=1703769003) ===» → фикстура открыта → «[finding] crash: page crashed» (обработчик page.on(\"crash\"), uitest/src/fuzz.ts:97) → «контекст прерван (chunk seed 1703769007)». По mem-guard.log в это время свободно 5,3–6,0 ГБ, браузер (chrome-headless-shell) 215–359 МБ частной памяти; в T-05.server.log и T-05.ui-diag.log ошибок нет. Не воспроизведено; сид фазза — 1703769003 / chunk 1703769007."
+      ],
+      "expected": "Страница приложения под фаззом не падает.",
+      "actual": "Страница упала через ≈ 30 с фазза 1; дальше раннер вылетел (F-0141).",
+      "notes": [
+        "2026-12-07: в прежних полных T-05 (2026-11-25/26) падений страницы не было; совпало с первой попыткой после memory map WAV (F-0138) — связь не проверена."
+      ]
+    },
+    {
+      "id": "F-0141",
+      "title": "Фазз-раннер вылетает необработанным исключением после падения страницы: ветка «контекст прерван» зовёт page.waitForTimeout на упавшей странице (uitest/src/fuzz.ts:198)",
+      "area": "uitest/src/fuzz.ts:185-200 (catch куска: проверяет uitest-hang и page.isClosed(), упавшая страница не закрыта → goto(...).catch() → page.waitForTimeout(1000) бросает «Page crashed» вне try); uitest/src/soak.ts — прогон фазза завершается, итог прогона теряется",
+      "severity": "low",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "updatedAt": "2026-12-07",
+      "discoveredAt": "2026-12-07",
+      "status": "new",
+      "source": {
+        "layer": "fuzz",
+        "run": "R-2026-12-07-01",
+        "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 7: uitest/scripts/mem-guard.ps1 -Only T-05 -StopFreeGB 4 -SandboxPort 3377 (HK_UITEST_HOST=mindwave, корпус Forest = посев 4b9b5c72d516, пре-ролл ok:true), UI MindWave собран 2026-12-07, GnauralCore f72371a (после memory map WAV в воркере, F-0138). Артефакты uitest/artifacts/mem-guard-zac31-r7-2026-12-07 (mem-guard.log, runner.log) и uitest/artifacts/forest-2026-12-07-17-17-42 (T-05.log, T-05.ui-diag.log, T-05.server.log, PRE.rollback.log). Заведена по слову владельца 2026-12-07: «Завести находкой (Recommended)»."
+      },
+      "repro": [
+        "uitest/artifacts/forest-2026-12-07-17-17-42/T-05.log: после «[finding] crash: page crashed» и «[fuzz] контекст прерван (chunk seed 1703769007), возвращаюсь на #/audio» — «node:internal/modules/run_main:123 triggerUncaughtException … page.waitForTimeout: Page crashed at uitest/src/fuzz.ts:198:18», затем «=== soak: fuzz 2/15 ===». Механизм по коду: страница после crash не isClosed(), goto глотает ошибку .catch(), следующий waitForTimeout бросает вне try."
+      ],
+      "expected": "Падение страницы записывается находкой, прогон фазза закрывается штатно (с итогом), soak идёт дальше.",
+      "actual": "Процесс фазза завершается необработанным исключением; итог прогона фазза 1 не записан.",
+      "notes": []
     }
   ]
 }
