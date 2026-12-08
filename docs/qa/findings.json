@@ -5115,21 +5115,24 @@
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "updatedAt": "2026-12-07",
+      "updatedAt": "2026-12-08",
       "discoveredAt": "2026-12-07",
-      "status": "new",
+      "status": "rejected",
       "source": {
         "layer": "fuzz",
         "run": "R-2026-12-07-01",
         "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 7: uitest/scripts/mem-guard.ps1 -Only T-05 -StopFreeGB 4 -SandboxPort 3377 (HK_UITEST_HOST=mindwave, корпус Forest = посев 4b9b5c72d516, пре-ролл ok:true), UI MindWave собран 2026-12-07, GnauralCore f72371a (после memory map WAV в воркере, F-0138). Артефакты uitest/artifacts/mem-guard-zac31-r7-2026-12-07 (mem-guard.log, runner.log) и uitest/artifacts/forest-2026-12-07-17-17-42 (T-05.log, T-05.ui-diag.log, T-05.server.log, PRE.rollback.log). Заведена по слову владельца 2026-12-07: «Завести находкой (Recommended)»."
       },
       "repro": [
-        "uitest/artifacts/forest-2026-12-07-17-17-42/T-05.log: «=== soak: fuzz 1/15 (seed=1703769003) ===» → фикстура открыта → «[finding] crash: page crashed» (обработчик page.on(\"crash\"), uitest/src/fuzz.ts:97) → «контекст прерван (chunk seed 1703769007)». По mem-guard.log в это время свободно 5,3–6,0 ГБ, браузер (chrome-headless-shell) 215–359 МБ частной памяти; в T-05.server.log и T-05.ui-diag.log ошибок нет. Не воспроизведено; сид фазза — 1703769003 / chunk 1703769007."
+        "uitest/artifacts/forest-2026-12-07-17-17-42/T-05.log: «=== soak: fuzz 1/15 (seed=1703769003) ===» → фикстура открыта → «[finding] crash: page crashed» (обработчик page.on(\"crash\"), uitest/src/fuzz.ts:97) → «контекст прерван (chunk seed 1703769007)». По mem-guard.log в это время свободно 5,3–6,0 ГБ, браузер (chrome-headless-shell) 215–359 МБ частной памяти; в T-05.server.log и T-05.ui-diag.log ошибок нет. Не воспроизведено; сид фазза — 1703769003 / chunk 1703769007.",
+        "2026-12-08, хронология по mem-guard.log (местное время = UTC+3) и следам: снимок сторожа 20:18:48 — «GUARD STOP: free 2.94 GB < 4 GB»; в этом снимке ещё живы исходные процессы фазза 1 — node(31488) (раннер фазза, 139→125 МБ) и chrome-headless-shell(36208) (47→359 МБ — рендерер). Значит, страница упала ПОСЛЕ 20:18:48. Сторож гасит свежие процессы первыми, сверяя каждый PID запросом Win32_Process (13 уже завершившихся Gnaural.exe — пропуски, отсюда 12 с паузы): 20:19:00 «stopped SpectrumCoreFftwWorkerProbe.exe(22464)», 20:19:00 «stopped chrome-headless-shell.exe(36208)»; дальше 20524 и 30384 уже не найдены, node(31488) и bun(4564) пропущены как завершившиеся (раннер фазза вылетел, F-0141), soak успел напечатать «fuzz 2/15» и остановлен в 20:19:01. Сервер: «render aborted: abandoned» — 17:19:01.19Z (= 20:19:01), «BodyMonitor exited unexpectedly (code=255)» — его стоп сторожем в 20:19:01. Chunk seed 1703769007 = пятый кусок, начало ≈ 60 с фазза ≈ 20:19:00. Падение страницы совпадает с остановкой рендерера сторожем с точностью до секунды.",
+        "2026-12-08, проба на настоящем раннере: node src/fuzz.ts --seed=1703769003 --duration=60 (HK_UITEST_PORT=3393, временная песочница), через 30 с — Stop-Process рендерера chrome-headless-shell из дерева ЭТОГО node (scratchpad kill-renderer.ps1: browser 20 МБ, gpu 29 МБ, utility 15 МБ, renderer 160 МБ). Итог — «[finding] crash: page crashed», «страница упала (chunk seed 1703769004), фазз остановлен» (artifacts/2026-12-08-04-46-40-seed1703769003/report.json): внешнее убийство рендерера даёт ровно эту находку."
       ],
       "expected": "Страница приложения под фаззом не падает.",
       "actual": "Страница упала через ≈ 30 с фазза 1; дальше раннер вылетел (F-0141).",
       "notes": [
-        "2026-12-07: в прежних полных T-05 (2026-11-25/26) падений страницы не было; совпало с первой попыткой после memory map WAV (F-0138) — связь не проверена."
+        "2026-12-07: в прежних полных T-05 (2026-11-25/26) падений страницы не было; совпало с первой попыткой после memory map WAV (F-0138) — связь не проверена.",
+        "2026-12-08 (/qa triage): отклонено — не дефект программы: страницу уронил сторож памяти mem-guard.ps1, остановивший дерево прогона (GUARD STOP 20:18:48 по нехватке памяти — тогда 13 Gnaural.exe разом, F-0139, исправлена) и убивший рендерер браузера раньше процесса фазза. Хронология и проба — в repro. Связь с memory map WAV (F-0138), которую подозревала прежняя заметка, не нужна для объяснения. Методика — qa-knowledge.md «Находки прогона после GUARD STOP — след сторожа». Тест чинить не нужно: падение записано честно, вылет раннера после него исправлен по F-0141."
       ]
     },
     {
