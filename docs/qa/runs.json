@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -10891,6 +10891,24 @@
         "F-0139",
         "F-0140",
         "F-0141"
+      ]
+    },
+    {
+      "id": "R-2026-12-08-01",
+      "startedAt": "2026-12-08",
+      "finishedAt": "2026-12-08",
+      "profile": "plan:zero-anchor-chunks ZAC3.1 попытка 8",
+      "build": "После F-0139 (engine-pcm-memory, GnauralCore 4a5ea22/75d1215; Gnaural.exe собран 2026-12-07 23:39:47 после последней правки). UI MindWave собран 2026-12-08 (exit 0). Корпус mindwave = посев 4b9b5c72d516 (пре-ролл ok:true). Сторож uitest/scripts/mem-guard.ps1, порог 4 ГБ.",
+      "results": [
+        {
+          "test": "T-05",
+          "result": "fail",
+          "detail": "до конца: 15 фазз + model-based, 3486 с; находок 2 (hang 22 с; /api/audio/schedule ответа нет 32,7 с — F-0142); откат после — ok:true, 290 нажатий, 97093312ca1c → 4b9b5c72d516 = посев; сторож не срабатывал: старт 7,23 ГБ, minFree 4,05 ГБ, дерево раннера пик 2019 МБ, Gnaural.exe 42–45 МБ, ≤ 6 разом, воркер пик 1016 МБ; куски: пик 6, ≥ 6 разом 0 с, медиана 1423 мс",
+          "artifacts": "uitest/artifacts/mem-guard-zac31-r8-2026-12-08 (прогон forest-2026-12-07-21-37-40, сводка soak-2026-12-07-21-37-52)"
+        }
+      ],
+      "findings": [
+        "F-0142"
       ]
     }
   ]
