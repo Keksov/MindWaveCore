@@ -3316,7 +3316,7 @@ T-38 сверяет его начало), у каждого контрола э�
 ### QA-I111 — Рендер куска графика идёт через тот же единый пропуск, что и полный рендер
 - **Область:** куски заплатки и прогрева спектра — `GnauralCore/server/spectrogram-session.ts` (`renderChunkOnce`, `prewarmChunks`)
   → `spectrogram-audio-source.ts` `renderRangeToWav` → `defaultRenderGnauralRange`; пропуск — `GnauralCore/server/render-pass.ts`
-- **Стережёт:** нет замка (находка F-0133 подтверждена, исправление не начато)
+- **Стережёт:** T-209 (uitest scenario-chunk-render-pass.ts); юнит-замки GnauralCore zac-chunk-render-pass.test.ts, zac-chunk-cancel-open.test.ts; F-0133 fixed 2026-12-08 (план zero-anchor-chunks)
 - **Происхождение:** F-0133 (SRD3.2, T-05 2026-11-23; триаж 2026-11-24); вердикт владельца 2026-11-24 — «Баг: куски через пропуск»
 
 После правки каждый открытый график (свой набор соло) досчитывает изменённый отрезок — «кусок». Если правка задевает
