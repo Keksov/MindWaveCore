@@ -12,7 +12,13 @@
 # Журнал — <OutDir>\mem-guard.log (по умолчанию uitest\artifacts\mem-guard-<время>), вывод раннера — runner.log /
 # runner.err.log там же.
 #
-# Остановка — защита машины, а не проверка: свободная физическая память ниже -StopFreeGB → останавливается ТОЛЬКО
+# Критерий (F-0142, 2026-12-08): «free» (FreePhysicalMemory = доступная память, standby в ней) ПЛЮС файловые страницы
+# дерева прогона — рабочий набор минус частная память процесса, максимум по имени процесса (одни и те же WAV у
+# нескольких Gnaural.exe, DLL у процессов браузера не засчитываются дважды). Отображённые WAV анализа держит рабочий
+# набор воркера спектра (1076 МБ при частной 61 МБ в пробе F-0142) — их система вытесняет без commit, а голый «free»
+# видел в них нехватку и остановил повтор T-05 на 7-й минуте. Оценка снизу: выгруженная частная память уменьшает зачёт.
+#
+# Остановка — защита машины, а не проверка: эта оценка ниже -StopFreeGB → останавливается ТОЛЬКО
 # дерево раннера: процессы, записанные как его потомки (PID + время старта), со сверкой времени старта НЕПОСРЕДСТВЕННО
 # перед остановкой (PID переиспользуется: 2026-11-23 устаревший список убил чужой процесс), и слушатель порта
 # песочницы — только если он в этом дереве. По имени процессы не останавливаются никогда (открытые владельцем
@@ -76,6 +82,7 @@ $tree[$runnerId] = $runnerStart
 $peakTreeMB = 0
 $peakWorkerMB = 0
 $minFreeGB = 999.0
+$minEffGB = 999.0
 $maxCommitGB = 0.0
 $stopped = $false
 
@@ -105,12 +112,16 @@ while (-not $runner.HasExited) {
     $workerParts = @()
     $treeMB = 0
     $workerMB = 0
+    $fileByName = @{}
     foreach ($procId in @($tree.Keys)) {
         $live = $byId[[int]$procId]
         if ($null -eq $live -or $live.CreationDate -ne $tree[$procId]) { continue }
         $gp = Get-Process -Id $procId -ErrorAction SilentlyContinue
         if ($null -eq $gp) { continue }
         $mb = Get-MB $gp.PrivateMemorySize64
+        # F-0142: файловые страницы процесса в его рабочем наборе — вытесняемы, не нехватка памяти.
+        $fileMB = [math]::Max(0, (Get-MB $gp.WorkingSet64) - $mb)
+        if ($fileMB -gt [int]$fileByName[$live.Name]) { $fileByName[$live.Name] = $fileMB }
         if ($live.Name -eq $workerName) {
             $workerMB += $mb
             $workerParts += ('worker({0})={1}MB' -f $procId, $mb)
@@ -130,19 +141,26 @@ while (-not $runner.HasExited) {
 
     $os = Get-CimInstance Win32_OperatingSystem
     $freeGB = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
+    $fileMB = 0
+    foreach ($v in $fileByName.Values) { $fileMB += [int]$v }
+    $effGB = [math]::Round($freeGB + $fileMB / 1024, 2)
+    if ($effGB -lt $minEffGB) { $minEffGB = $effGB }
     $commitGB = [math]::Round(($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / 1MB, 2)
     $commitLimitGB = [math]::Round($os.TotalVirtualMemorySize / 1MB, 1)
     if ($freeGB -lt $minFreeGB) { $minFreeGB = $freeGB }
     if ($commitGB -gt $maxCommitGB) { $maxCommitGB = $commitGB }
     $foreignText = if ($foreign.Count -gt 0) { ' | not ours: ' + ($foreign -join ' ') } else { '' }
     $workerText = if ($workerParts.Count -gt 0) { $workerParts -join ' ' } else { 'none' }
-    Write-Mem ("free={0}GB commit={1}/{2}GB | tree private={3}MB ({4}) | worker private={5}MB ({6}){7}" -f
-        $freeGB, $commitGB, $commitLimitGB, $treeMB, ($treeParts -join ' '), $workerMB, $workerText, $foreignText)
+    $fileText = ($fileByName.GetEnumerator() | Where-Object { $_.Value -gt 0 } | Sort-Object Value -Descending |
+        ForEach-Object { '{0}={1}MB' -f ($_.Key -replace '\.exe$', ''), $_.Value }) -join ' '
+    Write-Mem ("free={0}GB filepages={8}MB ({9}) eff={10}GB commit={1}/{2}GB | tree private={3}MB ({4}) | worker private={5}MB ({6}){7}" -f
+        $freeGB, $commitGB, $commitLimitGB, $treeMB, ($treeParts -join ' '), $workerMB, $workerText, $foreignText,
+        $fileMB, $fileText, $effGB)
 
     $drill = $StopDrillAfterSec -gt 0 -and ((Get-Date) - $guardStart).TotalSeconds -ge $StopDrillAfterSec
-    if ($freeGB -lt $StopFreeGB -or $drill) {
+    if ($effGB -lt $StopFreeGB -or $drill) {
         if ($drill) { Write-Mem "GUARD STOP (drill after $StopDrillAfterSec s, free $freeGB GB) - stopping the runner tree only" }
-        else { Write-Mem "GUARD STOP: free $freeGB GB < $StopFreeGB GB - stopping the runner tree only" }
+        else { Write-Mem "GUARD STOP: free $freeGB GB + file pages $fileMB MB = $effGB GB < $StopFreeGB GB - stopping the runner tree only" }
         $victims = @()
         foreach ($procId in @($tree.Keys)) {
             $live = $byId[[int]$procId]
@@ -174,7 +192,7 @@ while (-not $runner.HasExited) {
 
 $exitCode = if ($runner.HasExited) { $runner.ExitCode } else { $null }
 $exitText = if ($null -ne $exitCode) { $exitCode } else { 'stopped' }
-Write-Mem ("END runner exit={0} stopped={1} minFree={2}GB maxCommit={3}GB peakTreePrivate={4}MB peakWorkerPrivate={5}MB" -f
-    $exitText, $stopped, $minFreeGB, $maxCommitGB, $peakTreeMB, $peakWorkerMB)
+Write-Mem ("END runner exit={0} stopped={1} minFree={2}GB minEff={6}GB maxCommit={3}GB peakTreePrivate={4}MB peakWorkerPrivate={5}MB" -f
+    $exitText, $stopped, $minFreeGB, $maxCommitGB, $peakTreeMB, $peakWorkerMB, $minEffGB)
 if ($stopped) { exit 3 }
 exit $(if ($null -ne $exitCode) { $exitCode } else { 1 })
