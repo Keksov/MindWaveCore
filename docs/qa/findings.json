@@ -5141,20 +5141,24 @@
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
-      "updatedAt": "2026-12-07",
+      "updatedAt": "2026-12-08",
       "discoveredAt": "2026-12-07",
-      "status": "new",
+      "status": "rejected",
       "source": {
         "layer": "fuzz",
         "run": "R-2026-12-07-01",
         "detail": "ZAC3.1 (план docs/zero-anchor-chunks), попытка 7: uitest/scripts/mem-guard.ps1 -Only T-05 -StopFreeGB 4 -SandboxPort 3377 (HK_UITEST_HOST=mindwave, корпус Forest = посев 4b9b5c72d516, пре-ролл ok:true), UI MindWave собран 2026-12-07, GnauralCore f72371a (после memory map WAV в воркере, F-0138). Артефакты uitest/artifacts/mem-guard-zac31-r7-2026-12-07 (mem-guard.log, runner.log) и uitest/artifacts/forest-2026-12-07-17-17-42 (T-05.log, T-05.ui-diag.log, T-05.server.log, PRE.rollback.log). Заведена по слову владельца 2026-12-07: «Завести находкой (Recommended)»."
       },
       "repro": [
-        "uitest/artifacts/forest-2026-12-07-17-17-42/T-05.log: после «[finding] crash: page crashed» и «[fuzz] контекст прерван (chunk seed 1703769007), возвращаюсь на #/audio» — «node:internal/modules/run_main:123 triggerUncaughtException … page.waitForTimeout: Page crashed at uitest/src/fuzz.ts:198:18», затем «=== soak: fuzz 2/15 ===». Механизм по коду: страница после crash не isClosed(), goto глотает ошибку .catch(), следующий waitForTimeout бросает вне try."
+        "uitest/artifacts/forest-2026-12-07-17-17-42/T-05.log: после «[finding] crash: page crashed» и «[fuzz] контекст прерван (chunk seed 1703769007), возвращаюсь на #/audio» — «node:internal/modules/run_main:123 triggerUncaughtException … page.waitForTimeout: Page crashed at uitest/src/fuzz.ts:198:18», затем «=== soak: fuzz 2/15 ===». Механизм по коду: страница после crash не isClosed(), goto глотает ошибку .catch(), следующий waitForTimeout бросает вне try.",
+        "2026-12-08, механизм на настоящем Playwright 1.54 (scratchpad-проба: страница, висящий page.evaluate, CDP Page.crash): evaluate бросает «Target crashed», page.isClosed() === false, page.goto бросает «Page crashed» (в fuzz.ts глотается .catch), page.waitForTimeout бросает «Page crashed» — детерминированно.",
+        "2026-12-08, настоящий раннер: node src/fuzz.ts --seed=777 --duration=40 --selftest-crash (новый флаг: Page.crash через 3 с после фикстуры). Копия fuzz.ts из HEAD 4db1614 с той же вставкой — «[finding] crash: page crashed» → «контекст прерван (chunk seed 777)» → «triggerUncaughtException … page.waitForTimeout: Page crashed at fuzz-redbefore.ts:202:18», отчёта нет (трасса F-0141 один в один). Исправленный — «[fuzz] страница упала (chunk seed 777), фазз остановлен», report.json с 1 находкой crash (artifacts/2026-12-08-04-44-14-seed777), exit 1."
       ],
       "expected": "Падение страницы записывается находкой, прогон фазза закрывается штатно (с итогом), soak идёт дальше.",
       "actual": "Процесс фазза завершается необработанным исключением; итог прогона фазза 1 не записан.",
-      "notes": []
+      "notes": [
+        "2026-12-08 (/qa triage): отклонено — дефект теста, не программы. Упавшая страница Playwright не закрыта (isClosed() false), а ветка «контекст прерван» её ждала waitForTimeout вне try. Починено в uitest/src/fuzz.ts: флаг pageCrashed из page.on(\"crash\") — catch куска останавливает фазз (находку crash уже записал обработчик), цикл кусков проверяет флаг, паузы после goto в ветках возврата не бросают (.catch). Добавлен флаг --selftest-crash для самопроверки этой ветки. Само падение страницы — отдельная находка F-0140."
+      ]
     },
     {
       "id": "F-0142",

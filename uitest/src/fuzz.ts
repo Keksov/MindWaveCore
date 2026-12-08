@@ -1,5 +1,5 @@
 // UF1.3 (UF-D5): слой 1 — monkey-фазз gremlins.js под Playwright против сервера в песочнице.
-// Запуск: node src/fuzz.ts [--seed=N] [--duration=SEC] [--route=#/audio] [--headed] [--selftest]
+// Запуск: node src/fuzz.ts [--seed=N] [--duration=SEC] [--route=#/audio] [--headed] [--selftest] [--selftest-crash]
 // Отчёт: artifacts/<ts>-seed<seed>/report.json + скриншоты находок. Exit 1 = есть находки.
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -23,7 +23,7 @@ interface Finding {
   readonly screenshot?: string
 }
 
-function parseArgs(): { seed: number; durationMs: number; route: string; headed: boolean; selftest: boolean; preload: boolean } {
+function parseArgs(): { seed: number; durationMs: number; route: string; headed: boolean; selftest: boolean; selftestCrash: boolean; preload: boolean } {
   const get = (aName: string): string | undefined =>
     process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
   return {
@@ -32,6 +32,8 @@ function parseArgs(): { seed: number; durationMs: number; route: string; headed:
     route: get("route") ?? "#/audio",
     headed: process.argv.includes("--headed"),
     selftest: process.argv.includes("--selftest"),
+    // F-0141: самопроверка ветки «страница упала» — роняет рендерер через CDP посреди первого куска.
+    selftestCrash: process.argv.includes("--selftest-crash"),
     preload: !process.argv.includes("--no-preload"),
   }
 }
@@ -94,7 +96,12 @@ try {
       void record(page, "http", `${aResponse.status()} ${aResponse.request().method()} ${aResponse.url()}`)
     }
   })
+  // F-0141: упавшая страница НЕ закрыта (isClosed() === false), но любой её вызов — goto,
+  // waitForTimeout — бросает «Page crashed». Флаг нужен, чтобы цикл кусков остановился, а не
+  // вылетел необработанным исключением мимо отчёта.
+  let pageCrashed = false
   page.on("crash", () => {
+    pageCrashed = true
     void record(null, "crash", "page crashed")
   })
   // Detach-панели открывают дочерние окна — для слоя 1 просто закрываем, это не ошибка.
@@ -142,13 +149,17 @@ try {
       }, 500)
     })
   }
+  if (args.selftestCrash) {
+    const cdp = await context.newCDPSession(page)
+    setTimeout(() => void cdp.send("Page.crash").catch(() => {}), 3000)
+  }
 
   // Фазз чанками по 15с: если гремлин увёл страницу с маршрута или разрушил контекст (реальная
   // навигация), возвращаемся и продолжаем; seed чанка = seed + индекс (воспроизводимость).
   const CHUNK_MS = 15_000
   const deadline = Date.now() + args.durationMs
   let chunkIndex = 0
-  while (Date.now() < deadline) {
+  while (Date.now() < deadline && !pageCrashed) {
     const chunkMs = Math.min(CHUNK_MS, deadline - Date.now())
     const chunkSeed = args.seed + chunkIndex
     chunkIndex += 1
@@ -188,18 +199,24 @@ try {
         await record(page, "hang", `страница не ответила за ${chunkMs / 1000 + 20}с (chunk seed ${chunkSeed})`)
         break
       }
+      if (pageCrashed) {
+        // Находку «crash» уже записал обработчик события; страница мертва — дальше фаззить нечем.
+        console.log(`[fuzz] страница упала (chunk seed ${chunkSeed}), фазз остановлен`)
+        break
+      }
       if (page.isClosed()) {
         await record(null, "page-closed", `chunk seed ${chunkSeed}: ${message}`)
         break
       }
       // Контекст разрушен реальной навигацией — возвращаемся на маршрут и продолжаем.
       console.log(`[fuzz] контекст прерван (chunk seed ${chunkSeed}), возвращаюсь на ${args.route}`)
+      // Страница может упасть и здесь, между проверкой флага и паузой: пауза не должна бросать.
       await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
-      await page.waitForTimeout(1000)
+      await page.waitForTimeout(1000).catch(() => {})
     }
-    if (!page.url().includes(args.route)) {
+    if (!pageCrashed && !page.url().includes(args.route)) {
       await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
-      await page.waitForTimeout(500)
+      await page.waitForTimeout(500).catch(() => {})
     }
     // JPI3.1 (JPI-D4): оракул QA-I14 после каждого куска. До F-0003 этот слой умел находить только
     // ошибки страницы, а порча модели молчалива — гремлины её порождали, но никто не смотрел.
