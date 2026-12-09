@@ -3,7 +3,7 @@
   "plan": "live-edit-write-wait",
   "planDoc": "live-edit-write-wait-plan.md",
   "title": "Автозапись не уносит в файл недонабранное значение правки поля (F-0136)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-07",
   "updatedAt": "2026-12-09",
   "decisions": [
@@ -81,17 +81,20 @@
       "id": "LWW2.2",
       "phase": "2. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0136",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LWW2.1"
       ],
       "artifacts": [],
       "verify": "слово владельца",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-09",
+      "finishedAt": "2026-12-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-12-09: на вопрос паузы «Принимаете исправление? Если да, следующим шагом закрываю находку через /qa close F-0136» владелец вызвал «/qa close F-0136» — приёмка.",
+        "/qa close F-0136: находка fixed, regressionTest T-210 (uitest scenario-live-edit-write-wait.ts, профили fast/full/night) и T-211 (юнит f0136-live-edit-write-wait.test.ts), стерегут QA-I114; «Стережёт» у QA-I114 в qa-knowledge.md."
+      ]
     }
   ],
   "log": [
@@ -109,6 +112,11 @@
       "at": "2026-12-09",
       "step": "LWW2.1",
       "note": "done: сценарий scenario-live-edit-write-wait.ts — красный на коде до LWW1.1 (в файле 150), зелёный дважды с пересборкой Gnauralcity/ui. Дальше — PAUSE LWW2.2 (приёмка владельцем)."
+    },
+    {
+      "at": "2026-12-09",
+      "step": "LWW2.2",
+      "note": "done: приёмка владельцем (вызов /qa close F-0136); F-0136 fixed, замки T-210 и T-211. План закрыт."
     }
   ]
 }

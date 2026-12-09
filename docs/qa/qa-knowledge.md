@@ -3361,7 +3361,7 @@ T-38 сверяет его начало), у каждого контрола э�
 - **Область:** автозапись `.gnaural` из модели редактора — `GnauralCore/ui/composables/use-gtrack-lanes.ts` `saveEdits`
   (`settleLiveEdit` в начале, `await audioApi.fetchEditorDocument`, затем `patchGnauralXml(doc.content, m.schedule)`), живая
   правка поля (PCV-D18: форма «Параметры точки», ячейки таблицы)
-- **Стережёт:** нет замка (F-0136 planned — план live-edit-write-wait, замок LWW2.1)
+- **Стережёт:** T-210 (uitest scenario-live-edit-write-wait.ts), T-211 (юнит f0136-live-edit-write-wait.test.ts); F-0136 fixed 2026-12-09 (план live-edit-write-wait)
 - **Происхождение:** F-0136 (LER1.4, следы T-05 2026-11-25; триаж 2026-12-06); вердикт владельца 2026-12-06 — «Баг: ждать конца правки»
 
 Живая правка поля держит открытую транзакцию модели, и автозапись при ней ждёт её конца (PCV-D18). Но `saveEdits` закрывал
