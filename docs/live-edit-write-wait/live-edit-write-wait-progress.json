@@ -5,7 +5,7 @@
   "title": "Автозапись не уносит в файл недонабранное значение правки поля (F-0136)",
   "status": "active",
   "createdAt": "2026-12-07",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-09",
   "decisions": [
     {
       "id": "LWW-D1",
@@ -34,18 +34,26 @@
       "id": "LWW1.1",
       "phase": "1. Исправление",
       "title": "saveEdits: проверка «середина жеста» после ожидания документа (LWW-D1, LWW-D3), поведение вызывающих (LWW-D2); юнит-замок",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
         "GnauralCore/ui/composables/f0136-live-edit-write-wait.test.ts"
       ],
       "verify": "Набор файлов (вызывающие по обходу LWW-D2) назван в evidence до правки. Замок на настоящих стор/слое дорожек/модели с запаркованным GET документа (обвязка пробы триажа zz-f0136-probe): правка формы открыта за время GET — POST не уходит, файл прежний, строка следа с причиной; после Enter(125) — одна запись, файл 125, в журнале нет шага 150; то же для ячейки таблицы и для тяги, начатой за время GET; контроль — правка до старта записи (запись ждёт, как сегодня) и явный сброс с открытой правкой (закрывает и пишет, как сегодня); обход вызывающих в evidence. Замок красный до (копия, не git checkout), зелёный дважды; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build; HostKitCore bun test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-09",
+      "finishedAt": "2026-12-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Набор файлов, названный до правки (обход LWW-D2): GnauralCore/ui/composables/use-gtrack-lanes.ts (gestureOpen, runAutoWrite, writePendingLoop, saveEdits), GnauralCore/ui/pages/AudioPage.vue (applyScheduleVoiceStatePatches), новый замок GnauralCore/ui/composables/f0136-live-edit-write-wait.test.ts. TracksPanel.vue не тронут — см. обход.",
+        "Правка (LWW-D1, LWW-D3): общая функция gestureOpen(m) = m.inTransaction || dragging — её зовут обе точки: runAutoWrite до старта (как было) и saveEdits ПОСЛЕ ожидания документа (новое). Проверка стоит после сдвига базы mtime (документ — диск в эту минуту; иначе своя запись с потерянным ответом, найденная выше, на следующей попытке сошла бы за чужую) и до patchGnauralXml: файл не собирается и не отправляется, жест не закрывается (LWW-D2), строка следа «file NOT written: открылась правка, пока ждали документ — запись отложена до её конца» (inTxn, liveKey, dragging). Новый исход 'deferred' (у AudioPage 'skip' значил «занято, иди дальше» — другое, LWW-D2 разрешает новый); runAutoWrite на 'deferred' перезаводит таймер, как на 'skip'; конец жеста делает модель грязной и сам заводит автозапись (refreshEditState).",
+        "Обход вызывающих saveEdits на 'deferred': (1) runAutoWrite — перезавод таймера, запись после конца жеста; (2) writePendingLoop (выход и операция над файлом — «Сохранить как»/«Переименовать», flushPendingWritesBeforeOperation) — отказ {failed, internal, 'write deferred: a field edit is open'}: операция бросает UnwrittenEditsError с подписью и не идёт на устаревшем файле (замок); выход — отказ только в след, правку закрывает штатный путь закрытия (риск плана, без изменений); (3) TracksPanel.vue ≈3583 muteVoices, ≈3595 colorVoice, ≈3739 applyMutePatches — после сброса проверяют gtracks.dirty и при грязной модели не идут дальше (как при занятом файле сегодня) — не тронуты; (4) TracksPanel.vue ≈4220 хоткей saveEdits — void, файл догонит автозапись после конца правки; (5) AudioPage.vue ≈1612 applyScheduleVoiceStatePatches — прежде шёл дальше при любом исходе, и патч состояния голоса перестроил бы модель с открытой правкой (HELD, ложный конфликт): на 'deferred' патч откладывается в deferredVoiceStatePatches (QF13: не выбрасывается) и уходит из watch(gtracks.dirty) после записи — ждёт конца правки и записи; (6) use-gtrack-lanes.ts pagehide — void, без изменений.",
+        "Замок f0136-live-edit-write-wait.test.ts (настоящие стор/useGtrackLanes/GTrackModel, fetch подменён, GET документа паркуется; afterEach закрывает брошенный жест и возвращает точку, чтобы упавшая проверка не валила соседей), 7 проверок, 81 expect: форма «Параметры точки» — правка A, GET запаркован, в форме B набрано 150 (живая правка), GET отпущен + 0,8 с: записей 0, файл B [0,100,200,300,400], правка не закрыта (liveEditKey=point-form), строка следа +1; Enter(125) — ровно 1 запись, файл [0,125,…], шагов журнала +1, откат даёт 100 (не 150); ячейка таблицы (row:1:2, 250 по пути к 255) — записей 0, basefreq 220, затем 1 запись, 255; тяга, начатая за время GET (beginPointDrag + dragPointBeat) — записей 0, beatfreq 10, конец тяги — 1 запись, 16; операция над файлом — UnwrittenEditsError с 'field edit is open', записей 0, файл прежний, Enter — 1 запись; контроль «правка до старта записи» — 0 записей за 1,2 с, строки «auto-write postponed» есть, Enter — 1 запись; контроль «явный сброс с открытой правкой» — saveEdits()='saved', правка закрыта одним шагом, файл 140, 1 запись.",
+        "Красный до (копии исходных use-gtrack-lanes.ts и AudioPage.vue из scratchpad поверх правки, не git checkout; затем возвращены, git diff --stat тот же 55+/4−): 3 pass / 4 fail — форма «записей при открытой правке: 1», ячейка «…: 1», тяга «записей посреди тяги: 1», операция isUnwrittenEditsError=false (запись ушла с 150); оба контроля и подготовка зелёные (поведение «как сегодня»). Зелёный дважды: 7 pass / 0 fail, 81 expect, 7,56 с и 7,57 с.",
+        "GnauralCore bun run test: 3286 pass, 10 skip, 0 fail, 3296 тестов в 256 файлах (212,9 с). HostKitCore bun test: 190 pass, 0 fail. MindWaveCore/ui bun run typecheck (app + tests) exit 0, bun run build exit 0; Gnauralcity/ui bun run typecheck (app + tests) exit 0, bun run build exit 0 (сборки по одной)."
+      ]
     },
     {
       "id": "LWW2.1",
@@ -87,6 +95,11 @@
       "at": "2026-12-07",
       "step": null,
       "note": "План написан по находке F-0136 (/qa plan; владелец 2026-12-07: «Давай сразу спланируем оба плана»); вердикт 2026-12-06 «Баг: ждать конца правки». Исполнение — /fix live-edit-write-wait в новой сессии."
+    },
+    {
+      "at": "2026-12-09",
+      "step": "LWW1.1",
+      "note": "done: saveEdits проверяет «середину жеста» после ожидания документа (общая gestureOpen с runAutoWrite), исход 'deferred'; операция над файлом отказывает с причиной, патч состояния голоса AudioPage ждёт записи; замок f0136 красный до (4 fail), зелёный дважды."
     }
   ]
 }
