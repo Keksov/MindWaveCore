@@ -59,7 +59,7 @@
       "id": "LWW2.1",
       "phase": "2. Замок и приёмка",
       "title": "Регрессионный замок F-0136: uitest/src/scenario-live-edit-write-wait.ts (порт 3473, gnauralcity)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LWW1.1"
@@ -68,10 +68,14 @@
         "MindWaveCore/uitest/src/scenario-live-edit-write-wait.ts"
       ],
       "verify": "Жесты настоящие: ответ GET /api/audio/editor задержан маршрутом Playwright (2 с); правка значения точки → через 300 мс в форме «Параметры точки» другой точки набрано «150» без Enter → после задержанной записи файл на диске — прежнее время точки; Enter с «125» → файл 125; повторное открытие — без шага unlogged-write. Красный на коде до LWW1.1 (копия, не checkout; ожидаемо — в файле 150), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-09",
+      "finishedAt": "2026-12-09",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сценарий MindWaveCore/uitest/src/scenario-live-edit-write-wait.ts (порт 3473, хост gnauralcity, свой файл в песочнице с отметкой прогона; два голоса A 100@0/110@100/120@400 и B 200@0/210@100/220@200/230@300/240@400). Жесты настоящие: GET /api/audio/editor задержан маршрутом Playwright на 2 с (только первый запрос после взвода — GET записи шага A; POST записи не трогается); щелчок по вершине A 100 с, база 133, Enter; через 300 мс щелчок по вершине B 100 с, поле «Время», Ctrl+A, «150» без Enter (набор кончался через 372–386 мс после Enter). [1] предусловие по следу ui-diag: «auto-write fires» → «live BEGIN» → исход записи, «live END» между ними нет, задержанных GET ровно 1 (повтор с базы до 3 попыток — не понадобился); [2] после отпуска GET + 1 с — файл по дампу сервера: B прежний, A прежний, строка следа исхода — причина отсрочки; [3] Ctrl+A «125» Enter — B 210@125, A 133@100; [4] повторное открытие — без unlogged-write, файл не переписан; ошибок страницы нет.",
+        "Красный до: исходные use-gtrack-lanes.ts и AudioPage.vue скопированы из scratchpad поверх правки (не git checkout), Gnauralcity/ui bun run build (exit 0), исходники возвращены (git status GnauralCore чистый). Прогон: exit 1, 3 НЕ ПРОШЛО — [2] B «200@0, 210@150, 220@200, 230@300, 240@400» (недонабранное 150 в файле, ровно картина находки), [2] A «133@100» (запись ушла), [2] исход записи «file written changed=true …» вместо строки отсрочки; [1], [3], [4] зелёные (журнал [snapshot, point-edit, point-edit]).",
+        "Зелёный дважды, с пересборкой Gnauralcity/ui (bun run build exit 0) перед каждым прогоном: оба exit 0, 10/10 ПРОШЛО; след «#6 auto-write fires → #7 live BEGIN → #8 file NOT written: открылась правка, пока ждали документ — запись отложена до её конца inTxn=true liveKey=point-form dragging=false»; файл при открытой правке B 210@100, A 110@100; после Enter B 210@125, A 133@100; журнал [snapshot, point-edit, point-edit], повторное открытие без unlogged-write. Песочница остановлена (порт 3473 — только TIME_WAIT). validate-qa OK."
+      ]
     },
     {
       "id": "LWW2.2",
@@ -100,6 +104,11 @@
       "at": "2026-12-09",
       "step": "LWW1.1",
       "note": "done: saveEdits проверяет «середину жеста» после ожидания документа (общая gestureOpen с runAutoWrite), исход 'deferred'; операция над файлом отказывает с причиной, патч состояния голоса AudioPage ждёт записи; замок f0136 красный до (4 fail), зелёный дважды."
+    },
+    {
+      "at": "2026-12-09",
+      "step": "LWW2.1",
+      "note": "done: сценарий scenario-live-edit-write-wait.ts — красный на коде до LWW1.1 (в файле 150), зелёный дважды с пересборкой Gnauralcity/ui. Дальше — PAUSE LWW2.2 (приёмка владельцем)."
     }
   ]
 }
