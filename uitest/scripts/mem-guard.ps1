@@ -8,7 +8,7 @@
 #
 # Запуск (pwsh 7, из любой папки; раннер — node, как всегда в uitest):
 #   pwsh -File uitest\scripts\mem-guard.ps1 -Only T-150
-#   pwsh -File uitest\scripts\mem-guard.ps1 -RunProfile full -StopFreeGB 6
+#   pwsh -File uitest\scripts\mem-guard.ps1 -RunProfile full -StopFreeGB 3 -StopOwnGB 8
 # Журнал — <OutDir>\mem-guard.log (по умолчанию uitest\artifacts\mem-guard-<время>), вывод раннера — runner.log /
 # runner.err.log там же.
 #
@@ -18,7 +18,19 @@
 # набор воркера спектра (1076 МБ при частной 61 МБ в пробе F-0142) — их система вытесняет без commit, а голый «free»
 # видел в них нехватку и остановил повтор T-05 на 7-й минуте. Оценка снизу: выгруженная частная память уменьшает зачёт.
 #
-# Остановка — защита машины, а не проверка: эта оценка ниже -StopFreeGB → останавливается ТОЛЬКО
+#
+# Три признака остановки (2026-12-11, после трёх остановок T-05 на машине владельца). Порог 4 ГБ «свободной» памяти
+# путал чужое со своим: в третьем повторе F-0142 доступная память за 3 мин упала на 6,4 ГБ, а дерево прогона
+# выросло на ~1 ГБ. Теперь остановка — если выполнено ЛЮБОЕ из условий:
+#   - своё: частная память дерева вместе с воркером выше -StopOwnGB (по умолчанию 6; пик T-05 3,2 ГБ, бюджетная
+#     фаза T-159 по замыслу держит ~3,8 ГБ) — утечка самого прогона;
+#   - машина: «free» плюс файловые страницы ниже -StopFreeGB (по умолчанию 2; WMM-D8: остановка по свободной памяти
+#     остаётся, порог ниже) — машине грозит выгрузка;
+#   - commit: выше -StopCommitPct процентов лимита (по умолчанию 92) — машине грозит отказ в выделении памяти.
+# Чтобы было видно, чья память ушла, в каждом замере пишутся списки страниц modified (записанное, но не сброшенное
+# на диск) и standby, частная память всех процессов вне дерева и пять крупнейших из них, суммой по имени.
+#
+# Остановка — защита машины, а не проверка: при любом из признаков останавливается ТОЛЬКО
 # дерево раннера: процессы, записанные как его потомки (PID + время старта), со сверкой времени старта НЕПОСРЕДСТВЕННО
 # перед остановкой (PID переиспользуется: 2026-11-23 устаревший список убил чужой процесс), и слушатель порта
 # песочницы — только если он в этом дереве. По имени процессы не останавливаются никогда (открытые владельцем
@@ -28,7 +40,9 @@ param(
     [string]$Only = '',
     [string]$RunProfile = '',
     [string]$OutDir = '',
-    [double]$StopFreeGB = 4.0,
+    [double]$StopFreeGB = 2.0,
+    [double]$StopOwnGB = 6.0,
+    [double]$StopCommitPct = 92.0,
     [int]$IntervalSec = 10,
     # 0 — порт не задан: слушатели, принадлежащие дереву, и так остановятся вместе с ним.
     [int]$SandboxPort = 0,
@@ -74,7 +88,8 @@ if ($null -eq $runnerStart) {
     Write-Mem "END runner PID $runnerId exited before the first look, exit=$early (see runner.err.log)"
     exit $(if ($null -ne $early -and $early -ne 0) { $early } else { 1 })
 }
-Write-Mem ("START runner PID {0} at {1}: node {2}; stop below {3} GB free; log every {4} s" -f $runnerId, $runnerStart, ($runnerArgs -join ' '), $StopFreeGB, $IntervalSec)
+Write-Mem ("START runner PID {0} at {1}: node {2}; stop when own private > {5} GB or free+filepages < {3} GB or commit > {6}% of limit; log every {4} s" -f
+    $runnerId, $runnerStart, ($runnerArgs -join ' '), $StopFreeGB, $IntervalSec, $StopOwnGB, $StopCommitPct)
 
 # PID -> время старта всех когда-либо увиденных потомков раннера (сирота с умершим родителем остаётся в списке).
 $tree = @{}
@@ -84,6 +99,7 @@ $peakWorkerMB = 0
 $minFreeGB = 999.0
 $minEffGB = 999.0
 $maxCommitGB = 0.0
+$maxOthersGB = 0.0
 $stopped = $false
 
 while (-not $runner.HasExited) {
@@ -149,18 +165,45 @@ while (-not $runner.HasExited) {
     $commitLimitGB = [math]::Round($os.TotalVirtualMemorySize / 1MB, 1)
     if ($freeGB -lt $minFreeGB) { $minFreeGB = $freeGB }
     if ($commitGB -gt $maxCommitGB) { $maxCommitGB = $commitGB }
+    $commitPct = [math]::Round(100 * $commitGB / [math]::Max(0.01, $commitLimitGB), 1)
+    $ownGB = [math]::Round(($treeMB + $workerMB) / 1024, 2)
+    # Чья память: частная память всех процессов вне дерева, пять крупнейших — суммой по имени (у браузера их десятки).
+    $othersByName = @{}
+    $othersMB = 0
+    foreach ($gp in @(Get-Process -ErrorAction SilentlyContinue)) {
+        $live = $byId[[int]$gp.Id]
+        if ($tree.ContainsKey([int]$gp.Id) -and $null -ne $live -and $live.CreationDate -eq $tree[[int]$gp.Id]) { continue }
+        $mb = Get-MB $gp.PrivateMemorySize64
+        $othersMB += $mb
+        $othersByName[$gp.ProcessName] = [int]$othersByName[$gp.ProcessName] + $mb
+    }
+    $othersGB = [math]::Round($othersMB / 1024, 2)
+    if ($othersGB -gt $maxOthersGB) { $maxOthersGB = $othersGB }
+    $othersTop = ($othersByName.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 5 |
+        ForEach-Object { '{0}={1}MB' -f $_.Key, $_.Value }) -join ' '
+    # Списки страниц: modified — записанное, но ещё не сброшенное на диск (в «free» не входит); standby — кэш (входит).
+    $perf = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction SilentlyContinue
+    $listsText = if ($null -ne $perf) {
+        'modified={0}MB standby={1}MB' -f (Get-MB $perf.ModifiedPageListBytes),
+            (Get-MB ($perf.StandbyCacheNormalPriorityBytes + $perf.StandbyCacheReserveBytes + $perf.StandbyCacheCoreBytes))
+    } else { 'lists=n/a' }
+
     $foreignText = if ($foreign.Count -gt 0) { ' | not ours: ' + ($foreign -join ' ') } else { '' }
     $workerText = if ($workerParts.Count -gt 0) { $workerParts -join ' ' } else { 'none' }
     $fileText = ($fileByName.GetEnumerator() | Where-Object { $_.Value -gt 0 } | Sort-Object Value -Descending |
         ForEach-Object { '{0}={1}MB' -f ($_.Key -replace '\.exe$', ''), $_.Value }) -join ' '
-    Write-Mem ("free={0}GB filepages={8}MB ({9}) eff={10}GB commit={1}/{2}GB | tree private={3}MB ({4}) | worker private={5}MB ({6}){7}" -f
+    Write-Mem ("own={11}GB free={0}GB filepages={8}MB ({9}) eff={10}GB commit={1}/{2}GB ({12}%) {13} | tree private={3}MB ({4}) | worker private={5}MB ({6}){7} | others private={14}GB ({15})" -f
         $freeGB, $commitGB, $commitLimitGB, $treeMB, ($treeParts -join ' '), $workerMB, $workerText, $foreignText,
-        $fileMB, $fileText, $effGB)
+        $fileMB, $fileText, $effGB, $ownGB, $commitPct, $listsText, $othersGB, $othersTop)
 
+    $reasons = @()
+    if ($ownGB -gt $StopOwnGB) { $reasons += "own private $ownGB GB > $StopOwnGB GB" }
+    if ($effGB -lt $StopFreeGB) { $reasons += "free $freeGB GB + file pages $fileMB MB = $effGB GB < $StopFreeGB GB" }
+    if ($commitPct -gt $StopCommitPct) { $reasons += "commit $commitGB/$commitLimitGB GB = $commitPct% > $StopCommitPct%" }
     $drill = $StopDrillAfterSec -gt 0 -and ((Get-Date) - $guardStart).TotalSeconds -ge $StopDrillAfterSec
-    if ($effGB -lt $StopFreeGB -or $drill) {
+    if ($reasons.Count -gt 0 -or $drill) {
         if ($drill) { Write-Mem "GUARD STOP (drill after $StopDrillAfterSec s, free $freeGB GB) - stopping the runner tree only" }
-        else { Write-Mem "GUARD STOP: free $freeGB GB + file pages $fileMB MB = $effGB GB < $StopFreeGB GB - stopping the runner tree only" }
+        else { Write-Mem ("GUARD STOP: {0} (others private {1} GB) - stopping the runner tree only" -f ($reasons -join '; '), $othersGB) }
         $victims = @()
         foreach ($procId in @($tree.Keys)) {
             $live = $byId[[int]$procId]
@@ -192,7 +235,7 @@ while (-not $runner.HasExited) {
 
 $exitCode = if ($runner.HasExited) { $runner.ExitCode } else { $null }
 $exitText = if ($null -ne $exitCode) { $exitCode } else { 'stopped' }
-Write-Mem ("END runner exit={0} stopped={1} minFree={2}GB minEff={6}GB maxCommit={3}GB peakTreePrivate={4}MB peakWorkerPrivate={5}MB" -f
-    $exitText, $stopped, $minFreeGB, $maxCommitGB, $peakTreeMB, $peakWorkerMB, $minEffGB)
+Write-Mem ("END runner exit={0} stopped={1} minFree={2}GB minEff={6}GB maxCommit={3}GB peakTreePrivate={4}MB peakWorkerPrivate={5}MB maxOthersPrivate={7}GB" -f
+    $exitText, $stopped, $minFreeGB, $maxCommitGB, $peakTreeMB, $peakWorkerMB, $minEffGB, $maxOthersGB)
 if ($stopped) { exit 3 }
 exit $(if ($null -ne $exitCode) { $exitCode } else { 1 })
