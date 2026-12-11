@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10",
-  "nextId": 144,
+  "updatedAt": "2026-12-11",
+  "nextId": 146,
   "findings": [
     {
       "id": "F-0017",
@@ -5236,6 +5236,62 @@
         "2026-12-10, /qa plan: план docs/voice-command-write-wait (VCW-D1…D4; шаги VCW1.1 исправление, VCW2.1 замок scenario-voice-command-write-wait.ts, VCW2.2 PAUSE). Исполнение — /fix voice-command-write-wait в новой сессии."
       ],
       "updatedAt": "2026-12-10"
+    },
+    {
+      "id": "F-0144",
+      "title": "T-05 на корпусе mindwave: 84 таймаута клиента в 13 из 15 прогонов фазза — /api/audio/solo-levels «ответа нет» 82, /api/audio/schedule «ответа нет» 2",
+      "area": "не установлено",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-12-11",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-11-01",
+        "detail": "Повтор T-05 под сторожем памяти с новыми признаками остановки (MindWaveCore 733967a): HK_UITEST_HOST=mindwave pwsh -File uitest/scripts/mem-guard.ps1 -Only T-05 -SandboxPort 3377; UI MindWave пересобран 2026-12-11 19:56 (после LWW1.1, GnauralCore 660c3fb); Gnaural.exe 2026-12-07 23:39:47; корпус Forest на посеве 4b9b5c72d516 (пре-ролл ok:true). Артефакты uitest/artifacts/qa-guard-2026-12-11-t05 (прогон forest-2026-12-11-16-56-42, сводка фазза soak-2026-12-11-16-56-52)."
+      },
+      "repro": [
+        "uitest/artifacts/soak-2026-12-11-16-56-52/summary.json: 16 прогонов (15 фазз + model-based), с находками 13 (фазз seed 296593967–296593979; фазз 296593965 и 296593966 и model-based 296593980 — 0); все 84 находки — console.error [resilient-request] «ответа нет за 32–47 с (timeout); работа долгая — по сроку не повторяю», отчёты фазза — uitest/artifacts/2026-12-11-*-seed2965939*/report.json.",
+        "Полные рендеры в T-05.ui-diag.log (строки «wav ОТРЕНДЕРЕН ЗАНОВО|СОБРАН … ms=»): 31, медиана 424 мс, p90 6410 мс, максимум 10 184 мс (в R-2026-12-09-01: 223, медиана 3549, максимум 22 944 мс, таймаутов 0 в фазз 1–12).",
+        "Память по сторожу (qa-guard-2026-12-11-t05/mem-guard.log): остановки не было; minEff 3,6 ГБ, пик частной памяти дерева 2073 МБ, воркер 677 МБ, процессы вне дерева до 28,4 ГБ частной (ОЗУ машины 27,8 ГБ; Code ≈ 11,8 ГБ)."
+      ],
+      "expected": "Запросы страницы отвечают в срок клиента (R-2026-12-09-01: 0 таймаутов в фазз 1–12).",
+      "actual": "84 таймаута за прогон.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-11, заведена из прогона R-2026-12-11-01 по правилу QA-контура «каждое падение — находка new», без разбора. Похожая по форме F-0135 отклонена 2026-12-06 (таймауты под нагрузкой при холодном кэше и рендерах 50–58 с)."
+      ],
+      "updatedAt": "2026-12-11"
+    },
+    {
+      "id": "F-0145",
+      "title": "T-05 на корпусе mindwave: штатный откат после прогона не сошёлся — 50 нажатий, голова журнала mxja4147-b вместо базы, файл d53bff2b3d0a ≠ посев 4b9b5c72d516",
+      "area": "не установлено",
+      "severity": "low",
+      "status": "new",
+      "discoveredAt": "2026-12-11",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-11-01",
+        "detail": "Повтор T-05 под сторожем памяти с новыми признаками остановки (MindWaveCore 733967a): HK_UITEST_HOST=mindwave pwsh -File uitest/scripts/mem-guard.ps1 -Only T-05 -SandboxPort 3377; UI MindWave пересобран 2026-12-11 19:56 (после LWW1.1, GnauralCore 660c3fb); Gnaural.exe 2026-12-07 23:39:47; корпус Forest на посеве 4b9b5c72d516 (пре-ролл ok:true). Артефакты uitest/artifacts/qa-guard-2026-12-11-t05 (прогон forest-2026-12-11-16-56-42, сводка фазза soak-2026-12-11-16-56-52)."
+      },
+      "repro": [
+        "uitest/artifacts/forest-2026-12-11-16-56-42/T-05.rollback.log: {label:\"T-05\", ok:false, presses:50, sweptModelFuzz:31, prunedRenders:156, shaBefore:ea49e94c6b58, shaAfter:d53bff2b3d0a, shaSeed:4b9b5c72d516, headBefore:mxja4pek-14, headAfter:mxja4147-b} и строка «ОТКАТ НЕ СОШЁЛСЯ … это находка, разбирать, не подчищать»; персист forestmeditation-26e357ef — дрейф [gtrackLanes, mixExcluded, overallGraphs, viewTracks, voiceState, waveform], восстановлен из посева (persistOk:true).",
+        "Пре-ролл этого прогона (PRE.rollback.log) — ok:true, 30 нажатий, голова smxav29i6-base = посев.",
+        "Корпус uitest/corpus/forest оставлен в состоянии после отката (не подчищен) — для разбора."
+      ],
+      "expected": "Откат после прогона возвращает файл и журнал к посеву (ok:true), как в R-2026-12-08-01 и R-2026-12-09-01.",
+      "actual": "ok:false: голова журнала не база, файл не равен посеву.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-11, заведена из прогона R-2026-12-11-01 по правилу QA-контура «каждое падение — находка new», без разбора."
+      ],
+      "updatedAt": "2026-12-11"
     }
   ]
 }
