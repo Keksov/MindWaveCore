@@ -244,17 +244,25 @@ let headAfter: string | null = null
   const sandbox = await startSandboxServer({ sandboxDir: corpusDir, copyFixtures: false })
   const browser = await chromium.launch({ headless: !headed })
   try {
-    const refs = async (): Promise<{ head: string | null; main: string | null }> => {
+    // Цепочка от main без лимита доходит до корня журнала (readChain), корень — коммит без родителя.
+    const refs = async (): Promise<{ head: string | null; main: string | null; root: string | null }> => {
       const open = await fetch(`${sandbox.baseUrl}/api/projects/open`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ path: gnauralPath }),
       })
-      if (!open.ok) return { head: null, main: null }
+      if (!open.ok) return { head: null, main: null, root: null }
       const id = ((await open.json()) as { id: string }).id
       const res = await fetch(`${sandbox.baseUrl}/api/projects/undo-log?id=${encodeURIComponent(id)}&from=main`)
-      if (!res.ok) return { head: null, main: null }
-      return ((await res.json()) as { refs: { head: string | null; main: string | null } }).refs
+      if (!res.ok) return { head: null, main: null, root: null }
+      const body = (await res.json()) as {
+        refs: { head: string | null; main: string | null }
+        commits: { cid: string; parent: string | null }[]
+        hasMore: boolean
+      }
+      const last = body.commits.at(-1)
+      const root = !body.hasMore && last !== undefined && last.parent === null ? last.cid : null
+      return { ...body.refs, root }
     }
 
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
@@ -264,12 +272,19 @@ let headAfter: string | null = null
     await preloadFixture(page, gnauralPath)
     await page.waitForTimeout(1500)
 
-    headBefore = (await refs()).head
+    const start = await refs()
+    headBefore = start.head
     // Отмотка пачками: жмём Ctrl+Z, опрашиваем head (дебаунс PUT 250 мс — опрос после паузы).
-    // Стоп — когда head не сдвинулся два опроса подряд.
-    let stableAt: string | null = null
-    let stableCount = 0
-    while (stableCount < 2 && presses < 3000) {
+    // Стоп — когда head дошёл до корня журнала. Прежний стоп «head не сдвинулся два опроса подряд»
+    // (≈ 2 с) срабатывал раньше конца, когда клиент отставал под нагрузкой: в T-05 R-2026-12-11-01
+    // (F-0145) цикл вышел после 29 шагов из 220, а все 50 нажатий исполнились позже — ещё 20 шагов
+    // за ожиданием файла. Неподвижность осталась только защитой от зависшей отмотки, и окно у неё
+    // в минуту, а не в два опроса: настоящий упор отмотки — находка, её покажет несошедшийся файл.
+    const STALL_MS = 60_000
+    let lastHead = start.head
+    let lastMoveAt = Date.now()
+    while (presses < 3000) {
+      if (start.root !== null && lastHead === start.root) break
       for (let i = 0; i < 10; i += 1) {
         await page.keyboard.press("Control+z")
         presses += 1
@@ -277,14 +292,15 @@ let headAfter: string | null = null
       }
       await page.waitForTimeout(700)
       const now = (await refs()).head
-      if (now !== null && now === stableAt) {
-        stableCount += 1
-      } else {
-        stableAt = now
-        stableCount = 0
+      if (now !== lastHead) {
+        lastHead = now
+        lastMoveAt = Date.now()
+      } else if (Date.now() - lastMoveAt > STALL_MS) {
+        console.log(`[rollback] head ${now} не двигается ${Math.round(STALL_MS / 1000)} с при нажатиях — отмотка встала`)
+        break
       }
     }
-    headAfter = stableAt
+    headAfter = lastHead
 
     // Write-through дожимает файл после последней отмены; ждём совпадения с посевом.
     const deadline = Date.now() + 30_000
