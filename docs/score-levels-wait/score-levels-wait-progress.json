@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "plan": "score-levels-wait",
+  "planDoc": "score-levels-wait-plan.md",
+  "title": "Уровни партитуры приходят и на длинном расписании (F-0144)",
+  "status": "active",
+  "createdAt": "2026-12-15",
+  "updatedAt": "2026-12-15",
+  "decisions": [
+    {
+      "id": "SLW-D1",
+      "title": "Партитура дожидается уровней при любой длине расписания — дожидается рендера или переспрашивает, когда он готов; срок одной попытки клиента не обрывает долгую работу молча",
+      "decidedAt": "2026-12-15",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-15 (треб. 1), «Баг: партитура дожидается (Recommended)»: «Подтвердить находку. Следом /qa plan F-0144: план, чтобы уровни приходили и на длинных расписаниях (дождаться рендера или переспросить, когда он готов), с регрессионным замком.» Инвариант QA-I118."
+    },
+    {
+      "id": "SLW-D2",
+      "title": "Сервер отвечает «ещё считается»: GET /api/audio/solo-levels ждёт уровни ограниченное время, не готовы — 200 { ok: true, pending: true } без уровней, рендер продолжается; вариант AudioSoloLevels в протоколе компонента; срок ожидания сервера и срок попытки клиента — из одной константы протокола, попытка строго дольше, число выводится, а не подбирается",
+      "decidedAt": "2026-12-15",
+      "by": "claude",
+      "rationale": "Из кода и замеров триажа: рендер набора идёт на всю длину расписания (≈ 65 с у 4,2 ч Forest), сервер его не бросает при обрыве клиента (отдельный SpectrogramAudioSource без renderDemand, server-module.ts ≈333) и присоединяет повторный запрос к идущему (spectrogram-audio-source.ts ≈744). Отвергнуто: переспрос после таймаута (каждая попытка держит сокет 32 с и пишет console.error — ожидание не ошибка, фазз считает строку находкой) и больший срок попытки (проигрывает достаточно длинному расписанию)."
+    },
+    {
+      "id": "SLW-D3",
+      "title": "Клиент переспрашивает на pending, пока ответ нужен: запись остаётся loading (прежние уровни на виду), переспрос — сразу, присоединяется к идущему рендеру; прекращается на новом ключе перезагрузки набора, при скрытой партитуре и смене файла панели; метод API — не longWork (попытка укладывается в обычный срок), объявление — в описи request-idempotency.test.ts",
+      "decidedAt": "2026-12-15",
+      "by": "claude",
+      "rationale": "Из кода: solo-levels-store.ts знает только ключ перезагрузки; на отказ ставит failed и не спрашивает до новой правки — отсюда пустые слои. Попытка в обычном сроке возвращает молчанию сверх него смысл мёртвого соединения, которое лечат обычные повторы resilient-request."
+    },
+    {
+      "id": "SLW-D4",
+      "title": "Старый сервер — прежнее поведение: ответ без pending обрабатывается, как сегодня; проверяется юнитом стора с ответом прежней формы",
+      "decidedAt": "2026-12-15",
+      "by": "claude",
+      "rationale": "Новая форма ответа не должна ломать клиента, пока сервер старой сборки (так уже обрывалась инициализация страницы на голом .json() новой ручки); у стора есть прецедент — весть routeMissing для сервера без ручки."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SLW1.1",
+      "phase": "1. Исправление",
+      "title": "Сервер: ответ pending после ограниченного ожидания (SLW-D2), вариант протокола, константа срока",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/solo-levels.ts",
+        "GnauralCore/server/server-routes.ts",
+        "GnauralCore/ui/protocol"
+      ],
+      "verify": "Юнит solo-levels с подставным acquire, отдающим WAV позже срока ожидания: первый ответ pending, повторный — уровни того же рендера, рендер один (повтор присоединяется, а не запускает новый); готовый рендер — уровни с первого ответа, без pending. Вывод числа срока ожидания и срока попытки — в evidence. GnauralCore bun run test; MindWaveCore/server bun run typecheck",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLW1.2",
+      "phase": "1. Исправление",
+      "title": "Клиент: переспрос на pending, пока ответ нужен (SLW-D3), метод API не longWork, совместимость со старым сервером (SLW-D4)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SLW1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/solo-levels-store.ts",
+        "GnauralCore/ui/audio-api.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/request-idempotency.test.ts"
+      ],
+      "verify": "Как стор узнаёт о скрытии партитуры и смене файла — в evidence до правки. Юнит стора: pending, pending, уровни → запись ready, три запроса; новый ключ посреди ожидания — переспрос прежнего прекращён; ответ прежней формы (старый сервер) — как сегодня. Пробник триажа MindWaveCore/uitest/artifacts/qa-triage-2026-12-14-f0144/zz-f0144-idle-probe.ts на новом коде (пересборка UI): A2 (посев + точка 24Nature на 15 006 с, партитура видна, без действий) — уровни пришли, ни одного console.error resilient-request; контроль B — ответ с первого запроса; запросы журнала во время ожидания отвечают в обычные сроки. GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLW2.1",
+      "phase": "2. Замок и приёмка",
+      "title": "Регрессионный замок F-0144: uitest/src/scenario-score-levels-wait.ts (порт 3477, gnauralcity)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SLW1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-score-levels-wait.ts"
+      ],
+      "verify": "Свой файл в песочнице — байтовая копия Forest с его WAV (не junction, не корпус), одна точка PCM-голоса на 15 006 с; партитура включена, жестов правки нет. [1] оба слоя получили уровни (ожидание условия, потолок — от длительности рендера из следа); [2] ни одного console.error resilient-request; [3] след: хотя бы один ответ pending до уровней; [4] контроль на нерастянутой копии — уровни с первого ответа. Предусловие, красное громко: рендер набора по следу длился дольше срока попытки клиента. Красный на коде до SLW1.1/SLW1.2 (копии файлов, не git checkout; ожидаемо [1]–[3] падают), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLW2.2",
+      "phase": "2. Замок и приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0144",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SLW2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-15",
+      "step": null,
+      "note": "План написан по находке F-0144 (/qa plan); вердикт владельца 2026-12-15 «Баг: партитура дожидается». Исполнение — /fix score-levels-wait в новой сессии."
+    }
+  ]
+}
