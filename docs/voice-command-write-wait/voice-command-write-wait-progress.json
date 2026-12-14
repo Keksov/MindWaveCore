@@ -5,7 +5,7 @@
   "title": "Команда над голосом, поданная во время автозаписи, не пропадает (F-0143)",
   "status": "active",
   "createdAt": "2026-12-10",
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-15",
   "decisions": [
     {
       "id": "VCW-D1",
@@ -41,7 +41,7 @@
       "id": "VCW1.1",
       "phase": "1. Исправление",
       "title": "Центральное ожидание записи для патча голоса (VCW-D2), панель без броска (VCW-D3), плашка о невозможном применении (VCW-D4)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -51,10 +51,20 @@
         "GnauralCore/ui/i18n"
       ],
       "verify": "Набор файлов (в т. ч. нужно ли различать причину 'skip' в use-gtrack-lanes.ts) назван в evidence до правки. Пробник триажа MindWaveCore/uitest/artifacts/triage-2026-12-10-f0143/zz-f0143-probe.ts на новом коде (пересборка Gnauralcity/ui): S2 (задержанная запись) и S4 (ряд сдвигов) — ни одного пропавшего щелчка, muted в дампе совпадает с иконкой, правка точки в файле, конфликта нет. Обход вызывающих applyScheduleVoiceStatePatches и трёх функций панели в evidence (поведение при идущей записи до/после); поведение двойного щелчка за время ожидания описано. Существующие замки команд голоса (lane-solo.test.ts, замки QF13/PW5.6/JF1.3 — найти по коду) зелёные или поправлены с обоснованием; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-15",
+      "finishedAt": "2026-12-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Набор файлов, названный до правки: GnauralCore/ui/pages/AudioPage.vue, components/TracksPanel.vue, i18n/ru.json + en.json. use-gtrack-lanes.ts НЕ тронут: причину 'skip' страница различает не по коду возврата, а по состоянию ПОСЛЕ await saveEdits() — сменился audio.displayFilePath → плашка VCW-D4; gtracks.dirty ещё true (или идёт другой патч, trackStateBusy) → очередь deferredVoiceStatePatches; иначе — дальше. Довод: код возврата устаревает за время await («занято» мог смениться легшей записью), а состояние — нет; новый различитель внутри saveEdits ничего бы не добавил. Коммит GnauralCore 962dfe4.",
+        "Страница (VCW-D2): одна очередь и один слив drainDeferredVoiceStatePatches — из finally патча, из watch(gtracks.dirty) при чистой модели и (VCW-D4) из watch(audio.displayFilePath): очередь чужого файла говорит о себе плашкой audio.voiceCommandFileChanged («Команда над голосом не применена: файл сменился до конца записи.» / en) сразу при смене файла или вкладки, а не при следующей правке. Опроса и бюджета нет. Отказ записи (бросок saveEdits) при всё ещё грязной модели — патч ждёт молча, об отказе говорит плашка серии повторов QF1; бросок при уже чистой модели (запись легла, упал шаг после неё) — прежнее сообщение audio.gtrackSaveFailed и патч применяется.",
+        "Панель (VCW-D3): muteVoices / colorVoice / applyMutePatches больше не зовут gtracks.saveEdits() и не выходят на «всё ещё грязно» — эмитят сразу; функции стали синхронными (applyMutePatches → void, команда подаётся всегда; toggleFocusedLaneSolo ставит снимок/forgetSolo безусловно). Свой сброс удалён: он делал ровно то же, что центральный (saveEdits при dirty), а его отличие — бросок при 'skip' — и есть дефект. forgetSolo() в muteVoices — по-прежнему в момент щелчка; снимок соло — по экрану в момент нажатия.",
+        "Обход вызывающих applyScheduleVoiceStatePatches (AudioPage: @patch-voice-state / -batch): (1) TracksPanel — кнопка «Без звука» дорожки и Shift+U (onToggleLaneMuted → muteVoices), форма дорожки в панели «Дорожки» (laneActionCtx.setVoicesMuted / setVoiceColor), Shift+S (toggleFocusedLaneSolo → applyMutePatches): ДО — при идущей записи свой saveEdits → 'skip' → dirty → молча return (F-0143); ПОСЛЕ — эмит, страница ждёт запись и применяет. (2) TrackEditorDialog (TrackEditorPanel → useTrackEditorApi.setVoiceMuted): своего сброса не было; ДО — страница на 'skip' шла дальше и перестраивала модель при незаписанной правке (риск JF1.2/PW5.6 из плана), на 'conflict' тоже шла дальше; ПОСЛЕ — ждёт в очереди. GnauralScheduleView эмитит patch-voice-state(-batch), но в AudioPage и хостах слушателя нет — не вызывающий.",
+        "Пробник: копия пробника триажа с досмотром — MindWaveCore/uitest/artifacts/vcw11-2026-12-15/zz-vcw11-probe.ts (порт 3492; в S4 дамп сервера рядом с иконкой и значение точки в файле, счёт строк конфликта в следе, серия S5). Gnauralcity в песочнице, пересборка Gnauralcity/ui перед прогоном; три прогона (run1–run3.log там же; run1 читал не ту точку файла — findVertex берёт время, исправлено; run3 — на окончательном коде). Исходный пробник триажа на новом коде тоже прогнан (до добавки watch на смену файла): S2 и S4 те же. S2 (GET документа записи задержан на 2 с, щелчок «Без звука» B через 990–1733 мс после Enter): в следе «file NOT written: нечем или занято … saving=true», затем «file written»; итог иконка B=volume_off, дамп muted B=true, точка в файле 132 = набранному — во всех прогонах (на HEAD до правки, run1/run2 триажа: volume_up, muted=false). S4 (без задержки, сдвиги 151…916 мс, 8 щелчков на прогон): 8/8 «сработал» во всех трёх, в т. ч. щелчки, попавшие на «занято» (run2: 261 и 308 мс; run3: 260 и 306 мс; на HEAD щелчок 259 мс на «занято» ПРОПАЛ); muted A в дампе = иконке на каждом щелчке; правка точки в файле на каждом (133…140 = набранному). Строк конфликта в следе за S4–S5: 0; ошибок страницы: нет. Ветка плашки VCW-D4 (файл сменился за время ожидания) пробником не гонялась.",
+        "Двойной щелчок за время ожидания (риск плана): S5 — задержанная запись, два щелчка «Без звука» B с промежутком 300 мс; между щелчками иконка ещё volume_up (команда ждёт), поэтому второй щелчок — снова «заглушить»; итог muted B=true (оба прогона). То есть два щелчка = заглушено, а не «туда и обратно». Выносится владельцу на приёмку VCW2.2.",
+        "Замки: lane-solo.test.ts, qf13-open-retry-voice-state.test.ts, i18n/key-references.test.ts, lane-panel-actions.test.ts — 79 pass / 0 fail; отдельных замков JF1.3/PW5.6 на эту защиту нет (идентификаторы только в комментариях кода; в scenario-jf4-acceptance.ts JF1.3 — про Ctrl+S), править нечего. Сценарии настоящего приложения, по одному: scenario-lnp-strips-voices (gnauralcity, глушение из формы дорожки через setVoicesMuted) — ЗЕЛЁНО; scenario-voice-state-visible (mindwave) — OK.",
+        "GnauralCore bun run test (корень, Bun рабочего пространства): 3274 pass / 10 skip / 12 fail из 3296. Все 12 — серверные наборы, в одиночку те же 12 (138 pass / 12 fail): fs-browser-local.test.ts (listDir/listRoots — срок 5 с; createDir «access»), fs-browser-server.test.ts (два — срок 5 с), gnaural-editor-readonly.test.ts (QF1 п. 4: запрет записи → «сохранение прошло»), project-store.test.ts (QF8 ×2, QF13 F-0087 ×2, F-0084, «запрет чтения (ACL)»). Причина — окружение: оболочка сессии с правами администратора (net session успешен), запреты ACL на неё не действуют, а перечисление дисков упирается в срок. Ни один из четырёх файлов не импортирует тронутое (project-store.test.ts берёт из ui/ только gtrack-xml, project-api, project-name-rules, write-retry). UI-дерево после последней правки: bun test ui — 2511 pass / 1 fail; падение QA-I66 (undo-log-append-stub-contract) — от запуска из ui/ (замок ищет файлы от корня), из корня 1 pass.",
+        "MindWaveCore/ui и Gnauralcity/ui: bun run typecheck (оба прохода) — exit 0, на окончательном коде; bun run build — Build succeeded у обоих, на окончательном коде, по очереди. (Первая пара сборок ушла одним пакетом и шла одновременно — разные server/public, обе успешны; повтор — строго по очереди.)"
+      ]
     },
     {
       "id": "VCW2.1",
@@ -96,6 +106,11 @@
       "at": "2026-12-10",
       "step": null,
       "note": "План написан по находке F-0143 (/qa plan); вердикт владельца 2026-12-10 «Баг: щелчок ждёт запись». Исполнение — /fix voice-command-write-wait в новой сессии."
+    },
+    {
+      "at": "2026-12-15",
+      "step": "VCW1.1",
+      "note": "VCW1.1 done: центральное ожидание записи в странице, панель без броска, плашка о файле, сменившемся до конца записи; GnauralCore 962dfe4. Двойной щелчок за время ожидания = два «заглушить» — на приёмку VCW2.2."
     }
   ]
 }
