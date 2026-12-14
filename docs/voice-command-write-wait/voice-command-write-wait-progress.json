@@ -70,7 +70,7 @@
       "id": "VCW2.1",
       "phase": "2. Замок и приёмка",
       "title": "Регрессионный замок F-0143: uitest/src/scenario-voice-command-write-wait.ts (порт 3476, gnauralcity)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "VCW1.1"
@@ -79,23 +79,28 @@
         "MindWaveCore/uitest/src/scenario-voice-command-write-wait.ts"
       ],
       "verify": "Жесты настоящие: ответ GET /api/audio/editor записи задержан маршрутом Playwright (2 с); правка значения точки + Enter; после «auto-write fires» в следе (ожидание условия, не пауза): [1] щелчок «Без звука» дорожки B — после записи иконка volume_off, в дампе muted голоса B = true, правка точки в файле; [2] смена цвета голоса в форме полосы — цвет в дампе; [3] Shift+S на дорожке A — остальные голоса заглушены; [4] след: строка «занято» есть, патч применён после «file written». Красный на коде до VCW1.1 (копия, не git checkout; ожидаемо [1]–[3] падают), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-15",
+      "finishedAt": "2026-12-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Замок MindWaveCore/uitest/src/scenario-voice-command-write-wait.ts (коммит 223f6ad; порт 3476, хост gnauralcity, свой файл из трёх голосов A/B/C в песочнице). Окно детерминированное: первый GET /api/audio/editor?path=… после взвода задержан маршрутом на 2 с; жест подаётся, когда в следе «auto-write fires» И GET встал на маршруте (условие, не пауза). Раунды: [1] щелчок «Без звука» в баре дорожки B; [2] цвет голоса B — свотч голоса в форме дорожки (форма открыта до правки), клетка палитры, «ОК»; [3] щелчок по пустому месту графика A (фокус дорожки; полоска-ручка фокус поля «Параметров точки» не снимает — Shift+S ушёл бы в поле, проверено) и Shift+S. [4] в каждом раунде: предусловие «команда подана, пока GET ещё держится», в следе «file NOT written: нечем или занято … saving=true» и «file written», запрос POST /api/projects/section с voiceState — после ответа на POST /api/audio/editor/save; плюс строк конфликта нет, ошибок страницы нет. Плюс в каждом раунде — правка точки A в файле по дампу сервера.",
+        "Красный до правки: четыре файла GnauralCore (AudioPage.vue, TracksPanel.vue, i18n ru/en) подменены копиями из 962dfe4~1 (git show в scratchpad, не checkout), пересборка Gnauralcity/ui, прогон — НЕ ПРОШЛО ПРОВЕРОК: 6: [1] иконка volume_up, muted B=false; [2] цвет B null при выбранном #ff9999; [3] иконки volume_up×3, C не заглушён; [4] «записи секции нет — команда не подана» во всех трёх раундах. Предусловия окна и «занято» в следе при этом ПРОШЛИ — окно поймано, красное значит именно брошенную команду. Вывод — MindWaveCore/uitest/artifacts/vcw21-2026-12-15/red-before.log. Файлы возвращены из копий, git status GnauralCore чист на 962dfe4.",
+        "Зелёный дважды, пересборка Gnauralcity/ui перед каждым: green1.log и green2.log там же — 22 ПРОШЛО / 0, «ЗЕЛЁНО». Жест кончался через 555/564 мс ([1]), 1634/1920 мс ([2]), 1298/1316 мс ([3]) после Enter при GET, отпущенном через ≈2530–2660 мс; запас окна у цвета ≈0,7 с — если пикер когда-нибудь станет медленнее, замок покраснеет на предусловии [4], а не позеленеет ложно. validate-qa.js — OK (QA-I117 пока без замка в реестре: регистрация — /qa close).",
+        "Попутно найдено (не F-0143, к этому плану не относится): смена цвета голоса из формы дорожки сама по себе сбрасывает историю правок — в следе «buildModel: FULL REBUILD — history dropped», «edit committed … steps=0 was=N», «OPEN: journal REFUSED — no chain state matches the file». Пробник MindWaveCore/uitest/artifacts/vcw21-2026-12-15/zz-color-history-probe.ts (color-probe.log): то же без единой правки (PA) и через 4 с после легшей записи (PB) — то есть без всякой идущей записи. Доложено владельцу как кандидат в новую находку (/qa)."
+      ]
     },
     {
       "id": "VCW2.2",
       "phase": "2. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0143",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "VCW2.1"
       ],
       "artifacts": [],
       "verify": "слово владельца",
-      "startedAt": null,
+      "startedAt": "2026-12-15",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -111,6 +116,11 @@
       "at": "2026-12-15",
       "step": "VCW1.1",
       "note": "VCW1.1 done: центральное ожидание записи в странице, панель без броска, плашка о файле, сменившемся до конца записи; GnauralCore 962dfe4. Двойной щелчок за время ожидания = два «заглушить» — на приёмку VCW2.2."
+    },
+    {
+      "at": "2026-12-15",
+      "step": "VCW2.1",
+      "note": "VCW2.1 done: замок scenario-voice-command-write-wait.ts (223f6ad) — красный до VCW1.1 (6), зелёный дважды. VCW2.2 (PAUSE) — доклад владельцу; попутно найден сброс истории правок при смене цвета голоса (отдельно от F-0143)."
     }
   ]
 }
