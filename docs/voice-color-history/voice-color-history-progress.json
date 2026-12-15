@@ -65,7 +65,7 @@
       "id": "VCH1.2",
       "phase": "1. Исправление",
       "title": "Журнал при открытии и приём внешней правки цвет не различают (VCH-D2), совместимость со старыми журналами, проверка VCH-D4",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "VCH1.1"
@@ -74,10 +74,17 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "Юниты, красные до правки: журнал с шагом правки точки, файл с другим цветом голоса в дампе — журнал принят, курсор и шаги на месте, «Правки вне программы» нет; журнал, записанный кодом ДО правки (фикстура подписей старой формулы), принимается. Пробник триажа MindWaveCore/uitest/artifacts/triage-f0146-2026-12-15/probe-f0146.ts на новом коде (обе сборки пересобраны): после цвета — «skip», Ctrl+Z откатывает правку A, после перезагрузки журнал принят (шагов 1), цвет B в дампе и на экране новый. Результат VCH-D4 (журнал, отказанный старым кодом, открыт новым) — в evidence. GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-15",
+      "finishedAt": "2026-12-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правка (VCH-D2, сверки с файлом слепы к цвету через sameScheduleContent; формула подписи не тронута): gtrack-model.ts — adoptUndoJournal (currentSig и baseSig), rebasePointIdsDetailed (ворота пересадки id по тени/якорю журнала), sameScheduleContent запоминает переписанную правую сторону (повтор цепочки сверяет много состояний с одной подписью файла); undo-log-adoption.ts — planUndoLogAdoption (якорь на цепочке ≈295, боковой якорь ≈332), replayFromSnapshot (состояние после повтора ≡ файл ≈218/238), planExternalChangeAdoption («нечего приписывать» ≈449 и «THE GATE» ≈466); use-gtrack-lanes.ts — showsFile, условие миграции тени (≈1740/1757), слияние ветки «stale» (≈2899). Самопроверки снимка «снимок ≡ своя подпись» (≈217/370 и 2797) оставлены точными — к файлу и цвету отношения не имеют.",
+        "Замок GnauralCore/ui/composables/f0146-voice-color-journal.test.ts (8 тестов) с фикстурой журнала, записанной кодом ДО исправления (GnauralCore 962dfe4: GTrackModel + stepToCommitInput, сгенерирована один раз и вставлена в тест литералом): s0 (A@100=110, цвет B #111111) → d1 (точка A 110→150) → d2 (переименование C — шаг «голосом целиком» с цветом внутри) [→ s1]. Нынешний код считает для s0/s1 ту же подпись, что записана старым (формула не съехала, `\"color\":\"#111111\"` внутри). Файл с цветом B #222222: повтор цепочки — журнал принят, курсор 2, шаги d1,d2; якорь s1 со старым цветом — принят по нему; полный путь открытия — пересадка id 12/12 без пропусков, adoptUndoJournal=true, dirty=false, Ctrl+Z (шаг d2 старой записи) — имя назад, цвет B #222222 остаётся, Ctrl+Z — A=110, Ctrl+Y×2 — 150/gamma2, цвет на месте; файл, отличный от цепочки только цветом, — не «Правка вне программы» (planExternalChangeAdoption=null, журнал принимается планом); внешняя правка точки ВМЕСТЕ с цветом — ворота пропускают, шаг несёт только голос A, Ctrl+Z → 150; журнал v3, выгруженный до смены цвета, — принят и по currentSig, и через baseSig (несохранённый хвост — повтор); настоящая разница содержимого (имя) — по-прежнему отказ.",
+        "Красный до правки (копии HEAD после VCH1.1 — gtrack-model.ts, undo-log-adoption.ts, use-gtrack-lanes.ts подставлены `git show HEAD:… >`, правка из scratchpad возвращена cp): 3 pass / 5 fail — повтор цепочки и якорь s1 → план null, полный путь открытия → null, внешняя правка с цветом → null (ворота), журнал v3 → adoptUndoJournal false; зелёные на старом коде — формула не съехала, «только цвет — не внешняя правка» (на старом коде null по воротам, а не по сути) и контроль «настоящая разница отказывает». На коде с правкой: 8/8; вместе с замком VCH1.1 — 20/20.",
+        "Пробник триажа MindWaveCore/uitest/artifacts/triage-f0146-2026-12-15/probe-f0146.ts на новом коде (обе сборки пересобраны после правки VCH1.2, прогоны по одному, песочница, node): gnauralcity и mindwave одинаково — контроль mute: Ctrl+Z → 110, Ctrl+Y → 150; цвет B (#ff9999 в дампе): след «buildModel: voice colours taken from the dump — no step, no rebuild (VCH-D2) voices=1 steps=1 cursor=1» + «skip — dump equals the model BASE … steps=1 cursor=1», FULL REBUILD нет; Ctrl+Z после цвета → A@100=110 (было 150), цвет B в дампе #ff9999; перезагрузка — «OPEN: shadow ids rebased=true points=12/12», «OPEN: journal ADOPTED steps=1 cursor=0» (курсор 0 — пробник перед этим отменил правку), REFUSED нет, ошибок страницы 0. Логи: uitest/artifacts/vch-d4-2026-12-16/probe-f0146-{gnauralcity,mindwave}-new.log. Цвет «на экране» здесь — через зеркало, которое рисуют дорожки (замок VCH1.1: voices/scheduleRef = #123456 без перестройки); проверка цвета кривой по пикселям — в сценарии VCH2.1.",
+        "VCH-D4 (журнал, отказанный старым кодом, — открыт новым): двухфазный пробник uitest/artifacts/vch-d4-2026-12-16/probe-vch-d4.ts на ОДНОЙ песочнице (HK_UITEST_KEEP_SANDBOX=1 → HK_SANDBOX_DIR), хост gnauralcity. Фаза old — Gnauralcity/ui собран из копий 962dfe4 трёх файлов (правка возвращена сразу после сборки): правка A 110→150, цвет B → «FULL REBUILD — history dropped … vsSaved=at 642: …\"color\":\"#ff9999\"», «edit committed kind=- steps=0 cursor=0 was=1», «OPEN: shadow ids rebased=false points=0/12», «OPEN: journal REFUSED — no chain state matches the file … diffAt=642»; перезагрузка — снова REFUSED. Фаза new — сборка с исправлением, та же песочница: «OPEN: shadow ids rebased=true points=12/12», «OPEN: journal ADOPTED steps=1 cursor=1 anchor=…-base commits=2», Ctrl+Z → A@100=110, цвет B #ff9999 остаётся. Итог: журнал на диске после отказа старым кодом уцелел (новый код нашёл commits=2 и шаг правки), и после обновления он возвращается — замерено на одном случае (правка + цвет + перезагрузка); за файлы, где после отказа успели наработать новую историю, обещания нет. Песочница удалена по литеральному пути.",
+        "Verify: GnauralCore `bun run test` — 3306 pass, 10 skip, 0 fail, 3316 тестов в 258 файлах, 201 с; MindWaveCore/ui `bun run typecheck` — exit 0, `bun run build` — Build succeeded; Gnauralcity/ui `bun run typecheck` — exit 0, `bun run build` — Build succeeded (сборки — последние перед пробниками, на коде с правкой VCH1.2)."
+      ]
     },
     {
       "id": "VCH2.1",
@@ -124,6 +131,11 @@
       "at": "2026-12-15",
       "step": "VCH1.1",
       "note": "VCH1.1 done: модель перенимает цвет голоса из дампа без шага и перестройки, ворота buildModel сравнивают без цвета, отмена/повтор цвет не меняют; замок f0146-voice-color-history.test.ts 3/12 → 12/12."
+    },
+    {
+      "at": "2026-12-15",
+      "step": "VCH1.2",
+      "note": "VCH1.2 done: журнал при открытии, пересадка id и приём внешней правки цвет не различают; журнал старой записи принят (фикстура 962dfe4); пробник триажа на обоих хостах — skip, Ctrl+Z → 110, после перезагрузки ADOPTED; VCH-D4 — журнал, отказанный старым кодом, открыт новым."
     }
   ]
 }
