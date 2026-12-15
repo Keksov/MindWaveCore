@@ -3,9 +3,9 @@
   "plan": "voice-color-history",
   "planDoc": "voice-color-history-plan.md",
   "title": "Смена цвета голоса не трогает историю правок (F-0146)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-15",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "decisions": [
     {
       "id": "VCH-D1",
@@ -50,7 +50,7 @@
       ],
       "verify": "До правки — в evidence: список мест, где модель или журнал сверяются с файлом по подписи, и откуда цвет нового голоса (LCL-D5) доезжает до секции / файла. Юниты, красные до правки: дамп, отличный от базы только цветом голоса, — модель та же (те же id точек), история та же (historySteps, курсор), цвет в модели новый, dirty не поднят; то же при грязной модели — не HELD; дамп с цветом И правкой точек — цвет перенят, правку решают прежние ветки; Ctrl+Z после этого откатывает прежний шаг, цвет остаётся новым; отмена шага голосом целиком (имя) цвет не возвращает; mute — как сегодня. GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
       "startedAt": "2026-12-15",
-      "finishedAt": "2026-12-15",
+      "finishedAt": "2026-12-16",
       "blockedReason": null,
       "evidence": [
         "До правки — места, где модель или журнал сверяются с файлом по подписи (все через signature() с цветом голоса внутри: голос сериализуется спредом): модель gtrack-model.ts — recomputeDirty (подпись текущего ≠ savedSig), commitEdit (no-op: before ≡ after), adoptUndoJournal (journal.currentSig / baseSig ≡ подпись текущего), rebasePointIdsDetailed (scheduleContentSignature(reference) ≡ подпись текущего); слой use-gtrack-lanes.ts buildModel — ворота «skip — BASE» (newSig ≡ savedSignature), «skip — EDITED; markSaved» (newSig ≡ currentSignature), post-save contentMoved (currentSignature ≡ postSaveSignature, LER-D1), диагностика dirtyAfter; открытие журнала restoreFromProject — fileSig/showsFile/шадоу-миграция (≈1740/1757), планы undo-log-adoption.ts — planUndoLogAdoption (snapshotSig ≡ файл, ≈295/332), findCursorByReplay/replayFromSnapshot (состояние после повтора ≡ файл, ≈218/238), planExternalChangeAdoption (≈449/466 «THE GATE»), самопроверки снимка (≈217/370 — снимок ≡ своя подпись, к файлу не относятся); checkout/rollback — 2797 (самопроверка снимка), 2899 «stale» (live ≡ planned.oursSig). Вне сверок с файлом: noname-template (contentSignature ≡ подпись заготовки, NP3.3) — не тронут.",
@@ -74,8 +74,8 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "Юниты, красные до правки: журнал с шагом правки точки, файл с другим цветом голоса в дампе — журнал принят, курсор и шаги на месте, «Правки вне программы» нет; журнал, записанный кодом ДО правки (фикстура подписей старой формулы), принимается. Пробник триажа MindWaveCore/uitest/artifacts/triage-f0146-2026-12-15/probe-f0146.ts на новом коде (обе сборки пересобраны): после цвета — «skip», Ctrl+Z откатывает правку A, после перезагрузки журнал принят (шагов 1), цвет B в дампе и на экране новый. Результат VCH-D4 (журнал, отказанный старым кодом, открыт новым) — в evidence. GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
-      "startedAt": "2026-12-15",
-      "finishedAt": "2026-12-15",
+      "startedAt": "2026-12-16",
+      "finishedAt": "2026-12-16",
       "blockedReason": null,
       "evidence": [
         "Правка (VCH-D2, сверки с файлом слепы к цвету через sameScheduleContent; формула подписи не тронута): gtrack-model.ts — adoptUndoJournal (currentSig и baseSig), rebasePointIdsDetailed (ворота пересадки id по тени/якорю журнала), sameScheduleContent запоминает переписанную правую сторону (повтор цепочки сверяет много состояний с одной подписью файла); undo-log-adoption.ts — planUndoLogAdoption (якорь на цепочке ≈295, боковой якорь ≈332), replayFromSnapshot (состояние после повтора ≡ файл ≈218/238), planExternalChangeAdoption («нечего приписывать» ≈449 и «THE GATE» ≈466); use-gtrack-lanes.ts — showsFile, условие миграции тени (≈1740/1757), слияние ветки «stale» (≈2899). Самопроверки снимка «снимок ≡ своя подпись» (≈217/370 и 2797) оставлены точными — к файлу и цвету отношения не имеют.",
@@ -99,8 +99,8 @@
         "MindWaveCore/uitest/src/scenario-voice-color-history.ts"
       ],
       "verify": "Свой файл из трёх голосов в песочнице. Правка точки A 110 → 150, запись легла (ожидание условия). [1] контроль: mute B, Ctrl+Z — A=110, Ctrl+Y — A=150, mute снят; [2] цвет B из пикера на точке голоса в форме дорожки — новый цвет в дампе и на экране (цвет кривой B, не DOM-атрибут); [3] в следе после цвета нет «FULL REBUILD» и «journal REFUSED», шагов журнала 1; [4] Ctrl+Z — A=110, цвет B новый; Ctrl+Y — A=150; [5] перезагрузка — журнал принят (шагов 1, без «REFUSED»), Ctrl+Z — A=110. Красный на коде до VCH1.1/VCH1.2 (копии файлов, не git checkout; ожидаемо [3]–[5] падают, [1]–[2] зелёные), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
-      "startedAt": "2026-12-15",
-      "finishedAt": "2026-12-15",
+      "startedAt": "2026-12-16",
+      "finishedAt": "2026-12-16",
       "blockedReason": null,
       "evidence": [
         "Замок MindWaveCore/uitest/src/scenario-voice-color-history.ts (порт 3478, хост gnauralcity, свой файл vch-<отметка> из трёх голосов A/B/C в песочнице, node-раннер). Проверки (11): [0] правка точки A@100 110 → 150 в «Параметрах точки», Enter — ожидание условия по дампу файла; [1] контроль: «Без звука» B (дамп muted=true), Ctrl+Z — A=110, Ctrl+Y — A=150, «Без звука» снят; [2] цвет голоса B из пикера на точке голоса в форме дорожки B (клетка палитры 10 = #ff9999) — в дампе выбранный, на холсте дорожки B пикселей этого цвета 0 до смены и 892 после (getImageData, ±6 на канал — приём scenario-lane-color); [3] в следе после цвета нет «FULL REBUILD» и «journal REFUSED»; шагов по последнему «steps=N» следа — 1 до и 1 после; [4] Ctrl+Z — A=110, цвет B в дампе и на холсте новый (892 пикселя); Ctrl+Y — A=150; [5] перезагрузка — «OPEN: journal ADOPTED steps=1», «REFUSED» нет, Ctrl+Z — A=110, цвет B в дампе новый; ошибок страницы нет.",
@@ -112,17 +112,20 @@
       "id": "VCH2.2",
       "phase": "2. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0146",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "VCH2.1"
       ],
       "artifacts": [],
       "verify": "слово владельца",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-16",
+      "finishedAt": "2026-12-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-12-16: на вопрос паузы «Приёмка проходит? Если да, следующий шаг — закрыть находку через /qa close F-0146» владелец вызвал «/qa close F-0146» — приёмка.",
+        "/qa close F-0146: находка fixed, regressionTest T-212 (uitest scenario-voice-color-history.ts, профили fast/full/night), T-213 и T-214 (юниты f0146-voice-color-history.test.ts и f0146-voice-color-journal.test.ts), стерегут QA-I119; «Стережёт» у QA-I119 в qa-knowledge.md."
+      ]
     }
   ],
   "log": [
@@ -132,19 +135,24 @@
       "note": "План написан по находке F-0146 (/qa plan); вердикт владельца 2026-12-15 «Баг (Recommended)». Исполнение — /fix voice-color-history в новой сессии."
     },
     {
-      "at": "2026-12-15",
+      "at": "2026-12-16",
       "step": "VCH1.1",
       "note": "VCH1.1 done: модель перенимает цвет голоса из дампа без шага и перестройки, ворота buildModel сравнивают без цвета, отмена/повтор цвет не меняют; замок f0146-voice-color-history.test.ts 3/12 → 12/12."
     },
     {
-      "at": "2026-12-15",
+      "at": "2026-12-16",
       "step": "VCH1.2",
       "note": "VCH1.2 done: журнал при открытии, пересадка id и приём внешней правки цвет не различают; журнал старой записи принят (фикстура 962dfe4); пробник триажа на обоих хостах — skip, Ctrl+Z → 110, после перезагрузки ADOPTED; VCH-D4 — журнал, отказанный старым кодом, открыт новым."
     },
     {
-      "at": "2026-12-15",
+      "at": "2026-12-16",
       "step": "VCH2.1",
       "note": "VCH2.1 done: замок scenario-voice-color-history.ts (порт 3478, gnauralcity) — красный на сборке 962dfe4 (5 проверок [3]–[5]), зелёный дважды (11/11). Дальше — PAUSE VCH2.2, приёмка владельцем."
+    },
+    {
+      "at": "2026-12-16",
+      "step": "VCH2.2",
+      "note": "done: приёмка владельцем (вызов /qa close F-0146); F-0146 fixed, замки T-212, T-213, T-214. План закрыт. Даты finishedAt VCH1.1–VCH2.1 исправлены на 2026-12-16 (записаны 2026-12-15 по ошибке: день сменился во время VCH1.1)."
     }
   ]
 }

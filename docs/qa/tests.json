@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11",
-  "nextId": 212,
+  "updatedAt": "2026-12-16",
+  "nextId": 215,
   "profiles": {
     "fast": [
       "T-85",
@@ -109,7 +109,10 @@
       "T-208",
       "T-209",
       "T-210",
-      "T-211"
+      "T-211",
+      "T-212",
+      "T-213",
+      "T-214"
     ],
     "full": [
       "T-85",
@@ -252,7 +255,10 @@
       "T-208",
       "T-209",
       "T-210",
-      "T-211"
+      "T-211",
+      "T-212",
+      "T-213",
+      "T-214"
     ],
     "soak": [
       "T-05",
@@ -401,7 +407,10 @@
       "T-208",
       "T-209",
       "T-210",
-      "T-211"
+      "T-211",
+      "T-212",
+      "T-213",
+      "T-214"
     ]
   },
   "tests": [
@@ -4191,6 +4200,59 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Замок F-0136, шаг LWW1.1 (GnauralCore 660c3fb). Красный на коде до LWW1.1 (use-gtrack-lanes.ts и AudioPage.vue копией из scratchpad, не git checkout): 3 pass / 4 fail — форма, ячейка, тяга «записей при открытой правке: 1», операция isUnwrittenEditsError=false; оба контроля зелёные. Зелёный дважды (7/0, 81 expect); полный bun run test GnauralCore 3286 pass / 10 skip / 0 fail. Свой экземпляр слоя дорожек поверх активной пинии (приём f0134); afterEach закрывает брошенный жест, чтобы упавшая проверка не валила соседей."
+    },
+    {
+      "id": "T-212",
+      "title": "Смена цвета голоса не трогает историю правок: свой файл из трёх голосов A/B/C (A 100@0/110@100/120@400); [0] правка точки A@100 110 → 150 в «Параметрах точки», Enter — в файле 150; [1] контроль «Без звука» B, Ctrl+Z — A=110, Ctrl+Y — A=150, «Без звука» снят; [2] цвет голоса B из пикера на точке голоса в форме дорожки B — в дампе выбранный, на холсте дорожки B пиксели кривой этого цвета (до смены 0); [3] в следе после цвета нет «FULL REBUILD» и «journal REFUSED», шагов журнала 1 до и после; [4] Ctrl+Z — A=110, цвет B в дампе и на холсте новый, Ctrl+Y — A=150; [5] перезагрузка страницы — «OPEN: journal ADOPTED steps=1», без «REFUSED», Ctrl+Z — A=110 (замок F-0146, voice-color-history VCH-D1..D3)",
+      "file": "uitest/src/scenario-voice-color-history.ts",
+      "cmd": "node src/scenario-voice-color-history.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "state": "enabled",
+      "lastRun": "2026-12-16",
+      "lastResult": "pass",
+      "flaky": 0,
+      "guards": [
+        "QA-I119"
+      ],
+      "costSec": 40,
+      "notes": "Заведён шагом VCH2.1 плана docs/voice-color-history (находка F-0146; MindWaveCore 1a11f89). Красный на коде до VCH1.1/VCH1.2 (gtrack-model.ts, undo-log-adoption.ts, use-gtrack-lanes.ts из 962dfe4 подставлены копией, сборка Gnauralcity/ui, затем возврат к HEAD afd0f2a и пересборка): «НЕ ПРОШЛО ПРОВЕРОК: 5» — [3] «FULL REBUILD — history dropped … vsSaved=at 640» и «journal REFUSED», шагов «до 1, после 0»; [4] Ctrl+Z — A@100 150; [5] «journal REFUSED», Ctrl+Z — 150; зелёные [0]–[2] (цвет и раньше доезжал до холста — через полную перестройку). Зелёный дважды с пересборкой перед каждым прогоном (11/11; на холсте 892 пикселя выбранного цвета #ff9999, после перезагрузки «shadow ids rebased=true points=12/12», «journal ADOPTED steps=1 cursor=1»). Свой файл с отметкой прогона (след хоста общий с программой владельца). Порт 3478.",
+      "corpusSafe": false,
+      "corpusUnsafeReason": "Сценарий пишет свою фикстуру из трёх голосов и читает след своего инстанса; корпус ему не нужен, а правки, цвет и журнал легли бы в проект корпуса."
+    },
+    {
+      "id": "T-213",
+      "title": "Модель перенимает цвет голоса из дампа без шага и без перестройки (VCH-D2/VCH-D3) на настоящих модели, сторе и слое дорожек: после правки точки цвет перенят — те же id и шаги, курсор, dirty прежний, сырые подписи различны, содержимое (sameScheduleContent) равно; Ctrl+Z/Ctrl+Y правки точки и шага «голосом целиком» (имя) цвет не возвращают; цвет во время живой правки поля не становится шагом; слой — перечитанный дамп с новым цветом: «skip — dump equals the model BASE», та же модель, цвет в зеркале отрисовки; грязная модель — не HELD; цвет вместе с внешней правкой точек — HELD как раньше, цвет перенят; контроль mute (юнит F-0146)",
+      "file": "../GnauralCore/ui/composables/f0146-voice-color-history.test.ts",
+      "cmd": "bun test ui/composables/f0146-voice-color-history.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I119"
+      ],
+      "costSec": 5,
+      "state": "enabled",
+      "lastRun": "2026-12-16",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Замок F-0146, шаг VCH1.1 (GnauralCore 30a80cf). Красный на коде до VCH1.1 (gtrack-model.ts и use-gtrack-lanes.ts копией HEAD, импорт двух новых функций во временной копии теста заменён локальными двойниками): 3 pass / 9 fail — пять модельных «adoptVoiceColors is not a function», слой: «FULL REBUILD» в следе, Ctrl+Z без истории, грязная модель — HELD, цвет вместе с правкой не перенят; зелёные — подготовка, точность слепоты к цвету и контроль mute. Зелёный 12/12; полный bun run test GnauralCore 3298 pass / 10 skip / 0 fail. Свой экземпляр слоя дорожек поверх активной пинии (приём f0134)."
+    },
+    {
+      "id": "T-214",
+      "title": "Журнал при открытии, пересадка id и приём внешней правки цвет голоса не различают (VCH-D2): фикстура журнала, записанная кодом ДО исправления (GnauralCore 962dfe4), — подписи считаются нынешним кодом побайтно те же; файл с другим цветом голоса — журнал принят повтором цепочки и по якорю со старым цветом, пересадка id 12/12, Ctrl+Z по шагу «голосом целиком» старой записи цвет не возвращает; только цвет — не «Правка вне программы»; внешняя правка точки вместе с цветом — ворота пропускают; журнал v3 — по currentSig и через baseSig; настоящая разница содержимого — отказ (юнит F-0146)",
+      "file": "../GnauralCore/ui/composables/f0146-voice-color-journal.test.ts",
+      "cmd": "bun test ui/composables/f0146-voice-color-journal.test.ts (в GnauralCore; входит в bun run test шага gnaural-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I119"
+      ],
+      "costSec": 2,
+      "state": "enabled",
+      "lastRun": "2026-12-16",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Замок F-0146, шаг VCH1.2 (GnauralCore afd0f2a). Красный на коде после VCH1.1, до VCH1.2 (три файла копией HEAD): 3 pass / 5 fail — план журнала null (повтор и якорь), полный путь открытия, ворота внешней правки, adoptUndoJournal=false; зелёные — неизменность формулы подписи, «только цвет» и контроль отказа по содержимому. Зелёный 8/8; полный bun run test GnauralCore 3306 pass / 10 skip / 0 fail. Фикстура сгенерирована один раз кодом 962dfe4 и вставлена в тест литералом — это и есть «журнал старой записи»."
     }
   ]
 }
