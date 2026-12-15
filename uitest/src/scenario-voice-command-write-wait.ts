@@ -22,6 +22,16 @@
 //       обогнала запись). Строк конфликта в следе нет, ошибок страницы нет.
 // До VCW1.1 падают [1]–[3] (иконка и дамп прежние) и [4] о записи секции (её нет — команда брошена).
 //
+// Шаг VCW3.2 (VCW-D5/VCW-D6). Владелец 2026-12-15 (треб. 3, приёмка VCW2.2): «Двойной = туда и обратно» — второй щелчок,
+// поданный, пока первый ждёт запись, отменяет первый. Раунды двойного жеста (оба жеста — пока запись держит GET):
+//   [5] два щелчка «Без звука» дорожки B (B до раунда звучит): после первого иконка volume_off (команда видна, пока
+//       ждёт), после второго — volume_up; после записи в дампе muted B = false, иконка volume_up;
+//   [6] Shift+S дважды на дорожке A (все звучат до раунда): после первого иконки B и C volume_off; после записи ни один
+//       голос не заглушён — в дампе и на иконках.
+// Готовность раунда — ответ на запись секции voiceState (не пауза): итог «как было» истинен и до записи, поэтому
+// проверять его можно только ПОСЛЕ того, как пачка записана. До VCW3.1 падают [5] и [6] (иконка после первого щелчка
+// прежняя; два щелчка — два «заглушить», двойной Shift+S оставляет соло), [1]–[4] зелёные.
+//
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-voice-command-write-wait.ts [--headed]
 import { mkdir, writeFile } from "node:fs/promises"
@@ -103,7 +113,7 @@ const baseField = (aPage: Page): Locator => panelOf(aPage).locator('[data-step-f
 let armed = false
 const getDelay = { delayed: 0, done: 0 }
 /** Порядок событий сети: ответ на запись файла и запросы записи секции voiceState. */
-interface NetEvent { readonly kind: "file-saved" | "voice-state"; readonly at: number; readonly body: string }
+interface NetEvent { readonly kind: "file-saved" | "voice-state" | "voice-state-done"; readonly at: number; readonly body: string }
 const net: NetEvent[] = []
 
 const pageErrors: string[] = []
@@ -116,6 +126,10 @@ page.on("request", (aReq) => {
 })
 page.on("response", (aRes) => {
   if (aRes.request().method() === "POST" && aRes.url().includes("/api/audio/editor/save")) net.push({ kind: "file-saved", at: Date.now(), body: "" })
+  // VCW3.2: ответ на запись секции voiceState — готовность раундов двойного жеста ([5], [6]).
+  if (aRes.request().method() === "POST" && aRes.url().includes("/api/projects/section") && (aRes.request().postData() ?? "").includes('"voiceState"')) {
+    net.push({ kind: "voice-state-done", at: Date.now(), body: "" })
+  }
 })
 // «Показывать выбранную точку» выключена: выбор точки иначе сдвигает окно графиков, и найденные координаты вершин уплывают.
 await page.addInitScript(() => { localStorage.setItem("gnauralcity-follow-viewport", "false") })
@@ -296,6 +310,72 @@ try {
   check("[3] правка точки A в файле", d3.get(0)?.bases[1] === base, `A@100 ${d3.get(0)?.bases[1]}, набрано ${base}`)
   checkTrail("[4] раунд [3]", r3)
 
+  // ── VCW3.2: двойной жест за время ожидания записи — «туда и обратно» (VCW-D5) ──
+  const icons = async (): Promise<string> => [await muteIcon(page, 0), await muteIcon(page, 1), await muteIcon(page, 2)].join(",")
+  /** Исходное раундов двойного жеста — все звучат. Вернуть заглушённые ВНЕ записи (запись не идёт — команда сразу). */
+  async function allAudible(aLabel: string): Promise<void> {
+    for (const lane of [0, 1, 2]) if ((await muteIcon(page, lane)) === "volume_off") await muteBtn(page, lane).click({ timeout: 5_000 })
+    const ok = await waitUntil(async () => [...(await dump()).values()].every((aV) => !aV.muted) && (await icons()) === "volume_up,volume_up,volume_up",
+      (aOk) => aOk, 15_000, 100)
+    if (!ok.ok) throw new Error(`${aLabel}: исходное «все звучат» не установилось: иконки ${await icons()}; ${showDump(await dump())}`)
+  }
+  /** «Параметры точки» снова на A@100: щелчок по пустому месту графика (раунд [3]) снял выбор точки. */
+  async function formOnA(): Promise<void> {
+    const hit = await vertex(0, 100, base)
+    await page.mouse.click(hit.px, hit.py)
+    await page.mouse.move(5, 5)
+    const on = await waitUntil(async () => Number(await baseField(page).inputValue().catch(() => "NaN")), (aV) => aV === base, 10_000)
+    if (!on.ok) throw new Error(`форма не вернулась на точку A (база ${on.value})`)
+  }
+  const voiceStateDoneSince = (aFrom: number) => async (): Promise<boolean> => net.slice(aFrom).some((aE) => aE.kind === "voice-state-done")
+
+  // [5] «Без звука» B дважды во время записи: после первого иконка volume_off, после записи B звучит.
+  await allAudible("[5]")
+  await formOnA()
+  let mid5 = ""
+  let after5 = ""
+  const net5 = net.length
+  const r5 = await round("[5]", async () => {
+    await muteBtn(page, 1).click({ timeout: 5_000 })
+    mid5 = await muteIcon(page, 1)
+    await muteBtn(page, 1).click({ timeout: 5_000 })
+    after5 = await muteIcon(page, 1)
+  }, voiceStateDoneSince(net5))
+  const d5 = await dump()
+  const icon5 = await muteIcon(page, 1)
+  check("[5] после ПЕРВОГО щелчка «Без звука» B (запись ещё идёт) иконка volume_off — ждущая команда видна",
+    mid5 === "volume_off", `иконка между щелчками ${mid5}, после второго ${after5}`)
+  check("[5] два щелчка «Без звука» B во время записи — туда и обратно: после записи в дампе muted B = false, иконка volume_up",
+    d5.get(1)?.muted === false && icon5 === "volume_up", `иконка ${icon5}; ${showDump(d5)}`)
+  check("[5] правка точки A в файле", d5.get(0)?.bases[1] === base, `A@100 ${d5.get(0)?.bases[1]}, набрано ${base}`)
+  checkTrail("[4] раунд [5]", r5)
+
+  // [6] Shift+S дважды на A во время записи: после первого B и C заглушены на иконках, после записи — никто.
+  await allAudible("[6]")
+  await formOnA()
+  let mid6 = ""
+  let after6 = ""
+  const net6 = net.length
+  const r6 = await round("[6]", async () => {
+    // Фокус дорожки A — как в [3]: щелчок по пустому месту её графика уводит фокус из поля «Параметров точки».
+    const boxA = (await laneCanvases(page).nth(0).boundingBox())!
+    await page.mouse.click(boxA.x + boxA.width * 0.62, boxA.y + 6)
+    await page.locator(LANE_BARS).nth(0).and(page.locator(".tracks-panel__gtrack-header--focused")).waitFor({ timeout: 3_000 })
+    await page.keyboard.press("Shift+S")
+    mid6 = await icons()
+    await page.keyboard.press("Shift+S")
+    after6 = await icons()
+  }, voiceStateDoneSince(net6))
+  const d6 = await dump()
+  const icons6 = await icons()
+  check("[6] после ПЕРВОГО Shift+S (запись ещё идёт) иконки A,B,C = volume_up,volume_off,volume_off — ждущее соло видно",
+    mid6 === "volume_up,volume_off,volume_off", `между нажатиями ${mid6}, после второго ${after6}`)
+  check("[6] Shift+S дважды во время записи — туда и обратно: после записи ни один голос не заглушён (дамп и иконки)",
+    [...d6.values()].every((aV) => !aV.muted) && icons6 === "volume_up,volume_up,volume_up",
+    `иконки ${icons6}; ${showDump(d6)}; запись секции после жеста: ${(await voiceStateDoneSince(net6)()) ? "была" : "не было"}`)
+  check("[6] правка точки A в файле", d6.get(0)?.bases[1] === base, `A@100 ${d6.get(0)?.bases[1]}, набрано ${base}`)
+  checkTrail("[4] раунд [6]", r6)
+
   const conflicts = allJournal.filter((aL) => /mtime разошёлся|конфликт/u.test(aL))
   check("[4] строк конфликта в следе нет", conflicts.length === 0, conflicts[0]?.slice(0, 160) ?? "")
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "))
@@ -303,4 +383,4 @@ try {
   await browser.close()
   await sandbox.stop()
 }
-finish("scenario-voice-command-write-wait", "«Без звука», цвет голоса и Shift+S, поданные во время автозаписи, дождались её и применились; правка точки в файле, конфликта нет")
+finish("scenario-voice-command-write-wait", "«Без звука», цвет голоса и Shift+S, поданные во время автозаписи, дождались её и применились; двойной щелчок «Без звука» и двойной Shift+S за время записи — туда и обратно; правка точки в файле, конфликта нет")
