@@ -5311,9 +5311,9 @@
     {
       "id": "F-0146",
       "title": "Смена цвета голоса из формы дорожки сбрасывает историю правок: в следе «buildModel: FULL REBUILD — history dropped», шагов журнала 0, при следующем открытии «journal REFUSED — no chain state matches the file»; без идущей записи и без единой правки",
-      "area": "GnauralCore/ui — цвет голоса из формы дорожки (TracksPanel.colorVoice → AudioPage.applyScheduleVoiceStatePatches → патч voiceState секции проекта, LCL1.3) и перестройка модели после перезагрузки дампа (use-gtrack-lanes.ts buildModel); журнал правок",
-      "severity": "medium",
-      "status": "new",
+      "area": "GnauralCore/ui — цвет голоса из формы дорожки (TracksPanel.colorVoice → AudioPage.applyScheduleVoiceStatePatches → секция voiceState, LCL1.3) против подписи модели: GTrackVoice.color входит в signature() (gtrack-model.ts), muted/hidden — нет; перечитывание дампа с новым цветом не совпадает ни с базой, ни с текущим → use-gtrack-lanes.ts buildModel, ветка FULL REBUILD; журнал правок",
+      "severity": "high",
+      "status": "triage",
       "discoveredAt": "2026-12-15",
       "source": {
         "layer": "scenario",
@@ -5321,17 +5321,22 @@
         "detail": "Попутно при написании замка VCW2.1 (план docs/voice-command-write-wait, F-0143), 2026-12-15. Пробник MindWaveCore/uitest/artifacts/vcw21-2026-12-15/zz-color-history-probe.ts (Gnauralcity в песочнице, порт 3493, свой файл из трёх голосов), вывод color-probe.log там же; GnauralCore 962dfe4. Заведена по слову владельца 2026-12-15: «Заведи находку (Recommended)» на вопрос /qa close F-0143."
       },
       "repro": [
-        "PA (без правок): открыть файл, в форме дорожки B сменить цвет голоса на #ff9999 → в дампе color B=#ff9999; в следе «[journal] buildModel: FULL REBUILD — history dropped, point ids re-minted … steps=0 vsSaved=at 640: …\"description\":\"B\",\"mono\":fals…», затем «OPEN: … points=0/12».",
-        "PB (после правки и легшей записи): правка точки A 150 + Enter → «edit committed kind=point-edit … steps=1», «file written», «buildModel: skip — dump equals the model BASE (edits+history kept) steps=1»; через ~4 с цвет B #ff6666 → «buildModel: FULL REBUILD — history dropped … canUndo=true … steps=1 … vsSaved=at 644», «edit committed kind=- step=- steps=0 cursor=0 was=1», «OPEN: journal REFUSED — no chain state matches the file (journal shows empty) … tip vs file: diffAt=644»."
+        "Открыть любой файл (пробник: свой файл из трёх голосов A/B/C).",
+        "Поправить точку голоса A (форма «Параметры точки», база 110 → 150, Enter). Дождаться записи (в файле 150).",
+        "Контроль: «Без звука» на дорожке B, затем Ctrl+Z — правка A откатывается (в файле 110), Ctrl+Y — снова 150; «Без звука» снять.",
+        "Открыть форму дорожки B, на точке голоса B выбрать другой цвет в пикере, «ОК». Цвет B меняется (в дампе #ff9999).",
+        "Ctrl+Z — ничего не происходит: в файле A остаётся 150, отменять нечего.",
+        "Перезагрузить страницу — журнал того же файла пуст."
       ],
-      "expected": null,
-      "actual": "Пробник, один прогон: в обоих случаях (PA, PB) после смены цвета следует полная перестройка модели со сбросом истории; в PB шаг правки точки, бывший в журнале (steps=1), пропадает (steps=0), журнал при открытии отказан. Значения в дампе при этом верные (цвет записан, A@100=150). Не триажировано; ожидаемое поведение не сформулировано.",
+      "expected": "Смена цвета голоса не трогает историю правок, как mute (LCL-D7, QA-I107: «журналом правок не ведётся — как mute»): после неё Ctrl+Z откатывает правку точки A (150 → 110), журнал после перезагрузки на месте.",
+      "actual": "Детерминированно, 2 из 2 прогонов, оба хоста (gnauralcity и mindwave), паузы 3 с между действиями (не гонка). После mute — «buildModel: skip — dump equals the model BASE (edits+history kept) steps=1», Ctrl+Z работает. После цвета — «buildModel: FULL REBUILD — history dropped, point ids re-minted canUndo=true … steps=1 … vsSaved=at 642: …\"description\":\"B\",\"mono\":false,\"color\":\"#ff9999\"», «edit committed kind=- steps=0 cursor=0 was=1», «OPEN: journal REFUSED — no chain state matches the file (journal shows empty) … tip vs file: diffAt=642»; Ctrl+Z — ни строки в следе, A@100 остаётся 150; после перезагрузки страницы снова «journal REFUSED», шагов 0. Значения в файле верные (цвет записан, правка точки цела) — теряется только история. Причина по коду: color — поле модели и её подписи (scheduleContentSignature), а цвет приходит секцией voiceState, которую сервер подмешивает в дамп; muted/hidden в подпись не входят (editableToSchedule пишет их false).",
       "invariant": null,
       "plan": null,
       "regressionTest": null,
       "ownerVerdict": null,
       "notes": [
-        "2026-12-15, заведена по слову владельца (/qa close F-0143, второй вопрос). Факт пробника, без анализа причины. Ждёт /qa triage: воспроизвести в приложении (Ctrl+Z после смены цвета), сверить с MindWave-хостом."
+        "2026-12-15, заведена по слову владельца (/qa close F-0143, второй вопрос). Факт пробника, без анализа причины. Ждёт /qa triage: воспроизвести в приложении (Ctrl+Z после смены цвета), сверить с MindWave-хостом.",
+        "2026-12-15, /qa triage: воспроизведено своим пробником MindWaveCore/uitest/artifacts/triage-f0146-2026-12-15/probe-f0146.ts (порт 3497; правка точки → mute B + Ctrl+Z/Ctrl+Y как контроль → цвет B + Ctrl+Z → перезагрузка), логи gnauralcity-1.log и mindwave-1.log там же; сборки свежие (Gnauralcity/ui 01:42 после GnauralCore 962dfe4, MindWave/ui пересобран). Контроль mute зелёный на обоих хостах, цвет — сброс истории на обоих. Ждёт вердикта владельца."
       ],
       "updatedAt": "2026-12-15"
     }
