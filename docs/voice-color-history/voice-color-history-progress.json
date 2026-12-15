@@ -41,7 +41,7 @@
       "id": "VCH1.1",
       "phase": "1. Исправление",
       "title": "Модель и перестройка: цвет голоса — отражение дампа (VCH-D2), отмена/повтор цвет не меняют (VCH-D3)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -49,10 +49,17 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "До правки — в evidence: список мест, где модель или журнал сверяются с файлом по подписи, и откуда цвет нового голоса (LCL-D5) доезжает до секции / файла. Юниты, красные до правки: дамп, отличный от базы только цветом голоса, — модель та же (те же id точек), история та же (historySteps, курсор), цвет в модели новый, dirty не поднят; то же при грязной модели — не HELD; дамп с цветом И правкой точек — цвет перенят, правку решают прежние ветки; Ctrl+Z после этого откатывает прежний шаг, цвет остаётся новым; отмена шага голосом целиком (имя) цвет не возвращает; mute — как сегодня. GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-15",
+      "finishedAt": "2026-12-15",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "До правки — места, где модель или журнал сверяются с файлом по подписи (все через signature() с цветом голоса внутри: голос сериализуется спредом): модель gtrack-model.ts — recomputeDirty (подпись текущего ≠ savedSig), commitEdit (no-op: before ≡ after), adoptUndoJournal (journal.currentSig / baseSig ≡ подпись текущего), rebasePointIdsDetailed (scheduleContentSignature(reference) ≡ подпись текущего); слой use-gtrack-lanes.ts buildModel — ворота «skip — BASE» (newSig ≡ savedSignature), «skip — EDITED; markSaved» (newSig ≡ currentSignature), post-save contentMoved (currentSignature ≡ postSaveSignature, LER-D1), диагностика dirtyAfter; открытие журнала restoreFromProject — fileSig/showsFile/шадоу-миграция (≈1740/1757), планы undo-log-adoption.ts — planUndoLogAdoption (snapshotSig ≡ файл, ≈295/332), findCursorByReplay/replayFromSnapshot (состояние после повтора ≡ файл, ≈218/238), planExternalChangeAdoption (≈449/466 «THE GATE»), самопроверки снимка (≈217/370 — снимок ≡ своя подпись, к файлу не относятся); checkout/rollback — 2797 (самопроверка снимка), 2899 «stale» (live ≡ planned.oursSig). Вне сверок с файлом: noname-template (contentSignature ≡ подпись заготовки, NP3.3) — не тронут.",
+        "Откуда цвет нового голоса (LCL-D5) доезжает до секции / файла: GTrackModel.addVoice ставит `spec.color ?? voicePaletteColor(index)` в модель; запись документа пишет НОВЫЙ блок голоса serializeVoiceBlock (gtrack-xml.ts:353) с тегом <mindwave_color>, когда цвет не null; секция voiceState новому голосу записи не получает (applyLifecycleVoiceState: id нового голоса — запись вычищена, NP5.5), и сервер берёт его цвет из тега файла (applyVoiceStateToDump). Существующим голосам запись файла моделью цвет не пишет: applyVoiceMeta патчит только <description>/<voice_mono> — поэтому перенятый из секции цвет в файл не уходит и тег не дописывается/не стирается (риск плана «Тег файла mindwave_color» — снят чтением кода).",
+        "Способ VCH-D2 (выбран): формула подписи НЕ тронута — подписи на диске не съезжают; сравнение слепо к цвету: `sameScheduleContent(a,b)` = `a===b ||` обе стороны с `\"color\":<значение>` голосов → `\"color\":null` (`voiceColorBlindSignature`, regex с lookbehind на `{`/`,` — внутри строковых значений ключ не встречается, кавычки экранированы JSON.stringify; замок на имени голоса с текстом `\",\"color\":\"#fff`). Модель: `adoptVoiceColors(dump)` — цвета голосов из дампа в текущее состояние без шага, и в «до» открытой транзакции (общий объект голоса остаётся общим — иначе коммит записал бы цвет шагом «голосом целиком», а живая правка поля откатывала бы цвет на каждом вводе); recomputeDirty слеп к цвету. VCH-D3: applyDelta шага «голосом целиком» ставит записанную сторону с ТЕКУЩИМ цветом голоса; lifecycle (add/remove) — как было. Слой: buildModel того же документа сначала перенимает цвета (syncSchedule + строка следа «voice colours taken from the dump — no step, no rebuild (VCH-D2)»), затем ворота BASE/EDITED и post-save contentMoved — через sameScheduleContent. Журнал при открытии, приём внешней правки, adoptUndoJournal/rebasePointIds — шаг VCH1.2.",
+        "Замок GnauralCore/ui/composables/f0146-voice-color-history.test.ts (12 тестов): модель — после правки цвет перенят: те же id, те же historySteps, курсор 1, dirty=false, сырые подписи различны, sameScheduleContent=true, повтор с тем же цветом = 0 перекрашенных; грязная модель остаётся грязной, после Ctrl+Z к базе — чистая, цвет новый; Ctrl+Z/Ctrl+Y правки точки — цвет A и B новые; VCH-D3 — шаг переименования (голосом целиком), цвет перенят, Ctrl+Z/Ctrl+Y меняют имя, цвет остаётся #222222; цвет во время живой правки поля — следующее значение с новым цветом, шаг точечный (1 дельта, не голос целиком), Ctrl+Z → 110, цвет новый; точность слепоты к цвету. Слой дорожек (свой useGtrackLanes + настоящий стор, стаб записи = файл, стаб дампа подмешивает «секцию» цвета/mute как applyVoiceStateToDump): контроль mute — «skip — BASE», та же модель, шаги те же, Ctrl+Z 140→110, Ctrl+Y; правка A 140→150, цвет B → в следе нет «FULL REBUILD», есть «skip — dump equals the model BASE», та же модель, те же id, шаги/курсор те же, цвет B в модели и в voices (scheduleRef) #123456, dirty=false; Ctrl+Z → A=140, цвет B новый; Ctrl+Y → 150; грязная модель (запись ещё не ушла) + цвет C — не HELD, не FULL REBUILD, конфликта нет, шагов +1, цвет C на экране, запись затем довозит 333; цвет B ВМЕСТЕ с внешней правкой точки B при грязной модели — HELD как раньше, цвет уже перенят, «перечитать» — новая модель с 299 и цветом #654321.",
+        "Красный до правки (HEAD-копии gtrack-model.ts и use-gtrack-lanes.ts подставлены копией через git show > файл, правка сохранена в scratchpad и возвращена cp; импорт двух новых функций в тестовом файле заменён локальными двойниками во временной копии теста): 3 pass / 9 fail — пять модельных «adoptVoiceColors is not a function»; слой: «FULL REBUILD» в следе (Expected false, Received true), Ctrl+Z не откатил (Expected true, Received false — истории нет), грязная модель — HELD (Expected false, Received true), цвет вместе с правкой — на экране старый цвет (#123456 вместо #654321); зелёные на старом коде — подготовка, точность слепоты и контроль mute (сосед «как сегодня»). На коде с правкой: 12 pass / 0 fail, 83 expect.",
+        "Verify: GnauralCore `bun run test` (Bun 1.4.5 рабочего пространства) — 3298 pass, 10 skip, 0 fail, 3308 тестов в 257 файлах, 209 с; MindWaveCore/ui `bun run typecheck` (app + tests) — без ошибок, `bun run build` — Build succeeded (101 JS); Gnauralcity/ui `bun run typecheck` (app + tests) — exit 0, `bun run build` — Build succeeded (62 JS)."
+      ]
     },
     {
       "id": "VCH1.2",
@@ -112,6 +119,11 @@
       "at": "2026-12-15",
       "step": null,
       "note": "План написан по находке F-0146 (/qa plan); вердикт владельца 2026-12-15 «Баг (Recommended)». Исполнение — /fix voice-color-history в новой сессии."
+    },
+    {
+      "at": "2026-12-15",
+      "step": "VCH1.1",
+      "note": "VCH1.1 done: модель перенимает цвет голоса из дампа без шага и перестройки, ворота buildModel сравнивают без цвета, отмена/повтор цвет не меняют; замок f0146-voice-color-history.test.ts 3/12 → 12/12."
     }
   ]
 }
