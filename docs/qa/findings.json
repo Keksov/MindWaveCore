@@ -5313,7 +5313,7 @@
       "title": "Смена цвета голоса из формы дорожки сбрасывает историю правок: в следе «buildModel: FULL REBUILD — history dropped», шагов журнала 0, при следующем открытии «journal REFUSED — no chain state matches the file»; без идущей записи и без единой правки",
       "area": "GnauralCore/ui — цвет голоса из формы дорожки (TracksPanel.colorVoice → AudioPage.applyScheduleVoiceStatePatches → секция voiceState, LCL1.3) против подписи модели: GTrackVoice.color входит в signature() (gtrack-model.ts), muted/hidden — нет; перечитывание дампа с новым цветом не совпадает ни с базой, ни с текущим → use-gtrack-lanes.ts buildModel, ветка FULL REBUILD; журнал правок",
       "severity": "high",
-      "status": "triage",
+      "status": "confirmed",
       "discoveredAt": "2026-12-15",
       "source": {
         "layer": "scenario",
@@ -5330,13 +5330,19 @@
       ],
       "expected": "Смена цвета голоса не трогает историю правок, как mute (LCL-D7, QA-I107: «журналом правок не ведётся — как mute»): после неё Ctrl+Z откатывает правку точки A (150 → 110), журнал после перезагрузки на месте.",
       "actual": "Детерминированно, 2 из 2 прогонов, оба хоста (gnauralcity и mindwave), паузы 3 с между действиями (не гонка). После mute — «buildModel: skip — dump equals the model BASE (edits+history kept) steps=1», Ctrl+Z работает. После цвета — «buildModel: FULL REBUILD — history dropped, point ids re-minted canUndo=true … steps=1 … vsSaved=at 642: …\"description\":\"B\",\"mono\":false,\"color\":\"#ff9999\"», «edit committed kind=- steps=0 cursor=0 was=1», «OPEN: journal REFUSED — no chain state matches the file (journal shows empty) … tip vs file: diffAt=642»; Ctrl+Z — ни строки в следе, A@100 остаётся 150; после перезагрузки страницы снова «journal REFUSED», шагов 0. Значения в файле верные (цвет записан, правка точки цела) — теряется только история. Причина по коду: color — поле модели и её подписи (scheduleContentSignature), а цвет приходит секцией voiceState, которую сервер подмешивает в дамп; muted/hidden в подпись не входят (editableToSchedule пишет их false).",
-      "invariant": null,
+      "invariant": "QA-I119",
       "plan": null,
       "regressionTest": null,
-      "ownerVerdict": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-12-15",
+        "quote": "Баг (Recommended)",
+        "comment": "Вопрос: «F-0146: вы правите точку голоса A (110 → 150), затем в форме дорожки B меняете цвет голоса B. Ожидается: Ctrl+Z, как и после «Без звука», откатывает правку A. На деле после смены цвета вся история правок файла стирается: Ctrl+Z ничего не делает, после перезагрузки журнал пуст. […] Это баг?» Текст варианта: «Смена цвета голоса не должна трогать историю правок — так же, как «Без звука» (решение LCL-D7). Находка → confirmed, затем /qa plan.»"
+      },
       "notes": [
         "2026-12-15, заведена по слову владельца (/qa close F-0143, второй вопрос). Факт пробника, без анализа причины. Ждёт /qa triage: воспроизвести в приложении (Ctrl+Z после смены цвета), сверить с MindWave-хостом.",
-        "2026-12-15, /qa triage: воспроизведено своим пробником MindWaveCore/uitest/artifacts/triage-f0146-2026-12-15/probe-f0146.ts (порт 3497; правка точки → mute B + Ctrl+Z/Ctrl+Y как контроль → цвет B + Ctrl+Z → перезагрузка), логи gnauralcity-1.log и mindwave-1.log там же; сборки свежие (Gnauralcity/ui 01:42 после GnauralCore 962dfe4, MindWave/ui пересобран). Контроль mute зелёный на обоих хостах, цвет — сброс истории на обоих. Ждёт вердикта владельца."
+        "2026-12-15, /qa triage: воспроизведено своим пробником MindWaveCore/uitest/artifacts/triage-f0146-2026-12-15/probe-f0146.ts (порт 3497; правка точки → mute B + Ctrl+Z/Ctrl+Y как контроль → цвет B + Ctrl+Z → перезагрузка), логи gnauralcity-1.log и mindwave-1.log там же; сборки свежие (Gnauralcity/ui 01:42 после GnauralCore 962dfe4, MindWave/ui пересобран). Контроль mute зелёный на обоих хостах, цвет — сброс истории на обоих. Ждёт вердикта владельца.",
+        "2026-12-15, вердикт владельца на /qa triage: «Баг (Recommended)» — вариант «Смена цвета голоса не должна трогать историю правок — так же, как «Без звука» (решение LCL-D7)» на вопрос «вы правите точку голоса A (110 → 150), затем в форме дорожки B меняете цвет голоса B. Ожидается: Ctrl+Z, как и после «Без звука», откатывает правку A. На деле после смены цвета вся история правок файла стирается … Это баг?». Инвариант QA-I119 (уточнён и QA-I107)."
       ],
       "updatedAt": "2026-12-15"
     }
