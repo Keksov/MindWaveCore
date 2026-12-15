@@ -5,7 +5,7 @@
   "title": "Команда над голосом, поданная во время автозаписи, не пропадает (F-0143)",
   "status": "active",
   "createdAt": "2026-12-10",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "decisions": [
     {
       "id": "VCW-D1",
@@ -125,7 +125,7 @@
       "id": "VCW3.1",
       "phase": "3. Двойной щелчок — «туда и обратно»",
       "title": "Ждущее состояние голосов страницы → панель (VCW-D6); «Без звука» / Shift+U / галка формы / Shift+S считаются от него (VCW-D5)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "VCW2.2"
@@ -135,10 +135,19 @@
         "GnauralCore/ui/components/TracksPanel.vue"
       ],
       "verify": "Набор файлов (в т. ч. сборщик формы дорожки, если галка читает состояние не через isVoiceMuted) назван в evidence до правки; выбор «очередь по порядку» или «схлопнуть по голосу и полю» — с доводом. Юнит на правило «дамп + ждущее» (последнее по голосу и полю; снятие при смене файла и при отказе патча). Пробник VCW1.1 (MindWaveCore/uitest/artifacts/vcw11-2026-12-15/zz-vcw11-probe.ts) на новом коде, пересборка Gnauralcity/ui: S5 — два щелчка «Без звука» B за время задержанной записи → после первого иконка volume_off, после записи muted B=false и иконка volume_up; Shift+S дважды → ни один голос не заглушён; S2/S4 — ни одного пропавшего щелчка. Ветка VCW-D4 (смена файла за время ожидания): иконка возвращается к дампу, плашка есть. Замки lane-solo.test.ts, qf13-open-retry-voice-state.test.ts, lane-panel-actions.test.ts, i18n/key-references.test.ts зелёные; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build (по очереди)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-16",
+      "finishedAt": "2026-12-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Набор файлов, названный до правки: GnauralCore/ui/pages/AudioPage.vue (очередь команд, ждущее состояние, проп панели), GnauralCore/ui/components/TracksPanel.vue (isVoiceMuted читает «дамп + ждущее»), GnauralCore/ui/composables/voice-state-model.ts + voice-state-model.test.ts (чистое правило «дамп + ждущее», схлопывание, снятие — юнит, которого у компонента не бывает). Сборщик формы дорожки отдельно не трогается: галка «Без звука» формы — laneFormVoices.muted = isVoiceMuted(v.id) (TracksPanel ≈3607), иконка дорожки — laneMuted → isVoiceMuted, соло — muteSnapshot/soloMutePatches/restoreMutePatches с тем же isVoiceMuted; одна точка чтения покрывает все четыре переключателя VCW-D5. Не в списке VCW-D5 и не трогается: галка «Без звука» «Редактора трека» (TrackEditorView ≈134, voice.muted из своего снимка) — доклад на PAUSE.",
+        "Коммит GnauralCore 0fa563b. Страница (AudioPage.vue): пара «trackStateBusy + deferredVoiceStatePatches» заменена ОДНОЙ упорядоченной очередью voiceCommandQueue (shallowRef) и насосом pumpVoiceCommands (trackStateBusy теперь — «насос идёт»). Команда встаёт в очередь в момент щелчка и уходит из неё только применённой или снятой. Довод: в прежней паре команда, ждущая await saveEdits, не была записана ни в очереди, ни во флаге — ждущее состояние строить было не из чего; и порядок не держался — команды, ждущие один сброс, вставали в очередь в порядке ответов saveEdits («занято» отвечает сразу, запустивший запись — по её концу), второй щелчок мог лечь раньше первого. Смысл VCW1.1 сохранён: файл сменился — команды чужого файла снимаются с плашкой audio.voiceCommandFileChanged (VCW-D4, из watch(audio.displayFilePath) и из круга насоса); модель всё ещё грязная после сброса — насос останавливается, его снова заводит watch(gtracks.dirty); сброс бросил при чистой модели — прежнее audio.gtrackSaveFailed, команды применяются. Ждущее показанного файла (pendingVoiceStateOf) уходит панели пропом pending-voice-state.",
+        "Выбор «схлопнуть по голосу и полю», а не «очередь по порядку»: насос пишет всё, что в очереди своего файла, ОДНОЙ пачкой collapseVoiceStatePatches (последнее по голосу и полю, поля одного голоса сливаются). Довод: (1) «туда и обратно» тогда — ни одного лишнего движения: по порядку играющий движок сперва заглушил бы голос и тут же вернул (слышимый провал), а секция проекта писалась бы дважды; (2) по порядку пачка из очереди теряла бы поля: audio.applyVoiceStateLocally ключует пачку по голосу (new Map(patches.map(p => [p.voiceId, p]))), и из [{B, muted}, {B, color}] локально применил бы только цвет — скрытый дефект прежней очереди VCW1.1 (concat), схлопывание его закрывает.",
+        "Панель (TracksPanel.vue): isVoiceMuted — «дамп + ждущее» (voiceMutedWithPending) для переключателей: иконка и Shift+U (laneMuted/onToggleLaneMuted), галка формы дорожки (laneFormVoices.muted), снимок и восстановление соло Shift+S (muteSnapshot/soloMutePatches/restoreMutePatches). Отрисовка — новое isVoiceMutedInDump, только записанное: авто-диапазон спектра (maybeSeedLaneAutoWindow, laneAutoRanges, overallAutoRange) и наборы слоёв партитуры (scoreLayerVoiceSets) — рисуется то, что слышно и лежит в проекте, двойной щелчок не гоняет пересчётов туда и обратно. Ждущее другого файла панель не читает (panelPendingVoiceState сверяет путь isSameProjectPath; объявлен рядом с panelSchedule, а не у isVoiceMuted — TDZ в setup). Цвет (VCW-D6, «если не расширяет шаг»): форма дорожки показывает ждущий цвет голоса — laneFormVoiceWithPendingColor отдаёт ждущий цвет тому же voiceDotColor/voiceOwnColor; кривые дорожек перекрашиваются по-прежнему после записи.",
+        "Юнит (GnauralCore/ui/composables/voice-state-model.test.ts, describe «ждущие команды над голосом (VCW-D5/VCW-D6)», 7 тестов): двойной «Без звука» — иконка после первого true, после второго false, команды [true,false], записанное = дамп; контроль от одного дампа — два «заглушить» (поведение до VCW3.1); Shift+S дважды через настоящие muteSnapshot/soloMutePatches/restoreMutePatches — после второго ничего не заглушено сверх дампа, а восстановление от одного дампа даёт [] (соло осталось бы); схлопывание (последнее по полю, слияние полей, порядок первого появления); ждущее только своего файла, null для пустой очереди и «файла нет»; снятие при смене файла (dropForeignVoiceCommands); снятие после записи — применённой или отказанной — по личности (settleVoiceCommands), вставшие за время записи остаются. Файл: 27 pass / 0 fail.",
+        "Пробник MindWaveCore/uitest/artifacts/vcw31-2026-12-16/zz-vcw31-probe.ts (пробник VCW1.1 + серии S6, S7; порт 3492, Gnauralcity в песочнице, пересборка Gnauralcity/ui перед прогонами), два прогона run1.log и run2.log — одинаково. S5 (GET записи задержан 2 с, два щелчка «Без звука» B через 300 мс, оба пока GET держится): иконка до volume_up, после первого volume_off, после второго volume_up; итог после записи — иконка volume_up, дамп muted B=false, правка точки в файле. S6 (GET задержан 3 с, щелчок по пустому месту графика A, Shift+S дважды через 300 мс, пока GET держится): после первого иконки A=volume_up B=volume_off, после второго A=volume_up B=volume_up; итог — иконки обе volume_up, дамп {0:false,1:false}, правка в файле. S2: щелчок B в окне — иконка сразу volume_off, после записи дамп muted B=true. S4: 0 пропавших из 8 (сдвиги 152…904 мс; «занято» поймано на 260 мс — сработал), дамп = иконке на каждом, правка в файле на каждом. S7 (ветка VCW-D4; GET задержан 6 с): щелчок B → иконка volume_off (дамп false), переход на вкладку второго файла, пока GET держится → плашка «Команда над голосом не применена…» ЕСТЬ; по возвращении иконка B=volume_up = дамп false, второй файл не тронут. Строк конфликта 0, ошибок страницы нет — в обоих прогонах. Ветка отказа записи секции — юнитом (settle снимает отказанную пачку), пробником не гонялась.",
+        "Замки: lane-solo.test.ts, qf13-open-retry-voice-state.test.ts, lane-panel-actions.test.ts, i18n/key-references.test.ts + voice-state-model.test.ts — 106 pass / 0 fail. Замок F-0143 scenario-voice-command-write-wait.ts (VCW2.1) на новом коде — ЗЕЛЁНО, раунды [1]–[4] (вывод artifacts/vcw31-2026-12-16/lock-vcw21.log). GnauralCore bun run test (корень, Bun 1.4.5 рабочего пространства): 3313 pass / 10 skip / 0 fail из 3323, 258 файлов (12 падений окружения из evidence VCW1.1 сегодня не воспроизвелись). MindWaveCore/ui и Gnauralcity/ui: bun run typecheck — оба прохода без ошибок; bun run build — exit 0 у обоих, по очереди (Gnauralcity, затем MindWave), на окончательном коде.",
+        "Не в списке VCW-D5 и не тронуто: галка «Без звука» «Редактора трека» (TrackEditorView, voice.muted из своего снимка) — её двойное переключение за время ожидания по-прежнему даёт два «заглушить»; доклад владельцу на PAUSE VCW3.3."
+      ]
     },
     {
       "id": "VCW3.2",
@@ -195,6 +204,11 @@
       "at": "2026-12-15",
       "step": "VCW2.2",
       "note": "VCW2.2 done: владелец не принял как есть — «Двойной = туда и обратно» (треб. 3, VCW-D5/VCW-D6, фаза 3: VCW3.1 исправление, VCW3.2 замок [5]/[6], VCW3.3 PAUSE). F-0143 не закрыта. Сброс истории правок при смене цвета — находка F-0146."
+    },
+    {
+      "at": "2026-12-16",
+      "step": "VCW3.1",
+      "note": "VCW3.1 done: одна упорядоченная очередь команд над голосами в странице, панель считает переключатели от «дамп + ждущее», запись схлопнутой пачкой; GnauralCore 0fa563b. Пробник: двойной «Без звука» и двойной Shift+S — туда и обратно, смена файла — плашка и возврат к дампу (два прогона)."
     }
   ]
 }
