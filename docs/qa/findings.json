@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-15",
-  "nextId": 146,
+  "nextId": 147,
   "findings": [
     {
       "id": "F-0017",
@@ -5233,9 +5233,10 @@
         "2026-12-09, заведена по слову владельца после /qa close F-0136 («Заведи находку про пропадающее «заглушить»»). Замечено при обходе вызывающих saveEdits (LWW1.1, LWW-D2): поведение «при занятом файле» там было старым и в F-0136 не менялось. Ждёт триажа (/qa triage): воспроизвести пробником на настоящем коде (запись запаркована, щелчок «Без звука» в это окно) и в приложении.",
         "2026-12-10, /qa triage: воспроизведено инструментально, детерминированно при задержанной записи и стабильно в естественном окне (~250–300 мс после Enter на маленьком файле; окно — длительность записи, на большом проекте шире). Попутно: muteVoices зовёт forgetSolo() ДО сброса, так что пропавший щелчок ещё и молча забывает снимок соло. Ждёт вердикта владельца: баг или так задумано.",
         "2026-12-10, вердикт владельца: «Баг: щелчок ждёт запись» — команда дожидается конца идущей записи и применяется; цвет голоса и соло (Shift+S) чинятся так же. Правило — QA-I117.",
-        "2026-12-10, /qa plan: план docs/voice-command-write-wait (VCW-D1…D4; шаги VCW1.1 исправление, VCW2.1 замок scenario-voice-command-write-wait.ts, VCW2.2 PAUSE). Исполнение — /fix voice-command-write-wait в новой сессии."
+        "2026-12-10, /qa plan: план docs/voice-command-write-wait (VCW-D1…D4; шаги VCW1.1 исправление, VCW2.1 замок scenario-voice-command-write-wait.ts, VCW2.2 PAUSE). Исполнение — /fix voice-command-write-wait в новой сессии.",
+        "2026-12-15, /qa close: НЕ закрыта. Исправление VCW1.1 (GnauralCore 962dfe4) и замок VCW2.1 (scenario-voice-command-write-wait.ts, MindWaveCore 223f6ad; красный до VCW1.1 — 6, зелёный дважды) готовы, но на приёмке VCW2.2 владелец на вопрос «…Если пока идёт автозапись дважды щёлкнуть «Без звука», оба щелчка дождутся записи, и голос окажется заглушён, а не «заглушён и снова включён»: кнопка переключается только после записи, поэтому второй щелчок тоже означает «заглушить». Принимаете F-0143 как есть и закрываете?» ответил «Двойной = туда и обратно». Требование 3 плана, VCW-D5/VCW-D6, шаги VCW3.1–VCW3.3; инвариант QA-I117 уточнён. Замок в tests.json не заведён — регистрация после VCW3.2 (раунды двойного щелчка), при следующем /qa close F-0143."
       ],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2026-12-15"
     },
     {
       "id": "F-0144",
@@ -5306,6 +5307,33 @@
         "2026-12-14 /qa triage: отклонено — дефект теста, не программы. Условие конца отмотки в uitest/src/corpus-rollback.ts было фиксированным окном («head не сдвинулся два опроса подряд», ≈ 2 с) и под нагрузкой срабатывало до конца отмотки; ни одно нажатие не потеряно (49 шагов на 50 нажатий исполнились). Тест починен в этом же проходе: стоп — когда голова дошла до корня журнала (корень — коммит без родителя в цепочке GET /api/projects/undo-log?from=main), неподвижность — только защита от зависшей отмотки с окном 60 с. Проверено: на посеве — ok:true, 0 нажатий (голова уже в корне; uitest/artifacts/qa-triage-2026-12-14-f0145/rollback-2-seed.log); на восстановленном из копии состоянии F-0145 (голова mxj9ueh5-2, файл 640c428a5bdc) — ok:true, 190 нажатий, выход ровно на корне (uitest/artifacts/qa-triage-2026-12-14-f0145/rollback-3-fix.log, head-watch-3.txt). Попутно: «unlogged-write» при открытии отката (журнал 15008 с, файл 1500 с у голоса 04Nature) — последняя правка фазза в 17:48:20, за секунды до закрытия браузера по сроку фазза; повторный откат прошёл через неё без задержки, к несхождению не причастна."
       ],
       "updatedAt": "2026-12-14"
+    },
+    {
+      "id": "F-0146",
+      "title": "Смена цвета голоса из формы дорожки сбрасывает историю правок: в следе «buildModel: FULL REBUILD — history dropped», шагов журнала 0, при следующем открытии «journal REFUSED — no chain state matches the file»; без идущей записи и без единой правки",
+      "area": "GnauralCore/ui — цвет голоса из формы дорожки (TracksPanel.colorVoice → AudioPage.applyScheduleVoiceStatePatches → патч voiceState секции проекта, LCL1.3) и перестройка модели после перезагрузки дампа (use-gtrack-lanes.ts buildModel); журнал правок",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-12-15",
+      "source": {
+        "layer": "scenario",
+        "run": null,
+        "detail": "Попутно при написании замка VCW2.1 (план docs/voice-command-write-wait, F-0143), 2026-12-15. Пробник MindWaveCore/uitest/artifacts/vcw21-2026-12-15/zz-color-history-probe.ts (Gnauralcity в песочнице, порт 3493, свой файл из трёх голосов), вывод color-probe.log там же; GnauralCore 962dfe4. Заведена по слову владельца 2026-12-15: «Заведи находку (Recommended)» на вопрос /qa close F-0143."
+      },
+      "repro": [
+        "PA (без правок): открыть файл, в форме дорожки B сменить цвет голоса на #ff9999 → в дампе color B=#ff9999; в следе «[journal] buildModel: FULL REBUILD — history dropped, point ids re-minted … steps=0 vsSaved=at 640: …\"description\":\"B\",\"mono\":fals…», затем «OPEN: … points=0/12».",
+        "PB (после правки и легшей записи): правка точки A 150 + Enter → «edit committed kind=point-edit … steps=1», «file written», «buildModel: skip — dump equals the model BASE (edits+history kept) steps=1»; через ~4 с цвет B #ff6666 → «buildModel: FULL REBUILD — history dropped … canUndo=true … steps=1 … vsSaved=at 644», «edit committed kind=- step=- steps=0 cursor=0 was=1», «OPEN: journal REFUSED — no chain state matches the file (journal shows empty) … tip vs file: diffAt=644»."
+      ],
+      "expected": null,
+      "actual": "Пробник, один прогон: в обоих случаях (PA, PB) после смены цвета следует полная перестройка модели со сбросом истории; в PB шаг правки точки, бывший в журнале (steps=1), пропадает (steps=0), журнал при открытии отказан. Значения в дампе при этом верные (цвет записан, A@100=150). Не триажировано; ожидаемое поведение не сформулировано.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-15, заведена по слову владельца (/qa close F-0143, второй вопрос). Факт пробника, без анализа причины. Ждёт /qa triage: воспроизвести в приложении (Ctrl+Z после смены цвета), сверить с MindWave-хостом."
+      ],
+      "updatedAt": "2026-12-15"
     }
   ]
 }
