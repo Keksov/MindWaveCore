@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "plan": "track-editor-mute-wait",
+  "planDoc": "track-editor-mute-wait-plan.md",
+  "title": "Галка «Без звука» «Редактора трека» во время автозаписи: туда и обратно (F-0147)",
+  "status": "active",
+  "createdAt": "2026-12-16",
+  "updatedAt": "2026-12-16",
+  "decisions": [
+    {
+      "id": "TMW-D1",
+      "title": "Галка «Без звука» «Редактора трека» — переключатель того же правила, что кнопка дорожки (QA-I117): от «записанное + ждущее»; переключается сразу, второй щелчок за время ожидания отменяет первый, пока команда ждёт — показывает то же, что кнопка дорожки; так же в отдельном окне редактора",
+      "decidedAt": "2026-12-16",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-16 (треб. 2, /qa triage F-0147), «Баг: как кнопка дорожки (Recommended)»: «Галка редактора считается от «записанное + ждущее»: переключается сразу, второй щелчок отменяет первый, во время ожидания показывает то же, что кнопка дорожки. Находка → confirmed, затем /qa plan.»"
+    },
+    {
+      "id": "TMW-D2",
+      "title": "Источник ждущего один — pendingVoiceState страницы, правило чтения одно — voiceMutedWithPending; редактору трека страница отдаёт его provide/inject, useTrackEditorSnapshot читает один раз — снимок главного окна и снимок моста отдельного окна видят одно; без поставщика — null, всё от дампа",
+      "decidedAt": "2026-12-16",
+      "by": "claude",
+      "rationale": "Из кода: useTrackEditorSnapshot зовут TrackEditorPanel (главное окно) и TrackEditorDialog (снимок :bridge-state для отдельного окна), оба — потомки AudioPage; проброс пропа понадобился бы через оба компонента. Правило «дамп + ждущее» уже есть чистой функцией (VCW3.1) — вторую копию не заводить."
+    },
+    {
+      "id": "TMW-D3",
+      "title": "Снятое ждущее (файл сменился — VCW-D4, отказ записи секции) возвращает галку редактора к дампу вместе с кнопкой дорожки — очередью страницы, без отдельной логики в редакторе",
+      "decidedAt": "2026-12-16",
+      "by": "claude",
+      "rationale": "Следует из VCW-D6: очередь снимает команду, ждущее пересчитывается; галка, читающая то же ждущее, возвращается сама."
+    }
+  ],
+  "steps": [
+    {
+      "id": "TMW1.1",
+      "phase": "1. Исправление",
+      "title": "Ждущее состояние голосов страницы → снимок «Редактора трека» (TMW-D2); галка «Без звука» — от «дамп + ждущее» (TMW-D1)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "GnauralCore/ui/composables/use-track-editor-snapshot.ts",
+        "GnauralCore/ui/composables/voice-state-model.ts"
+      ],
+      "verify": "Набор файлов (в т. ч. где живёт ключ инъекции) назван в evidence до правки; обход потребителей снимка (TrackEditorPanel, TrackEditorDialog → мост отдельного окна) — что каждый видит до и после. Пробник триажа MindWaveCore/uitest/artifacts/triage-2026-12-16-f0147/zz-f0147-probe.ts на новом коде, пересборка Gnauralcity/ui: R1 и R2 — после 1-го щелчка галка true, после 2-го false, после записи дамп muted B=false и галка false; R3 — после 1-го щелчка кнопки дорожки галка true, после записи false; R0 без изменений. Замки T-34 (probe-track-editor-parity.ts) и T-40 (probe-track-editor-detach.ts, mute из отдельного окна) зелёные, по одному; T-215 (scenario-voice-command-write-wait.ts) зелёный; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build (по очереди)",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TMW2.1",
+      "phase": "2. Замок и приёмка",
+      "title": "Регрессионный замок F-0147: scenario-voice-command-write-wait.ts (T-215) дополнен раундами «Редактора трека» [7] (галка ×2) и [8] (кнопка дорожки — галка не расходится)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "TMW1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-voice-command-write-wait.ts"
+      ],
+      "verify": "«Редактор трека» открыт на дорожке B; [7] два щелчка галки «Без звука», пока запись держит GET: после первого галка включена, после второго выключена; после записи в дампе muted B=false, галка выключена, кнопка B volume_up; [8] щелчок кнопки «Без звука» дорожки B, пока GET держится: сразу после него галка включена; после записи muted B=true, галка включена; готовность — ответ на запись секции voiceState; предусловие окна и след [4] — в каждом. Красный на коде до TMW1.1 (копия, не git checkout; ожидаемо падают [7] и [8], [1]–[6] зелёные), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "TMW2.2",
+      "phase": "2. Замок и приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0147",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "TMW2.1"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-16",
+      "step": null,
+      "note": "План написан по находке F-0147 (/qa plan); вердикт владельца 2026-12-16 «Баг: как кнопка дорожки». Исполнение — /fix track-editor-mute-wait в новой сессии."
+    }
+  ]
+}
