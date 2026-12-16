@@ -134,12 +134,17 @@ const decodeF32 = (aB64: string): Float32Array => {
   const bytes = Buffer.from(aB64, "base64")
   return new Float32Array(new Uint8Array(bytes).buffer, 0, Math.floor(bytes.length / 4))
 }
-interface SoloLevelsBody { bucketCount: number; durationSec: number; bucketFrames: number; sampleRate: number; rmsB64: string }
+interface SoloLevelsBody { pending?: boolean; bucketCount: number; durationSec: number; bucketFrames: number; sampleRate: number; rmsB64: string }
+// score-levels-wait SLW-D2 (F-0144): рендер дольше срока ожидания сервера — ответ «ещё считается» (`pending`); тот же
+// набор спрашивается снова (повтор присоединяется к идущему рендеру), как это делает стор партитуры.
 const soloLevels = async (aSandbox: { baseUrl: string }, aFixture: string, aSolo: readonly number[]): Promise<Float32Array> => {
   const url = `${aSandbox.baseUrl}/api/audio/solo-levels?path=${encodeURIComponent(aFixture)}&solo=${aSolo.join(",")}`
-  const response = await fetch(url)
-  if (response.status !== 200) throw new Error(`solo-levels ${response.status}: ${await response.text()}`)
-  return decodeF32(((await response.json()) as SoloLevelsBody).rmsB64)
+  for (;;) {
+    const response = await fetch(url)
+    if (response.status !== 200) throw new Error(`solo-levels ${response.status}: ${await response.text()}`)
+    const body = (await response.json()) as SoloLevelsBody
+    if (body.pending !== true) return decodeF32(body.rmsB64)
+  }
 }
 
 interface Stat { n: number; median: number; p95: number; max: number; onlyRender: number; onlyModel: number }
