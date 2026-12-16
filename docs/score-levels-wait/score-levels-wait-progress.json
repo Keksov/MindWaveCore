@@ -5,7 +5,7 @@
   "title": "Уровни партитуры приходят и на длинном расписании (F-0144)",
   "status": "active",
   "createdAt": "2026-12-15",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "decisions": [
     {
       "id": "SLW-D1",
@@ -41,7 +41,7 @@
       "id": "SLW1.1",
       "phase": "1. Исправление",
       "title": "Сервер: ответ pending после ограниченного ожидания (SLW-D2), вариант протокола, константа срока",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -50,10 +50,18 @@
         "GnauralCore/ui/protocol"
       ],
       "verify": "Юнит solo-levels с подставным acquire, отдающим WAV позже срока ожидания: первый ответ pending, повторный — уровни того же рендера, рендер один (повтор присоединяется, а не запускает новый); готовый рендер — уровни с первого ответа, без pending. Вывод числа срока ожидания и срока попытки — в evidence. GnauralCore bun run test; MindWaveCore/server bun run typecheck",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-16",
+      "finishedAt": "2026-12-16",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore ed418dd. Сервер: solo-levels.ts — get() гонит работу (acquire → чтение WAV → память службы → отпускание рендера) против срока ожидания; не успела — 200 { ok: true, pending: true, filePath, solo }, работа идёт дальше в фоне, её отказ гасится (сообщит переспрос, повторив acquire). Чтение WAV одного рендера (пара путь+набор + отпечаток) — одно: переспрос, получивший тот же готовый WAV, присоединяется к фоновому чтению. server-routes.ts — код ручки не менялся (отдаёт ответ службы как есть), дописан комментарий.",
+        "Протокол (ui/protocol/audio.ts): AudioSoloLevelsPending, AudioSoloLevelsResponse; у AudioSoloLevels — pending?: false (не присылается, для сужения типа). Сроки — одно место, протокол берёт их из ui/resilient-request.ts (RETRY_TIMEOUT_MS для этого экспортирован; правка вне artifacts — одно слово export):",
+        "ВЫВОД ЧИСЛА. Срок попытки клиента SOLO_LEVELS_ATTEMPT_TIMEOUT_MS = FIRST_ATTEMPT_TIMEOUT_MS = 10 000 мс — бюджет, в который запросный слой уже ждёт ответа «живого, но занятого» сервера. Срок ожидания сервера SOLO_LEVELS_SERVER_WAIT_MS = попытка − RETRY_TIMEOUT_MS = 10 000 − 3 000 = 7 000 мс: перестав ждать, сервер отвечает ответом без работы, а такому ответу слой отводит именно RETRY_TIMEOUT_MS (по нему он отличает живое соединение от мёртвого). Попытка строго дольше ожидания — ровно на этот бюджет. Следствие для SLW1.2: повторы этой ручки должны идти с тем же сроком 10 000, а не 3 000 — сервер вправе держать любую попытку 7 с, и короткий повтор живой сервер проиграл бы. Контроль посева из триажа (5,4 с) укладывается в 7 с — уровни с первого ответа.",
+        "Юнит server/solo-levels.test.ts, блок SLW-D2 (подставной acquire ведёт себя как SpectrogramAudioSource: первый запрос запускает рендер, запрос во время него ждёт тот же, после — берёт готовый; waitMs 40, рендер 150 мс): [а] первый ответ pending к сроку ожидания (не дожидаясь рендера), рендер доходит в фоне и отпускается, повтор — уровни того же рендера (revision slow-1, RMS = формула), renders 1, acquires 2, released 2; [б] переспросы подряд: ≥2 pending, затем уровни, renders 1, все запросы отпустили рендер; [в] готовый рендер — уровни с первого ответа при сроке по умолчанию; [г] сбой рендера после pending не падает необработанным, переспрос получает отказ «engine died»; [д] сроки: ATTEMPT = FIRST_ATTEMPT_TIMEOUT_MS, WAIT = FIRST − RETRY = 7000, ATTEMPT > WAIT. Прежние тесты приведены к типу ответа (ready()).",
+        "Красный до правки: прежний solo-levels.ts из HEAD подставлен копией (не git checkout), прогон solo-levels — 9 pass / 3 fail ([а], [б], [г]; [в] и [д] по смыслу зелёные и на старом коде); файл возвращён из scratchpad, diff совпал.",
+        "Verify: solo-levels 12 pass / 0 fail (с замком настоящего движка); GnauralCore bun run test — 3318 pass / 10 skip / 0 fail, 258 файлов, 225,5 с; MindWaveCore/server bun run typecheck — exit 0, без ошибок. Шаг тронул GnauralCore/ui/protocol — сверх verify: MindWaveCore/ui и Gnauralcity/ui bun run typecheck (app + tests) — exit 0 оба; сборки — в verify SLW1.2 по тому же коду.",
+        "Промежуточное состояние до SLW1.2: нынешний клиент (fetchSoloLevels типизирован как AudioSoloLevels) принял бы pending за уровни. SLW1.2 — следующий шаг этой же сессии."
+      ]
     },
     {
       "id": "SLW1.2",
@@ -116,6 +124,11 @@
       "at": "2026-12-15",
       "step": null,
       "note": "План написан по находке F-0144 (/qa plan); вердикт владельца 2026-12-15 «Баг: партитура дожидается». Исполнение — /fix score-levels-wait в новой сессии."
+    },
+    {
+      "at": "2026-12-16",
+      "step": "SLW1.1",
+      "note": "done: сервер отвечает pending после 7 000 мс ожидания (вывод — evidence), рендер продолжается; GnauralCore ed418dd."
     }
   ]
 }
