@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15",
-  "nextId": 147,
+  "updatedAt": "2026-12-16",
+  "nextId": 148,
   "findings": [
     {
       "id": "F-0017",
@@ -5346,6 +5346,28 @@
         "2026-12-15, /qa plan: план voice-color-history (VCH-D1…D4, 4 шага: модель перенимает цвет из дампа без перестройки, журнал и сверки с файлом цвет не различают, замок scenario-voice-color-history.ts порт 3478, PAUSE). Исполнение — /fix voice-color-history в новой сессии.",
         "2026-12-16 /qa close: fixed — план voice-color-history (VCH1.1 GnauralCore 30a80cf: модель перенимает цвета голосов из дампа своего документа без шага и без перестройки, ворота buildModel и грязь сравнивают содержимое без цвета — sameScheduleContent, формула подписи не тронута; отмена/повтор шага «голосом целиком» ставят текущий цвет; VCH1.2 GnauralCore afd0f2a: журнал при открытии, пересадка id по тени/якорю, приём внешней правки, adoptUndoJournal цвет не различают, журнал старой записи принимается; VCH2.1 MindWaveCore 1a11f89). VCH-D4: журнал, отказанный старым кодом после смены цвета, на диске уцелел и открыт новым (пробник uitest/artifacts/vch-d4-2026-12-16). Приёмка владельцем VCH2.2 — вызов /qa close F-0146. Замки: T-212 (uitest scenario-voice-color-history.ts, fast) — красный на коде до VCH1.1/VCH1.2 (5 проверок [3]–[5]), зелёный дважды; T-213 (юнит f0146-voice-color-history.test.ts) — красный до (9 из 12); T-214 (юнит f0146-voice-color-journal.test.ts) — красный до VCH1.2 (5 из 8). Стерегут QA-I119."
       ],
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "F-0147",
+      "title": "Галка «Без звука» в «Редакторе трека», переключённая дважды, пока идёт автозапись, даёт два «заглушить», а не «туда и обратно»: галка читает состояние голоса из своего снимка, без ждущих команд страницы (VCW-D6 её не покрывает)",
+      "area": "GnauralCore/ui — «Редактор трека»: TrackEditorView.vue (q-toggle «Без звука», :model-value=\"voice.muted\" из снимка редактора) → track-editor-actions.ts set-mute → use-track-editor-api.ts setVoiceMuted → patch-voice-state → AudioPage.applyScheduleVoiceStatePatches (очередь VCW3.1); ждущее состояние страницы (pendingVoiceState) получает только TracksPanel",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-12-16",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "detail": "Чтение кода при исполнении VCW3.1 (план docs/voice-command-write-wait, F-0143; GnauralCore 0fa563b): «Редактор трека» не входит в список переключателей VCW-D5, его галка читает voice.muted из своего снимка, а не «дамп + ждущее». Инструментально НЕ воспроизведено. Заведена по слову владельца 2026-12-16 на приёмке VCW3.3: «Принимаю + Редактор трека»."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": "2026-12-16, заведена по слову владельца (/fix voice-command-write-wait, приёмка VCW3.3: «Принимаю + Редактор трека» — «Принять как есть, но завести отдельную находку: галка «Без звука» в «Редакторе трека» за время записи по-прежнему даёт два «заглушить».»). Гипотеза из чтения кода, без анализа и без воспроизведения. Ждёт /qa triage: пробник в приложении — правка точки, задержанная запись (как в scenario-voice-command-write-wait.ts), двойное переключение галки «Без звука» «Редактора трека» за время ожидания; итог в дампе и на галке; сверка с QA-I117.",
       "updatedAt": "2026-12-16"
     }
   ]
