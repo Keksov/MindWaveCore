@@ -473,6 +473,11 @@
       "at": "2026-12-17",
       "step": "SLW1.6",
       "note": "active"
+    },
+    {
+      "at": "2026-12-17",
+      "step": "SLW1.6",
+      "note": "опись ДО правки (GnauralCore b416dbe). Спектр: spectrogram:error (protocol/spectrogram.ts:325, code/key уже есть) → use-spectrogram.ts:417 (тайл), :605 (open), :642 (reconfigure) — в error.value только строка, code/key теряются → SpectrogramView.vue:134–140 строка поверх графика (.spectrogram-view__error) — место есть. Волны: тот же путь → WaveformView.vue:637–639 catch «ignore — draw shows the empty frame» — места НЕТ. Миникарта: SpectrogramMinimap.vue:291–293 catch «thumbnail falls back to the baseline» — места НЕТ. Общие стопки волны/спектра (мета-анализ TracksPanel.vue:1955–1957 catch, без показа; стопки за v-if hasSpectrogramData :671/:842, на отказе исчезают молча; заглушка рендера — песочные часы :661–670, renderPending :2096) — места НЕТ. Партитура: стор уровней → строка OverallScoreView (SLW1.5) — место есть. Экспорт: AudioPage.vue:1743 → audio-api.ts:318–336 fetchAudioFileBlob (берёт только payload.error, code/key теряются) → AudioPage.vue:1754–1757 setClientError + $q.notify negative — место есть. Проигрывание локального WAV/FLAC (stores/audio.ts:1032/1044) — вне охвата SLW-D12. Образец: диалог — q-dialog persistent компонента (pages/AudioPage.vue:307, тот же Quasar Dialog в обоих хостах: framework.plugins ['Notify','Dialog']), установка плагином — write-retry-notice.ts (installWriteRetryNotice в plugin.ts:143). Вопрос владельцу (места показа нет у волн, миникарты и общих стопок до первого рендера) — ответ «In the graph's own frame (Recommended)»: волны и миникарта — та же строка поверх графика, что у спектра; общие стопки — текст на месте своих песочных часов; щелчок по «остановлено» открывает диалог."
     }
   ]
 }
