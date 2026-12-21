@@ -585,6 +585,8 @@ server = startHostServer({
   port: resolveServerPort(DEFAULT_SERVER_PORT),
   idleTimeout: SERVER_IDLE_TIMEOUT_SEC,
   publicDir,
+  // LRL-D11 (light-routes-load): сюда же, где след компонента, пишет ловушка стоянки цикла событий каркаса.
+  diagnosticsDir: join(import.meta.dir, "var"),
   admin: {
     uiDir,
     restart: { cwd: hostDir, entry: "server.ts" },
