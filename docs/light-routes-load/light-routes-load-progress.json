@@ -207,23 +207,26 @@
       "id": "LRL2.3",
       "phase": "2. Исправление",
       "title": "Прочие лёгкие маршруты, красные под рецептом после LRL2.1–2.2 (LRL-D5): исправить и запереть юнитом; красных нет — записать числа",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LRL2.2"
       ],
       "artifacts": [],
       "verify": "Под рецептом: /api/projects/info, /section, /open, /api/fs/info — максимум < 5 000 мс, n ≥ 5, клиент класса сервера (LRL-D10); каждое исправление — юнит, красный до и зелёный после. GnauralCore bun run test; MindWaveCore/server bun run test и bun run typecheck; при правке GnauralCore/ui — MindWaveCore/ui и Gnauralcity/ui typecheck + build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-22",
+      "finishedAt": "2026-12-22",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Своих красных нет — код не менялся, шаг закрыт записью чисел (LRL-D5). Рецепт RP, клиент класса сервера (LRL-D10), n = 31 (25a–30e; прогоны те же, что в LRL2.2): < 5 000 мс в 29 из 31 у каждого маршрута; максимум среди них — /api/projects/info 1 342, /section 996, /open 1 663, /api/fs/info 769, список 2 769, пустой /api 859 мс; медианы 2–9 мс; ответов с ошибкой — 0. На окончательном коде (30a–e, n = 5) — 5 из 5: info 309 / 1 342 / 1 101 / 539 / 532, section 308 / 996 / 980 / 576 / 331, open 311 / 1 663 / 1 105 / 721 / 613, fs/info 307 / 688 / 603 / 455 / 417 мс.",
+        "Два красных прогона (25c, 27a) — все шесть маршрутов разом, пустой /api в том числе: стоянка цикла сервера, F-0149 (LRL-D11), а не дефект маршрута. Наборы и typecheck — прогон LRL2.2 2026-12-21 на том же коде (GnauralCore 3 425 pass, MindWaveCore/server 119 pass, typecheck exit 0)."
+      ]
     },
     {
       "id": "LRL3.1",
       "phase": "3. Замок и приёмка",
       "title": "Регрессионный замок uitest/src/scenario-light-routes-load.ts (LRL-D6): рецепт создаёт сам, корень формы владельца, пинг лёгких маршрутов, максимум < 5 000 мс, громкое предусловие",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LRL2.3"
@@ -232,7 +235,7 @@
         "MindWaveCore/uitest/src/scenario-light-routes-load.ts"
       ],
       "verify": "Красный на коде до LRL2.1 (подмена копией, возврат, sha256 совпали), зелёный дважды с пересборкой Gnauralcity/ui перед каждым прогоном, не параллельно с другими прогонами; без нагрузки — падает «НЕ СТЕРЕЖЁТ», а не проходит; T-216 и T-217 зелёные. Запись в tests.json — /qa close F-0148",
-      "startedAt": null,
+      "startedAt": "2026-12-22",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -314,6 +317,11 @@
       "at": "2026-12-22",
       "step": "LRL2.2",
       "note": "blocked → done — владелец: закрыть с честными числами и поставить ловушку (LRL-D11). HostKitCore 0224dae, Gnauralcity 3aa6059. Находки F-0149, F-0150."
+    },
+    {
+      "at": "2026-12-22",
+      "step": "LRL2.3",
+      "note": "done — своих красных маршрутов нет, числа записаны (n = 31); LRL3.1 active."
     }
   ]
 }
