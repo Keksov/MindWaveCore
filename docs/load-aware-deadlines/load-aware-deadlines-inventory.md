@@ -68,6 +68,7 @@ MindWaveCore `be5b510`, Gnauralcity `3aa6059`, SpectrumCore `3cdce80`, SharedPas
 | `fs-browser-local.ts`, `fs-browser-log.ts`, `fs-browser-server.ts` 5 с | строка «медленно» в журнале | только запись; `idleTimeout` 255 с — срок простоя соединения, а не работы |
 | `undo-log-perf-log.ts`, `loop-stall-trap.ts` | измерительные приборы | только запись |
 | `dev-watch.ts` 1 с, 10 с | перезапуск при разработке | по истечении всё равно запускает; у пользователя не работает |
+| `process-deadline.ts`, `process-cpu-wait.ts`, `cpu-idle-watch.ts`, `ui-cpu-busy.ts`, `patient-timer.ts` (LAD2.1) | сами умные часы | шаг часов, а не срок; числа сроков — у вызывающих |
 | `start.ts`, `host-env.ts`, `server.ts` обоих хостов — `idleTimeout` 0 | срок простоя соединения | выключен намеренно (F-0026) |
 | `MindWaveCore/server/server.ts` — перезапуск BodyMonitor, чистка архива | паузы | пауза между попытками |
 | `log-replay.ts`, `replay-audio-control.ts` (24 ч) | темп воспроизведения; уборка | пауза |

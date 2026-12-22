@@ -148,30 +148,42 @@
       "id": "LAD2.1",
       "phase": "2. Исправление",
       "title": "Умные часы: модули сервера и клиента (LAD-D2)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LAD1.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/server/process-cpu-wait.ts",
+        "HostKitCore/server/process-deadline.ts",
+        "HostKitCore/server/cpu-idle-watch.ts",
+        "HostKitCore/server/ui-cpu-busy.ts",
+        "HostKitCore/ui/app/patient-timer.ts",
+        "HostKitCore/ui/ws/ws.ts"
+      ],
       "verify": "Юниты: простой есть — идут; нет — стоят; чередование складывается; сбой источника — идут как обычные; таймер процесс не держит. HostKitCore bun test; MindWaveCore/server bun run test и typecheck; оба хоста ui typecheck и build.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-23",
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "HostKitCore 6488525. Юниты (20 новых): процессор есть — срок до миллисекунды прежний; ждёт — стоит; чередование складывается; нет данных или PID — обычные часы; опоздавший тик не судит; снятый не срабатывает; сторож процесс не держит.",
+        "На настоящей ОС: процесс с двумя считающими потоками на одном ядре «ждёт процессор» не меньше чем в 6 снимках из 8, спящий — не больше чем в 1; настоящий startHostServer (smoke-busy.ts): покой 5 с — 0 сообщений ui_cpu_busy, 32 цикла на 16 ядрах 8 с — 8, после них 4 с — 0.",
+        "HostKitCore bun test 215 pass, MindWaveCore/server bun run test 119 pass, 0 fail; typecheck сервера и обоих хостов exit 0; сборка обоих хостов exit 0, ui_cpu_busy есть в обеих; validate-qa.js OK.",
+        "Опись дополнена пятью файлами часов: find-deadlines.sh --check — 108 файлов, без описания 0."
+      ]
     },
     {
       "id": "LAD2.2",
       "phase": "2. Исправление",
       "title": "Суд о застое рендера — на умных часах (render-pass.ts)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LAD2.1"
       ],
       "artifacts": [],
       "verify": "Юнит красный на копии прежнего файла: счётчик стоит 30 с без простоя — та же попытка и PID; простой появился — застой через 10 с. GnauralCore bun run test; MindWaveCore/server typecheck; T-217 зелёный.",
-      "startedAt": null,
+      "startedAt": "2026-12-23",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -314,6 +326,11 @@
       "at": "2026-12-23",
       "step": "LAD1.3",
       "note": "Владелец ответил на три вопроса; добавлены шаги LAD2.6 (надпись) и LAD2.7 (AppCore)."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "LAD2.1",
+      "note": "Таймер страницы — один на весь срок, а не цепочка коротких: цепочку в скрытом окне Chromium будит раз в минуту. На не-Windows признака по потокам нет — сроки идут как обычные часы."
     }
   ]
 }
