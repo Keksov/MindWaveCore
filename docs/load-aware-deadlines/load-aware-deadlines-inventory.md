@@ -53,6 +53,13 @@ MindWaveCore `be5b510`, Gnauralcity `3aa6059`, SpectrumCore `3cdce80`, SharedPas
 |---|---|---|---|
 | А19 | `c:\projects\Games\AppCore\src\AppMain.pas` `EXIT_WAIT_MS` | 7 с | При закрытии крестиком окно гасится, даже если страница ещё дописывает правки. Пока здесь 7 с, А11–А13 при таком закрытии дольше семи секунд ждать не смогут |
 
+### Сделано
+
+А1 — LAD2.2; А2, А3 — LAD2.3; А6 — LAD2.4; А4, А5, А7–А18 — LAD2.5. Столбцы «Что происходит по истечении» описывают код ДО правки.
+А4 — копия живого сервера не удаляется (`stale-render-temps.ts`). А5 — новый сервер ждёт выхода старого, срока нет
+(`HostKitCore/server/restart-after-exit.ts`). А15, А17 ждут процесс, который сам ждёт датчик: для них нехватка — и
+«процесс ждёт процессор», и «не простаивало ни одно ядро».
+
 ## Вид Б — остаются
 
 | Место | Что это | Почему не трогаем |
@@ -68,7 +75,7 @@ MindWaveCore `be5b510`, Gnauralcity `3aa6059`, SpectrumCore `3cdce80`, SharedPas
 | `fs-browser-local.ts`, `fs-browser-log.ts`, `fs-browser-server.ts` 5 с | строка «медленно» в журнале | только запись; `idleTimeout` 255 с — срок простоя соединения, а не работы |
 | `undo-log-perf-log.ts`, `loop-stall-trap.ts` | измерительные приборы | только запись |
 | `dev-watch.ts` 1 с, 10 с | перезапуск при разработке | по истечении всё равно запускает; у пользователя не работает |
-| `process-deadline.ts`, `process-cpu-wait.ts`, `cpu-idle-watch.ts`, `ui-cpu-busy.ts`, `patient-timer.ts` (LAD2.1) | сами умные часы | шаг часов, а не срок; числа сроков — у вызывающих |
+| `process-deadline.ts`, `process-cpu-wait.ts`, `cpu-idle-watch.ts`, `ui-cpu-busy.ts`, `patient-timer.ts` (LAD2.1), `fast-clock.testing.ts` (ускоренные часы тестов), `PatientDeadline.pas` (LAD2.3) | сами умные часы | шаг часов, а не срок; числа сроков — у вызывающих |
 | `start.ts`, `host-env.ts`, `server.ts` обоих хостов — `idleTimeout` 0 | срок простоя соединения | выключен намеренно (F-0026) |
 | `MindWaveCore/server/server.ts` — перезапуск BodyMonitor, чистка архива | паузы | пауза между попытками |
 | `log-replay.ts`, `replay-audio-control.ts` (24 ч) | темп воспроизведения; уборка | пауза |

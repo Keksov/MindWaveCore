@@ -256,30 +256,57 @@
       "id": "LAD2.5",
       "phase": "2. Исправление",
       "title": "Остальные сроки вида А из описи",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LAD2.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/server/restart-after-exit.ts",
+        "HostKitCore/server/admin.ts",
+        "HostKitCore/server/process-deadline.ts",
+        "HostKitCore/ui/app/patient-timer.ts",
+        "HostKitCore/ui/app/fast-clock.testing.ts",
+        "HostKitCore/ui/panel/use-panel-bridge.ts",
+        "HostKitCore/ui/ws/ws.ts",
+        "GnauralCore/server/stale-render-temps.ts",
+        "GnauralCore/ui/stores/fs-browser.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/pages/AudioPage.vue",
+        "BodyMonitorCore/cli/BodyMonitor.pas",
+        "BodyMonitorCore/cli/core/DeviceScanner.pas",
+        "BodyMonitorCore/server/process-manager.ts",
+        "BodyMonitorCore/ui/stores/session-connection-controller.ts",
+        "SharedPasCore/PatientDeadline.pas",
+        "MindWaveCore/server/bodymonitor-patience.test.ts"
+      ],
       "verify": "На каждый срок вида А — юнит, красный до правки; прогоны — по затронутым репо («Верификация» плана).",
       "startedAt": "2026-12-23",
-      "finishedAt": null,
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: SharedPasCore 9c4e750, HostKitCore 717239d, GnauralCore e30952e, BodyMonitorCore bcd4483, MindWaveCore dc3321c. Числа сроков не менялись.",
+        "Юниты, красные до правки: А4 (копия живого сервера), А5 (настоящие процессы, старый сервер убирается 3–4 с: прежний код — нового сервера нет 20 с), А7, А10, А11, А12, А18 — на копии прежнего файла; А8, А9, А17 — мутацией на обычные часы (прежний файл не имеет проверяемой функции); А14 — на прежнем exe. На новой редакции все зелёные. Сроки проверялись настоящими числами на часах, ускоренных в 20 раз.",
+        "А14 вживую (BodyMonitor.exe, срок 2 с): молчание на свободной машине — выход через 2,06 с, 3 из 3; заморозка на 5 с с пингом в трубе — прежний вышел, новый жив; все ядра заняты 8 с — прежний вышел под нагрузкой, новый после неё.",
+        "А16 вживую (--ping-device несуществующего адреса, срок 10 с): свободно — 10,3 с прежний и 10,2 с новый; ядра заняты 12 с — прежний сдался через 13,3 с, новый через 21,6 с.",
+        "БЕЗ своего замка: А13 (очистка журналов при выходе — в AudioPage.vue, компонентных тестов в проекте нет; вызов общей settledWithin, она заперта), А15 (опрос датчика отдельным процессом) и подключение в А16 — с настоящим датчиком не проверялись, собраны на том же TPatientDeadline.",
+        "Прогоны: HostKitCore 226 pass; GnauralCore ui 2611 pass, server 830 pass и 10 skip (звуковые, без флага); MindWaveCore/server 123 pass; всего 0 fail. Typecheck сервера и ui обоих хостов — 0 ошибок, сборки обоих хостов — 0, validate-qa OK. Gnaural.exe и BodyMonitor.exe пересобраны. Опись: 111 файлов, без описания 0.",
+        "Попутно, не в этом плане: BodyMonitor.exe из нескольких команд, пришедших одной записью, отвечает только на первую — и в прежней сборке; предложено владельцу отдельной задачей."
+      ]
     },
     {
       "id": "LAD2.6",
       "phase": "2. Исправление",
       "title": "Надпись «ждёт процессор» у стоящего рендера (LAD-D10)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LAD2.2"
       ],
       "artifacts": [],
       "verify": "Юниты: признак приходит с ходом рендера и снимается, когда рендер пошёл; надпись видна в окне и пропадает. GnauralCore bun run test; оба хоста ui typecheck и build; показано в приложении.",
-      "startedAt": null,
+      "startedAt": "2026-12-23",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -373,6 +400,11 @@
       "at": "2026-12-23",
       "step": "LAD2.4",
       "note": "Запросы страницы — на терпеливом таймере; плашка о ждущей правке. Красные прогоны во время ночного резервного копирования диска не считаются."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "LAD2.5",
+      "note": "А4, А5, А7–А18 на умных часах (А4, А5 — условием вместо срока). Закрытие отделённого окна при молчании главного — на секунду позже прежнего: приговор выносится дважды, чтобы прочесть пульс, уже лежащий в очереди."
     }
   ]
 }
