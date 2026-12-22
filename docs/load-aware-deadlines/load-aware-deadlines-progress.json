@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "plan": "load-aware-deadlines",
+  "planDoc": "load-aware-deadlines-plan.md",
+  "title": "Сроки ожидания учитывают загрузку системы (F-0151)",
+  "status": "active",
+  "createdAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "decisions": [
+    {
+      "id": "LAD-D1",
+      "title": "Пока процессора не хватает, срок ожидания не истекает: работа ждёт и продолжается с того же места; исправное не гасить, сделанное не терять, ошибку не объявлять",
+      "decidedAt": "2026-12-22",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-22 (треб. 3): «Я имел ввиду, что все эти проблемы связаны с нехваткой CPU. Вот всех случаях, нужно дожидаться снижения нагрузки CPU и продолжать работу. Т.е. таймауты должны быть \"умными\" и учитывать текущую загрузку системы.» Инвариант QA-I122."
+    },
+    {
+      "id": "LAD-D2",
+      "title": "Одни «умные часы» на всех (сервер — HostKitCore/server, клиент — HostKitCore/ui): считают время, в которое процессор был доступен; числа сроков не меняются",
+      "decidedAt": "2026-12-22",
+      "by": "claude",
+      "rationale": "Требование 3 — о таймаутах вообще; правка по месту оставляет соседний срок голым (урок F-0024 → F-0026)."
+    },
+    {
+      "id": "LAD-D3",
+      "title": "Признак нехватки процессора выбирается замером LAD1.2; предпочтение — «за отрезок не было простоя ни на одном ядре» (os.cpus())",
+      "decidedAt": "2026-12-22",
+      "by": "claude",
+      "rationale": "Порог в нём не подгоняется. В окне ложного застоя 41a — 100 % при очереди 168–178; но и одни наши рендеры дают ≥ 99,5 % в 0–38 % снимков."
+    },
+    {
+      "id": "LAD-D4",
+      "title": "Опись делит сроки: вид А (гасит работу, теряет сделанное, показывает ошибку) — на умные часы; вид Б (опрос, пауза, безвредный повтор) — остаётся с записанной причиной",
+      "decidedAt": "2026-12-22",
+      "by": "claude",
+      "rationale": "Менять паузы и опросы незачем; неописанных сроков не остаётся."
+    },
+    {
+      "id": "LAD-D5",
+      "title": "Настоящее зависание ловится по-прежнему (QA-I121, T-217 без правки сроков); под полной загрузкой оно судится, когда нагрузка спала",
+      "decidedAt": "2026-12-22",
+      "by": "claude",
+      "rationale": "SLW-D9 уточнён, а не отменён; второе — прямое следствие LAD-D1, владельцу показывается на LAD1.3."
+    },
+    {
+      "id": "LAD-D6",
+      "title": "Защита от мёртвого соединения (F-0026) не ослабляется: число попыток и повтор на новом сокете прежние, на свободной машине сроки прежние",
+      "decidedAt": "2026-12-22",
+      "by": "claude",
+      "rationale": "Умные часы только откладывают истечение срока."
+    },
+    {
+      "id": "LAD-D7",
+      "title": "Замок — движок, замороженный по PID, при занятых процессорах: детерминированная замена случайного голода",
+      "decidedAt": "2026-12-22",
+      "by": "claude",
+      "rationale": "Настоящий голод — 1 прогон из 4. Годится для признака по системе; при признаке по потокам процесса способ пересматривается на LAD1.2."
+    }
+  ],
+  "steps": [
+    {
+      "id": "LAD1.1",
+      "phase": "1. Опись и признак",
+      "title": "Опись всех сроков: место, число, что происходит по истечении, вид А или Б (LAD-D4)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [],
+      "verify": "load-aware-deadlines-inventory.md: каждый срок, найденный записанной командой поиска, имеет вид и причину; следствие истечения проверено чтением ветки; доступна ли ручная остановка рендера без диалога. Продакшен не тронут.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD1.2",
+      "phase": "1. Опись и признак",
+      "title": "Выбор признака нехватки процессора замером (LAD-D3)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD1.1"
+      ],
+      "artifacts": [],
+      "verify": "Шесть клеток, n ≥ 3, нагрузочные по одной; признак «не хватает» при каждой остановке счётчика > 3 с у исправного рендера и «хватает» при заморозке на свободной машине; доля времени, когда он включён от одних наших рендеров; сигнал клиента.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD1.3",
+      "phase": "1. Опись и признак",
+      "title": "PAUSE: опись и признак — владельцу; показывать ли «ждёт процессор»",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD1.2"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца записано решением.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD2.1",
+      "phase": "2. Исправление",
+      "title": "Умные часы: модули сервера и клиента (LAD-D2)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD1.3"
+      ],
+      "artifacts": [],
+      "verify": "Юниты: простой есть — идут; нет — стоят; чередование складывается; сбой источника — идут как обычные; таймер процесс не держит. HostKitCore bun test; MindWaveCore/server bun run test и typecheck; оба хоста ui typecheck и build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD2.2",
+      "phase": "2. Исправление",
+      "title": "Суд о застое рендера — на умных часах (render-pass.ts)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.1"
+      ],
+      "artifacts": [],
+      "verify": "Юнит красный на копии прежнего файла: счётчик стоит 30 с без простоя — та же попытка и PID; простой появился — застой через 10 с. GnauralCore bun run test; MindWaveCore/server typecheck; T-217 зелёный.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD2.3",
+      "phase": "2. Исправление",
+      "title": "Воркер спектра и генератор движка не гасятся из-за нехватки процессора",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.1"
+      ],
+      "artifacts": [],
+      "verify": "Юнит на каждый, красный до правки; пересборка Gnaural.exe; GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server typecheck.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD2.4",
+      "phase": "2. Исправление",
+      "title": "Запросы клиента — на умных часах (resilient-request.ts, LAD-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.1"
+      ],
+      "artifacts": [],
+      "verify": "Юниты: голод 40 с и поздний ответ — запрос состоялся, неидемпотентный выполнен один раз; мёртвый сокет на свободной машине — прежние сроки; замки F-0026 и QF12 без правки ожиданий; что видно при долгом ожидании записи. GnauralCore bun run test; оба хоста ui typecheck и build.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD2.5",
+      "phase": "2. Исправление",
+      "title": "Остальные сроки вида А из описи",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.1"
+      ],
+      "artifacts": [],
+      "verify": "На каждый срок вида А — юнит, красный до правки; прогоны — по затронутым репо («Верификация» плана).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD3.1",
+      "phase": "3. Замок и приёмка",
+      "title": "Регрессионный замок uitest/src/scenario-render-starved.ts (LAD-D7)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.2",
+        "LAD2.3",
+        "LAD2.4",
+        "LAD2.5"
+      ],
+      "artifacts": [],
+      "verify": "Красный на копии кода до LAD2.2 (рендер погашен под нагрузкой), зелёный дважды; T-216, T-217, T-219 зелёные; три прогона рецепта RP без строк «рендер завис».",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD3.2",
+      "phase": "3. Замок и приёмка",
+      "title": "PAUSE: приёмка владельца в приложении",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD3.1"
+      ],
+      "artifacts": [],
+      "verify": "Слово владельца; затем /qa close F-0151.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-22",
+      "step": null,
+      "note": "План написан по находке F-0151 (/qa plan); вердикт и требование владельца 2026-12-22. Исполнение — /fix load-aware-deadlines в новой сессии."
+    }
+  ]
+}
