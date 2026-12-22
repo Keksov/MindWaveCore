@@ -200,30 +200,41 @@
       "id": "LAD2.3",
       "phase": "2. Исправление",
       "title": "Воркер спектра и генератор движка не гасятся из-за нехватки процессора",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.1"
+      ],
+      "artifacts": [
+        "SharedPasCore/PatientDeadline.pas",
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/server/spectrogram-bridge.ts",
+        "GnauralCore/server/spectrogram-worker-manager.test.ts",
+        "GnauralCore/server/gnaural-generator-deadline.test.ts"
+      ],
+      "verify": "Юнит на каждый, красный до правки; пересборка Gnaural.exe; GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server typecheck.",
+      "startedAt": "2026-12-23",
+      "finishedAt": "2026-12-23",
+      "blockedReason": null,
+      "evidence": [
+        "Воркер: срок 1,5 с, процессора нет 2,3 с — ответ принят, воркер жив и один; на копии прежнего spectrogram-bridge.ts тот же юнит красный («timed out»). Зависший воркер, пока процессор ждут другие, гасится в прежний срок.",
+        "Генератор, настоящий Gnaural.exe: ядро генератора занято процессом выше приоритетом 7 с при сроке 2 с — рендер доходит; то же, когда голодает потомок обёртки; уснувший гасится за 2–5 с. Мутации сборкой в сторону: обычные часы — красные оба теста голода; без потомков — красный тест обёртки.",
+        "Gnaural.exe пересобран build_x64.bat. GnauralCore: ui 2602 pass, server с GNAURAL_AUDIO_TESTS=1 838 pass, 0 fail; typecheck сервера exit 0; validate-qa.js OK.",
+        "Первый прогон набора был красным (2): сборка тогда не запустилась, и шёл прежний exe; после сборки — зелёный."
+      ]
+    },
+    {
+      "id": "LAD2.4",
+      "phase": "2. Исправление",
+      "title": "Запросы клиента — на умных часах (resilient-request.ts, LAD-D6)",
       "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LAD2.1"
       ],
       "artifacts": [],
-      "verify": "Юнит на каждый, красный до правки; пересборка Gnaural.exe; GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server typecheck.",
-      "startedAt": "2026-12-23",
-      "finishedAt": null,
-      "blockedReason": null,
-      "evidence": []
-    },
-    {
-      "id": "LAD2.4",
-      "phase": "2. Исправление",
-      "title": "Запросы клиента — на умных часах (resilient-request.ts, LAD-D6)",
-      "status": "pending",
-      "executor": "opus",
-      "dependsOn": [
-        "LAD2.1"
-      ],
-      "artifacts": [],
       "verify": "Юниты: голод 40 с и поздний ответ — запрос состоялся, неидемпотентный выполнен один раз; мёртвый сокет на свободной машине — прежние сроки; замки F-0026 и QF12 без правки ожиданий; что видно при долгом ожидании записи. GnauralCore bun run test; оба хоста ui typecheck и build.",
-      "startedAt": null,
+      "startedAt": "2026-12-23",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -339,6 +350,11 @@
       "at": "2026-12-23",
       "step": "LAD2.1",
       "note": "Таймер страницы — один на весь срок, а не цепочка коротких: цепочку в скрытом окне Chromium будит раз в минуту. На не-Windows признака по потокам нет — сроки идут как обычные часы."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "LAD2.3",
+      "note": "Признак процесса в Паскале учитывает потомков: генератор бывает обёрткой (py.exe). Срок генератора для замка укорачивает GNAURAL_GENERATOR_TIMEOUT_MS, умолчание прежнее — 30 с."
     }
   ]
 }
