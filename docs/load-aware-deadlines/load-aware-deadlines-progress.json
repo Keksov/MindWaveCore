@@ -5,7 +5,7 @@
   "title": "Сроки ожидания учитывают загрузку системы (F-0151)",
   "status": "active",
   "createdAt": "2026-12-22",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "decisions": [
     {
       "id": "LAD-D1",
@@ -69,6 +69,13 @@
       "decidedAt": "2026-12-22",
       "by": "claude",
       "rationale": "Заменяет способ LAD-D7: заморозка при признаке LAD-D8 на голод не похожа. Застой 12–20 с в 3 прогонах из 3, машина свободна."
+    },
+    {
+      "id": "LAD-D10",
+      "title": "Умнеют все 18 сроков вида А (А4 и А5 — условием); у стоящего рендера надпись «ждёт процессор»; AppCore EXIT_WAIT_MS меняем в этом плане",
+      "decidedAt": "2026-12-23",
+      "by": "owner",
+      "rationale": "Ответы владельца на три вопроса LAD1.3 (выбраны варианты «Да, все 18», «Да, «ждёт процессор»», «Да, менять»)."
     }
   ],
   "steps": [
@@ -122,7 +129,7 @@
       "id": "LAD1.3",
       "phase": "1. Опись и признак",
       "title": "PAUSE: опись и признак — владельцу; показывать ли «ждёт процессор»",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LAD1.2"
@@ -130,9 +137,12 @@
       "artifacts": [],
       "verify": "Слово владельца записано решением.",
       "startedAt": "2026-12-22",
-      "finishedAt": null,
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Ответы владельца 2026-12-23 записаны решением LAD-D10: все 18 сроков вида А; надпись «ждёт процессор» — да; AppCore — менять. Добавлены шаги LAD2.6 и LAD2.7.",
+        "Перед докладом: GnauralCore bun run test (GNAURAL_AUDIO_TESTS=1) 3425 pass, MindWaveCore/server 119 pass, HostKitCore 195 pass, 0 fail; typecheck сервера и обоих хостов — exit 0. Сборки UI и uitest не гонялись: продакшен не менялся."
+      ]
     },
     {
       "id": "LAD2.1",
@@ -215,6 +225,38 @@
       "evidence": []
     },
     {
+      "id": "LAD2.6",
+      "phase": "2. Исправление",
+      "title": "Надпись «ждёт процессор» у стоящего рендера (LAD-D10)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.2"
+      ],
+      "artifacts": [],
+      "verify": "Юниты: признак приходит с ходом рендера и снимается, когда рендер пошёл; надпись видна в окне и пропадает. GnauralCore bun run test; оба хоста ui typecheck и build; показано в приложении.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LAD2.7",
+      "phase": "2. Исправление",
+      "title": "AppCore: ожидание при закрытии на умных часах (LAD-D10, А19)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.5"
+      ],
+      "artifacts": [],
+      "verify": "Сборка AppCore; закрытие на свободной машине — прежние 7 с; при нехватке процессора окно дожидается записи; AppCore.exe в хостах обновлён.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
       "id": "LAD3.1",
       "phase": "3. Замок и приёмка",
       "title": "Регрессионный замок uitest/src/scenario-render-starved.ts (LAD-D7)",
@@ -224,7 +266,9 @@
         "LAD2.2",
         "LAD2.3",
         "LAD2.4",
-        "LAD2.5"
+        "LAD2.5",
+        "LAD2.6",
+        "LAD2.7"
       ],
       "artifacts": [],
       "verify": "Красный на копии кода до LAD2.2 (рендер погашен под нагрузкой), зелёный дважды; T-216, T-217, T-219 зелёные; три прогона рецепта RP без строк «рендер завис».",
@@ -265,6 +309,11 @@
       "at": "2026-12-22",
       "step": "LAD1.2",
       "note": "Выбран признак (в) для процессов и (а) для страниц; LAD-D5 и LAD-D7 уточнены решениями LAD-D8 и LAD-D9."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "LAD1.3",
+      "note": "Владелец ответил на три вопроса; добавлены шаги LAD2.6 (надпись) и LAD2.7 (AppCore)."
     }
   ]
 }

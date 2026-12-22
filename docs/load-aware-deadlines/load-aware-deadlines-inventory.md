@@ -47,7 +47,7 @@ MindWaveCore `be5b510`, Gnauralcity `3aa6059`, SpectrumCore `3cdce80`, SharedPas
 | А17 | `BodyMonitorCore/server/process-manager.ts` `PING_TIMEOUT_MS`, `DIAGNOSE_EEG_TIMEOUT_MS` | 15 с и 20 с | сервер — процесс проверки | процесс гасится, «Ping timed out» / «Diagnose timed out» | LAD2.5 |
 | А18 | `BodyMonitorCore/ui/stores/session-connection-controller.ts` (число — `stores/device.ts`, настройка) | 60 с | страница — подключение устройства | устройство помечено «не подключилось» | LAD2.5 |
 
-### Вне рабочего пространства — нужно слово владельца
+### Вне рабочего пространства — меняем по слову владельца (LAD-D10, шаг LAD2.7)
 
 | № | Место | Срок | Что происходит по истечении |
 |---|---|---|---|
