@@ -36,6 +36,7 @@ import { chromium } from "playwright"
 
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { check, finish, info, newRunMark, removeOwnSandbox, say, sleep } from "./et-scenario-kit.ts"
+import { uitestHost } from "./hosts.ts"
 import { firstOpen, forestSandbox, openForest, putSection } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
@@ -114,7 +115,8 @@ const sweepSpawned = (aMark: string): void => {
 
 const mark = `lrl${newRunMark()}`
 const bash = gitBash()
-const ownerRoot = join(process.env["LOCALAPPDATA"] ?? "", "KKSoundCore", "projects")
+// Корень владельца — корень данных MindWave: его проекты, какой бы хост ни шёл в песочнице; имя — из реестра (GCY5.2).
+const ownerRoot = join(process.env["LOCALAPPDATA"] ?? "", uitestHost("mindwave").dataRootName, "projects")
 if (!existsSync(ownerRoot)) throw new Error(`НЕ СТЕРЕЖЁТ: нет корня проектов владельца ${ownerRoot} — списку нечего обходить`)
 
 setPriority(0, constants.priority.PRIORITY_ABOVE_NORMAL)
@@ -184,11 +186,14 @@ try {
   }))
 
   let levels: string | null = null
+  let scoreShown = false
   try {
     const page = await openForest(browser, sandbox, fixture)
     const score = page.locator("[data-overall-score]")
-    await score.waitFor({ timeout: 120_000 })
-    while (levels !== "pcm+others" && Date.now() - startedAt < WINDOW_MAX_MS) {
+    // Страница — клиент обычного приоритета и под чужой нагрузкой сама ждёт ЦП (F-0150): не показала партитуру — двух из
+    // трёх рендеров не было, это непройденное предусловие с замером, а не сырой таймаут.
+    scoreShown = await score.waitFor({ timeout: 120_000 }).then(() => true, () => false)
+    while (scoreShown && levels !== "pcm+others" && Date.now() - startedAt < WINDOW_MAX_MS) {
       await sleep(500)
       levels = await score.getAttribute("data-score-levels")
     }
@@ -205,6 +210,9 @@ try {
   const queueMean = queue.reduce((a, b) => a + b, 0) / Math.max(1, queue.length)
   check(`ПРЕДУСЛОВИЕ: нагрузка кусается — средняя очередь процессора ≥ ${QUEUE_MIN}, проектов ≥ ${PROJECTS_MIN} (иначе замок НЕ СТЕРЕЖЁТ)`,
     queueMean >= QUEUE_MIN && listed >= PROJECTS_MIN, `очередь ${queueMean.toFixed(1)} по ${queue.length} отсчётам, проектов ${listed}`)
+
+  check("ПРЕДУСЛОВИЕ: страница показала партитуру, три рендера запрошены (иначе замок НЕ СТЕРЕЖЁТ)", scoreShown,
+    scoreShown ? "" : "за 120 с партитуры нет — страница обычного приоритета голодает (F-0150)? смотреть чужую нагрузку")
 
   for (const route of measured) info(`${route.name}: ответов ${route.n}, медиана ${route.median} мс, максимум ${route.max} мс`)
   const late = measured.filter((aRoute) => aRoute.max >= LIMIT_MS)
