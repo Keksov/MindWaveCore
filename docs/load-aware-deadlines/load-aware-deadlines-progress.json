@@ -176,30 +176,38 @@
       "id": "LAD2.2",
       "phase": "2. Исправление",
       "title": "Суд о застое рендера — на умных часах (render-pass.ts)",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": [
+        "LAD2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/render-pass.ts",
+        "GnauralCore/server/score-levels-wait-render-pass.test.ts"
+      ],
+      "verify": "Юнит красный на копии прежнего файла: счётчик стоит 30 с без простоя — та же попытка и PID; простой появился — застой через 10 с. GnauralCore bun run test; MindWaveCore/server typecheck; T-217 зелёный.",
+      "startedAt": "2026-12-23",
+      "finishedAt": "2026-12-23",
+      "blockedReason": null,
+      "evidence": [
+        "GnauralCore render-pass.ts. На копии прежнего файла красные два новых юнита (40 с в очереди к процессору — рендер погашен; застой после голода судится на 1-й секунде вместо ≥ 8-й), на новом — 30 pass три раза подряд.",
+        "Пять юнитов: 40 с без процессора — та же попытка и PID, одна строка «ждёт процессор», затем рендер доходит первой попыткой; процессор освободился, а счётчик стоит — застой за 8–10 с; ждут другие процессы — ровно 10 с; данных нет — ровно 10 с; стоял сам сервер — не в счёт (мутация без этой ветки — красная).",
+        "GnauralCore: ui 2602 pass, server 823 pass, 0 fail (деревья отдельными процессами, без звуковых замков); typecheck сервера exit 0. T-217 (scenario-render-stall, gnauralcity) зелёный без правки сроков: ПРОШЛО   [1] модальный диалог «Рендер завис» открыт не позже 14000 мс после заморозки, в строке — PID 34348 и предмет  — через 10289 мс; заголовок «Рендер ",
+        "На настоящем голоде живым приложением пока не проверено — это замок LAD3.1."
+      ]
+    },
+    {
+      "id": "LAD2.3",
+      "phase": "2. Исправление",
+      "title": "Воркер спектра и генератор движка не гасятся из-за нехватки процессора",
       "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LAD2.1"
       ],
       "artifacts": [],
-      "verify": "Юнит красный на копии прежнего файла: счётчик стоит 30 с без простоя — та же попытка и PID; простой появился — застой через 10 с. GnauralCore bun run test; MindWaveCore/server typecheck; T-217 зелёный.",
-      "startedAt": "2026-12-23",
-      "finishedAt": null,
-      "blockedReason": null,
-      "evidence": []
-    },
-    {
-      "id": "LAD2.3",
-      "phase": "2. Исправление",
-      "title": "Воркер спектра и генератор движка не гасятся из-за нехватки процессора",
-      "status": "pending",
-      "executor": "opus",
-      "dependsOn": [
-        "LAD2.1"
-      ],
-      "artifacts": [],
       "verify": "Юнит на каждый, красный до правки; пересборка Gnaural.exe; GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server typecheck.",
-      "startedAt": null,
+      "startedAt": "2026-12-23",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
