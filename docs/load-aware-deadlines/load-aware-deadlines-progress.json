@@ -331,23 +331,32 @@
       "id": "LAD2.7",
       "phase": "2. Исправление",
       "title": "AppCore: ожидание при закрытии на умных часах (LAD-D10, А19)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LAD2.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "c:/projects/Games/AppCore/src/AppMain.pas",
+        "c:/projects/Games/AppCore/build/win_x64/fpc-x64.cfg",
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
       "verify": "Сборка AppCore; закрытие на свободной машине — прежние 7 с; при нехватке процессора окно дожидается записи; AppCore.exe в хостах обновлён.",
       "startedAt": "2026-12-23",
-      "finishedAt": null,
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "AppCore 66238b2: 7 с на закрытие считает TPatientDeadline (SharedPasCore; ждут не процесс — признак «не было простоя ни на одном ядре»), таймер окна спрашивает его раз в 500 мс. Сборка компилятором AppCore без ошибок; --test-remap 6 из 6.",
+        "Настоящее окно (exe под своим именем, крестик — CloseMainWindow). Свободная машина, страница молчит: прежний 6 983 мс, новый 7 020 и 6 970; страница отвечает через 0,5 с — 496 мс. Все процессоры заняты (32 процесса на 16 ядер), страница дописывает 15 с: прежний закрылся через 6 878 мс, запись не дошла; новый — запись на 14 658 мс, окно закрылось на 14 946. Процессоры освободились, страница молчит — закрылось на 11 385 мс.",
+        "Новый exe стоит в MindWaveCore/server и Gnauralcity/server (sync-appcore-launcher.ps1, иконки проставлены) и в AppCore/build/win_x64/bin. libwebview.dll хостов не тронута: она новее, чем в bin AppCore (сумма b0e61dd4 до и после)."
+      ]
     },
     {
       "id": "LAD3.1",
       "phase": "3. Замок и приёмка",
       "title": "Регрессионный замок uitest/src/scenario-render-starved.ts (LAD-D7)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LAD2.2",
@@ -359,7 +368,7 @@
       ],
       "artifacts": [],
       "verify": "Красный на копии кода до LAD2.2 (рендер погашен под нагрузкой), зелёный дважды; T-216, T-217, T-219 зелёные; три прогона рецепта RP без строк «рендер завис».",
-      "startedAt": null,
+      "startedAt": "2026-12-23",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -431,6 +440,11 @@
       "at": "2026-12-23",
       "step": "LAD3.1",
       "note": "Нагрузка LAD-D9 (pin-starve.ps1) прибивала к ядру и собственный управляющий поток: 20–30 с голода растягивались до 45–60. В uitest/src/starve-pid.ps1 прибиты только занятые потоки. Одна стоянка из двух — 10,1 с: Windows дала движку такт; для замка голод надо усилить."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "LAD2.7",
+      "note": "build_app.bat целиком не запускался: он положил бы в MindWaveCore/server более старую libwebview.dll (13.07 против 15.10) и разложил exe по чужим проектам. Компиляция — той же командой, что в нём; exe положен в bin, раскладка — sync-скриптом с новой dll. SoundTrainer берёт exe из этого bin сам при своём следующем запуске (ExeAutoUpdate в его app.cfg)."
     }
   ]
 }
