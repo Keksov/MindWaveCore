@@ -4,9 +4,11 @@
 #   bash MindWaveCore/docs/load-aware-deadlines/find-deadlines.sh          — все строки «репо/файл:строка:код»
 #   bash MindWaveCore/docs/load-aware-deadlines/find-deadlines.sh --check  — файлы, которых нет в описи (код 1)
 #
-# Запуск из корня KKMindWave. Ищет по `git ls-files` каждого репозитория: корневой .gitignore прячет
+# Запускать можно откуда угодно. Ищет по `git ls-files` каждого репозитория: корневой .gitignore прячет
 # продуктовые папки от поиска из корня. `--text` — из-за NUL в spectrogram-session.ts.
 set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+cd "$HERE/../../.." || exit 1
 
 TIMERS='setTimeout\(|setInterval\(|AbortSignal\.timeout|_TIMEOUT|TIMEOUT_|[tT]imeoutMs|[tT]imeout:|idleTimeout|DEADLINE|[dD]eadline|_MS\b *[=:]|_SEC\b *[=:]|WaitFor(Single|Multiple)Object|GetTickCount|\bSleep\(|WaitFor\(|Bun\.sleep|Atomics\.wait|requestIdleCallback|timeout /t'
 CLOCKS='now\(\) *[-<>]'
@@ -31,7 +33,7 @@ if [ "${1:-}" != "--check" ]; then
   exit 0
 fi
 
-INVENTORY="$(dirname "$0")/load-aware-deadlines-inventory.md"
+INVENTORY="$HERE/load-aware-deadlines-inventory.md"
 missing=0
 total=0
 while IFS= read -r file; do
