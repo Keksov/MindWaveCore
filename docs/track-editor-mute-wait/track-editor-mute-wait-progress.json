@@ -5,7 +5,7 @@
   "title": "Галка «Без звука» «Редактора трека» во время автозаписи: туда и обратно (F-0147)",
   "status": "active",
   "createdAt": "2026-12-16",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-23",
   "decisions": [
     {
       "id": "TMW-D1",
@@ -34,25 +34,32 @@
       "id": "TMW1.1",
       "phase": "1. Исправление",
       "title": "Ждущее состояние голосов страницы → снимок «Редактора трека» (TMW-D2); галка «Без звука» — от «дамп + ждущее» (TMW-D1)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "GnauralCore/ui/pages/AudioPage.vue",
         "GnauralCore/ui/composables/use-track-editor-snapshot.ts",
-        "GnauralCore/ui/composables/voice-state-model.ts"
+        "GnauralCore/ui/composables/pending-voice-state.ts"
       ],
       "verify": "Набор файлов (в т. ч. где живёт ключ инъекции) назван в evidence до правки; обход потребителей снимка (TrackEditorPanel, TrackEditorDialog → мост отдельного окна) — что каждый видит до и после. Пробник триажа MindWaveCore/uitest/artifacts/triage-2026-12-16-f0147/zz-f0147-probe.ts на новом коде, пересборка Gnauralcity/ui: R1 и R2 — после 1-го щелчка галка true, после 2-го false, после записи дамп muted B=false и галка false; R3 — после 1-го щелчка кнопки дорожки галка true, после записи false; R0 без изменений. Замки T-34 (probe-track-editor-parity.ts) и T-40 (probe-track-editor-detach.ts, mute из отдельного окна) зелёные, по одному; T-215 (scenario-voice-command-write-wait.ts) зелёный; GnauralCore bun run test; MindWaveCore/ui и Gnauralcity/ui bun run typecheck + bun run build (по очереди)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-23",
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "2026-12-23, набор файлов ДО правки: GnauralCore/ui/composables/pending-voice-state.ts (новый малый модуль — ключ инъекции и пара providePendingVoiceState/injectPendingVoiceState по образцу tab-panel-activity.ts; не в voice-state-model.ts — тот намеренно чистый, без импорта vue), GnauralCore/ui/pages/AudioPage.vue (отдать pendingVoiceState), GnauralCore/ui/composables/use-track-editor-snapshot.ts (isVoiceMuted = voiceMutedWithPending поверх дампа). TracksPanel, TrackEditorDialog, TrackEditorPanel, TrackEditorView, TrackEditorRemote не трогаются.",
+        "GnauralCore fac2641. Обход потребителей снимка: useTrackEditorSnapshot зовут TrackEditorPanel (главное окно) и TrackEditorDialog (:bridge-state → TrackEditorRemote отдельного окна), оба потомки AudioPage. До — muted только из дампа; после — voiceMutedWithPending(ждущее страницы, дамп) у обоих. Проп TracksPanel на инъекцию не переведён: панелей несколько (по вкладке), и каждая сверяет ждущее со своим файлом — проп рядом с остальными её данными не хуже (TMW-D2).",
+        "Пробник триажа на новом коде (uitest/artifacts/tmw-2026-12-23/probe-after.log): R0 без изменений (true/false); R1 и R2 — после 1-го щелчка галка true и кнопка volume_off, после 2-го false и volume_up, после записи дамп muted B=false, галка false; R3 — после 1-го щелчка кнопки галка true, после записи false. Конфликтов и ошибок страницы нет.",
+        "Отдельное окно — отдельный пробник (zz-tmw11-detached.ts, detached.log), T-40 ждущего не проверяет: редактор на /#/panel/track-editor, GET держится; D1 — галка ребёнка ×2: true через 7 мс, false через 2 мс, после записи muted B=false; D2 — кнопка дорожки ×1: галка ребёнка true через 7 мс, после записи muted B=true.",
+        "TMW-D3 (снятие ждущего): чтением пути — dropForeignVoiceCommands/settleVoiceCommands меняют voiceCommandQueue, pendingVoiceState пересчитывается, галка читает его же; правило держит voice-state-model.test.ts. В приложении отказ записи секции отдельно не прогонялся.",
+        "T-34 24/0 (t34.log), затем T-40 34/0 (t40.log); T-215 до раундов [7]/[8] 36/0 (t215-tmw11.log). GnauralCore bun run test: 3439 pass, 10 skip (звуковые замки без флага), 0 fail; в логе 7215 с — ноутбук спал 16:14:27–18:10:01 (6934 с, журнал Kernel-Power), сам набор ≈281 с. typecheck: Gnauralcity/ui, MindWaveCore/ui, MindWaveCore/server — 0 ошибок; build Gnauralcity/ui и MindWaveCore/ui по очереди — успешно."
+      ]
     },
     {
       "id": "TMW2.1",
       "phase": "2. Замок и приёмка",
       "title": "Регрессионный замок F-0147: scenario-voice-command-write-wait.ts (T-215) дополнен раундами «Редактора трека» [7] (галка ×2) и [8] (кнопка дорожки — галка не расходится)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "TMW1.1"
@@ -61,7 +68,7 @@
         "MindWaveCore/uitest/src/scenario-voice-command-write-wait.ts"
       ],
       "verify": "«Редактор трека» открыт на дорожке B; [7] два щелчка галки «Без звука», пока запись держит GET: после первого галка включена, после второго выключена; после записи в дампе muted B=false, галка выключена, кнопка B volume_up; [8] щелчок кнопки «Без звука» дорожки B, пока GET держится: сразу после него галка включена; после записи muted B=true, галка включена; готовность — ответ на запись секции voiceState; предусловие окна и след [4] — в каждом. Красный на коде до TMW1.1 (копия, не git checkout; ожидаемо падают [7] и [8], [1]–[6] зелёные), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
-      "startedAt": null,
+      "startedAt": "2026-12-23",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
