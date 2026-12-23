@@ -32,6 +32,15 @@
 // проверять его можно только ПОСЛЕ того, как пачка записана. До VCW3.1 падают [5] и [6] (иконка после первого щелчка
 // прежняя; два щелчка — два «заглушить», двойной Shift+S оставляет соло), [1]–[4] зелёные.
 //
+// План docs/track-editor-mute-wait, шаг TMW2.1 (TMW-D1; находка F-0147). Владелец 2026-12-16: «Баг: как кнопка
+// дорожки» — галка «Без звука» «Редактора трека» считается от «записанное + ждущее», как кнопка дорожки. Редактор
+// открыт на дорожке B, жест — пока запись держит GET:
+//   [7] два щелчка галки: после первого галка включена (и кнопка B volume_off), после второго — выключена (volume_up);
+//       после записи в дампе muted B = false, галка выключена, кнопка B volume_up;
+//   [8] один щелчок КНОПКИ «Без звука» дорожки B: сразу после него галка включена; после записи muted B = true, галка
+//       включена.
+// До TMW1.1 падают [7] и [8] (галка до конца записи показывает дамп; два щелчка галки — два «заглушить»), [1]–[6] зелёные.
+//
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-voice-command-write-wait.ts [--headed]
 import { mkdir, writeFile } from "node:fs/promises"
@@ -106,6 +115,10 @@ const muteIcon = async (aPage: Page, aLane: number): Promise<string> =>
   ((await muteBtn(aPage, aLane).locator("i").first().textContent()) ?? "").trim()
 const voiceSwatch = (aPage: Page, aVoiceId: number): Locator =>
   aPage.locator(`${LANE_FORM} [data-lane-form-voice="${aVoiceId}"] .lane-form__voice-color .color-swatch`)
+/** Галка «Без звука» «Редактора трека» (у дорожки B один голос — галка одна). */
+const editorMute = (aPage: Page): Locator =>
+  aPage.locator(".track-editor-view__voice-toggles .q-toggle").filter({ hasText: /Без звука|Mute/u }).first()
+const editorMuted = async (aPage: Page): Promise<string> => (await editorMute(aPage).getAttribute("aria-checked")) ?? "нет"
 const panelOf = (aPage: Page): Locator => aPage.locator(".point-inspector-panel").first()
 const baseField = (aPage: Page): Locator => panelOf(aPage).locator('[data-step-field="baseFreq"] input').first()
 
@@ -376,6 +389,55 @@ try {
   check("[6] правка точки A в файле", d6.get(0)?.bases[1] === base, `A@100 ${d6.get(0)?.bases[1]}, набрано ${base}`)
   checkTrail("[4] раунд [6]", r6)
 
+  // ── TMW2.1 (F-0147): галка «Без звука» «Редактора трека» — тот же переключатель, что кнопка дорожки ──
+  await allAudible("[7]")
+  await formOnA()
+  await laneBlock(page, 1).locator('button:has(i:text-is("edit_note"))').first().click({ timeout: 10_000 })
+  await editorMute(page).waitFor({ timeout: 15_000 })
+  const both = async (): Promise<string> => `галка ${await editorMuted(page)}, кнопка ${await muteIcon(page, 1)}`
+  check("[7] предусловие: «Редактор трека» открыт на B, B звучит — галка выключена, кнопка volume_up",
+    (await both()) === "галка false, кнопка volume_up", await both())
+
+  // [7] Галка редактора дважды во время записи — туда и обратно.
+  let mid7 = ""
+  let after7 = ""
+  const net7 = net.length
+  const r7 = await round("[7]", async () => {
+    await editorMute(page).click({ timeout: 5_000 })
+    mid7 = await both()
+    await editorMute(page).click({ timeout: 5_000 })
+    after7 = await both()
+  }, voiceStateDoneSince(net7))
+  const d7 = await dump()
+  const end7 = await both()
+  check("[7] после ПЕРВОГО щелчка галки (запись ещё идёт) галка включена, кнопка B volume_off",
+    mid7 === "галка true, кнопка volume_off", mid7)
+  check("[7] после ВТОРОГО щелчка галки (запись ещё идёт) галка выключена, кнопка B volume_up",
+    after7 === "галка false, кнопка volume_up", after7)
+  check("[7] два щелчка галки во время записи — туда и обратно: после записи muted B = false, галка выключена, кнопка volume_up",
+    d7.get(1)?.muted === false && end7 === "галка false, кнопка volume_up", `${end7}; ${showDump(d7)}`)
+  check("[7] правка точки A в файле", d7.get(0)?.bases[1] === base, `A@100 ${d7.get(0)?.bases[1]}, набрано ${base}`)
+  checkTrail("[4] раунд [7]", r7)
+
+  // [8] Кнопка дорожки B во время записи — галка редактора не расходится с ней.
+  await allAudible("[8]")
+  await formOnA()
+  check("[8] предусловие: галка выключена, кнопка volume_up", (await both()) === "галка false, кнопка volume_up", await both())
+  let mid8 = ""
+  const net8 = net.length
+  const r8 = await round("[8]", async () => {
+    await muteBtn(page, 1).click({ timeout: 5_000 })
+    mid8 = await both()
+  }, voiceStateDoneSince(net8))
+  const d8 = await dump()
+  const end8 = await both()
+  check("[8] сразу после щелчка КНОПКИ «Без звука» B (запись ещё идёт) галка редактора включена, как кнопка",
+    mid8 === "галка true, кнопка volume_off", mid8)
+  check("[8] после записи muted B = true, галка включена, кнопка volume_off",
+    d8.get(1)?.muted === true && end8 === "галка true, кнопка volume_off", `${end8}; ${showDump(d8)}`)
+  check("[8] правка точки A в файле", d8.get(0)?.bases[1] === base, `A@100 ${d8.get(0)?.bases[1]}, набрано ${base}`)
+  checkTrail("[4] раунд [8]", r8)
+
   const conflicts = allJournal.filter((aL) => /mtime разошёлся|конфликт/u.test(aL))
   check("[4] строк конфликта в следе нет", conflicts.length === 0, conflicts[0]?.slice(0, 160) ?? "")
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "))
@@ -383,4 +445,4 @@ try {
   await browser.close()
   await sandbox.stop()
 }
-finish("scenario-voice-command-write-wait", "«Без звука», цвет голоса и Shift+S, поданные во время автозаписи, дождались её и применились; двойной щелчок «Без звука» и двойной Shift+S за время записи — туда и обратно; правка точки в файле, конфликта нет")
+finish("scenario-voice-command-write-wait", "«Без звука», цвет голоса и Shift+S, поданные во время автозаписи, дождались её и применились; двойной щелчок «Без звука» и двойной Shift+S за время записи — туда и обратно; галка «Без звука» «Редактора трека» — так же и не расходится с кнопкой дорожки; правка точки в файле, конфликта нет")
