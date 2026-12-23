@@ -1,7 +1,7 @@
 # track-editor-mute-wait — галка «Без звука» «Редактора трека» во время автозаписи: туда и обратно (F-0147)
 
-> **Статус: план написан 2026-12-16 по находке F-0147 и вердикту владельца 2026-12-16; исполнение —
-> `/fix track-editor-mute-wait` в новой сессии.** Авторитетный леджер —
+> **Статус: исполнен и принят владельцем 2026-12-23, F-0147 — fixed** (план написан 2026-12-16 по находке F-0147 и
+> вердикту владельца 2026-12-16). Авторитетный леджер —
 > [track-editor-mute-wait-progress.json](track-editor-mute-wait-progress.json). Префикс решений и шагов — TMW.
 > Находка — `MindWaveCore/docs/qa/findings.json` F-0147; инвариант — QA-I117. Продолжение плана
 > [voice-command-write-wait](../voice-command-write-wait/voice-command-write-wait-plan.md) (F-0143, VCW-D5/VCW-D6).

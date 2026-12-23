@@ -3,7 +3,7 @@
   "plan": "track-editor-mute-wait",
   "planDoc": "track-editor-mute-wait-plan.md",
   "title": "Галка «Без звука» «Редактора трека» во время автозаписи: туда и обратно (F-0147)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-16",
   "updatedAt": "2026-12-23",
   "decisions": [
@@ -82,17 +82,20 @@
       "id": "TMW2.2",
       "phase": "2. Замок и приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0147",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "TMW2.1"
       ],
       "artifacts": [],
       "verify": "слово владельца",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-23",
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-12-23: «Принимаю, закрывай TMW2.2 и F-0147».",
+        "/qa close F-0147: fixed; замок T-215 (scenario-voice-command-write-wait.ts, раунды [7]/[8], fast/full/night) стережёт QA-I117; контрольный прогон 53/0 (uitest/artifacts/tmw-2026-12-23/close-check.log)."
+      ]
     }
   ],
   "log": [
@@ -105,6 +108,11 @@
       "at": "2026-12-23",
       "step": "TMW2.1",
       "note": "TMW1.1 и TMW2.1 done; дальше PAUSE TMW2.2 — приёмка владельцем, затем /qa close F-0147."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "TMW2.2",
+      "note": "Принято владельцем; F-0147 — fixed, план закрыт."
     }
   ]
 }
