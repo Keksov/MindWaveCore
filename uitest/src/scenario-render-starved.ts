@@ -18,7 +18,7 @@
 // Хост — gnauralcity (HK_UITEST_HOST=gnauralcity), порт 3495. Запуск из MindWaveCore/uitest:
 //   HK_UITEST_HOST=gnauralcity node src/scenario-render-starved.ts
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
-import { mkdir, readFile, rm } from "node:fs/promises"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { cpus, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -33,12 +33,15 @@ import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 /** Порог застоя сервера и шаг его проверки (render-pass.ts: RENDER_STALL_MS, STALL_CHECK_MS). */
 const RENDER_STALL_MS = 10_000
 const STALL_CHECK_MS = 1_000
-/** Голод: столько секунд движок делит ядро с занятыми потоками. Windows раз в секунду даёт такт примерно десятку
- *  заждавшихся: при двух сотнях движку выпадало и на десятой секунде. */
-const STARVE_SEC = 20
+/** Голод: движок делит ядро с занятыми потоками. Windows изредка даёт такт и заждавшимся, когда — не угадать: стоянка
+ *  длиннее срока диалога набиралась то сразу, то к 32–58-й секунде, и отрезок ровно в 20 с бывал красным на предусловии.
+ *  Поэтому голод держится, пока движок не простоит подряд STAND_ENOUGH_MS, но не дольше STARVE_MAX_SEC. */
+const STARVE_MAX_SEC = 120
 const STARVE_THREADS = 400
 /** Срок диалога — как у замка SLW2.2: порог, шаг проверки и доставка. */
 const DIALOG_MS = RENDER_STALL_MS + STALL_CHECK_MS + 3_000
+/** Стоянка, за которую суд по обычным часам успел бы и погасить рендер, и показать диалог. */
+const STAND_ENOUGH_MS = DIALOG_MS
 /** Страховка прогона (не порог качества). */
 const LEVELS_SAFETY_MS = 600_000
 
@@ -147,9 +150,10 @@ const longestStand = (aSet: string, aFrom: number, aTo: number): number => {
   return Math.max(longest, aTo - since)
 }
 
-/** Голод процессу aPid; обещание — конец отрезка. */
-const starve = async (aPid: number): Promise<{ readonly done: Promise<void> }> => {
-  const child = spawn("pwsh", ["-NoProfile", "-File", STARVE, "-Victim", String(aPid), "-Core", String(cpus().length - 1), "-Threads", String(STARVE_THREADS), "-Sec", String(STARVE_SEC)], { windowsHide: true })
+/** Голод процессу aPid: stop просит закончить, обещание done — конец отрезка. */
+const starve = async (aPid: number): Promise<{ readonly done: Promise<void>; readonly stop: () => Promise<void> }> => {
+  const stopFile = join(sandboxDir, "starve.stop")
+  const child = spawn("pwsh", ["-NoProfile", "-File", STARVE, "-Victim", String(aPid), "-Core", String(cpus().length - 1), "-Threads", String(STARVE_THREADS), "-MaxSec", String(STARVE_MAX_SEC), "-StopFile", stopFile], { windowsHide: true })
   let out = ""
   const done = new Promise<void>((aResolve) => child.once("close", () => aResolve()))
   await new Promise<void>((aResolve, aReject) => {
@@ -160,7 +164,7 @@ const starve = async (aPid: number): Promise<{ readonly done: Promise<void> }> =
     child.stderr.on("data", (aChunk: Buffer) => { out += aChunk.toString("utf8") })
     child.once("close", () => aReject(new Error(`starve-pid.ps1 вышел до начала: ${out.slice(0, 300)}`)))
   })
-  return { done }
+  return { done, stop: async () => await writeFile(stopFile, "") }
 }
 
 /** Первый процесс слоя PCM-клипов после отметки. */
@@ -195,9 +199,10 @@ try {
   const pid = await firstTarget(0, pcmSet)
   await sleep(STALL_CHECK_MS) // первая строка пульса: без неё рендер не судился бы вовсе
 
-  const { done } = await starve(pid)
+  const { done, stop } = await starve(pid)
   const from = Date.now()
   let starving = true
+  let asked = false
   void done.then(() => { starving = false })
   let dialogAt: number | null = null
   let died: number | null = null
@@ -219,6 +224,10 @@ try {
         await page.locator("[data-score-levels-wait]").scrollIntoViewIfNeeded()
         await page.screenshot({ path: "artifacts/lad-2026-12/waits-for-cpu.png" })
       }
+    }
+    if (!asked && longestStand(pcmSet, from, Date.now()) >= STAND_ENOUGH_MS) {
+      asked = true
+      await stop()
     }
     await sleep(150)
   }

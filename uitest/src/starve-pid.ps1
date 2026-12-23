@@ -1,15 +1,16 @@
 # load-aware-deadlines LAD3.1 (LAD-D9) — настоящий голод одного процесса для замка scenario-render-starved.ts: процесс
 # прибивается к ядру Core, где стоят Threads занятых потоков обычного приоритета, один из них выше. Остальные ядра
-# свободны. Через Sec секунд жертве возвращаются прежние ядра. Печатает «started», когда голод начался, и «done» в конце.
+# свободны. Голод идёт, пока не появится файл StopFile, но не дольше MaxSec секунд; затем жертве возвращаются прежние
+# ядра. Печатает «started», когда голод начался, и «done» в конце.
 # К ядру прибиты только занятые потоки: управляющий свободен, поэтому голод кончается в срок, а не когда каждый из них
 # дождётся своей очереди.
-param([int]$Victim, [int]$Core = 15, [int]$Threads = 200, [int]$Sec = 20)
+param([int]$Victim, [int]$Core = 15, [int]$Threads = 200, [int]$MaxSec = 120, [Parameter(Mandatory)][string]$StopFile)
 Add-Type -TypeDefinition @'
 using System; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading;
 public static class PinStarve {
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
   [DllImport("kernel32.dll")] static extern UIntPtr SetThreadAffinityMask(IntPtr thread, UIntPtr mask);
-  public static void Run(int victim, int core, int threads, int sec) {
+  public static void Run(int victim, int core, int threads, int maxSec, string stopFile) {
     ulong mask = 1UL << core;
     Process v = Process.GetProcessById(victim);
     IntPtr old = v.ProcessorAffinity;
@@ -30,7 +31,8 @@ public static class PinStarve {
       v.ProcessorAffinity = (IntPtr)(long)mask;
       go.Set();
       Console.WriteLine("started"); Console.Out.Flush();
-      Thread.Sleep(sec * 1000);
+      Stopwatch held = Stopwatch.StartNew();
+      while (held.ElapsedMilliseconds < maxSec * 1000L && !System.IO.File.Exists(stopFile)) Thread.Sleep(100);
     } finally { try { v.ProcessorAffinity = old; } catch { } }
     Console.WriteLine("done"); Console.Out.Flush();
     // Занятые потоки сами не кончаются, а умирать им тоже нужна очередь: даём все ядра, иначе это десятки секунд.
@@ -39,4 +41,4 @@ public static class PinStarve {
   }
 }
 '@
-[PinStarve]::Run($Victim, $Core, $Threads, $Sec)
+[PinStarve]::Run($Victim, $Core, $Threads, $MaxSec, $StopFile)
