@@ -59,7 +59,7 @@
       "id": "TMW2.1",
       "phase": "2. Замок и приёмка",
       "title": "Регрессионный замок F-0147: scenario-voice-command-write-wait.ts (T-215) дополнен раундами «Редактора трека» [7] (галка ×2) и [8] (кнопка дорожки — галка не расходится)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "TMW1.1"
@@ -69,9 +69,14 @@
       ],
       "verify": "«Редактор трека» открыт на дорожке B; [7] два щелчка галки «Без звука», пока запись держит GET: после первого галка включена, после второго выключена; после записи в дампе muted B=false, галка выключена, кнопка B volume_up; [8] щелчок кнопки «Без звука» дорожки B, пока GET держится: сразу после него галка включена; после записи muted B=true, галка включена; готовность — ответ на запись секции voiceState; предусловие окна и след [4] — в каждом. Красный на коде до TMW1.1 (копия, не git checkout; ожидаемо падают [7] и [8], [1]–[6] зелёные), зелёный дважды; пересборка Gnauralcity/ui перед каждым прогоном",
       "startedAt": "2026-12-23",
-      "finishedAt": null,
+      "finishedAt": "2026-12-23",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "MindWaveCore d20299b: раунды [7] и [8] в scenario-voice-command-write-wait.ts; логи — uitest/artifacts/tmw-2026-12-23. Красный до правки (red-before.log; AudioPage.vue и use-track-editor-snapshot.ts из GnauralCore fac2641~1 копией, не git checkout; Gnauralcity/ui пересобран): 49 прошло, 4 нет — [7] после 1-го щелчка галка false, после 2-го кнопка volume_off, после записи muted B=true; [8] сразу после щелчка кнопки галка false. [1]–[6] и предусловия окна [7]/[8] прошли.",
+        "Возврат сверен sha256 и git diff с HEAD. Зелёный дважды на fac2641: green1.log и green2.log, 53/0. Перед green1 стояла сборка TMW1.1 из того же кода (между ними менялся только сценарий), перед red-before и green2 — новая сборка.",
+        "Полная цепочка к PAUSE: GnauralCore 3439/0 (TMW1.1, тот же код) + звуковые замки GNAURAL_AUDIO_TESTS=1 двумя файлами 13/0; MindWaveCore/server 123/0; typecheck и build обоих хостов — TMW1.1; validate-qa OK; опись сроков — без описания 0.",
+        "HostKitCore: bun test — 225 pass, 1 fail (server/admin-restart.test.ts «restart-bun: старый убирается 3 с»). Причина — среда, не эта правка (HostKitCore не менялся): HTTP_PROXY=127.0.0.1:2080, а команда набора не выставляет NO_PROXY (класс F-0012), fetch теста к 127.0.0.1 идёт в прокси. Файл как есть — красный 2 из 2, с NO_PROXY=localhost,127.0.0.1,::1 — зелёный 2 из 2; весь набор с NO_PROXY 226/0 (hostkit-noproxy.log). Команда набора здесь не правилась — вне плана, вынесено владельцу."
+      ]
     },
     {
       "id": "TMW2.2",
@@ -95,6 +100,11 @@
       "at": "2026-12-16",
       "step": null,
       "note": "План написан по находке F-0147 (/qa plan); вердикт владельца 2026-12-16 «Баг: как кнопка дорожки». Исполнение — /fix track-editor-mute-wait в новой сессии."
+    },
+    {
+      "at": "2026-12-23",
+      "step": "TMW2.1",
+      "note": "TMW1.1 и TMW2.1 done; дальше PAUSE TMW2.2 — приёмка владельцем, затем /qa close F-0147."
     }
   ]
 }
