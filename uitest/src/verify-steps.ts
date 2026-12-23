@@ -66,7 +66,9 @@ export const verifySteps: readonly Step[] = [
   // тестовых файла набора — panel и tooltip — переехали в HostKitCore вместе со своим кодом, и шаг
   // ui-tests уступил место этому. Путь в команде не пишем по той же причине (F-0065). Тест, который
   // появится в MindWaveCore/ui, этот шаг не достанет — его покрасит validate-qa.js как «run by nothing».
-  { id: "hostkit-tests", title: "HostKitCore — bun test", cwd: join(workspaceDir, "HostKitCore"), cmd: "bun", args: ["test"], fatal: false },
+  // Скриптом, а не голым `bun test` (слово владельца 2026-12-23): `test` корневого package.json HostKitCore
+  // выставляет NO_PROXY ДО старта процесса (F-0012) — admin-restart.test.ts ходит fetch-ем на loopback.
+  { id: "hostkit-tests", title: "HostKitCore — bun run test", cwd: join(workspaceDir, "HostKitCore"), cmd: "bun", args: ["run", "test"], fatal: false },
   // QF14 (F-0089, QF-D11): серверный код и серверные тесты MindWaveCore, GnauralCore и BodyMonitorCore —
   // одна программа tsc (типы bun — рантайм сервера), tsc 5.7.3 по пути из ui/node_modules, без bunx.
   // До QF14 их не проверял на типы никто. Нефатальный по образцу QF-D10: в одной программе с
