@@ -101,7 +101,7 @@
       "id": "LFJ2.1",
       "phase": "2. Корпус, замок, приёмка",
       "title": "Пересев корпуса mindwave (LFJ-D6) и повтор ночного случая: T-05 с откатом",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LFJ1.1",
@@ -113,15 +113,21 @@
       ],
       "verify": "порядок `uitest/README.md`: корпус gnauralcity на посеве (sha сверен) → старый `corpus/forest` переименован → `corpus-seed --from-host=gnauralcity` → `corpus-seed-persist` → `corpus-warmup` → `corpus-rollback --label=PRE-reseed` с ok=true → старая копия удалена по литеральному полному пути; затем T-05 корпус-раннером под `mem-guard.ps1`, без соседей: откат после него ok=true, файл равен посеву. Красное самого фазза, не связанное с журналом, — отдельная находка, а не провал шага.",
       "startedAt": "2026-12-24",
-      "finishedAt": null,
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Пересев: корпус gnauralcity на посеве (sha 4b9b5c72d516) → старый corpus/forest (файл 29331fc4f97b) переименован → corpus-seed --from-host=gnauralcity (32 файла, байты сверены; проект forestmeditation-26e357ef завёл сервер хоста) → corpus-seed-persist → corpus-warmup → corpus-rollback --label=PRE-reseed ok=true (510 нажатий, 65 с, файл = посев) → старый каталог удалён по полному литеральному пути; ссылок (junction/symlink) ни в старом, ни в новом корпусе не было. UI MindWave пересобран до посева.",
+        "T-05 корпус-раннером под mem-guard.ps1, без соседей (uitest/artifacts/lfj-2.1-t05, forest-2026-12-24-07-50-19): тест=0 откат=0, 3256 с; soak 16 прогонов, с находками 0; откат ok=true за 240 нажатий, файл 2c33a6a28574 → 4b9b5c72d516 = посев. Сторож не останавливал: пик частной памяти дерева 2,2 ГБ.",
+        "Прогон действительно зашёл в ночной случай: в журнале корпуса (238 строк) 9 коммитов со временем точек 15002–15008 с, среди них базовый снимок, — откат прошёл сквозь них. Занятых файлов в этом прогоне не случилось (строк повтора rename в логе сервера 0) — F-0152 держат юниты LFJ1.2 и раунд [4] LFJ2.2.",
+        "GnauralCore bun run test (GNAURAL_AUDIO_TESTS=1) на новом корпусе: 3458/3458 — три красных PCV1.3 из LFJ1.1/LFJ1.2 были от старого корпуса.",
+        "docs/qa/qa-knowledge.md: у правила «корпус НЕ пересеивать» записано слово владельца 2026-12-24 и новая точка начала дистанции; само правило остаётся."
+      ]
     },
     {
       "id": "LFJ2.2",
       "phase": "2. Корпус, замок, приёмка",
       "title": "Регрессионный замок scenario-long-file-journal.ts: [1] контроль, [2] замыкающая точка 15000 с, [3] вторая точка в файле 8 ч, [4] refs.json занят",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LFJ1.1",
@@ -131,7 +137,7 @@
         "MindWaveCore/uitest/src/scenario-long-file-journal.ts"
       ],
       "verify": "регрессионный замок `uitest/src/scenario-long-file-journal.ts` (хост gnauralcity, своя песочница и свои файлы). Раунды: [1] контроль — замыкающая точка на 400 с; [2] она же на 15000 с; [3] файл 8 ч, вторая точка на 15000 с. В каждом: правка дошла до файла → закрыть → открыть → отмена доступна, число шагов в журнале прежнее, шага `unlogged-write` нет, Ctrl+Z возвращает прежнее время. [4] `refs.json` держит открытым другой процесс, отпускает через 200 мс: append отвечает 200, указатель обновлён; предпосылка — голый `rename` при держателе отказывает. Verify: красный на коде до LFJ1.1 и LFJ1.2 (старый exe через `GNAURAL_EXE`, `version-log-store.ts` копией; падают [2], [3], [4], [1] зелёный), зелёный дважды.",
-      "startedAt": null,
+      "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
