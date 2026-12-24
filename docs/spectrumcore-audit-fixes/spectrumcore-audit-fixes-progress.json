@@ -116,7 +116,7 @@
       "id": "SCA1.2",
       "phase": "1. Дефекты",
       "title": "Пути в UTF-8, FLAC и OGG через sf_wchar_open (SCA-D4, SCA-D5, SCA-D6; F-0164)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SCA1.1"
@@ -128,15 +128,22 @@
       ],
       "verify": "WAV, FLAC, OGG, MP3 и Opus открываются из каталога и под именем с кириллицей и со знаком вне кодовой страницы 1251; то же с `mapInput` и для заплатки; текст ошибки приходит с неискажённым путём; папка кэша плиток создаётся под своим именем; CLI открывает русские WAV, FLAC и MP3 не хуже прежнего; WAV, FLAC и OGG красные на прежней сборке; пять суит; GnauralCore `bun run test`.",
       "startedAt": "2026-12-24",
-      "finishedAt": null,
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правка: воркер на старте ставит SetMultiByteConversionCodePage и SetMultiByteRTLFileSystemCodePage в CP_UTF8, той же страницей помечены Input, Output и ErrOutput; libsndfile открывается через sf_wchar_open (привязка в SpectrumCoreAudioReader.pas, bindings/uos не тронуты).",
+        "Дефект: spectrogram-worker-audit.test.ts — WAV, FLAC, OGG, MP3 и Opus в папке «спектр 音楽» под именем «звук ☀» дают ту же плитку, что исходный файл; отображённый WAV (mapInput), файл заплатки, export-matrix и папка кэша плиток «кэш 音楽» сохраняют имена, второй запрос берётся с диска; отказы («libsndfile could not open», «input not found») называют путь без искажений. На прежней сборке красные WAV, FLAC, OGG и тест имён; MP3, Opus и тексты отказов зелёные и там. Новая сборка — зелёная дважды.",
+        "CLI, прежняя и новая сборка: WAV, FLAC, OGG и MP3 с русским именем открываются, вывод одинаков (md5). Opus с русским именем CLI не открывал и раньше (op_open_file failed) и не открывает теперь: шаг его не трогал, SCA-D6 верно для остальных форматов.",
+        "Скорость и ответы не изменились: 49 ответов pitch из 49 равны прежней сборке, обзор и плитки в пределах прежних замеров.",
+        "Пять суит SpectrumCore зелёные, эталоны не менялись.",
+        "GnauralCore, оба дерева (bun test ui и bun test server двумя процессами) на снимке рабочего пространства: закоммиченный код всех репо, новый воркер и тест шага. Снимок понадобился, потому что параллельная сессия (GAF1.1) правила GnauralCore/ui и прогон по общему дереву падал на её недописанном экспорте. Первый прогон: ui 2614 зелёных, server 848; 11 красных и 1 ошибка загрузки — в пяти файлах, которым в снимке не хватало неотслеживаемых файлов (корпус Forest, examples/circle/circle.exe). После их копирования эти пять файлов зелёные. Звуковые замки без флага: производственный код GnauralCore не тронут."
+      ]
     },
     {
       "id": "SCA1.3",
       "phase": "1. Дефекты",
       "title": "Поправка частоты reassign для всех окон (SCA-D7, SCA-D8; F-0165)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SCA1.1"
@@ -147,7 +154,7 @@
         "GnauralCore/server/spectrogram-worker-audit.test.ts"
       ],
       "verify": "перебор ВСЕХ окон перечисления; доля энергии в главном бине не меньше 99 % у всех, кроме rect и dolph, а у этих двух не хуже обычного режима; плитки hann, hamming и blackman равны прежним до бита; тест красный на прежней сборке для 19 окон; пять суит.",
-      "startedAt": null,
+      "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
