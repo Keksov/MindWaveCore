@@ -323,7 +323,7 @@
       "id": "GAF3.4",
       "phase": "3. Слой дорожек",
       "title": "Журнал дорожек — отдельный модуль",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "GAF3.3"
@@ -334,15 +334,22 @@
       ],
       "verify": "тесты журнала и конформанс зелёные без правки проверок; сценарии журнала T-19 и T-22 зелёные. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Новый ui/composables/lane-undo-log.ts (createLaneUndoLog): карта позиций и синхронизация, усыновление журнала при открытии, глубокая история, ветки, метки, «Применить» и слияние. Отмена, возврат, откат и след шагов в дорожках остались у слоя. Три копии сброса состояния сведены в forgetPositions и forgetLog. use-gtrack-lanes.ts: 4600 → 3497 строк (от 6002 в начале фазы), набор членов слоя прежний.",
+        "Сличение старого слоя (копия дерева 6c17c57) и нового поймало настоящее расхождение первой редакции: лишний await переставлял разбор секций проекта после запросов тени и веток (17 цепочек из 28). Разбор секций теперь зовётся из модуля синхронно (aAdopted), после правки — 28 цепочек по 400 жестов без расхождений; порядок заперт отдельной проверкой. Три намеренные порчи модуля сличение ловит (6, 4 и 7 цепочек из 7).",
+        "Новый lane-undo-log.test.ts — 8 тестов, модуль поднимается без слоя, с настоящей моделью и очередью журнала. Прежние тесты журнала зелёные без правки проверок (T-19 — undo-journal-selection — в их числе); в request-failure-voice.test.ts сменён только адрес места вызова deleteProjectUndoLogBranchFor.",
+        "Сценарии uitest в песочнице (хост gnauralcity, свежая сборка) — 9 из 9 зелёные: delete-project-journal (T-22), restart-journal, quick-close, long-file-journal, shadow-rebase-wrap, jf4-acceptance, external-replace-journal, journal-root-identity, f0024-unlogged-attribution.",
+        "GnauralCore, деревья ui и server двумя процессами разом: server 901 pass / 10 skip / 0 fail; ui 2678 pass / 1 fail, повтор всего дерева — 2679 / 0. Красным был new-project-defaults.test.ts «три быстрых правки складываются в ОДИН запрос» (2 запроса вместо 1): тест считает любой запрос прогона, не только свой адрес. Какой запрос был лишним, не установлено — повтор с печатью прошёл зелёным; новые тесты фазы хвоста проектных запросов не оставляют (6 с прослушки после каждого — ни одного, кроме пачки /api/ui-diag).",
+        "Typecheck MindWaveCore/ui, Gnauralcity/ui, MindWaveCore/server — 0; build обоих хостов — 0."
+      ]
     },
     {
       "id": "GAF3.5",
       "phase": "3. Слой дорожек",
       "title": "Неиспользуемые члены убраны, потребителям — узкие типы",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "GAF3.4"
@@ -351,7 +358,7 @@
         "GnauralCore/ui/composables/use-gtrack-lanes.ts"
       ],
       "verify": "измеритель `dead.cjs` — 0 неиспользуемых; typecheck обоих хостов и тестов. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
