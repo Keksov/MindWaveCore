@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-shared-calc",
+  "planDoc": "spectrum-shared-calc-plan.md",
+  "title": "Один расчёт спектра в SpectrumCore",
+  "status": "active",
+  "createdAt": "2026-12-24",
+  "updatedAt": "2026-12-24",
+  "decisions": [
+    {
+      "id": "SSC-D1",
+      "title": "Отдельный план, начинается после закрытия SCA",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Сборка «до» для сверки — та, на которой SCA закрыт. Первый шаг начинается с перечитывания кода: номера строк и устройство расчёта к тому времени сдвинутся."
+    },
+    {
+      "id": "SSC-D2",
+      "title": "Reassign хранит только свою таблицу",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Обычные амплитуды для `point-query` и `area-query` считаются по требованию тем же расчётом, что в остальных режимах, и только для этих двух команд: плитки reassign их не запрашивают."
+    },
+    {
+      "id": "SSC-D3",
+      "title": "Для этого анализ reassign удерживает источник звука",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "как остальные режимы. У отображённого WAV это даром. У расшифрованной копии (MP3 и прочие) это 4 байта на отсчёт, около 101 МБ на 10 минут при 44,1 кГц; лишняя таблица при настройках замера и zero-padding 2 — 404 МБ. Копия дороже таблицы, только когда шаг больше половины окна, умноженного на zero-padding."
+    },
+    {
+      "id": "SSC-D4",
+      "title": "Заплатку reassign по-прежнему отклоняет, тем же сообщением",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Удержанный звук не делает её возможной: свою таблицу reassign считает на весь файл. Поэтому «звук удержан» и «считается по требованию» (`IsLazy`) — разные признаки."
+    },
+    {
+      "id": "SSC-D5",
+      "title": "Общее действие — одна процедура в `SpectrumCoreFftwAnalysis.pas`",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "новый модуль не заводится: оба потребителя живут в этом файле. Проходы остаются разными: reassign раскладывает энергию по чужим кадрам, и на потоки его так не разделить."
+    },
+    {
+      "id": "SSC-D6",
+      "title": "Значения не меняются ни в одном бите",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Выражения переносятся как есть: перестановка деления или смена точности меняет последний знак. Разошлось — шаг `blocked`, допуск не вводится, эталоны не переписываются."
+    },
+    {
+      "id": "SSC-D7",
+      "title": "`SpectrumCoreStreamingStft.pas` остаётся отдельным",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "он ценен именно независимостью. В шапку пишется зачем и где граница: таблица окна и FFTW у них общие, ошибку там сверка не увидит."
+    },
+    {
+      "id": "SSC-D8",
+      "title": "`SpectrumCoreStft.pas` удаляется, `SpectrumCoreFft.pas` не трогается",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "(SoundCore)."
+    },
+    {
+      "id": "SSC-D9",
+      "title": "Вне плана",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "перевод «время → кадр» в `Single` у `point-query` и `area-query` (программа их не шлёт, а правка изменила бы ответы), разделение воркера, классы режимов."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SSC1.1",
+      "phase": "1. Расчёт",
+      "title": "Побайтная сверка двух сборок воркера; начинать после закрытия SCA (SSC-D1, SSC-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/audit-2026-12-24-spectrumcore/compare-builds.mjs"
+      ],
+      "verify": "exe против своей копии — расхождений нет; exe с намеренно испорченной нормировкой проба ловит в magnitude и reassign, с испорченной поправкой reassign — в reassign; порча убрана, дерево чистое; число сверенных ответов, память и время открытия reassign записаны.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SSC1.2",
+      "phase": "1. Расчёт",
+      "title": "Reassign без лишней таблицы, на общем расчёте (SSC-D2…SSC-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SSC1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas",
+        "GnauralCore/server/spectrogram-session-reconfigure.test.ts"
+      ],
+      "verify": "`compare-builds.mjs` — расхождений нет; амплитуды `point-query` в reassign равны амплитудам обычного режима до бита (тест); нормировка `2/N` обычных амплитуд осталась в `SpectrumCoreFftwAnalysis.pas` в одном месте; частная память 10-минутного WAV при zeroPadding 2 — не больше 420 МБ вместо 810, MP3 той же длины — не больше 525 МБ; время открытия и плитки 10 с не хуже прежнего, прогоны вперемежку; заплатка отклоняется прежним сообщением; reassign → правка → другие параметры и reassign → обычный режим дают плитки правленого звука (тест на настоящем стеке рядом с T-154); закрытие отдаёт память и файл; пять суит; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SSC1.3",
+      "phase": "1. Расчёт",
+      "title": "Удаление SpectrumCoreStft.pas, шапка SpectrumCoreStreamingStft.pas (SSC-D7, SSC-D8)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SSC1.2"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreStft.pas",
+        "SpectrumCore/src/core/SpectrumCoreStreamingStft.pas",
+        "SpectrumCore/TSPECFFT-MIRROR-BUG.md"
+      ],
+      "verify": "перед удалением поиск `SpectrumCoreStft` по всем репозиториям рабочего пространства, `SoundCore` и `SoundTrainer` находит только сам модуль и тексты документов; собираются воркер, CLI и все тесты; `SpectrumCoreFft.pas` без изменений; пять суит.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SSC2.1",
+      "phase": "2. Проверка, приёмка",
+      "title": "Живая программа и общая проверка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SSC1.3"
+      ],
+      "artifacts": [],
+      "verify": "снимки и сравнение приложены; T-153 и сценарий SCA3.1 зелёные; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SSC2.2",
+      "phase": "2. Проверка, приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SSC2.1"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: приёмка владельцем. Видимых изменений быть не должно; показываются числа памяти «до» и «после».",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-24",
+      "note": "План написан отдельно от spectrumcore-audit-fixes по слову владельца «Давай вынесем эту работу в отдельный план. Я начну работу после окончания соседней сессии.» SSC1.1 не начинать, пока SCA не закрыт. Код не менялся."
+    }
+  ]
+}
