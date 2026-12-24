@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrumcore-audit-fixes",
+  "planDoc": "spectrumcore-audit-fixes-plan.md",
+  "title": "Четыре дефекта воркера спектра и кэш плиток (F-0163…F-0166)",
+  "status": "active",
+  "createdAt": "2026-12-24",
+  "updatedAt": "2026-12-24",
+  "decisions": [
+    {
+      "id": "SCA-D1",
+      "title": "Исправляются четыре дефекта, на каждый — тест; кэш сбрасывается только у своего анализа",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Разделение воркера, классы режимов и остальные повторы кода из аудита сюда не входят."
+    },
+    {
+      "id": "SCA-D2",
+      "title": "Pitch считается по требованию, на запрошенный диапазон кадров",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "как спектр, а не заранее и не полным пересчётом после заплатки. Это убирает и сам дефект, и 203 МБ с 5–7 с на открытии. Диапазон считается параллельно тем же способом, что STFT: планы FFTW создаёт главный поток, у каждого потока свои буферы."
+    },
+    {
+      "id": "SCA-D3",
+      "title": "`EnsureRange` в режиме pitch по-прежнему считает и магнитуду",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "её отдают `point-query` и `area-query`. Значения pitch обязаны остаться прежними до бита."
+    },
+    {
+      "id": "SCA-D4",
+      "title": "Воркер работает с путями в UTF-8",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "той же парой настроек, что `Gnaural.pas` (`SetMultiByteConversionCodePage`, `SetMultiByteRTLFileSystemCodePage`). Хост и протокол не меняются."
+    },
+    {
+      "id": "SCA-D5",
+      "title": "libsndfile открывается через `sf_wchar_open`",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "привязка — в `SpectrumCoreAudioReader.pas`. Файлы `bindings/uos` извлечены скриптом (`extract-uos-bindings.ps1`), руками их не правим."
+    },
+    {
+      "id": "SCA-D6",
+      "title": "Кодовые страницы one-shot CLI не меняются",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "он с русскими именами работает. Общий модуль чтения обязан остаться верным для обоих."
+    },
+    {
+      "id": "SCA-D7",
+      "title": "Производная окна берётся из самой таблицы окна центральной разностью",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "для всех, кроме hann, hamming и blackman: у них остаются нынешние формулы, чтобы эталоны не сдвинулись. Новое окно получает поправку само, второй список формул не нужен."
+    },
+    {
+      "id": "SCA-D8",
+      "title": "Окну dolph поправка не помогает, это не дефект",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "rect — тоже. В тесте оба названы исключениями."
+    },
+    {
+      "id": "SCA-D9",
+      "title": "`WavOpen` закрывает файл сам при любом неуспехе",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "(исключение или «нет данных»), `WavLoadChannel` освобождает файл и буфер в `finally`. Поддержка 24-битных WAV — не в этом плане."
+    },
+    {
+      "id": "SCA-D10",
+      "title": "Кэш плиток: открытие и закрытие чужое не трогают; заплатка даёт своему анализу и его соседям с другим окном новые метки",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Устаревшие записи вытесняет бюджет кэша."
+    },
+    {
+      "id": "SCA-D11",
+      "title": "Версия дискового кэша (`BLOB_VERSION`) не меняется",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "pitch и reassign на диск не пишутся, значения остальных режимов прежние."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SCA1.1",
+      "phase": "1. Дефекты",
+      "title": "Pitch считается по требованию, правка видна сразу (SCA-D2, SCA-D3; F-0163)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/src/apps/SpectrumCore.pas",
+        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas",
+        "GnauralCore/server/spectrogram-worker-audit.test.ts"
+      ],
+      "verify": "плитка pitch после заплатки равна плитке заново открытого правленого файла и отличается от прежней — и для соседа с другим окном; без правки плитки равны плиткам прежней сборки до бита (зум 0 и 3, zeroPadding 1 и 2); открытие 10-минутного WAV в pitch — до 100 мс и до +10 МБ; время обзорной плитки на весь файл записано до и после; новый тест красный на прежней сборке; пять суит; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SCA1.2",
+      "phase": "1. Дефекты",
+      "title": "Пути в UTF-8, FLAC и OGG через sf_wchar_open (SCA-D4, SCA-D5, SCA-D6; F-0164)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SCA1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
+        "SpectrumCore/src/core/SpectrumCoreAudioReader.pas",
+        "GnauralCore/server/spectrogram-worker-audit.test.ts"
+      ],
+      "verify": "WAV, FLAC, OGG, MP3 и Opus открываются из каталога и под именем с кириллицей и со знаком вне кодовой страницы 1251; то же с `mapInput` и для заплатки; текст ошибки приходит с неискажённым путём; папка кэша плиток создаётся под своим именем; CLI открывает русские WAV, FLAC и MP3 не хуже прежнего; WAV, FLAC и OGG красные на прежней сборке; пять суит; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SCA1.3",
+      "phase": "1. Дефекты",
+      "title": "Поправка частоты reassign для всех окон (SCA-D7, SCA-D8; F-0165)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SCA1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas",
+        "GnauralCore/server/spectrogram-worker-audit.test.ts"
+      ],
+      "verify": "перебор ВСЕХ окон перечисления; доля энергии в главном бине не меньше 99 % у всех, кроме rect и dolph, а у этих двух не хуже обычного режима; плитки hann, hamming и blackman равны прежним до бита; тест красный на прежней сборке для 19 окон; пять суит.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SCA1.4",
+      "phase": "1. Дефекты",
+      "title": "Файл освобождается при ошибке открытия (SCA-D9; F-0166)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SCA1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreWavReader.pas",
+        "SpectrumCore/tests/SpectrumCoreAudioReaderTests.pas",
+        "GnauralCore/server/spectrogram-worker-audit.test.ts"
+      ],
+      "verify": "после отказа — 24 бита, неверный канал, обрезанный заголовок, нет блока data, пустой файл — файл переименовывается при живом воркере; удачное открытие без изменений; тест красный на прежней сборке; пять суит.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SCA2.1",
+      "phase": "2. Кэш",
+      "title": "Сброс кэша плиток только у своего анализа (SCA-D10)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SCA1.1",
+        "SCA1.2"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
+        "GnauralCore/server/spectrogram-worker-audit.test.ts"
+      ],
+      "verify": "плитка A берётся из кэша после открытия и закрытия B и после заплатки B; после заплатки A — считается заново и равна плитке свежего открытия, то же у соседа с другим окном; повторно открытый тот же `analysisId` старых плиток не видит; `tileCacheBytes` не выходит за бюджет за 200 открытий и закрытий; пять суит; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SCA3.1",
+      "phase": "3. Замок, приёмка",
+      "title": "Регрессионный замок scenario-spectrum-worker-audit.ts и полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SCA1.2",
+        "SCA1.3",
+        "SCA1.4",
+        "SCA2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-spectrum-worker-audit.ts"
+      ],
+      "verify": "красный на прежнем воркере (`SPECTRUMCORE_WORKER_EXE`) по всем четырём раундам, зелёный дважды на новом; затем T-153, T-45, T-205 и T-206; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, `validate-qa`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SCA3.2",
+      "phase": "3. Замок, приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0163, F-0164, F-0165, F-0166",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SCA3.1"
+      ],
+      "artifacts": [],
+      "verify": "Владелец принял. Затем /qa close для F-0163, F-0164, F-0165 и F-0166: T-id замков, guards QA-I09, QA-I65, QA-I124, QA-I125, профиль fast.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-24",
+      "note": "План и леджер написаны по аудиту SpectrumCore и слову владельца «Да, заведи дефекты в реестр и составь план». Код не менялся. Пробники и выводы — uitest/artifacts/audit-2026-12-24-spectrumcore."
+    }
+  ]
+}
