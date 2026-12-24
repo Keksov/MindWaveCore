@@ -71,9 +71,12 @@ const pidOf = (aLine: string): number | null => {
 /** Строки рендер-прохода о файле: `server | render <что> файл=<stem>.gnaural pid=…`. */
 const renderLines = (aTrail: Trail, aStem: string, aWhat: RegExp, aFromMark = 0): string[] =>
   aTrail.since(aFromMark, new RegExp(`server \\| render .*файл=${aStem}\\.gnaural`, "u")).filter((aLine) => aWhat.test(aLine))
-/** Конец рендера файла: `wav ОТРЕНДЕРЕН ЗАНОВО … файл=<stem>-<hash>.wav`. */
+/**
+ * Конец рендера файла: `render завершён файл=<stem>.gnaural pid=…` — её пишет единый пропуск, когда кончился процесс.
+ * Прежний признак «wav ОТРЕНДЕРЕН ЗАНОВО» зависел от того, какой из ждущих дождался (F-0155; замена — BTR-D8).
+ */
 const renderEnd = (aStem: string, aFromMark = 0): string | undefined =>
-  trail.since(aFromMark, new RegExp(`server \\| wav ОТРЕНДЕРЕН ЗАНОВО .*файл=${aStem}-`, "u"))[0]
+  trail.since(aFromMark, new RegExp(`server \\| render завершён файл=${aStem}\\.gnaural `, "u"))[0]
 const procOf = (aProcs: readonly RenderProc[], aStem: string): RenderProc | undefined => aProcs.find((aProc) => aProc.commandLine.includes(aStem))
 const prioOf = (aProcs: readonly RenderProc[], aStem: string): string => procOf(aProcs, aStem)?.priority ?? "(нет процесса)"
 
@@ -114,10 +117,11 @@ try {
   info(`фаза 1: опрос ${phase1.ms} мс, снимков ${snapshots.length}; кадр L3 нарисован ${framedAt === null ? "НЕ" : `в +${framedAt - snapshots[0]!.at} мс от первого снимка`}`)
   check("три рендера шли одновременно (в одном снимке ОС живы процессы L1, L2 и L3) — очереди друг за другом нет",
     together !== undefined, together === undefined ? `снимков ${snapshots.length}, лучший: ${Math.max(...snapshots.map((aSnap) => aSnap.procs.length))} процесс(а)` : `pid ${together.procs.map((aProc) => aProc.pid).join(", ")}`)
+  // У L3 запрещён только «(фон)»: «(брошен)» на миг даёт двойное открытие при показе файла (BTR-D7, BTR-D8).
   const lowered = [L1, L2].map((aFile) => renderLines(trail, aFile.stem, /понижен до idle \(фон\)/u, mark1))
   check("в следе сервера L1 и L2 понижены до idle как ФОНОВЫЕ (`понижен до idle (фон)` с pid), а L3 — нет",
-    lowered.every((aList) => aList.length > 0) && renderLines(trail, L3.stem, /понижен до idle/u, mark1).length === 0,
-    `L1: ${lowered[0]?.length}, L2: ${lowered[1]?.length}, L3: ${renderLines(trail, L3.stem, /понижен до idle/u, mark1).length}`)
+    lowered.every((aList) => aList.length > 0) && renderLines(trail, L3.stem, /понижен до idle \(фон\)/u, mark1).length === 0,
+    `L1: ${lowered[0]?.length}, L2: ${lowered[1]?.length}, L3: ${renderLines(trail, L3.stem, /понижен до idle \(фон\)/u, mark1).length}`)
   if (together !== undefined) {
     check("КОНТРОЛЬ + ГЛАВНОЕ: в том же снимке ОС рендер активной L3 — Normal, а рендеры фоновых L1 и L2 — Idle",
       prioOf(together.procs, L3.stem) === "Normal" && prioOf(together.procs, L1.stem) === "Idle" && prioOf(together.procs, L2.stem) === "Idle",
