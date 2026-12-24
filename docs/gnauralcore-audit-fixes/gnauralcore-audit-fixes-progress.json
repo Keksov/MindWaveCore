@@ -104,7 +104,7 @@
       "id": "GAF1.1",
       "phase": "1. Дефект F-0167",
       "title": "Три исхода чтения секции, засев только при «секции нет», повтор чтения + юниты",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -115,20 +115,35 @@
         "GnauralCore/ui/composables/use-graph-layout.ts",
         "GnauralCore/ui/composables/use-project-view-state.ts",
         "GnauralCore/ui/composables/use-project-panel-layout.ts",
+        "GnauralCore/ui/composables/panel-layout-tab-binding.ts",
+        "GnauralCore/ui/composables/waveform-prefs-binding.ts",
         "GnauralCore/ui/components/TracksPanel.vue",
-        "GnauralCore/ui/composables/section-read-failure.test.ts"
+        "GnauralCore/ui/composables/section-read-failure.test.ts",
+        "GnauralCore/ui/composables/use-overall-graphs.test.ts",
+        "GnauralCore/ui/composables/f0068-open-tail-lifecycle.test.ts",
+        "GnauralCore/server/project-sections.test.ts",
+        "MindWaveCore/docs/project-store/project-store-api.md",
+        "AGENTS.md"
       ],
       "verify": "юниты на настоящих композаблах — отказ чтения каждой из секций: ни одной записи; затем чтение удалось: на экране значение проекта; правка до чтения: обе стороны целы по GAF-D4; «секции нет»: перенос прежний; смена файла во время повторов: в чужой файл ничего не ушло. Красные на коде до правки (копия файлов). `probe-section-read-fail.ts fail` — 0 записей, `absent` — 5. GnauralCore `bun run test`; typecheck и build обоих хостов; typecheck `MindWaveCore/server`.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 816c6ef, KKMindWave ceca613 (AGENTS.md: имя функции чтения). Правило — followProjectSection в use-project.ts: значение / «секции нет» / «не прочиталось»; ждущий читатель стоит в той же серии SectionRetry, что записи и ждущие базы изменения (GAF-D3). Серия, которая только читает, не поднимает плашку, не держит «Сохранить как» и выход.",
+        "Юниты: section-read-failure.test.ts — 22, плюс 3 в use-overall-graphs.test.ts (синглтон) и 1 в f0068-open-tail-lifecycle.test.ts. На коде до правки (копии файлов) красны 22 из 53 тестов трёх файлов, с правкой — 53 из 53.",
+        "probe-section-read-fail.ts: fail — 0 записей (было 5), absent — 5, ok — 0.",
+        "GnauralCore bun run test: 3501 pass, 10 skip (без звукового флага), 0 fail, 270 с. Перед этим прогон с 2 красными — оба в новых тестах: форма стаба append (QA-I66) и чужая запись соседнего файла в счёте записей; исправлены тесты.",
+        "Typecheck: MindWaveCore/ui, Gnauralcity/ui (оба прохода), MindWaveCore/server — 0 ошибок. Build обоих хостов — 0.",
+        "Отличия от списка артефактов: настройки волны вынесены из TracksPanel.vue в waveform-prefs-binding.ts (юниты .vue не поднимают); замок et26 читает новую функцию, проверки его прежние (GAF-D8).",
+        "Граница GAF-D4 у дока панелей: правка дерева, пока ПЕРВОЕ чтение ещё летит, по-прежнему не пишется (так требует замок ET2.6); после отказа чтения — пишется целиком."
+      ]
     },
     {
       "id": "GAF1.2",
       "phase": "1. Дефект F-0167",
       "title": "Регрессионный замок scenario-section-read-failure.ts",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "GAF1.1"
@@ -138,10 +153,15 @@
         "MindWaveCore/docs/qa/tests.json"
       ],
       "verify": "красный на коде до GAF1.1 (копии файлов, пересборка `Gnauralcity/ui`), зелёный дважды.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "uitest/src/scenario-section-read-failure.ts, T-231, порт 3484, хост gnauralcity; юниты — T-232.",
+        "Перехват ответов не понадобился: держатель (PowerShell, FileShare.None) берёт project.scp.json между ответом на открытие проекта и чтением секций, 503 отвечает настоящий сервер. Страница задерживает только доставку ответа /api/projects/open.",
+        "Красный на коде до GAF1.1 (копии файлов, Gnauralcity/ui пересобран): 3 проверки раунда [1] — ушли записи waveform, gtrackLanes, laneSpectrum, laneSpectrumRange, laneSpectrumWindow, mixExcluded, overallGraphs; за 20 с раскладка проекта на экран не пришла; секции на диске переписаны локальной копией. Предпосылки и контроль [2] зелёные.",
+        "Зелёный дважды на текущем коде (11 проверок): раскладка проекта на экране через 227 и 311 мс после ухода держателя."
+      ]
     },
     {
       "id": "GAF1.3",
@@ -432,6 +452,10 @@
     {
       "at": "2026-12-24",
       "note": "По слову владельца добавлена фаза 4 (GAF4.1–GAF4.5, GAF-D10…GAF-D13): повторы в графиках, диагностике и панели журнала. GAF-D9 сужено. Код программы не менялся."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "GAF1.1 и GAF1.2 сделаны. F-0167 впервые воспроизведена через интерфейс (сценарий на коде до правки); затронуты и overallGraphs, и waveform — первый по коду предполагался, второй при отказе чтения писал умолчание сам."
     }
   ]
 }

@@ -36,13 +36,25 @@ switch and page unload (keepalive); failures never break file opening:
 ```ts
 openProjectForFile(path)                        // called by the audio store on selection — already wired
 getProjectForPath(path)                         // race-safe project resolve for subsystems
-readProjectSectionFor<T>(path, name)            // null = no section (=> use editor defaults)
+followProjectSection(path, name, onRead)        // THE way to restore a section: onRead hears 'value',
+                                                //   'absent' or 'failed' — and once more after a failure,
+                                                //   when the section can be read again (see below)
+readProjectSectionFor<T>(path, name)            // null = no section OR the read failed: only where
+                                                //   nothing is written or shown on «no section»
 writeProjectSectionFor(path, name, value)       // debounced; null value deletes the section
 writeProjectSectionNowFor(path, name, value)    // resolves after the first attempt — when a server
                                                 //   render reads the section right after (voice mute)
 updateProjectSectionNowFor(path, name, update)  // the same, as an update of the stored value
 useProject()                                    // currentProject / projectOpenError refs
 ```
+
+**«Could not be read» is not «no section»** (F-0167, QA-I75). A busy `project.scp.json` answers 503; a
+subsystem that takes it for an absent section seeds its defaults or this window's localStorage copy over
+what the project holds. `followProjectSection` keeps the two apart: on `'failed'` show what you have without
+the project and write nothing — the section is read again by the same retry series that writes use (rule QF1)
+until it succeeds or you call `stop()` (file switched, component gone). An owner's edit made before the read:
+a map section (per lane, per voice) — `edit(key, update)`, which lands on top of the stored value; a section
+that is one whole value — `stop()`, then the usual `writeProjectSectionFor`. `unread()` tells which case it is.
 
 The undo journal is not a section: it goes through the version-log functions of the same file
 (`queueProjectUndoLogCommitsFor`, `readProjectUndoLogChainFor`, `readProjectUndoLogBranchesFor`, …).
