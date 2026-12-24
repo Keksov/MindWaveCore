@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "plan": "reassign-wave",
+  "planDoc": "reassign-wave-plan.md",
+  "title": "Волна поверх спектра и на мини-карте в «Переназначении» (F-0171)",
+  "status": "active",
+  "createdAt": "2026-12-25",
+  "updatedAt": "2026-12-25",
+  "decisions": [
+    {
+      "id": "RWV-D1",
+      "title": "Это баг",
+      "decidedAt": "2026-12-25",
+      "by": "owner",
+      "rationale": "Волна строится по звуку и от вида спектра не зависит (QA-I127)."
+    },
+    {
+      "id": "RWV-D2",
+      "title": "Чинится воркер, одной проверкой",
+      "decidedAt": "2026-12-25",
+      "by": "claude",
+      "rationale": "`ComputePeaks` спрашивает «есть ли источник звука», а не «считается ли анализ по требованию». Обходить это на странице (второй анализ в «Частотах» ради волны) нельзя: лишняя память и лишний расчёт."
+    },
+    {
+      "id": "RWV-D3",
+      "title": "Меняются только ответы `get-peaks` в reassign",
+      "decidedAt": "2026-12-25",
+      "by": "claude",
+      "rationale": "Всё прочее — до бита прежнее; иное расхождение — шаг `blocked`. Эталоны не переписываются. Отказ заплатке в reassign остаётся (SSC-D4)."
+    },
+    {
+      "id": "RWV-D4",
+      "title": "Начинать после закрытия spectrum-stale-tail (SST), в одиночку по воркеру",
+      "decidedAt": "2026-12-25",
+      "by": "claude",
+      "rationale": "SST1.3 собирает того же воркера, а сборка раскладывает exe по хостам; полная цепочка SST2.1 не должна застать замену exe."
+    },
+    {
+      "id": "RWV-D5",
+      "title": "F-0172 в план не входит, пока владелец не сказал «баг или так задумано»",
+      "decidedAt": "2026-12-25",
+      "by": "claude",
+      "rationale": "Если баг — добавить сюда шаг RWV1.2 между исправлением и замком: в `SpectrogramView.vue` сбрасывать метку запаса волны при новом звуке, как уже делает `WaveformView.vue` (`cacheSig = ''` в `openForFile`), и раунд в сценарий RWV2.1. Прежняя волна при этом стоит до прихода новой. `SpectrogramView.vue` правит и план gnauralcore-audit-fixes (шаги 4.x) — перечитать с HEAD."
+    }
+  ],
+  "steps": [
+    {
+      "id": "RWV1.1",
+      "phase": "1. Исправление",
+      "title": "Воркер отдаёт волну в reassign (RWV-D2, RWV-D3)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas",
+        "SpectrumCore/spec/fftw-worker-probe-contract.md",
+        "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json",
+        "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json"
+      ],
+      "verify": "план spectrum-stale-tail закрыт (RWV-D4); юнит WavMapTests: в reassign get-peaks отдаёт все запрошенные столбцы, до бита равные столбцам magnitude, — WAV копией и отображённый, моно и оба канала стерео; новые проверки красные на коде до правки (копия файла); сверка прежней и новой сборки (uitest/artifacts/audit-2026-12-24-spectrumcore/compare-builds.mjs): расходятся только ответы get-peaks в reassign — 150 из 22 500; пять суит SpectrumCore, эталоны не тронуты; набор GnauralCore bun run test на новом воркере; sha256 воркера в бандлах обоих хостов совпадает со сборкой.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RWV2.1",
+      "phase": "2. Замок, приёмка",
+      "title": "Регрессионный замок scenario-reassign-wave.ts и полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "RWV1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-reassign-wave.ts"
+      ],
+      "verify": "раунды [2] и [3] красные на прежнем воркере (копия exe через SPECTRUMCORE_WORKER_EXE), [1] зелёный и там; на новом сценарий зелёный дважды; T-153, T-233; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, validate-qa.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "RWV2.2",
+      "phase": "2. Замок, приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0171",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "RWV2.1"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: владелец видит волну поверх спектра и на мини-карте в «Переназначении»; затем /qa close F-0171.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-25",
+      "note": "План и леджер созданы по слову владельца «это баг, составь план исправления F-0171». Причина и исправление проверены пробным воркером вне репозитория; код не менялся. Начинать после закрытия spectrum-stale-tail."
+    }
+  ]
+}
