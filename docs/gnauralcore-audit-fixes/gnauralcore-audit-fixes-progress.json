@@ -167,7 +167,7 @@
       "id": "GAF1.3",
       "phase": "1. Дефект F-0167",
       "title": "PAUSE — приёмка дефекта владельцем; затем /qa close F-0167",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "GAF1.2"
@@ -175,15 +175,19 @@
       "artifacts": [],
       "verify": "PAUSE: приёмка дефекта владельцем; полная цепочка; затем `/qa close F-0167`.",
       "startedAt": "2026-12-24",
-      "finishedAt": null,
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Приёмка владельца: «Принимаю, закрывай F-0167 и начинай фазу 2» — ответ на вопрос о приёмке исправления вместе с правилом «раскладка сохраняется целиком» (GAF-D4).",
+        "Полная цепочка: GnauralCore с GNAURAL_AUDIO_TESTS=1 — 3517 pass, 0 fail; MindWaveCore/server — 123; HostKitCore — 226; typecheck трёх программ и build обоих хостов — 0. Сценарии T-169, T-161, T-37, T-35, T-120, T-118, T-157, T-170, T-33 — зелёные.",
+        "F-0167 — fixed, замок T-231."
+      ]
     },
     {
       "id": "GAF2.1",
       "phase": "2. Ручки сервера",
       "title": "Замок поведения всех ручек на старом коде",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "GAF1.3"
@@ -192,7 +196,7 @@
         "GnauralCore/server/server-routes.test.ts"
       ],
       "verify": "зелёный на коде до переноса; список ручек в тесте совпадает с маршрутами в исходнике; GnauralCore `bun run test`.",
-      "startedAt": null,
+      "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -460,6 +464,10 @@
     {
       "at": "2026-12-24",
       "note": "GAF1.3: полная цепочка зелёная, ждём приёмку владельца. GnauralCore с GNAURAL_AUDIO_TESTS=1 — 3517 pass, 0 fail; MindWaveCore/server — 123 pass (сначала 1 красный: новый сценарий не был вписан в поимённый список uitest-project-dir.test.ts, вписан); HostKitCore — 226 pass; typecheck трёх программ и build обоих хостов — 0. Соседние сценарии на свежей сборке Gnauralcity/ui: T-169, T-161, T-37, T-35, T-120, T-118, T-157, T-170, T-33 — зелёные."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "Фаза 1 принята владельцем, F-0167 закрыта. Начата фаза 2."
     }
   ]
 }

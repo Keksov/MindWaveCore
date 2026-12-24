@@ -12025,6 +12025,82 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-12-24-04",
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
+      "profile": "план gnauralcore-audit-fixes: замок T-231 и соседние сценарии (GAF1.2, GAF1.3), закрытие F-0167",
+      "build": "Gnauralcity/ui пересобран 2026-12-24 из GnauralCore 816c6ef. Сценарии — не больше двух рядом.",
+      "results": [
+        {
+          "test": "T-231",
+          "result": "pass",
+          "detail": "11 проверок дважды; на коде до GAF1.1 — 3 непройденные в [1], контроль [2] зелёный",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-232",
+          "result": "pass",
+          "detail": "22 юнита; на коде до правки красны 22 из 53 тестов трёх файлов",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-169",
+          "result": "pass",
+          "detail": "9 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-161",
+          "result": "pass",
+          "detail": "14 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "7 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "11 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "16 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "104 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-157",
+          "result": "pass",
+          "detail": "13 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-170",
+          "result": "pass",
+          "detail": "18 проверок, проверки не правились",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "57 проверок, проверки не правились",
+          "artifacts": "—"
+        }
+      ],
+      "findings": []
     }
   ]
 }

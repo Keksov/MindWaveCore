@@ -6007,7 +6007,7 @@
       "title": "Если при открытии файла секции проекта не прочитались, поверх них пишется локальная копия окна — раскладка дорожек, спектр и микс проекта затираются",
       "area": "GnauralCore/ui/composables/use-project.ts (readSectionOf), use-gtrack-lanes.ts (restoreFromProject)",
       "severity": "medium",
-      "status": "planned",
+      "status": "fixed",
       "discoveredAt": "2026-12-24",
       "source": {
         "layer": "analysis",
@@ -6023,7 +6023,7 @@
       "actual": "При 503 на чтение записаны пять секций: gtrackLanes, laneSpectrum, laneSpectrumRange, laneSpectrumWindow, mixExcluded. При удачном чтении — ни одной.",
       "invariant": "QA-I75",
       "plan": "docs/gnauralcore-audit-fixes",
-      "regressionTest": null,
+      "regressionTest": "T-231",
       "ownerVerdict": {
         "verdict": "bug",
         "at": "2026-12-24",
@@ -6033,7 +6033,8 @@
       "notes": [
         "2026-12-24, аудит GnauralCore: воспроизведено пробой (uitest/artifacts/audit-2026-12-24-gnauralcore, probe-section-read-fail.ts: ok / absent / fail). Через интерфейс не прогонялось — это делает замок GAF1.2; шаги выше выведены из кода.",
         "Тот же класс, что F-0086 (там исправлена только секция voiceState). По коду задета и overallGraphs; lintIgnores, waveform, graphLayout, panelLayout и вид графиков затирает следующая правка. Не воспроизводилось.",
-        "2026-12-24, план docs/gnauralcore-audit-fixes (GAF)."
+        "2026-12-24, план docs/gnauralcore-audit-fixes (GAF).",
+        "2026-12-24, закрыто: шаги GAF1.1–GAF1.3 плана gnauralcore-audit-fixes, приёмка владельца: «Принимаю, закрывай F-0167 и начинай фазу 2» — вместе с правилом GAF-D4 (раскладка, правленная до чтения, сохраняется целиком). Чтение секции различает «нет» и «не прочиталось» (GnauralCore 816c6ef, followProjectSection). Воспроизведена через интерфейс на коде до правки: переписывались и overallGraphs, и waveform. Замки T-231 (сценарий) и T-232 (юниты) стерегут QA-I75."
       ],
       "updatedAt": "2026-12-24"
     }
