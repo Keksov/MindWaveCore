@@ -158,7 +158,10 @@
       "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Полная цепочка до доклада, по очереди, всё с кодом выхода 0: GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1 — 3476 pass, 0 fail, пропусков нет; MindWaveCore/server test — 123/0; HostKitCore test — 226/0; typecheck MindWaveCore/server, MindWaveCore/ui, Gnauralcity/ui — чисто; build обоих хостов — Build succeeded; validate-qa — OK.",
+        "Осталось: слово владельца, затем /qa close F-0158 и /qa close F-0161."
+      ]
     }
   ],
   "log": [
@@ -173,6 +176,10 @@
     {
       "at": "2026-12-24",
       "note": "BTR2.1 done: владелец разрешил заменить признаки в T-160 (BTR-D8) и освободил память; T-160 и T-159 зелёные."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "BTR2.2: полная цепочка зелёная, доклад владельцу; ждём приёмку."
     }
   ]
 }
