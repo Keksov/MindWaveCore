@@ -349,7 +349,7 @@
       "id": "GAF3.5",
       "phase": "3. Слой дорожек",
       "title": "Неиспользуемые члены убраны, потребителям — узкие типы",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "GAF3.4"
@@ -359,15 +359,23 @@
       ],
       "verify": "измеритель `dead.cjs` — 0 неиспользуемых; typecheck обоих хостов и тестов. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слой дорожек: 179 → 166 членов наружу. Не читал никто 13 (11 из плана и ещё laneHeight, ensureLaneSpectrum). Удалены с кодом: isVoiceVisible, voiceMode, fullDurationSec, setLaneHeight, swapLanes, isMultiSelected, ensureLaneSpectrum. Остались внутри, наружу не отдаются: allDiagnostics, isTonal, laneHeight, visibleLaneStops, clearLaneSpectrumRange, undoLog.forgetServerState. use-gtrack-lanes.ts — 3457 строк (6002 в начале фазы). Сохранённая раньше высота дорожек читается по-прежнему.",
+        "Аудио-стор: 76 → 69 членов. Удалены findOpenTab, displayFileKind, lastExitCode; внутренними стали remoteStartedBy, localTransportState, wavLoading, remoteFilePath. В uitest к ним никто не обращался (поиск по именам).",
+        "Узкие типы: buildTrackHistorySource принимает TrackHistoryLanes (Pick из 8 членов), снимки use-overrides-snapshot, use-point-inspector-snapshot и use-track-editor-snapshot — Pick из 1, 5 и 3. Диалоги, инспектор точки, редактор трека и undo-journal-source оставлены на полном типе.",
+        "Измеритель dead.cjs: «не читает никто» — 0 в обоих файлах. Только тесты и uitest: writeRetryNotice, setVoiceVisible, setVoiceMode, focusedLaneId, setLaneMode, selectedNode — оставлены.",
+        "Сравнение со слоем до фазы (6c17c57), 28 зёрен по 400 жестов: одинаковых 28, разных 0. Из драйвера убраны снимок laneHeight и вызов ensureLaneSpectrum (заменён на getLaneSpectrum ?? setLaneSpectrum) — этих членов больше нет.",
+        "Typecheck MindWave ui, Gnauralcity ui, server — 0 ошибок. GnauralCore: server 901 pass / 10 skip / 0 fail; ui — первый прогон 2678/1, затем три прогона разом по 2679/0. Сборки обоих хостов — код 0.",
+        "Красный первого прогона — new-project-defaults «три быстрых правки складываются в ОДИН запрос» (второй раз за день): тест считал любой запрос процесса. Какой именно запрос пришёл, не поймано: три повтора чистые; вероятный источник — отложенный до 30 с повтор записи секции из соседнего файла (виден в журнале прогона). Тест считает теперь только свою ручку: с подложенным чужим запросом новый 25/0, прежний 22/3; мутант без снятия прежнего таймера красный 24/1. Отдельный коммит."
+      ]
     },
     {
       "id": "GAF3.6",
       "phase": "3. Слой дорожек",
       "title": "PAUSE — полная цепочка и приёмка владельцем живьём",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "GAF2.2",
@@ -375,7 +383,7 @@
       ],
       "artifacts": [],
       "verify": "PAUSE: полная цепочка и приёмка владельцем живьём: правка точек, отмена, перезапуск, вкладки, переименование.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
