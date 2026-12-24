@@ -115,7 +115,7 @@
       "id": "SST1.2",
       "phase": "1. Исправления",
       "title": "Причина отказа — на месте графиков (SST-D5, SST-D6, SST-D7; F-0169)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -126,15 +126,21 @@
       ],
       "verify": "юниты правила — отказ, отмена, фон, зависший и остановленный рендер, смена файла, удача после отказа; живая проба — 24-битный WAV и `.gnaural`, рендер которого отказал; `bun test ui`, typecheck обоих хостов и сервера, build Gnauralcity/ui.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore: useGraphRefusal (ui/composables/graph-refusal.ts) и три места в TracksPanel.vue — рамки общей волны и общего спектра и место «Выберите аудиофайл…»; тексты audio.graphsRefused в ru и en.",
+        "Юниты graph-refusal.test.ts на настоящем use-spectrogram с подменённым сокетом: отказ дословно, пока ждут — тишина, смена файла, закрытие файла, удача после отказа, отменённое и перебитое открытие, остановленный рендер, вкладка в фоне; опись трёх мест в шаблоне. С render-stall-places.test.ts — 19/19.",
+        "Живая проба (раунд [3] будущего замка, Gnauralcity): 24-битный WAV — «Не удалось показать графики: open-analysis failed: WavReader: PCM 24-bit not supported (only 16-bit)», просьбы выбрать файл нет; .gnaural 0,1 с при окне 16384 — «Общая волна — …audio too short (8192 samples)» и то же у общего спектра; следующий хороший файл отказ убирает в обоих случаях. Снимок экрана просмотрен. .gnaural, у которого отказал сам рендер, а расписание прочиталось, вызвать не удалось: такой файл отказывает и там, и там; путь отказа у рендера и анализа один — spectrogram:error на то же открытие.",
+        "Раунд [4]: перебор четырёх файлов по 10 минут и две правки подряд, 10 отмен — текст отказа не появился ни разу (MutationObserver).",
+        "Наборы: bun test ui — 2663/2663 (198 файлов) одним процессом. Прогон двумя половинами под нагрузкой соседней сессии дал 7 красных на сроках ожидания; те же файлы отдельно и весь набор — зелёные. typecheck MindWaveCore/ui, Gnauralcity/ui и MindWaveCore/server — 0 ошибок; build Gnauralcity/ui — успешно."
+      ]
     },
     {
       "id": "SST1.3",
       "phase": "1. Исправления",
       "title": "Opus с русским именем в SpectrumCore.exe (SST-D8; F-0170)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -142,7 +148,7 @@
         "SpectrumCore/tests/SpectrumCoreAudioReaderTests.pas"
       ],
       "verify": "тест (он работает в кодовой странице системы, как утилита) открывает все пять форматов под русским именем и получает те же отсчёты, что под латинским; Opus красный до правки; на машине, где кириллицы нет в кодовой странице, — громкий пропуск; `SpectrumCore.exe` открывает русский Opus; T-234 зелёный (воркер не сломан); пять суит.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -196,6 +202,10 @@
     {
       "at": "2026-12-25",
       "note": "SST1.1 done (GnauralCore 4c43c97). План SSC закрыт владельцем (49bd129) — условие SST-D10 выполнено. SST1.2 начат. Поправлены QA-I09 и заметка F-0168: обычный режим при двух голосах тоже устаревал."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "SST1.2 done. SST1.3 начат."
     }
   ]
 }
