@@ -1,6 +1,6 @@
 # spectrum-shared-calc — один расчёт спектра в SpectrumCore
 
-> **Статус: не начат, код не менялся.** План написан 2026-12-24. Авторитетный леджер —
+> **Статус: закрыт, принят владельцем 2026-12-25.** План написан 2026-12-24. Авторитетный леджер —
 > [spectrum-shared-calc-progress.json](spectrum-shared-calc-progress.json). Префикс решений и шагов — SSC.
 > **Начинать только после закрытия плана [spectrumcore-audit-fixes](../spectrumcore-audit-fixes/spectrumcore-audit-fixes-plan.md)**
 > (SCA): он правит те же файлы (SSC-D1).
