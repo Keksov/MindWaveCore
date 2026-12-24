@@ -167,14 +167,14 @@
       "id": "GAF1.3",
       "phase": "1. Дефект F-0167",
       "title": "PAUSE — приёмка дефекта владельцем; затем /qa close F-0167",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "GAF1.2"
       ],
       "artifacts": [],
       "verify": "PAUSE: приёмка дефекта владельцем; полная цепочка; затем `/qa close F-0167`.",
-      "startedAt": null,
+      "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -456,6 +456,10 @@
     {
       "at": "2026-12-24",
       "note": "GAF1.1 и GAF1.2 сделаны. F-0167 впервые воспроизведена через интерфейс (сценарий на коде до правки); затронуты и overallGraphs, и waveform — первый по коду предполагался, второй при отказе чтения писал умолчание сам."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "GAF1.3: полная цепочка зелёная, ждём приёмку владельца. GnauralCore с GNAURAL_AUDIO_TESTS=1 — 3517 pass, 0 fail; MindWaveCore/server — 123 pass (сначала 1 красный: новый сценарий не был вписан в поимённый список uitest-project-dir.test.ts, вписан); HostKitCore — 226 pass; typecheck трёх программ и build обоих хостов — 0. Соседние сценарии на свежей сборке Gnauralcity/ui: T-169, T-161, T-37, T-35, T-120, T-118, T-157, T-170, T-33 — зелёные."
     }
   ]
 }

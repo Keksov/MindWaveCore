@@ -218,6 +218,8 @@ describe("NP4.4: страховочный слой — позиционного 
       // LGT3.1 (loopback-guard-patch-temp, a8c4b9b): кэш спектрограммы — под корнем данных хоста (`dataRootOf`).
       "scenario-patch-temp-cleanup.ts",
       "scenario-schedule-props-commit.ts",
+      // GAF1.2 (gnauralcore-audit-fixes, F-0167): держит project.scp.json — каталог по id проекта под `projectsRootOf`.
+      "scenario-section-read-failure.ts",
       "scenario-shadow-identity.ts",
       "scenario-shadow-rebase-wrap.ts",
       "scenario-spectrum-restart-corpus.ts",
