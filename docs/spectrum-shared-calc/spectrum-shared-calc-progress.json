@@ -154,7 +154,7 @@
       "id": "SSC2.1",
       "phase": "2. Проверка, приёмка",
       "title": "Живая программа и общая проверка",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SSC1.3"
@@ -162,22 +162,28 @@
       "artifacts": [],
       "verify": "снимки и сравнение приложены; T-153 и сценарий SCA3.1 зелёные; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Живая программа, песочница gnauralcity, uitest/artifacts/audit-2026-12-24-spectrumcore/probe-reassign-live.ts (вывод probe-reassign-live.out.txt, снимки ssc21-shots/): открыт файл в «Переназначении» → правка базовой частоты точки (200 → 330 Гц) → «Окно» 4096 → «Данные: Частоты». На каждом из трёх шагов график против графика того же файла после перезапуска сервера: иных столбцов 0 из 862, наибольшее различие 0/255. Контроль — такой же файл без правки в тех же параметрах: иных столбцов 539, 543 и 537 из 862.",
+        "След сервера: заплатка reassign отклонена прежним сообщением «this analysis keeps no samples (eager mode)», анализ открыт заново (localized=1); обе смены параметров — source=shared, 4 строки: 256 и 265 мс на окно 4096 в reassign, 1–2 мс на переход к обычному режиму.",
+        "Сценарии после сборки UI: T-153 (scenario-reconfigure-after-edit.ts) — OK, 81 с; T-233 (scenario-spectrum-worker-audit.ts) — ЗЕЛЁНО, 28 с.",
+        "Полная цепочка: GnauralCore — ui 2642 зелёных, server 896 (10 пропущено), отказов 0 (два процесса одновременно); MindWaveCore/server — 123, typecheck 0; HostKitCore — 226; MindWaveCore/ui и Gnauralcity/ui — typecheck (оба прохода) 0 и build 0. В начале цепочки в деревьях GnauralCore и HostKitCore лежали незакоммиченные серверные правки соседнего плана GAF; к концу соседняя сессия их закоммитила (6c17c57); typecheck сервера повторён после этого.",
+        "Уточнение к замечанию SSC1.2 про get-peaks: в reassign пуста не вся волна. Полоса «Общая волна» рисуется — у неё свой анализ. Не рисуются волна ПОВЕРХ спектра и волна на миникарте: сервер отвечает 0 столбцов (в обычном режиме 1628–1640), снимки wave-reassign-overlay.png и wave-magnitude-overlay.png, проба probe-reassign-wave.ts. Так было и до плана (сверка SSC1.2: ответы get-peaks прежние); вне плана, решение за владельцем."
+      ]
     },
     {
       "id": "SSC2.2",
       "phase": "2. Проверка, приёмка",
       "title": "PAUSE: приёмка владельцем",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SSC2.1"
       ],
       "artifacts": [],
       "verify": "PAUSE: приёмка владельцем. Видимых изменений быть не должно; показываются числа памяти «до» и «после».",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -199,6 +205,10 @@
     {
       "at": "2026-12-25",
       "note": "SSC1.3 done — SpectrumCoreStft.pas удалён, воркер побайтно прежний; SSC2.1 начат."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "SSC2.1 done — живая программа: 0 отличий от графика после перезапуска на трёх шагах, полная цепочка зелёная. SSC2.2 — PAUSE, ждёт владельца."
     }
   ]
 }
