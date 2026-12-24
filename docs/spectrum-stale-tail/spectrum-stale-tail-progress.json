@@ -163,7 +163,7 @@
       "id": "SST2.1",
       "phase": "2. Замок, приёмка",
       "title": "Регрессионный замок scenario-spectrum-stale-tail.ts и полная цепочка",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SST1.1",
@@ -175,22 +175,28 @@
       ],
       "verify": "[1] (все режимы, в том числе обычный с двумя голосами) и [3] красные на коде до правок, [2] (правка громкости местная) и [4] зелёные и там; на новом — зелёный дважды; T-233, T-45, T-153, T-147; полная цепочка: GnauralCore со звуковыми замками, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, `validate-qa`.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Замок uitest/src/scenario-spectrum-stale-tail.ts (gnauralcity, 4 раунда, хосты в песочнице). КРАСНЫЙ на снимке рабочего пространства с прежними spectrogram-session.ts, gnaural-changed-range.ts и TracksPanel.vue: 8 красных проверок — [1] все пять режимов (magnitude 292 столбца из 862, до 83/255; phase, uphase, pitch, reassign — по 327, до 240…253/255) и [3] три проверки причины; [2] и [4] там зелёные. ЗЕЛЁНЫЙ дважды на новом коде: 0 иных столбцов в каждом режиме при предпосылке 267…379.",
+        "Найдено замком и исправлено (GnauralCore a7c51dc): открытие, чей файл страница сама отпустила (вкладка ушла в фон), сервер отвечал «file released while the open was in flight», и правило показа причины считало бы это отказом файла. Текст — теперь константа протокола SPECTROGRAM_OPEN_RELEASED, правило молчит (SST-D7); юнит красный без исключения, зелёный с ним.",
+        "Сам замок исправлен: первый полный прогон краснел в [4] от случая к случаю на отказе стартовому noname — он лежит вне папки, разрешённой песочнице, и отказ ему верен (без песочницы его нет). Слежение начинается, когда нарисован первый свой файл.",
+        "Соседи: T-233, T-45, T-153 зелёные; T-147 — в наборе server. Шапка T-233 поправлена: хвост и причину на экране держит новый замок, проверки не менялись.",
+        "Цепочка: GnauralCore server с GNAURAL_AUDIO_TESTS=1 911/911; MindWaveCore/server 123/123, typecheck 0 ошибок; HostKitCore 226/226; typecheck и build обоих хостов — 0; validate-qa OK. GnauralCore ui: первый прогон 2677/2679, второй 2679/2679. Красными были два теста ui/stores/new-project-defaults.test.ts (их подставной fetch получил чужой POST), прогон шёл вместе с uitest и HostKitCore; отдельно файл трижды 25/25. Источник POST не установлен. В дереве при этом лежали незакоммиченные правки сессии GAF."
+      ]
     },
     {
       "id": "SST2.2",
       "phase": "2. Замок, приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0168, F-0169, F-0170",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SST2.1"
       ],
       "artifacts": [],
       "verify": "Владелец принял. Затем /qa close для F-0168, F-0169 и F-0170: T-id замков, guards QA-I09, QA-I126 и QA-I65, профиль fast.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -216,6 +222,10 @@
     {
       "at": "2026-12-25",
       "note": "SST1.3 done (SpectrumCore c8aaaeb), бандл воркера разложен по хостам. SST2.1 начат."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "SST2.1 done: замок красный на прежнем коде, зелёный дважды на новом; цепочка зелёная. По дороге исключён ложный отказ при уходе вкладки в фон (a7c51dc). SST2.2 (PAUSE) — ждёт приёмки владельца."
     }
   ]
 }
