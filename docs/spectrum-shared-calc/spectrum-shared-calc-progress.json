@@ -76,17 +76,24 @@
       "id": "SSC1.1",
       "phase": "1. Расчёт",
       "title": "Побайтная сверка двух сборок воркера; начинать после закрытия SCA (SSC-D1, SSC-D6)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "MindWaveCore/uitest/artifacts/audit-2026-12-24-spectrumcore/compare-builds.mjs"
       ],
       "verify": "exe против своей копии — расхождений нет; exe с намеренно испорченной нормировкой проба ловит в magnitude и reassign, с испорченной поправкой reassign — в reassign; порча убрана, дерево чистое; число сверенных ответов, память и время открытия reassign записаны.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Основа: SCA закрыт (MindWaveCore 0c89b34), дерево SpectrumCore чистое, HEAD 04c1782. Копия воркера с DLL — build-sca/ рядом с пробой, sha256 707e2d20…; HEAD, собранный в стороне от репозитория, дал тот же sha256 байт в байт — копия и есть код закрытого SCA.",
+        "Контекст плана сверен с кодом: конструктор reassign по-прежнему хранит две таблицы, ветки NeedPhase в нём мертвы (FNeedPhase при reassign всегда False), ReserveRange и pitch по требованию уже сделаны SCA1.1; SSC-D2 и SSC-D5 пересмотра не требуют. Отказ заплатки сегодня: «patch-analysis: this analysis keeps no samples (eager mode)».",
+        "compare-builds.mjs compare: 22500 ответов (743 МБ) на пару сборок: 5 режимов × (4 окна × zeroPadding 1/2/4 × шаг 512/2048 при окне 2048 + окно 256, шаг 100) × 6 источников (WAV моно и стерео, mapInput вкл./выкл., MP3), до и после заплатки; tile (zoom 0 и 3, сырые бины, windowOverride), point-query, area-query, get-peaks, export-matrix. Исключены только поля decodedBytes, mapped, mappedBytes. Открытий с отображением 300, плиток из одних нулей 0.",
+        "exe против своей копии: расхождений 0 (compare-self.out.txt), прогон 51 с.",
+        "Порча нормировки (2.0 → 2.0000003): magnitude 2212, reassign 1374 расхождений, плитки расходятся на 1,5e-8, то есть в последних знаках (compare-spoiled-norm.out.txt). Порча поправки reassign (0.5 → 0.501): reassign 1102, в остальных режимах 0 (compare-spoiled-corr.out.txt). Испорченные сборки делались из копии исходников вне репозитория: дерево SpectrumCore не менялось.",
+        "Память и открытие reassign «до» (cost, WAV 10 мин, моно, окно 2048, шаг 512): zeroPad 1 — 406 МБ, 3,2 с; zeroPad 2 — 810 МБ, 6,2–6,4 с; MP3, zeroPad 2 — 810 МБ, 6,6–6,9 с; после закрытия 2–3 МБ, файл свободен (cost-self.out.txt)."
+      ]
     },
     {
       "id": "SSC1.2",
@@ -165,6 +172,10 @@
     {
       "at": "2026-12-24",
       "note": "План написан отдельно от spectrumcore-audit-fixes по слову владельца «Давай вынесем эту работу в отдельный план. Я начну работу после окончания соседней сессии.» SSC1.1 не начинать, пока SCA не закрыт. Код не менялся."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "SCA закрыт (0c89b34) — план начат. SSC1.1 сделан: проба compare-builds.mjs и копия воркера «до»."
     }
   ]
 }
