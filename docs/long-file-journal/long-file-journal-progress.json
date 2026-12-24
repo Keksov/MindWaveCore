@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "plan": "long-file-journal",
+  "planDoc": "long-file-journal-plan.md",
+  "title": "Журнал и отмена в длинных файлах, занятый файл журнала (F-0153, F-0152)",
+  "status": "active",
+  "createdAt": "2026-12-24",
+  "updatedAt": "2026-12-24",
+  "decisions": [
+    {
+      "id": "LFJ-D1",
+      "title": "Журнал и отмена переживают закрытие файла при любой его длине — до предела движка 97391 с; чинится расчёт в движке, а не сверка в редакторе",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-24 (треб. 1, F-0153), «Баг (Recommended)»: «Исправить расчёт времени в движке; журнал и отмена должны переживать закрытие при любой длине файла.»"
+    },
+    {
+      "id": "LFJ-D2",
+      "title": "Правка — Double(GNAURAL_SAMPLE_RATE) в двух строках дампа (GnauralSchedule.pas:1100-1101); без {$MINFPCONSTPREC 64} и без типизации константы",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Пробная сборка: 0 голосов со сдвигом на всех длинах, оба живых пробника зелёные. Глобальная смена точности констант затронула бы синтез и эталоны звука."
+    },
+    {
+      "id": "LFJ-D3",
+      "title": "Допуска в посимвольной сверке подписи журнала не вводить",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Сверка защищает от чужих правок; допуск в 2 мс спрятал бы и настоящие. После LFJ-D2 сдвига нет."
+    },
+    {
+      "id": "LFJ-D4",
+      "title": "Старые журналы длинных файлов не переписывать: история сохраняется ценой одного лишнего шага при первом открытии",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "transition.ts на настоящих функциях приёма: журнал старого движка новым принимается с одним лишним шагом. Среди существующих файлов владельца длиннее 2 ч с журналом нет ни одного."
+    },
+    {
+      "id": "LFJ-D5",
+      "title": "refs.json и сегмент при сборке журнала пишутся через renameOverBusyTarget — тот же повтор, что у project.scp.json; держатель дольше 635 мс — прежний отказ с кодом",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-24 (треб. 2, F-0152), «Баг (Recommended)»: «Сервер сам повторяет запись, как уже делает для файла проекта по вашему прежнему решению.» Замер: 125 отказов из 300 → 0 из 300."
+    },
+    {
+      "id": "LFJ-D6",
+      "title": "Корпус mindwave пересеивается после исправления F-0153 из корпуса gnauralcity; старая копия удаляется, только когда новый корпус прошёл проверку отката",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-24 (треб. 3): «Засей после, а сейчас /qa plan F-0153 F-0152»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "LFJ1.1",
+      "phase": "1. Исправление",
+      "title": "Движок сообщает время точек в Double (LFJ-D2) + юнит-замок на живом Gnaural.exe",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/server/gnaural-dump-times.test.ts"
+      ],
+      "verify": "до правки пересобрать HEAD и снять исходное состояние; замок сверяет время каждой точки дампа с файлом на длинах 300 с, 2 ч, 8 ч и у предела 27 ч, замыкающая точка = `totalTimeSec`; красный на копии старой сборки через `GNAURAL_EXE` (300 с при этом зелёные), зелёный на новой; `dumpdrift.cjs` — 0 на всех длинах; дамп трека Forest (25 мин) старым и новым движком совпадает побайтно; оба живых пробника триажа зелёные; рендер короткого и 8-часового файла старым и новым движком — WAV совпадают побайтно; GnauralCore `bun run test` с `GNAURAL_AUDIO_TESTS=1`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LFJ1.2",
+      "phase": "1. Исправление",
+      "title": "writeRefs и rewriteLog журнала версий — через renameOverBusyTarget (LFJ-D5) + юниты",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/version-log-store.ts",
+        "GnauralCore/server/version-log-store.test.ts"
+      ],
+      "verify": "юниты по образцу QF8 из `project-store.test.ts`, предпосылка «держатель роняет голый rename» проверяется на месте: держатель отпустил через 60 мс — append проходит, указатель обновлён; не отпускает — отказ с кодом EPERM за ограниченный срок, коммит на диске, повтор с тем же `cid` даёт `skipped=1` и обновляет указатель, очередь не заклинило; то же для сборки журнала (GC); красные на коде до правки (копия файла); `refs-busy.ts` — 0 отказов из 300; GnauralCore `bun run test`; MindWaveCore/server `bun run test` и `bun run typecheck`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LFJ2.1",
+      "phase": "2. Корпус, замок, приёмка",
+      "title": "Пересев корпуса mindwave (LFJ-D6) и повтор ночного случая: T-05 с откатом",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LFJ1.1",
+        "LFJ1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/corpus/forest (не в git)",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "порядок `uitest/README.md`: корпус gnauralcity на посеве (sha сверен) → старый `corpus/forest` переименован → `corpus-seed --from-host=gnauralcity` → `corpus-seed-persist` → `corpus-warmup` → `corpus-rollback --label=PRE-reseed` с ok=true → старая копия удалена по литеральному полному пути; затем T-05 корпус-раннером под `mem-guard.ps1`, без соседей: откат после него ok=true, файл равен посеву. Красное самого фазза, не связанное с журналом, — отдельная находка, а не провал шага.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LFJ2.2",
+      "phase": "2. Корпус, замок, приёмка",
+      "title": "Регрессионный замок scenario-long-file-journal.ts: [1] контроль, [2] замыкающая точка 15000 с, [3] вторая точка в файле 8 ч, [4] refs.json занят",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LFJ1.1",
+        "LFJ1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-long-file-journal.ts"
+      ],
+      "verify": "регрессионный замок `uitest/src/scenario-long-file-journal.ts` (хост gnauralcity, своя песочница и свои файлы). Раунды: [1] контроль — замыкающая точка на 400 с; [2] она же на 15000 с; [3] файл 8 ч, вторая точка на 15000 с. В каждом: правка дошла до файла → закрыть → открыть → отмена доступна, число шагов в журнале прежнее, шага `unlogged-write` нет, Ctrl+Z возвращает прежнее время. [4] `refs.json` держит открытым другой процесс, отпускает через 200 мс: append отвечает 200, указатель обновлён; предпосылка — голый `rename` при держателе отказывает. Verify: красный на коде до LFJ1.1 и LFJ1.2 (старый exe через `GNAURAL_EXE`, `version-log-store.ts` копией; падают [2], [3], [4], [1] зелёный), зелёный дважды.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LFJ2.3",
+      "phase": "2. Корпус, замок, приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0153 и /qa close F-0152",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "LFJ2.1",
+        "LFJ2.2"
+      ],
+      "artifacts": [],
+      "verify": "Владелец принял. До доклада — полная цепочка: GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1, MindWaveCore/server test и typecheck, HostKitCore bun run test, typecheck и build обоих хостов (по очереди), validate-qa. Затем /qa close F-0153 и /qa close F-0152: T-id замка, guards QA-I123 и QA-I74, профиль fast.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-24",
+      "note": "План и леджер написаны по /qa plan F-0153 F-0152. Кода программы не менялось; исправления проверены на пробных копиях вне рабочего дерева. Пробники и выводы — uitest/artifacts/triage-2026-12-24-f0153-f0152."
+    }
+  ]
+}
