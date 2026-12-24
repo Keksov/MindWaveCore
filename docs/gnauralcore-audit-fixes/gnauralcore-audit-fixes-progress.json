@@ -246,7 +246,7 @@
       "id": "GAF3.1",
       "phase": "3. Слой дорожек",
       "title": "Хранение настроек дорожек — отдельный модуль",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "GAF1.3"
@@ -256,16 +256,23 @@
         "GnauralCore/ui/composables/lane-settings-store.ts"
       ],
       "verify": "имена ключей и секций прежние (`view-keys.test.ts`, `project-sections.test.ts`), тест GAF1.1 зелёный без правки. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-25",
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Новый ui/composables/lane-settings-store.ts: один помощник storedSetting (секция + локальная копия) на спектр, диапазон, окно, микс и скрытия линта, разбор значения один на оба источника; чтение секций (F-0167) и запись раскладки на оба адреса — там же. use-gtrack-lanes.ts: 6002 → 5527 строк. Разбор раскладки (голоса, пометка журнала) и след шагов остались у слоя. GnauralCore: см. коммит GAF3.1.",
+        "Единственное отличие разбора: негодные (нечисловые) id в ЛОКАЛЬНОЙ копии микса теперь отсеиваются, как и в секции; пишет эту копию только сам редактор из множества чисел.",
+        "Сличение старого слоя (копия дерева 6c17c57) и нового: одна и та же случайная цепочка жестов, сбоев сети, внешних правок и смен файла поверх настоящего серверного модуля и виртуальных часов; сверяются все запросы, записи localStorage, след журнала и состояние экрана. 28 цепочек по 400 жестов — ни одного расхождения. Три намеренные порчи нового модуля сличение ловит (6, 2 и 2 цепочки из 7). Скрипты — uitest/artifacts/audit-2026-12-24-gnauralcore/gaf3diff.",
+        "Тест GAF1.1 (section-read-failure, 22) и view-keys зелёные без правки; project-sections.test.ts дополнен новой формой вызова (имя секции — свойство описания настройки), прежние проверки не ослаблены. Новый lane-settings-store.test.ts — 5 тестов.",
+        "GnauralCore, деревья ui и server двумя процессами разом: ui 2647 pass / 0 fail; server 900 pass / 10 skip / 1 fail — spectrogram-session.test.ts «a localized edit keeps the analysisId»: его код (gnaural-changed-range.ts, spectrogram-session.ts) в эту минуту правит соседняя сессия (незакоммиченные файлы), мои файлы он не читает.",
+        "Typecheck MindWaveCore/ui, Gnauralcity/ui, MindWaveCore/server — 0; build обоих хостов — 0."
+      ]
     },
     {
       "id": "GAF3.2",
       "phase": "3. Слой дорожек",
       "title": "Выделение, мультивыделение и фокус — отдельный модуль",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "GAF3.1"
@@ -275,7 +282,7 @@
         "GnauralCore/ui/composables/lane-selection.ts"
       ],
       "verify": "тесты выделения и фокуса зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -490,6 +497,10 @@
     {
       "at": "2026-12-25",
       "note": "Фаза 2 закончена: GAF2.1, GAF2.2. Следующий шаг — GAF3.1."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "GAF3.1 сделан. Для фазы 3 заведено сличение старого и нового слоя на случайных цепочках жестов (gaf3diff в папке проб) — им проверяется каждый следующий шаг."
     }
   ]
 }

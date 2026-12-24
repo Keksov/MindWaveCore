@@ -87,15 +87,15 @@ a row too many or missing is red). This table is the COMPONENT's sections only; 
 | Section        | Owner (writer)                                   | Shape                                                          | Since |
 |----------------|--------------------------------------------------|----------------------------------------------------------------|-------|
 | `gtrackLanes`  | gtrack lanes (`use-gtrack-lanes.ts`)             | `{lanes: StoredLane[], journalAt: string \| null}` — legacy `StoredLane[]` still read (= no stamp) | PR2.1, QF2 |
-| `laneSpectrum` | per-lane spectrum overrides (`use-gtrack-lanes`) | `Record<laneId, SpectrogramSettings>`                          | PR2.1 |
-| `mixExcluded`  | overall-mix exclusions (`use-gtrack-lanes`)      | `{excluded: number[], journalAt: string \| null}` (voice ids) — legacy `number[]` still read | PR2.1, QF2 |
+| `laneSpectrum` | per-lane spectrum overrides (`lane-settings-store.ts`) | `Record<laneId, SpectrogramSettings>`                          | PR2.1 |
+| `mixExcluded`  | overall-mix exclusions (`lane-settings-store.ts`)      | `{excluded: number[], journalAt: string \| null}` (voice ids) — legacy `number[]` still read | PR2.1, QF2 |
 | `waveform`     | Tracks tab display prefs (`TracksPanel.vue`)     | `{mode, scales, colors, opacities, minimap, link, both}`       | PR2.3 |
 | `viewTracks`   | Tracks tab spectrogram viewport                  | `{time: {startSec,endSec}\|null, freq: {lo,hi}\|null}`         | PR2.3 |
 | `voiceState`   | voice colour/hidden/muted (`use-voice-state.ts`) | `Record<voiceId, {color?, hidden?, muted?}>`                   | PR2.4 |
 | `panelLayout`  | panel dock layout tree (`use-project-panel-layout.ts` → `@panel/use-panel-layout`) | `{v: 1, root: LayoutNode}` (см. `@panel/layout-model.ts`) | PL6.1 |
-| `lintIgnores`  | hidden lint diagnostics (`use-gtrack-lanes`)     | `{voiceId, rule}[]`                                            | LP3.2 |
-| `laneSpectrumRange` | per-lane manual spectrum bounds (`use-gtrack-lanes`) | `Record<laneId, {startHz?, stopHz?}>` (only set fields) | SA2.1 |
-| `laneSpectrumWindow` | per-lane auto-window seed (`use-gtrack-lanes`) | `Record<laneId, number>`                                    | SA3.1 |
+| `lintIgnores`  | hidden lint diagnostics (`lane-settings-store.ts`)     | `{voiceId, rule}[]`                                            | LP3.2 |
+| `laneSpectrumRange` | per-lane manual spectrum bounds (`lane-settings-store.ts`) | `Record<laneId, {startHz?, stopHz?}>` (only set fields) | SA2.1 |
+| `laneSpectrumWindow` | per-lane auto-window seed (`lane-settings-store.ts`) | `Record<laneId, number>`                                    | SA3.1 |
 | `graphLayout`  | drag-bar orders of blocks, channels and lane graphs (`use-graph-layout.ts`) | `{v: 1, blocks?, channels?: {waveform?, spectrogram?}, laneGraphs?}` | GD1.2 |
 | `overallGraphs` | overall wave/spectrum folded and hidden (`use-overall-graphs.ts`) | `{wave, spectrum, waveHidden, spectrumHidden}` (booleans) | NP5.4 |
 
@@ -155,7 +155,7 @@ host-prefixed ones; `validate-qa.js` — the table above is exactly the registry
    seed**. Example: waveform prefs in `TracksPanel.vue` (PR2.3).
 3. **Migrating legacy per-file data** — localStorage stays as a transition safety net; on open,
    section-absent ⇒ one-time seed from localStorage; section-present (even empty!) ⇒ section wins.
-   Example: lanes in `use-gtrack-lanes.ts` (PR2.1). For data that lived INSIDE the source file,
+   Example: the lane settings in `lane-settings-store.ts` (PR2.1). For data that lived INSIDE the source file,
    seed once from the file and stop writing the file (voice-state, PR2.4).
 
 ## Hard don'ts
