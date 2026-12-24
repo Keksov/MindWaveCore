@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "platform": "win64",
   "workerProtocol": 1,
-  "generatedAtUtc": "2026-12-24T20:50:44Z",
+  "generatedAtUtc": "2026-12-24T23:00:20Z",
   "sourceDir": "C:\\projects\\KKMindWave\\SpectrumCore\\build\\win64",
   "files": [
     {
       "name": "SpectrumCoreFftwWorkerProbe.exe",
       "bytes": 2715639,
-      "sha256": "137306425ae38d9214b3a7c9130a723864ed1712577fb053c1ec119c42947b8e"
+      "sha256": "cc63c8d662250c7985798cea28a79678e2337e45123171dcad9c1dc3cea3c22e"
     },
     {
       "name": "LibSndFile-64.dll",

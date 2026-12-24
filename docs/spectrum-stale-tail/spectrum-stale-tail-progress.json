@@ -140,7 +140,7 @@
       "id": "SST1.3",
       "phase": "1. Исправления",
       "title": "Opus с русским именем в SpectrumCore.exe (SST-D8; F-0170)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -149,15 +149,21 @@
       ],
       "verify": "тест (он работает в кодовой странице системы, как утилита) открывает все пять форматов под русским именем и получает те же отсчёты, что под латинским; Opus красный до правки; на машине, где кириллицы нет в кодовой странице, — громкий пропуск; `SpectrumCore.exe` открывает русский Opus; T-234 зелёный (воркер не сломан); пять суит.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "SpectrumCore c8aaaeb: имя для op_open_file переводится в UTF-8 внутри OpusLoadChannel.",
+        "SpectrumCoreAudioReaderTests: новый TestRussianNames — wav, flac, ogg, mp3, opus под именем «Тихий звук» дают те же отсчёты, что под латинским; кодовой страницы без кириллицы — громкий SKIPPED. На прежнем читателе 35/37 — красен только opus (op_open_file err -129), на новом 37/37.",
+        "SpectrumCore.exe --input «Тихий звук.opus»: прежняя утилита — код 4, новая — 0; wav, flac, ogg, mp3 — 0 у обеих.",
+        "Пять суит зелёные: unit 6/6 (в том числе 116/116, audio-reader 37/37, wav-map 255/255), golden 56/56, contract 41/41, ensure-range, kernel; эталоны не менялись. run-kernel-locks.ps1 чистит build/win64 — после него unit, golden и contract повторены, чтобы вернуть сборки.",
+        "Воркер у обоих хостов sha256 cc63c8d6… = сборке; T-234 (spectrogram-worker-audit.test.ts) 15/15."
+      ]
     },
     {
       "id": "SST2.1",
       "phase": "2. Замок, приёмка",
       "title": "Регрессионный замок scenario-spectrum-stale-tail.ts и полная цепочка",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SST1.1",
@@ -168,7 +174,7 @@
         "MindWaveCore/uitest/src/scenario-spectrum-stale-tail.ts"
       ],
       "verify": "[1] (все режимы, в том числе обычный с двумя голосами) и [3] красные на коде до правок, [2] (правка громкости местная) и [4] зелёные и там; на новом — зелёный дважды; T-233, T-45, T-153, T-147; полная цепочка: GnauralCore со звуковыми замками, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, `validate-qa`.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -206,6 +212,10 @@
     {
       "at": "2026-12-25",
       "note": "SST1.2 done. SST1.3 начат."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "SST1.3 done (SpectrumCore c8aaaeb), бандл воркера разложен по хостам. SST2.1 начат."
     }
   ]
 }
