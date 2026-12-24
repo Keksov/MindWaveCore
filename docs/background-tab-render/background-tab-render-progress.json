@@ -3,7 +3,7 @@
   "plan": "background-tab-render",
   "planDoc": "background-tab-render-plan.md",
   "title": "Вкладка в фоне дорисовывается, предел памяти держится и после правки (F-0158, F-0161)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-24",
   "updatedAt": "2026-12-24",
   "decisions": [
@@ -148,7 +148,7 @@
       "id": "BTR2.2",
       "phase": "2. Замок, приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0158 и /qa close F-0161",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "BTR2.1"
@@ -156,11 +156,12 @@
       "artifacts": [],
       "verify": "Владелец принял. До доклада — полная цепочка: GnauralCore bun run test, MindWaveCore/server test и typecheck, HostKitCore bun run test, typecheck и build обоих хостов (по очереди), validate-qa. Затем /qa close F-0158 и /qa close F-0161: T-id замка, guards QA-I91 и QA-I90, профиль fast.",
       "startedAt": "2026-12-24",
-      "finishedAt": null,
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
       "evidence": [
+        "Приёмка владельца 2026-12-24: «Принимаю, закрывай F-0158 и F-0161».",
         "Полная цепочка до доклада, по очереди, всё с кодом выхода 0: GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1 — 3476 pass, 0 fail, пропусков нет; MindWaveCore/server test — 123/0; HostKitCore test — 226/0; typecheck MindWaveCore/server, MindWaveCore/ui, Gnauralcity/ui — чисто; build обоих хостов — Build succeeded; validate-qa — OK.",
-        "Осталось: слово владельца, затем /qa close F-0158 и /qa close F-0161."
+        "/qa close: итоговая версия замка перепроверена — красная на коде до правок (21 проверка), зелёная дважды (48/48). F-0158 и F-0161 — fixed; T-229 (сценарий) и T-230 (юниты) заведены в профили fast, full и night; T-151 дополнен; стерегут QA-I91 и QA-I90."
       ]
     }
   ],
@@ -180,6 +181,10 @@
     {
       "at": "2026-12-24",
       "note": "BTR2.2: полная цепочка зелёная, доклад владельцу; ждём приёмку."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "BTR2.2 done: владелец принял, F-0158 и F-0161 закрыты; план завершён."
     }
   ]
 }
