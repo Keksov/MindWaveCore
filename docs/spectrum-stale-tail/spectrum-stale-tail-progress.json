@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-stale-tail",
+  "planDoc": "spectrum-stale-tail-plan.md",
+  "title": "Устаревший хвост спектра, немой отказ и Opus в утилите (F-0168, F-0169, F-0170)",
+  "status": "active",
+  "createdAt": "2026-12-24",
+  "updatedAt": "2026-12-24",
+  "decisions": [
+    {
+      "id": "SST-D1",
+      "title": "Все три — баги, исправляются одним планом",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Слово владельца: «Все три баги, составь один план исправления»."
+    },
+    {
+      "id": "SST-D2",
+      "title": "Узкое окно правки остаётся только у обычного режима",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "В phase, uphase, pitch и reassign устаревшим считается весь изменённый звук (`audioIntervals`). Правило — одна функция «режим данных → окна», её зовут оба места. Новый режим по умолчанию получает широкое окно: ошибиться в эту сторону значит лишний раз пересчитать, а не показать старое."
+    },
+    {
+      "id": "SST-D3",
+      "title": "Правка громкости и правка PCM-голоса остаются местными в любом режиме",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Отдельного условия не нужно: у них `audioIntervals` и так не идёт до конца."
+    },
+    {
+      "id": "SST-D4",
+      "title": "Обычный режим не меняется",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Те же окна, те же сброшенные плитки. Быстрая правка на длинном файле в нём остаётся быстрой, и это держит замок."
+    },
+    {
+      "id": "SST-D5",
+      "title": "Причина отказа показывается там, где должны быть графики",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "WAV и FLAC — вместо «Выберите аудиофайл…»; `.gnaural` — в рамке своего графика, той же, где пишется о зависшем рендере. Нового окна или плашки не заводим."
+    },
+    {
+      "id": "SST-D6",
+      "title": "Текст: «Не удалось показать графики: <причина>»",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Начало переводится (`ru.json`, `en.json`), причина — как её прислал сервер, без перевода. Слова владелец видит на приёмке."
+    },
+    {
+      "id": "SST-D7",
+      "title": "Отменённое открытие, уход вкладки в фон и зависший или остановленный рендер — не отказ файла",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Первые два не показываются (`SPECTROGRAM_OPEN_CANCELLED`, «panel inactive»), у последних свой текст (SLW1.6). Отказ относится к файлу: смена файла и удачное открытие его убирают."
+    },
+    {
+      "id": "SST-D8",
+      "title": "Путь для libopusfile переводится в UTF-8 внутри `OpusLoadChannel`",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Из кодовой страницы программы. Воркеру это ничего не меняет, утилите чинит Opus. Знаков вне кодовой страницы системы утилита не получит и дальше: их теряет командная строка. Поправка к SCA-D6."
+    },
+    {
+      "id": "SST-D9",
+      "title": "Поддержка 24-битных WAV в план не входит",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Находка F-0169 — о молчании программы, а не о формате; поддержка формата — отдельное решение."
+    },
+    {
+      "id": "SST-D10",
+      "title": "Начинать после закрытия плана spectrum-shared-calc (SSC), в одиночку по файлам",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "SSC собирает того же воркера, а сборка раскладывает exe по хостам. План gnauralcore-audit-fixes (GAF) шагами 4.x правит `SpectrogramView.vue` и `WaveformView.vue` — здесь они не меняются. `TracksPanel.vue` GAF мог тронуть: перечитать с HEAD перед SST1.2."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SST1.1",
+      "phase": "1. Исправления",
+      "title": "После правки устаревшим считается весь изменённый звук во всех режимах, кроме обычного (SST-D2, SST-D3, SST-D4; F-0168)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/gnaural-changed-range.ts",
+        "GnauralCore/server/spectrogram-session-patch.test.ts",
+        "GnauralCore/server/gnaural-changed-range.test.ts"
+      ],
+      "verify": "юниты на обоих путях — для каждого режима окна ответа и сброшенные плитки: у обычного прежние, у остальных до конца файла; правка громкости местная во всех режимах; неизвестный режим — широкое окно; новые случаи красные на коде до правки (копия файла); набор `GnauralCore` `bun run test`, `MindWaveCore/server` typecheck.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SST1.2",
+      "phase": "1. Исправления",
+      "title": "Причина отказа — на месте графиков (SST-D5, SST-D6, SST-D7; F-0169)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
+      "verify": "юниты правила — отказ, отмена, фон, зависший и остановленный рендер, смена файла, удача после отказа; живая проба — 24-битный WAV и `.gnaural`, рендер которого отказал; `bun test ui`, typecheck обоих хостов и сервера, build Gnauralcity/ui.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SST1.3",
+      "phase": "1. Исправления",
+      "title": "Opus с русским именем в SpectrumCore.exe (SST-D8; F-0170)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreAudioReader.pas",
+        "SpectrumCore/tests/SpectrumCoreAudioReaderTests.pas"
+      ],
+      "verify": "тест (он работает в кодовой странице системы, как утилита) открывает все пять форматов под русским именем и получает те же отсчёты, что под латинским; Opus красный до правки; на машине, где кириллицы нет в кодовой странице, — громкий пропуск; `SpectrumCore.exe` открывает русский Opus; T-234 зелёный (воркер не сломан); пять суит.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SST2.1",
+      "phase": "2. Замок, приёмка",
+      "title": "Регрессионный замок scenario-spectrum-stale-tail.ts и полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SST1.1",
+        "SST1.2",
+        "SST1.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-spectrum-stale-tail.ts"
+      ],
+      "verify": "[1] и [3] красные на коде до правок, [2] и [4] зелёные и там; на новом — зелёный дважды; T-233, T-45, T-153, T-147; полная цепочка: GnauralCore со звуковыми замками, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, `validate-qa`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SST2.2",
+      "phase": "2. Замок, приёмка",
+      "title": "PAUSE — приёмка владельцем; затем /qa close F-0168, F-0169, F-0170",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SST2.1"
+      ],
+      "artifacts": [],
+      "verify": "Владелец принял. Затем /qa close для F-0168, F-0169 и F-0170: T-id замков, guards QA-I09, QA-I126 и QA-I65, профиль fast.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-24",
+      "note": "План и леджер написаны по слову владельца «Все три баги, составь один план исправления». Код не менялся. Начинать после закрытия плана spectrum-shared-calc (SST-D10)."
+    }
+  ]
+}
