@@ -3,7 +3,9 @@
 // А17 — сервер ждёт процесс проверки датчика (настоящий ProcessManager, подставной дочерний процесс). А18 — страница ждёт
 // подключения устройства (настоящий контроллер сеанса). Часы ускорены (`fast-clock.testing.ts`), числа сроков — свои.
 // А14 — BodyMonitor.exe ждёт пинга сервера: настоящая программа, настоящее время. Без собранной программы тест красный;
-// на машине, где её нет намеренно, — BODYMONITOR_EXE_LOCKS=skip.
+// на машине, где её нет намеренно, — BODYMONITOR_EXE_LOCKS=skip. Её срок стоит, пока не простаивает ни одно ядро, поэтому
+// и тест ждёт её на таких же часах: по настенным 6 с он краснел под чужой нагрузкой на исправной программе (2026-12-24).
+// Морозит программу сам процесс теста: пока на медленной машине запускался помощник, она успевала выйти в свои 2 с.
 //
 // Тест А18 живёт здесь: у BodyMonitorCore нет своего набора, а его `vue` и `pinia` стоят в MindWaveCore/ui. Поэтому
 // контроллер, хранилище устройств и таймер собираются в один временный файл с этими пакетами — у него своя их копия.
@@ -14,7 +16,12 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
 import { ProcessManager } from "../../BodyMonitorCore/server/process-manager"
+import { deviceProcessStarved, exitedWithin, startProcessDeadline } from "../../HostKitCore/server/process-deadline"
 import { installFastClock, type FastClock } from "../../HostKitCore/ui/app/fast-clock.testing"
+import { freezePid, type FreezeAction } from "../uitest/src/freeze-pid"
+
+/** Предел bun на тест: ловит вечное зависание и никого не судит — все сроки здесь на терпеливых или ускоренных часах. */
+const TEST_LIMIT_MS = 180_000
 
 let clock: FastClock
 beforeEach(() => { clock = installFastClock() })
@@ -55,7 +62,7 @@ describe("А17: проверка датчика", () => {
     void clock.sleep(30_000).then(() => { starved = false })
     const result = await new ProcessManager("C:/none", () => () => starved).pingDevice("aa:bb")
     expect({ killed: child.killed, timedOut: result.message?.includes("timed out") ?? false }).toEqual({ killed: false, timedOut: false })
-  })
+  }, TEST_LIMIT_MS)
 
   test("процессор есть, процесс молчит — погашен в прежние 15 с", async () => {
     const child = installChild(60_000, PONG)
@@ -63,7 +70,7 @@ describe("А17: проверка датчика", () => {
     const result = await new ProcessManager("C:/none", () => () => false).pingDevice("aa:bb")
     expect({ killed: child.killed, ok: result.ok, message: result.message }).toEqual({ killed: true, ok: false, message: "Ping timed out after 15000ms." })
     expect(performance.now() - from).toBeLessThan(25_000)
-  })
+  }, TEST_LIMIT_MS)
 })
 
 describe("А18: подключение устройства", () => {
@@ -138,14 +145,16 @@ export { createSessionConnectionController } from ${fromWorkspace("BodyMonitorCo
       globals.localStorage = previous
       await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     }
-  }, 30_000)
+  }, TEST_LIMIT_MS)
 })
 
 describe.skipIf(process.env.BODYMONITOR_EXE_LOCKS === "skip")("А14: BodyMonitor.exe ждёт пинга сервера", () => {
   const exe = resolve(import.meta.dir, "../../BodyMonitorCore/cli/build/x64/BodyMonitor.exe")
-  const freezeScript = resolve(import.meta.dir, "../uitest/src/freeze-pid.ts")
-  const freeze = (aAction: "suspend" | "resume", aPid: number): void => {
-    expect(Bun.spawnSync([process.execPath, freezeScript, aAction, String(aPid)]).exitCode).toBe(0)
+  // Время здесь настоящее: ускоренное увело бы вперёд и срок самого теста.
+  beforeEach(() => { clock.restore() })
+
+  const freeze = (aAction: FreezeAction, aPid: number): void => {
+    expect(freezePid(aAction, aPid)).toEqual({ ok: true, status: 0 })
   }
 
   test("программа стояла 5 с, пинг лежит в трубе — он прочитан раньше приговора; потом тишина — выход в свои 2 с", async () => {
@@ -153,19 +162,22 @@ describe.skipIf(process.env.BODYMONITOR_EXE_LOCKS === "skip")("А14: BodyMonitor
     let output = ""
     const reading = (async () => { for await (const chunk of child.stdout) output += new TextDecoder().decode(chunk) })()
     try {
-      for (let i = 0; i < 200 && !output.includes("server_ready"); i += 1) await Bun.sleep(50)
+      let late = false
+      const cancel = startProcessDeadline({ pid: child.pid, timeoutMs: 10_000, starved: deviceProcessStarved(child.pid), onExpired: () => { late = true } })
+      while (!output.includes("server_ready") && !late) await Bun.sleep(20)
+      cancel()
+      expect(output).toContain("server_ready")
       freeze("suspend", child.pid)
       await Bun.sleep(5_000)
       child.stdin.write('{"cmd":"ping"}\n')
       child.stdin.flush()
-      const resumedAt = Date.now()
       freeze("resume", child.pid)
-      await child.exited
+      const exited = await exitedWithin(child, 6_000, deviceProcessStarved(child.pid))
+      if (!exited) child.kill()
       await reading
-      expect(output).toMatch(/server_ready[\s\S]*"cmd":"ping","ok":true[\s\S]*server_timeout/)
-      expect(Date.now() - resumedAt).toBeLessThan(6_000)
+      expect({ exited, output }).toEqual({ exited: true, output: expect.stringMatching(/server_ready[\s\S]*"cmd":"ping","ok":true[\s\S]*server_timeout/) })
     } finally {
       child.kill()
     }
-  }, 30_000)
+  }, TEST_LIMIT_MS)
 })
