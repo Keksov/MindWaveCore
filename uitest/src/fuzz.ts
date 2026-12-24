@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { startHangClock } from "./hang-clock.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { checkScheduleInvariant } from "./schedule-invariant.ts"
 
@@ -163,6 +164,8 @@ try {
     const chunkMs = Math.min(CHUNK_MS, deadline - Date.now())
     const chunkSeed = args.seed + chunkIndex
     chunkIndex += 1
+    // F-0152: срок «страница не ответила» не тратится, пока стоит вся машина (hang-clock.ts).
+    const hangClock = startHangClock(chunkMs + 20_000, "uitest-hang")
     try {
       await Promise.race([
         page.evaluate(
@@ -191,7 +194,7 @@ try {
             }),
           { seed: chunkSeed, durationMs: chunkMs },
         ),
-        new Promise<string>((_, aReject) => setTimeout(() => aReject(new Error("uitest-hang")), chunkMs + 20_000)),
+        hangClock.expired,
       ])
     } catch (error) {
       const message = String(error)
@@ -213,6 +216,9 @@ try {
       // Страница может упасть и здесь, между проверкой флага и паузой: пауза не должна бросать.
       await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
       await page.waitForTimeout(1000).catch(() => {})
+    } finally {
+      hangClock.stop()
+      if (hangClock.stoodMs() > 0) console.log(`[fuzz] раннер сам стоял ${hangClock.stoodMs()} мс (chunk seed ${chunkSeed}) — в срок страницы не засчитано`)
     }
     if (!pageCrashed && !page.url().includes(args.route)) {
       await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})

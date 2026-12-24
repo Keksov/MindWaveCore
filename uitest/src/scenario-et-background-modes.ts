@@ -34,7 +34,7 @@ import { chromium, type Page } from "playwright"
 
 import { clickEditorTab, preloadFixture } from "./app-driver.ts"
 import {
-  check, finish, frameDrawn, gnauralXml, hourglasses, info, newRunMark, openAppWindow, removeOwnSandbox, say, showsMark, sleep, startTrail, waitUntil,
+  check, editBaseFreq, finish, frameDrawn, gnauralXml, hourglasses, info, newRunMark, openAppWindow, openTrackEditor, removeOwnSandbox, say, showsMark, sleep, startTrail, waitUntil,
   type AppWindow, type Waited,
 } from "./et-scenario-kit.ts"
 import { viewKey } from "./hosts.ts"
@@ -244,8 +244,8 @@ try {
   // ══ «Держит всё»: сверх бюджета откатывается самая давняя фоновая ════════════════════════════════
   // Бюджет сессии — 3 ГБ по различным копиям звука (SWR-D14); копия — на файл И КАНАЛ, стерео-файл 3600 с —
   // ≈1.27 ГБ. Два таких файла помещаются (≈2.5 ГБ), третий — нет (≈3.8 ГБ): на его открытии откатывается самая
-  // давняя ФОНОВАЯ (файл 1), показанный (3) и более новая фоновая (2) целы. Возврат к файлу 1 снова переполняет
-  // бюджет, и откатывается следующая самая давняя фоновая (файл 2), но не показанный файл 1.
+  // давняя ФОНОВАЯ (файл 1), остальные целы. Возврат к файлу 1 открывает его готовый WAV отображением (QA-I115):
+  // бюджета он не занимает, и откатывать больше некого.
   say("══ режим «Держит всё»: бюджет памяти анализов (ET-D24)")
   await win.page.close()
   await win.context.close()
@@ -265,10 +265,19 @@ try {
     const drawnOf = async (aFixture: Fixture): Promise<Waited<boolean>> =>
       await waitUntil(async () => { await trail.pump(); return await showsMark(budgetWin.page, aFixture.stem) && await frameDrawn(budgetWin.page) }, (aOk) => aOk, 240_000, 250)
     const names = (aList: readonly { file: string }[]): string => [...new Set(aList.map((aE) => aE.file))].join(", ") || "(ничего)"
+    // F-0157 (триаж 2026-12-24): с F-0138 (QA-I115) анализ готового WAV отображён и частной памяти не держит — одно
+    // открытие бюджета не занимает. Свою копию звука анализ получает от заплатки: правка первой точки меняет звук
+    // с начала, и кусок заплатки — весь файл, те же ≈1.27 ГБ, на которые рассчитана фаза.
+    const patchLines = (aFromMark: number): number => trail.since(aFromMark, /server \| patch solo=\S+ .*ranges=/u).length
     for (const [index, file] of longs.entries()) {
       const before = evictions(budgetMark).length
       await preloadFixture(budgetWin.page, file.path)
       const drawn = await drawnOf(file)
+      const editMark = trail.mark()
+      await openTrackEditor(budgetWin.page)
+      await editBaseFreq(budgetWin.page, "0:0", String(231 + index * 7 + (Date.now() % 97) / 10), "0:1")
+      const patched = await waitUntil(async () => { await trail.pump(); return patchLines(editMark) }, (aN) => aN >= 2, 120_000, 250)
+      check(`предусловие: правка файла ${index + 1} легла заплатками (своя копия звука)`, patched.ok, `заплаток ${patched.value} за ${patched.ms} мс`)
       await sleep(1500) // вытеснение идёт следом за открытием анализов — дать ему дойти до следа
       await trail.pump()
       info(`открыт ${file.stem}: кадр за ${drawn.ms} мс; новые вытеснения по бюджету: ${names(evictions(budgetMark).slice(before))}`)
@@ -277,8 +286,19 @@ try {
           drawn.ok && evictions(budgetMark).length === 0, `вытеснений: ${evictions(budgetMark).length}`)
       }
     }
+    // Предел сверяется при ОТКРЫТИИ анализа (F-0161): копию третьего файла добавила правка, и заметит её следующее
+    // открытие. Короткий четвёртый файл — такое открытие, своей копии у него нет.
+    const [shorty] = await makeFiles("budget-short", 1, 30)
+    // Запросы к откатанному считаются отсюда: до этого места откатов нет (контроль выше). Правка сама даёт след
+    // «unknown analysis» — reconfigure меняет номер анализа, пока запрос к прежнему в пути; к бюджету он не относится.
+    await trail.pump()
+    const evictMark = trail.mark()
+    await preloadFixture(budgetWin.page, shorty!.path)
+    await drawnOf(shorty!)
+    await sleep(1500)
+    await trail.pump()
     const afterThird = evictions(budgetMark)
-    check("третий файл (≈3.8 ГБ вместе) превысил бюджет: откатана САМАЯ ДАВНЯЯ фоновая — файл 1; показанный (3) и более новая фоновая (2) целы",
+    check("третий файл (≈3.8 ГБ вместе) превысил бюджет: откатана САМАЯ ДАВНЯЯ фоновая — файл 1; более новые фоновые (2, 3) и показанный целы",
       afterThird.length > 0 && afterThird.every((aE) => aE.file === `${longs[0]!.stem}.gnaural`),
       `вытеснено: ${names(afterThird)} (decodedMB перед откатом: ${afterThird.map((aE) => aE.decodedMb).join(", ")})`)
     check("после отката бюджет соблюдён: последняя запись следа уже не выше предела — анализы файла 1 откатаны ЦЕЛИКОМ (копия одного файла — две, по каналам)",
@@ -289,12 +309,12 @@ try {
     await sleep(1500)
     await trail.pump()
     const afterReturn = evictions(markReturn)
-    check("возврат к откатанному файлу 1: анализы открыты заново и кадр нарисован; в ответ откатан следующий самый давний — файл 2, не показанный файл 1",
-      back.ok && afterReturn.length > 0 && afterReturn.every((aE) => aE.file === `${longs[1]!.stem}.gnaural`),
+    check("возврат к откатанному файлу 1: анализы открыты заново и кадр нарисован; открытие отображено и бюджета не занимает — больше никто не откатан",
+      back.ok && afterReturn.length === 0 && trail.since(markReturn, /server \| open solo=mix acquireMs=/u).length > 0,
       `кадр за ${back.ms} мс; вытеснено: ${names(afterReturn)}`)
     check("бюджетная фаза: запросов к откатанному анализу нет, ошибок страницы нет",
-      trail.since(budgetMark, /request for unknown analysis/u).length === 0 && budgetWin.errors.length === 0,
-      `запросов к неизвестному анализу: ${trail.since(budgetMark, /request for unknown analysis/u).length}; ошибок: ${budgetWin.errors.slice(0, 2).join(" | ")}`)
+      trail.since(evictMark, /request for unknown analysis/u).length === 0 && budgetWin.errors.length === 0,
+      `запросов к неизвестному анализу: ${trail.since(evictMark, /request for unknown analysis/u).length}; ошибок: ${budgetWin.errors.slice(0, 2).join(" | ")}`)
     await budgetWin.page.close()
   }
 } finally {

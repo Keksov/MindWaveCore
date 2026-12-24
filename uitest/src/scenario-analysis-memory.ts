@@ -13,6 +13,11 @@
 // анализ закрывают. Наборы обходятся без повторов (путь по вершинам 4-куба без пустого набора), так что тёплых
 // попаданий нет и каждая смена — новая память.
 //
+// Давление — ПРАВКОЙ (F-0160, триаж 2026-12-24). С F-0138 (QA-I115) анализ готового WAV отображён и частной памяти не
+// держит (decodedMB=0): одна смена набора бюджета больше не занимает, и сценарий мерил пустоту. Свою копию анализ
+// получает от заплатки. Поэтому перед каждой сменой набора — правка базовой частоты первой точки звучащего голоса:
+// изменённый кусок велик, заплатка ложится в частную память показанных анализов, а смена набора их закрывает.
+//
 // Раскладка: свой файл (имя с отметкой прогона — след хоста общий с запущенной программой владельца, AGENTS.md) из
 // четырёх бинауральных голосов по 600 с — 105,8 МБ на канал; четыре полосы без соло-графиков (soloMode off), общий
 // спектр. Порог ставится ручкой в 1 ГБ (9 копий): нагрузка на машину меньше, чем на умолчании 3 ГБ (сценарий родился
@@ -37,6 +42,7 @@ import { join } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
+import { baseFreqCell, editBaseFreq } from "./et-scenario-kit.ts"
 import { firstOpen, openForest, putSection } from "./pcm-clip-kit.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { createUiDiagCursor } from "./ui-diag-trail.ts"
@@ -208,8 +214,43 @@ try {
   const ourNothingEvicted = (aKeep: 0 | 1): string[] =>
     lines.filter((aLine) => aLine.includes("only shown files left — nothing evicted") && aLine.includes(`budgetMB=${BUDGET_GB * 1000} keepClosedShown=${aKeep}`))
 
+  /** Правка звучащего голоса: заплатка показанных анализов — их частная копия куска (строки «patch solo=<набор> … ranges=»). */
+  let edits = 0
+  const patchesOf = (aLabel: string): number =>
+    lines.filter((aLine) => aLine.includes(`server | patch solo=${aLabel} `) && aLine.includes("ranges=")).length
+  const editAudible = async (aMask: number): Promise<number> => {
+    const lane = voices.findIndex((_, aBit) => (aMask & (1 << aBit)) !== 0)
+    const label = labelOf(aMask)
+    const before = patchesOf(label)
+    edits += 1
+    // Редактор показывает одну дорожку: кнопка на полосе нужной переводит его на неё.
+    const cell = baseFreqCell(page, `${voices[lane]!.id}:0`)
+    if (!(await cell.isVisible().catch(() => false))) {
+      await page.locator(`[data-gtrack-lane-bar="${lane + 1}"] button:has(i:text-is("edit_note"))`).first().click({ timeout: 15_000 })
+      await cell.waitFor({ timeout: 20_000 })
+    }
+    await editBaseFreq(page, `${voices[lane]!.id}:0`, String(Math.round((200 + edits * 3 + freqShift) * 1000) / 1000), `${voices[lane]!.id}:1`)
+    const started = Date.now()
+    while (patchesOf(label) === before && Date.now() - started < STEP_CEILING_MS) {
+      await pumpTrail()
+      await sleep(POLL_MS)
+    }
+    let seen = patchesOf(label)
+    let quietFrom = Date.now()
+    while (Date.now() - quietFrom < SETTLE_MS && Date.now() - started < STEP_CEILING_MS) {
+      await pumpTrail()
+      await sleep(POLL_MS)
+      if (patchesOf(label) !== seen) {
+        seen = patchesOf(label)
+        quietFrom = Date.now()
+      }
+    }
+    return seen - before
+  }
+
   const step = async (aIndex: number): Promise<boolean> => {
     const from = path[aIndex - 1]!
+    const patched = await editAudible(from)
     const to = path[aIndex]!
     const laneIndex = Math.log2(from ^ to)
     const label = labelOf(to)
@@ -233,8 +274,8 @@ try {
       }
     }
     const opened = freshOpens(label) - before
-    say(`    смена ${aIndex}: полоса ${laneIndex + 1}, набор ${label} — новых анализов ${opened} за ${Date.now() - started} мс; вытеснений своего файла всего ${ownEvictions().length}`)
-    return opened >= 2
+    say(`    смена ${aIndex}: заплаток прежнего набора ${patched}; полоса ${laneIndex + 1}, набор ${label} — новых анализов ${opened} за ${Date.now() - started} мс; вытеснений своего файла всего ${ownEvictions().length}`)
+    return opened >= 2 && patched > 0
   }
 
   // ---- основная фаза: порог 1 ГБ, «не освобождать» выключено ----

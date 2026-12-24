@@ -11,7 +11,7 @@
 //
 // МЕРА (SWR-D7 в объёме SWR-D9; пункты о приоритете idle, обрыве и кэше брошенного — замки editor-tabs):
 //   [КОНТРОЛЬ] одиночное спокойное открытие длинного файла рисуется, и его рендер в следе настоящий
-//       («ОТРЕНДЕРЕН ЗАНОВО»): без этого красный ниже мог бы значить сломанную сборку, а не гонку;
+//       («render завершён файл=…»): без этого красный ниже мог бы значить сломанную сборку, а не гонку;
 //   [ЖЕСТ] A1, A2, A3 (длинные: рендер — секунды-десятки секунд) и C (короткий: доли секунды) подряд
 //       через 0.3 с тем же действием стора, что и диалог открытия (selectExternalPath);
 //   [СЛЕПОТА] ни одного снимка, где показан C, а на месте графиков нет ни графика, ни часов, ни
@@ -19,7 +19,7 @@
 //   [ПОРЯДОК] графики C нарисованы РАНЬШЕ, чем в следе появилась строка окончания рендера A2 и A3 —
 //       сравнивается порядок событий, а не секунды (риск плана «многоядерная машина»): длинный и
 //       короткий рендеры разведены специально. Чтобы сравнение не прошло само собой, после «C нарисован»
-//       строки окончания A2 и A3 ДОЖИДАЮТСЯ — и обязаны сказать «ОТРЕНДЕРЕН ЗАНОВО»: рендер был, и был
+//       строки окончания A2 и A3 ДОЖИДАЮТСЯ — и обязаны быть «render завершён файл=…» (F-0155): рендер был, и был
 //       настоящий, а не взят из кэша.
 //
 // Частоты фикстур сдвинуты на случайную долю герца на прогон: содержимое каждого прогона своё, рендер
@@ -161,7 +161,12 @@ const select = async (aPage: Page, aPath: string): Promise<void> => {
 
 const stemOf = (aPath: string): string => aPath.split(/[\\/]/u).pop()!.replace(/\.gnaural$/u, "")
 
-/** Строки следа об окончании рендера своих файлов: `wav <как> … файл=<имя>-<адрес>.wav`. */
+/**
+ * Строки следа об окончании НАСТОЯЩЕГО рендера своих файлов: `render завершён файл=<имя>.gnaural pid=…` — её пишет единый
+ * пропуск, когда кончился процесс. Прежний признак «wav ОТРЕНДЕРЕН ЗАНОВО» зависел от того, какой из ждущих дождался:
+ * с F-0130 первое открытие страницы отменяется перебившим его вторым, и тот же рендер подписан «wav дождался чужого
+ * рендера» (F-0155, триаж 2026-12-24).
+ */
 const trailCursor = createUiDiagCursor(uiDiagTrail)
 // `at` — метка времени САМОЙ строки (её пишет сервер), а не момент чтения: опрос следа запаздывает, и
 // строка, записанная до «C нарисован», могла бы прочитаться после.
@@ -169,9 +174,9 @@ const renderEnds = new Map<string, { readonly line: string; readonly at: number 
 const lineTime = (aLine: string): number => Date.parse(aLine.slice(0, aLine.indexOf(" ")))
 const pumpTrail = async (aStems: readonly string[]): Promise<void> => {
   for (const line of await trailCursor.take()) {
-    if (!line.includes("server | wav ")) continue
+    if (!line.includes("server | render завершён ")) continue
     for (const stem of aStems) {
-      if (line.includes(`файл=${stem}-`) && !renderEnds.has(stem)) renderEnds.set(stem, { line, at: lineTime(line) })
+      if (line.includes(`файл=${stem}.gnaural `) && !renderEnds.has(stem)) renderEnds.set(stem, { line, at: lineTime(line) })
     }
   }
 }
@@ -208,7 +213,7 @@ try {
   await pumpTrail([stemOf(control)])
   const controlEnd = renderEnds.get(stemOf(control))
   check(
-    drawn(controlState, control) && controlEnd?.line.includes("ОТРЕНДЕРЕН ЗАНОВО") === true,
+    drawn(controlState, control) && controlEnd !== undefined,
     `[КОНТРОЛЬ] спокойное открытие длинного файла нарисовано за ${Date.now() - controlStarted} мс, рендер настоящий — ` +
       `${brief(controlState)}; след: ${controlEnd?.line.slice(0, 160) ?? "НЕТ строки окончания рендера"}`,
   )
@@ -266,7 +271,7 @@ try {
     say(`    ${stem}: ${end === undefined ? "строки окончания рендера НЕТ" : `+${end.at - startedAt} мс — ${end.line.slice(0, 150)}`}`)
     if (index === 0) continue // A1 — первый брошенный; мера плана — A2 и A3
     check(
-      end?.line.includes("ОТРЕНДЕРЕН ЗАНОВО") === true && cDrawnAt !== null && end.at > cDrawnAt,
+      end !== undefined && cDrawnAt !== null && end.at > cDrawnAt,
       `[ПОРЯДОК] C нарисован раньше окончания настоящего рендера ${stem}`,
     )
   }

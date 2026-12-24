@@ -19,7 +19,7 @@
 import { execSync } from "node:child_process"
 import { copyFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { chromium } from "playwright"
 
@@ -50,6 +50,9 @@ await copyFile(
 )
 const sandbox = await startSandboxServer({ port: PORT, sandboxDir: bigDir, copyFixtures: false })
 const fixture = sandbox.fixturePaths[0]!
+const sandboxName = basename(bigDir)
+/** Потолок ожидания рендера открытия — страховка от зависания, не порог качества. */
+const OPEN_RENDER_CEILING_MS = 240_000
 
 /** Живые процессы рендера прямо сейчас: pid -> командная строка (по ней видно, ЧТО он рендерит). */
 const liveRenders = (): Map<number, string> => {
@@ -62,7 +65,9 @@ const liveRenders = (): Map<number, string> => {
     )
     for (const line of out.split(/\r?\n/u)) {
       const [pid, ...rest] = line.trim().split("|")
-      if (pid !== undefined && /^\d+$/u.test(pid)) found.set(Number(pid), rest.join("|"))
+      // Только рендеры ЭТОЙ песочницы (её имя — в путях командной строки): чужой Gnaural.exe не ответ на вопрос.
+      const cmd = rest.join("|")
+      if (pid !== undefined && /^\d+$/u.test(pid) && cmd.includes(sandboxName)) found.set(Number(pid), cmd)
     }
   } catch {
     // перепись не удалась — пропускаем такт, а не роняем замер
@@ -84,8 +89,21 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
   await page.waitForTimeout(1000)
+  const openMark = (await completeTrailLines()).length
   await preloadFixture(page, fixture)
-  await page.waitForTimeout(4000)
+  // F-0154 (триаж 2026-12-24): рендер ОТКРЫТИЯ обязан кончиться до правки. Прежде здесь стояли 4 с, а он длится до
+  // 11 с: правка заставала его идущим, и «одновременно» шли рендеры ДВУХ РАЗНЫХ содержимых — прежний, уже
+  // пониженный до idle (законно, QA-I91/QA-I109), и новый. Замок же про одно содержимое (F-0033, QA-I38).
+  const openStarted = Date.now()
+  for (;;) {
+    const ended = (await completeTrailLines()).slice(openMark)
+      .some((aLine) => aLine.includes(`server | render завершён файл=${basename(fixture)}`))
+    if (ended && liveRenders().size === 0) break
+    if (Date.now() - openStarted > OPEN_RENDER_CEILING_MS) throw new Error("рендер открытия не кончился — мерить нечего")
+    await sleep(250)
+  }
+  console.log(`рендер открытия кончился за ${Date.now() - openStarted} мс`)
+  await sleep(1000)
   trailMark = (await completeTrailLines()).length
 
   console.log("правим точку и следим за процессами рендера 60 с...")
