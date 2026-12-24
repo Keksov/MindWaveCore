@@ -79,7 +79,7 @@
       "id": "LFJ1.2",
       "phase": "1. Исправление",
       "title": "writeRefs и rewriteLog журнала версий — через renameOverBusyTarget (LFJ-D5) + юниты",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -88,15 +88,20 @@
       ],
       "verify": "юниты по образцу QF8 из `project-store.test.ts`, предпосылка «держатель роняет голый rename» проверяется на месте: держатель отпустил через 60 мс — append проходит, указатель обновлён; не отпускает — отказ с кодом EPERM за ограниченный срок, коммит на диске, повтор с тем же `cid` даёт `skipped=1` и обновляет указатель, очередь не заклинило; то же для сборки журнала (GC); красные на коде до правки (копия файла); `refs-busy.ts` — 0 отказов из 300; GnauralCore `bun run test`; MindWaveCore/server `bun run test` и `bun run typecheck`.",
       "startedAt": "2026-12-24",
-      "finishedAt": null,
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore 9963d7f. writeRefs и rewriteLog зовут renameOverBusyTarget из project-store.ts (LFJ-D5), своей копии повтора нет. Сверх плана: отказавшая сборка убирает временный .seg-gcnew-* — прежде рядом оставалась полная копия журнала. Файл «только для чтения» теперь отвечает 403 вместо 500, как project.scp.json; клиент этот код уже знает (write-retry.ts).",
+        "Юниты в version-log-store.test.ts — 4 (держатель — настоящий хэндл, в каждом на месте проверено, что голый rename даёт EPERM): refs.json отпущен через 60 мс — append проходит после ухода держателя, указатель обновлён; не отпущен — EPERM не раньше 600 мс и до 5 с, коммит на диске, повтор с тем же cid — appended 0, skipped 1, указатель двинулся, следующая запись проходит; то же для сборки (отказ: сегмент прежний байт в байт, временных файлов нет). На копии кода до правки красные все 4 (44 зелёных), после — 48/48 дважды.",
+        "refs-busy.ts (внешний процесс непрерывно читает refs.json): 0 отказов из 300 (на триаже было 125), 129 записей прошли со второй и дальше попытки; без читателя 0 из 300.",
+        "MindWaveCore/server: bun run test 123/123, typecheck без ошибок; validate-qa OK. GnauralCore bun run test (GNAURAL_AUDIO_TESTS=1): 3455 зелёных, 3 красных — те же PCV1.3 на испорченном корпусе mindwave, что в LFJ1.1; повтор после пересева — в LFJ2.1."
+      ]
     },
     {
       "id": "LFJ2.1",
       "phase": "2. Корпус, замок, приёмка",
       "title": "Пересев корпуса mindwave (LFJ-D6) и повтор ночного случая: T-05 с откатом",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "LFJ1.1",
@@ -107,7 +112,7 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "порядок `uitest/README.md`: корпус gnauralcity на посеве (sha сверен) → старый `corpus/forest` переименован → `corpus-seed --from-host=gnauralcity` → `corpus-seed-persist` → `corpus-warmup` → `corpus-rollback --label=PRE-reseed` с ok=true → старая копия удалена по литеральному полному пути; затем T-05 корпус-раннером под `mem-guard.ps1`, без соседей: откат после него ok=true, файл равен посеву. Красное самого фазза, не связанное с журналом, — отдельная находка, а не провал шага.",
-      "startedAt": null,
+      "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
