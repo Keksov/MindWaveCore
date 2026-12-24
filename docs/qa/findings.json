@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-24",
-  "nextId": 167,
+  "nextId": 168,
   "findings": [
     {
       "id": "F-0017",
@@ -5999,6 +5999,41 @@
         "2026-12-24, аудит SpectrumCore: воспроизведено пробой на настоящем воркере, побайтно равном поставке MindWave (uitest/artifacts/audit-2026-12-24-spectrumcore). Через интерфейс не прогонялось — это делает замок SCA3.1.",
         "2026-12-24, вердикт владельца: «Да, заведи дефекты в реестр и составь план».",
         "2026-12-24, план docs/spectrumcore-audit-fixes (SCA)."
+      ],
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": "F-0167",
+      "title": "Если при открытии файла секции проекта не прочитались, поверх них пишется локальная копия окна — раскладка дорожек, спектр и микс проекта затираются",
+      "area": "GnauralCore/ui/composables/use-project.ts (readSectionOf), use-gtrack-lanes.ts (restoreFromProject)",
+      "severity": "medium",
+      "status": "planned",
+      "discoveredAt": "2026-12-24",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "detail": "Аудит кода GnauralCore по просьбе владельца 2026-12-24: чтение исходников, затем проба на настоящем useGtrackLanes с подменённым fetch."
+      },
+      "repro": [
+        "Файл открывали в двух окнах с разным localStorage (окно AppCore и браузер); последняя раскладка дорожек сделана в первом.",
+        "Во втором окне открыть этот файл, пока project.scp.json занят другой программой: чтение секций отвечает 503.",
+        "Когда файл отпустят, в секциях проекта лежит старая раскладка второго окна."
+      ],
+      "expected": "Неудачное чтение секции — не «секции нет»: проект не переписывается, раскладка читается, когда файл освободится (QA-I75).",
+      "actual": "При 503 на чтение записаны пять секций: gtrackLanes, laneSpectrum, laneSpectrumRange, laneSpectrumWindow, mixExcluded. При удачном чтении — ни одной.",
+      "invariant": "QA-I75",
+      "plan": "docs/gnauralcore-audit-fixes",
+      "regressionTest": null,
+      "ownerVerdict": {
+        "verdict": "bug",
+        "at": "2026-12-24",
+        "quote": "Да, заведи находку и составь план с леджером.",
+        "comment": "Ответ на вопрос «Завести находку по дефекту в docs/qa и составить план с леджером на пункты 1–3?»"
+      },
+      "notes": [
+        "2026-12-24, аудит GnauralCore: воспроизведено пробой (uitest/artifacts/audit-2026-12-24-gnauralcore, probe-section-read-fail.ts: ok / absent / fail). Через интерфейс не прогонялось — это делает замок GAF1.2; шаги выше выведены из кода.",
+        "Тот же класс, что F-0086 (там исправлена только секция voiceState). По коду задета и overallGraphs; lintIgnores, waveform, graphLayout, panelLayout и вид графиков затирает следующая правка. Не воспроизводилось.",
+        "2026-12-24, план docs/gnauralcore-audit-fixes (GAF)."
       ],
       "updatedAt": "2026-12-24"
     }

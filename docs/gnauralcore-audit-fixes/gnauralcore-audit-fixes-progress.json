@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "plan": "gnauralcore-audit-fixes",
+  "planDoc": "gnauralcore-audit-fixes-plan.md",
+  "title": "Сбой чтения не затирает раскладку проекта (F-0167); ручки сервера и слой дорожек разбиты на части",
+  "status": "active",
+  "createdAt": "2026-12-24",
+  "updatedAt": "2026-12-24",
+  "decisions": [
+    {
+      "id": "GAF-D1",
+      "title": "Исправляется F-0167, затем делятся ручки сервера и слой дорожек",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-24: «Да, заведи находку и составь план с леджером.» — ответ на вопрос о плане на пункты 1–3 аудита. Дефект — первым и принимается отдельно, до рефакторинга."
+    },
+    {
+      "id": "GAF-D2",
+      "title": "У чтения секции три исхода: значение, «секции нет», «не прочиталось»",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Засев и умолчания разрешены только для «секции нет». Правило живёт в `use-project.ts`, а не в каждом читателе."
+    },
+    {
+      "id": "GAF-D3",
+      "title": "Непрочитанная секция читается повторно",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": ", пока открыт её файл, тем же механизмом повторов, что у `updateProjectSectionNowFor`; второго не заводить. На экране тем временем локальная копия или умолчание."
+    },
+    {
+      "id": "GAF-D4",
+      "title": "Правка владельца до успешного чтения не теряется и не затирает проект вслепую",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Прочиталось — его значение ложится поверх прочитанного: для карт (спектр, диапазон, окно, микс, игнорирования линта) — по тронутым записям, для цельных значений (раскладка, вид) — целиком, как принято в QF13. Решение видно владельцу на GAF1.3."
+    },
+    {
+      "id": "GAF-D5",
+      "title": "Рефакторинг не меняет поведение",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Ответы ручек (код, тело, заголовки) и порядок записей секций прежние. Единственное намеренное отличие — битый JSON в `/api/ui-diag` отвечает 400."
+    },
+    {
+      "id": "GAF-D6",
+      "title": "Сначала замок поведения, потом перенос",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Тест ручек пишется и зеленеет на старом коде."
+    },
+    {
+      "id": "GAF-D7",
+      "title": "`useGtrackLanes` остаётся точкой сборки, его внешний вид для потребителей прежний",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Части — отдельные модули с явными зависимостями; общее состояние передаётся аргументом, новых синглтонов нет."
+    },
+    {
+      "id": "GAF-D8",
+      "title": "Тест, читающий исходник как текст, переводится на новое место без ослабления проверки",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "; где можно — на вызов настоящей ручки."
+    },
+    {
+      "id": "GAF-D9",
+      "title": "Вне объёма",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": ": `TracksPanel.vue`, общая папка для кода сервера и UI, движок (пункты 4–6 аудита), дубли в графиках и диагностических логах. Они ждут отдельного слова владельца."
+    }
+  ],
+  "steps": [
+    {
+      "id": "GAF1.1",
+      "phase": "1. Дефект F-0167",
+      "title": "Три исхода чтения секции, засев только при «секции нет», повтор чтения + юниты",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-project.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/use-overall-graphs.ts",
+        "GnauralCore/ui/composables/overall-graphs-state.ts",
+        "GnauralCore/ui/composables/use-graph-layout.ts",
+        "GnauralCore/ui/composables/use-project-view-state.ts",
+        "GnauralCore/ui/composables/use-project-panel-layout.ts",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/composables/section-read-failure.test.ts"
+      ],
+      "verify": "юниты на настоящих композаблах — отказ чтения каждой из секций: ни одной записи; затем чтение удалось: на экране значение проекта; правка до чтения: обе стороны целы по GAF-D4; «секции нет»: перенос прежний; смена файла во время повторов: в чужой файл ничего не ушло. Красные на коде до правки (копия файлов). `probe-section-read-fail.ts fail` — 0 записей, `absent` — 5. GnauralCore `bun run test`; typecheck и build обоих хостов; typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF1.2",
+      "phase": "1. Дефект F-0167",
+      "title": "Регрессионный замок scenario-section-read-failure.ts",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-section-read-failure.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "красный на коде до GAF1.1 (копии файлов, пересборка `Gnauralcity/ui`), зелёный дважды.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF1.3",
+      "phase": "1. Дефект F-0167",
+      "title": "PAUSE — приёмка дефекта владельцем; затем /qa close F-0167",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF1.2"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: приёмка дефекта владельцем; полная цепочка; затем `/qa close F-0167`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF2.1",
+      "phase": "2. Ручки сервера",
+      "title": "Замок поведения всех ручек на старом коде",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF1.3"
+      ],
+      "artifacts": [
+        "GnauralCore/server/server-routes.test.ts"
+      ],
+      "verify": "зелёный на коде до переноса; список ручек в тесте совпадает с маршрутами в исходнике; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF2.2",
+      "phase": "2. Ручки сервера",
+      "title": "Таблица маршрутов, файлы по темам, общие проверки пути и ошибок",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/server-routes.ts",
+        "GnauralCore/server/routes/",
+        "HostKitCore/server/http.ts",
+        "GnauralCore/ui/settings/project-settings-failure.test.ts",
+        "GnauralCore/ui/settings/new-project-sync-banner.test.ts",
+        "GnauralCore/server/project-sections.test.ts"
+      ],
+      "verify": "тест GAF2.1 зелёный с одной изменённой проверкой (`/api/ui-diag`, GAF-D5); `server-routes.ts` только собирает таблицу; GnauralCore, `MindWaveCore/server` и HostKitCore `bun run test`; typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF3.1",
+      "phase": "3. Слой дорожек",
+      "title": "Хранение настроек дорожек — отдельный модуль",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF1.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-settings-store.ts"
+      ],
+      "verify": "имена ключей и секций прежние (`view-keys.test.ts`, `project-sections.test.ts`), тест GAF1.1 зелёный без правки. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF3.2",
+      "phase": "3. Слой дорожек",
+      "title": "Выделение, мультивыделение и фокус — отдельный модуль",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-selection.ts"
+      ],
+      "verify": "тесты выделения и фокуса зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF3.3",
+      "phase": "3. Слой дорожек",
+      "title": "Автозапись, повторы и конфликт с файлом — отдельный модуль",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF3.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-file-write.ts"
+      ],
+      "verify": "тесты записи (`f0070-write-retry`, `f0073-section-write-retry`) и сценарии uitest про запись и конфликт зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF3.4",
+      "phase": "3. Слой дорожек",
+      "title": "Журнал дорожек — отдельный модуль",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF3.3"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-undo-log.ts"
+      ],
+      "verify": "тесты журнала и конформанс зелёные без правки проверок; сценарии журнала T-19 и T-22 зелёные. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF3.5",
+      "phase": "3. Слой дорожек",
+      "title": "Неиспользуемые члены убраны, потребителям — узкие типы",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF3.4"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts"
+      ],
+      "verify": "измеритель `dead.cjs` — 0 неиспользуемых; typecheck обоих хостов и тестов. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF3.6",
+      "phase": "3. Слой дорожек",
+      "title": "PAUSE — полная цепочка и приёмка владельцем живьём",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF2.2",
+        "GAF3.5"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: полная цепочка и приёмка владельцем живьём: правка точек, отмена, перезапуск, вкладки, переименование.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-24",
+      "note": "План и леджер написаны по аудиту GnauralCore (1e948c9). Код программы не менялся. Пробы и выводы — uitest/artifacts/audit-2026-12-24-gnauralcore."
+    }
+  ]
+}
