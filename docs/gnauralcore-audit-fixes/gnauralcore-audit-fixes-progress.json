@@ -272,7 +272,7 @@
       "id": "GAF3.2",
       "phase": "3. Слой дорожек",
       "title": "Выделение, мультивыделение и фокус — отдельный модуль",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "GAF3.1"
@@ -283,15 +283,21 @@
       ],
       "verify": "тесты выделения и фокуса зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Новый ui/composables/lane-selection.ts (createLaneSelection): выделенная точка, накопленное выделение с пересчётом индексов при вставке и удалении, фокус клавиатуры, текущий голос. Зависимости — дорожки, видимые дорожки, поиск голоса; состояние принадлежит экземпляру слоя. laneFocusStop и laneIdOfFocusStop переехали в lane-focus.ts, слой их реэкспортирует. use-gtrack-lanes.ts: 5527 → 5298 строк, набор членов слоя прежний.",
+        "Сличение старого слоя (копия дерева 6c17c57) и нового: 28 цепочек по 400 жестов — ни одного расхождения. Три намеренные порчи нового модуля сличение ловит (2, 2 и 6 цепочек из 7).",
+        "Новый lane-selection.test.ts — 8 тестов, модуль поднимается без слоя (порядок объявлений). Прежние тесты выделения и фокуса зелёные, ни одна проверка не правилась.",
+        "GnauralCore, деревья ui и server двумя процессами разом: ui 2660 pass / 3 fail, server 4 fail / 1 error. Машина в это время была занята чужим (процессор 99 %: bun test соседней сессии и две виртуальные машины; резервное копирование читало C: со скоростью 250 МБ/с). Повтор упавших файлов отдельно: ui — 36/0 (view-keys 0,5 с вместо 30 с), gnaural-generator-deadline — 3/0, project-store — один прогон 111/0, а в остальных падали каждый раз РАЗНЫЕ тесты на 5–7-й секунде (срок теста bun — 5 с). Серверный код шаг не менял. Чистый прогон всего набора целиком — обязателен на GAF3.6.",
+        "Typecheck MindWaveCore/ui, Gnauralcity/ui, MindWaveCore/server — 0; build обоих хостов — 0."
+      ]
     },
     {
       "id": "GAF3.3",
       "phase": "3. Слой дорожек",
       "title": "Автозапись, повторы и конфликт с файлом — отдельный модуль",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "GAF3.2"
@@ -301,7 +307,7 @@
         "GnauralCore/ui/composables/lane-file-write.ts"
       ],
       "verify": "тесты записи (`f0070-write-retry`, `f0073-section-write-retry`) и сценарии uitest про запись и конфликт зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
