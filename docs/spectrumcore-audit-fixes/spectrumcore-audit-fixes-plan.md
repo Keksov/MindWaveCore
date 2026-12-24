@@ -1,6 +1,6 @@
 # spectrumcore-audit-fixes — четыре дефекта воркера спектра и кэш плиток (F-0163…F-0166)
 
-> **Статус: в работе, код не менялся.** План написан 2026-12-24 по аудиту SpectrumCore того же дня. Авторитетный леджер —
+> **Статус: код готов (SCA1.1–SCA3.1), ждёт приёмки владельца (SCA3.2).** План написан 2026-12-24 по аудиту SpectrumCore того же дня. Авторитетный леджер —
 > [spectrumcore-audit-fixes-progress.json](spectrumcore-audit-fixes-progress.json). Префикс решений и шагов — SCA.
 > Находки — `MindWaveCore/docs/qa/findings.json`; инварианты — QA-I09 (F-0163), QA-I65 (F-0164), QA-I124 (F-0165),
 > QA-I125 (F-0166).
