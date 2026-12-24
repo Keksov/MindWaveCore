@@ -12101,6 +12101,86 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-12-24-05",
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
+      "profile": "план spectrumcore-audit-fixes: замок T-233 и соседние тесты (SCA3.1), закрытие F-0163…F-0166",
+      "build": "Воркер спектра sha 707e2d20 (SpectrumCore 04c1782); Gnauralcity/ui собран 2026-12-24 из GnauralCore 816c6ef.",
+      "results": [
+        {
+          "test": "T-233",
+          "result": "pass",
+          "detail": "зелёный дважды; на прежнем воркере красный во всех четырёх раундах, 6 проверок",
+          "artifacts": "uitest/artifacts/triage-2026-12-24-f0168-f0170"
+        },
+        {
+          "test": "T-234",
+          "result": "pass",
+          "detail": "15 тестов; на прежней сборке красны все группы",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "7 проверок",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "10 проверок",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-205",
+          "result": "pass",
+          "detail": "за 8 наборов +9,1 МБ при пороге 264,6",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-206",
+          "result": "pass",
+          "detail": "зелёный в составе файлов воркера",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "код выхода 0, эталоны не менялись",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-91",
+          "result": "pass",
+          "detail": "код выхода 0, эталоны не менялись",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-94",
+          "result": "pass",
+          "detail": "код выхода 0, эталоны не менялись",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-95",
+          "result": "pass",
+          "detail": "код выхода 0, эталоны не менялись",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-96",
+          "result": "pass",
+          "detail": "код выхода 0, эталоны не менялись",
+          "artifacts": "—"
+        }
+      ],
+      "findings": [
+        "F-0168",
+        "F-0169",
+        "F-0170"
+      ]
     }
   ]
 }
