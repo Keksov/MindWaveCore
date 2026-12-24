@@ -11939,6 +11939,28 @@
         "F-0159",
         "F-0160"
       ]
+    },
+    {
+      "id": "R-2026-12-24-02",
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
+      "profile": "план long-file-journal: T-05 на пересеянном корпусе mindwave (LFJ2.1) и замок T-226 (LFJ2.2)",
+      "build": "UI MindWave и Gnauralcity пересобраны 2026-12-24; GnauralCore 9963d7f, Gnaural.exe пересобран с правкой LFJ1.1. Корпус mindwave пересеян из корпуса gnauralcity, посев 4b9b5c72d516 (пре-ролл ok:true). T-05 под mem-guard.ps1, без соседей.",
+      "results": [
+        {
+          "test": "T-05",
+          "result": "pass",
+          "detail": "тест=0, откат=0, 3256 с; 15 фазз + model-based, находок 0; откат ok:true за 240 нажатий = посев; пик частной памяти дерева 2230 МБ, сторож не останавливал",
+          "artifacts": "uitest/artifacts/lfj-2.1-t05 (прогон forest-2026-12-24-07-50-19, сводка soak-2026-12-24-07-51-24)"
+        },
+        {
+          "test": "T-226",
+          "result": "pass",
+          "detail": "24/24 дважды; на коде до правок — 9 непройденных в [2], [3], [4], [1] зелёный",
+          "artifacts": "—"
+        }
+      ],
+      "findings": []
     }
   ]
 }

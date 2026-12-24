@@ -3,7 +3,7 @@
   "plan": "long-file-journal",
   "planDoc": "long-file-journal-plan.md",
   "title": "Журнал и отмена в длинных файлах, занятый файл журнала (F-0153, F-0152)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-24",
   "updatedAt": "2026-12-24",
   "decisions": [
@@ -150,7 +150,7 @@
       "id": "LFJ2.3",
       "phase": "2. Корпус, замок, приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0153 и /qa close F-0152",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "LFJ2.1",
@@ -158,10 +158,14 @@
       ],
       "artifacts": [],
       "verify": "Владелец принял. До доклада — полная цепочка: GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1, MindWaveCore/server test и typecheck, HostKitCore bun run test, typecheck и build обоих хостов (по очереди), validate-qa. Затем /qa close F-0153 и /qa close F-0152: T-id замка, guards QA-I123 и QA-I74, профиль fast.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Приёмка владельца 2026-12-24: «принимаю, закрывай F-0153 и F-0152».",
+        "Полная цепочка до доклада: GnauralCore 3458/3458 (GNAURAL_AUDIO_TESTS=1), HostKitCore 226/226, MindWaveCore/server 123/123, typecheck и build обоих хостов, validate-qa; оговорка о нестабильном А14 (BodyMonitor.exe) — в log.",
+        "/qa close: F-0153 и F-0152 — fixed; T-226 (сценарий), T-227 и T-228 (юниты) заведены в профили fast, full и night, стерегут QA-I123 и QA-I74."
+      ]
     }
   ],
   "log": [
