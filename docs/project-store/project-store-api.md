@@ -69,7 +69,7 @@ The `projectStore` instance of the server module — one per process, created by
 `GnauralCore/server/project-store.ts`): open/list/get, get/putSection, delete, relink, export/import,
 the default project, copy, rename; the journal is the module's version-log store
 (`GnauralCore/server/version-log-store.ts`). REST mirror under `/api/projects*` (routes — the undo log
-included — in `GnauralCore/server/server-routes.ts`, types in `GnauralCore/ui/protocol/projects.ts`). The
+included — in `GnauralCore/server/routes/projects.ts` and `undo-log.ts`, types in `GnauralCore/ui/protocol/projects.ts`). The
 user-data root is the host's parameter (its name, GCY-D27, above). Server subsystems inside the module
 call it directly; a host has no access to it (see «Host sections» below); renders that
 must honour project state fold it into their **cache key** (see `voiceMuteFingerprint` in
