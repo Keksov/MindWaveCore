@@ -90,7 +90,7 @@
       "id": "SCA1.1",
       "phase": "1. Дефекты",
       "title": "Pitch считается по требованию, правка видна сразу (SCA-D2, SCA-D3; F-0163)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -100,16 +100,23 @@
         "GnauralCore/server/spectrogram-worker-audit.test.ts"
       ],
       "verify": "плитка pitch после заплатки равна плитке заново открытого правленого файла и отличается от прежней — и для соседа с другим окном; без правки плитки равны плиткам прежней сборки до бита (зум 0 и 3, zeroPadding 1 и 2); открытие 10-минутного WAV в pitch — до 100 мс и до +10 МБ; время обзорной плитки на весь файл записано до и после; новый тест красный на прежней сборке; пять суит; GnauralCore `bun run test`.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-24",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правка: расчёт EAC переехал из конструктора TFftwAnalysis в потоки STFT (TStftFrameWorker): EnsureRange и EnsureColumns заполняют буфер pitch вместе с магнитудой, ClearRange его сбрасывает; планы TPitchEac создаёт главный поток, у каждого потока свой. Выделение буферов диапазона сведено в ReserveRange/FreeRangeBuffers. EnsureColumnsMaxPooled для pitch — одна колонка на группу, как для фазы. CLI зовёт EnsureRange для всех режимов; run-ensure-range-locks проверяет и --data pitch.",
+        "Дефект: spectrogram-worker-audit.test.ts — после заплатки плитки (внутри, на швах, зум 3, соседнее окно 512) равны плиткам заново открытого правленого файла и отличаются от прежних; вдали от заплатки плитка не изменилась. На прежней сборке (копия exe, sha c67d561d…) красный: «inside: changed false»; на новой зелёный дважды.",
+        "До бита: 49 ответов воркера из 49 одинаковы у прежней и новой сборки (плитки pitch: 2 файла × zeroPadding 1/2 × окно 1024/2048 × зум 0/3 × 2 диапазона, point-query, area-query, обзор 10-минутного файла). SpectrumCoreWavMapTests: все кадры = последовательный проход TPitchEac, 214/214.",
+        "WAV 10 минут, pitch, два прогона. Открытие: было 4580 и 4613 мс, +203,2 МБ; стало 1 и 1 мс, +0,4 МБ. Обзорная плитка на весь файл: было 470 и 476 мс (сверх открытия), стало 854 и 873 мс; память после неё +3,8 МБ. Плитка 10 с, зум 0: было 24 мс, стало 37 и 47 мс.",
+        "Пять суит SpectrumCore зелёные (kernel, unit, golden, contract, ensure-range), эталоны не менялись. MindWaveCore/server typecheck — 0 ошибок.",
+        "GnauralCore bun run test: 3467 тестов, 1 красный — ui/composables/use-graph-layout.test.ts, «Export named 'followProjectSection' not found»: прогон застал недописанную правку параллельной сессии (GAF1.1) в use-project.ts. Повтор этого файла после неё — 11/11. Остальное зелёное, 10 skip. Звуковые замки без флага: производственный код GnauralCore не тронут."
+      ]
     },
     {
       "id": "SCA1.2",
       "phase": "1. Дефекты",
       "title": "Пути в UTF-8, FLAC и OGG через sf_wchar_open (SCA-D4, SCA-D5, SCA-D6; F-0164)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SCA1.1"
@@ -120,7 +127,7 @@
         "GnauralCore/server/spectrogram-worker-audit.test.ts"
       ],
       "verify": "WAV, FLAC, OGG, MP3 и Opus открываются из каталога и под именем с кириллицей и со знаком вне кодовой страницы 1251; то же с `mapInput` и для заплатки; текст ошибки приходит с неискажённым путём; папка кэша плиток создаётся под своим именем; CLI открывает русские WAV, FLAC и MP3 не хуже прежнего; WAV, FLAC и OGG красные на прежней сборке; пять суит; GnauralCore `bun run test`.",
-      "startedAt": null,
+      "startedAt": "2026-12-24",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
