@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "plan": "gnauralcore-audit-fixes",
   "planDoc": "gnauralcore-audit-fixes-plan.md",
-  "title": "Сбой чтения не затирает раскладку проекта (F-0167); ручки сервера и слой дорожек разбиты на части",
+  "title": "Сбой чтения не затирает раскладку проекта (F-0167); ручки сервера и слой дорожек разбиты на части; повторы в графиках, диагностике и журнале сведены",
   "status": "active",
   "createdAt": "2026-12-24",
   "updatedAt": "2026-12-24",
@@ -68,7 +68,35 @@
       "title": "Вне объёма",
       "decidedAt": "2026-12-24",
       "by": "claude",
-      "rationale": ": `TracksPanel.vue`, общая папка для кода сервера и UI, движок (пункты 4–6 аудита), дубли в графиках и диагностических логах. Они ждут отдельного слова владельца."
+      "rationale": "`TracksPanel.vue`, общая папка для кода сервера и UI, движок (пункты 4–6 аудита). Они ждут отдельного слова владельца. Дубли из этого списка вышли: GAF-D10."
+    },
+    {
+      "id": "GAF-D10",
+      "title": "Повторы в графиках, диагностике и панели журнала сводятся четвёртой фазой",
+      "decidedAt": "2026-12-24",
+      "by": "owner",
+      "rationale": "Владелец 2026-12-24: «Да, добавь четвёртую фазу в план». Фаза идёт после приёмки фазы 3: записи графиков «до» и «после» сравнимы, только пока под ними не меняется слой дорожек."
+    },
+    {
+      "id": "GAF-D11",
+      "title": "Сводится одинаковое, различия остаются параметрами",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Вызовы рисования, ответ на клавиши и строки диагностики прежние. Два варианта `scheduleDraw` сохраняются оба; `onWheel` не трогается. Если копии различаются так, что общий код требует ветвления по имени компонента, они остаются раздельными, и это пишется в evidence."
+    },
+    {
+      "id": "GAF-D12",
+      "title": "Неизменность рисунка доказывается записью вызовов холста на старой и новой сборке",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Сравниваются вызовы, а не пиксели: запись называет место расхождения. Это разовое сравнение; постоянно стерегут юниты общих модулей и уже действующие сценарии. Эталон рисунка в репозиторий не кладётся: он краснел бы от каждой намеренной правки вида."
+    },
+    {
+      "id": "GAF-D13",
+      "title": "Внешний вид модулей диагностики прежний",
+      "decidedAt": "2026-12-24",
+      "by": "claude",
+      "rationale": "Имена `journalDiag`, `resynthDiag` и прочие, флаги и формат строк не меняются: общей становится только очередь отправки. `JOURNAL_DIAG_ENABLED` остаётся включённым, `RESYNTH_DIAG_ENABLED` — выключенным."
     }
   ],
   "steps": [
@@ -282,12 +310,128 @@
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
+    },
+    {
+      "id": "GAF4.1",
+      "phase": "4. Повторы в графиках, диагностике и журнале",
+      "title": "Запись поведения графиков и строк диагностики на старом коде",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF3.6"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/audit-2026-12-24-gnauralcore/probe-graph-calls.ts",
+        "GnauralCore/ui/composables/diag-lines.test.ts"
+      ],
+      "verify": "два прогона пробы на одной старой сборке дают одинаковую запись; намеренная порча (сдвиг линейки на 1 px в копии файла) её меняет; каждый из восьми графиков дал непустую запись; юнит зелёный на старом коде. Сборка до переноса и её запись сохранены. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF4.2",
+      "phase": "4. Повторы в графиках, диагностике и журнале",
+      "title": "Общие подготовка холста, планирование перерисовки и линейка времени",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/ClipStripView.vue",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/OverallScoreView.vue",
+        "GnauralCore/ui/components/OverallStereoMapView.vue",
+        "GnauralCore/ui/components/OverallVoiceLevelsView.vue",
+        "GnauralCore/ui/components/SpectrogramMinimap.vue",
+        "GnauralCore/ui/components/SpectrogramView.vue",
+        "GnauralCore/ui/components/WaveformView.vue",
+        "GnauralCore/ui/composables/graph-canvas.ts",
+        "GnauralCore/ui/composables/graph-canvas.test.ts",
+        "GnauralCore/ui/composables/time-ruler.ts",
+        "GnauralCore/ui/composables/time-ruler.test.ts"
+      ],
+      "verify": "запись вызовов рисования совпадает с записью GAF4.1 на всех восьми графиках; время кадра при сдвиге окна не хуже прежнего (одна машина, прогоны старой и новой сборки вперемежку); в компонентах нет своих копий; T-45, T-65, T-156, T-182 зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF4.3",
+      "phase": "4. Повторы в графиках, диагностике и журнале",
+      "title": "Общие клавиши навигации и указатель похожих графиков",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF4.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/WaveformView.vue",
+        "GnauralCore/ui/components/SpectrogramView.vue",
+        "GnauralCore/ui/components/ClipStripView.vue",
+        "GnauralCore/ui/components/OverallScoreView.vue",
+        "GnauralCore/ui/components/OverallStereoMapView.vue",
+        "GnauralCore/ui/components/OverallVoiceLevelsView.vue",
+        "GnauralCore/ui/composables/graph-key-nav.ts",
+        "GnauralCore/ui/composables/graph-key-nav.test.ts"
+      ],
+      "verify": "запись ответов на клавиши и вызовов рисования совпадает с записью GAF4.1; T-65, T-88, T-89, T-182 зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF4.4",
+      "phase": "4. Повторы в графиках, диагностике и журнале",
+      "title": "Одна очередь диагностики и одна сборка строки журнала",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/journal-diag.ts",
+        "GnauralCore/ui/composables/resynth-diag.ts",
+        "GnauralCore/ui/composables/diag-queue.ts",
+        "GnauralCore/ui/components/UndoJournalPanel.vue"
+      ],
+      "verify": "`diag-lines.test.ts` зелёный без правки; строки журнала (текст, ключи, порядок, подсказки) на проекте с глубокой историей и ветками до и после одинаковы; T-08, T-57 зелёные без правки проверок. Дополнительно: GnauralCore `bun run test`, typecheck и build обоих хостов, typecheck `MindWaveCore/server`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GAF4.5",
+      "phase": "4. Повторы в графиках, диагностике и журнале",
+      "title": "PAUSE — полная цепочка и приёмка владельцем живьём",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GAF4.3",
+        "GAF4.4"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: полная цепочка и приёмка владельцем живьём: вид всех графиков, сдвиг и масштаб, клавиши, скрытие и возврат графика, панель журнала с ветками. В evidence — `dup.cjs` до и после.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
     }
   ],
   "log": [
     {
       "at": "2026-12-24",
       "note": "План и леджер написаны по аудиту GnauralCore (1e948c9). Код программы не менялся. Пробы и выводы — uitest/artifacts/audit-2026-12-24-gnauralcore."
+    },
+    {
+      "at": "2026-12-24",
+      "note": "По слову владельца добавлена фаза 4 (GAF4.1–GAF4.5, GAF-D10…GAF-D13): повторы в графиках, диагностике и панели журнала. GAF-D9 сужено. Код программы не менялся."
     }
   ]
 }
