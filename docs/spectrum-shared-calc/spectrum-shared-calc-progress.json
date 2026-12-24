@@ -5,7 +5,7 @@
   "title": "Один расчёт спектра в SpectrumCore",
   "status": "active",
   "createdAt": "2026-12-24",
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "decisions": [
     {
       "id": "SSC-D1",
@@ -128,7 +128,7 @@
       "id": "SSC1.3",
       "phase": "1. Расчёт",
       "title": "Удаление SpectrumCoreStft.pas, шапка SpectrumCoreStreamingStft.pas (SSC-D7, SSC-D8)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SSC1.2"
@@ -139,23 +139,29 @@
         "SpectrumCore/TSPECFFT-MIRROR-BUG.md"
       ],
       "verify": "перед удалением поиск `SpectrumCoreStft` по всем репозиториям рабочего пространства, `SoundCore` и `SoundTrainer` находит только сам модуль и тексты документов; собираются воркер, CLI и все тесты; `SpectrumCoreFft.pas` без изменений; пять суит.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-24",
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "До удаления поиск `SpectrumCoreStft` по всем репозиториям рабочего пространства, SoundCore и SoundTrainer: только сам модуль и тексты документов. После удаления `git grep` по src, tests, cli, scripts — пусто; старых .ppu/.o этого модуля в папках dcu нет.",
+        "SpectrumCoreStft.pas удалён (166 строк); SpectrumCoreFft.pas без изменений. Шапка SpectrumCoreStreamingStft.pas говорит, почему расчёт отдельный, что у него общее с воркером и чего он не покрывает. В TSPECFFT-MIRROR-BUG.md два упоминания помечены «removed 2026-12-24, SSC1.3»; спецификация showspectrum-cli — история, не правилась.",
+        "Пять суит зелёные: kernel (обычная сборка и native-link), unit 6/6, golden 56/56, ensure-range, contract 41/41. SpectrumCoreFftTests — OK. Собраны все остальные программы: WavMapTests, AudioReaderTests, StreamTests, BinMappingTests, TileDiskCacheProbe, ViewportCacheProbe, UosSmoke.",
+        "Воркер после удаления побайтно тот же, sha256 13730642…, что в бандлах обоих хостов: новой поставки не нужно. Контрактная суита напечатала «bundle sync failed» для Gnauralcity — файл держал чужой прогон uitest; содержимое там то же.",
+        "SpectrumCore bdc89fe."
+      ]
     },
     {
       "id": "SSC2.1",
       "phase": "2. Проверка, приёмка",
       "title": "Живая программа и общая проверка",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SSC1.3"
       ],
       "artifacts": [],
       "verify": "снимки и сравнение приложены; T-153 и сценарий SCA3.1 зелёные; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -189,6 +195,10 @@
     {
       "at": "2026-12-24",
       "note": "SSC1.2 сделан: reassign без лишней таблицы, 810 → 406 МБ, ответы воркера прежние до бита."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "SSC1.3 done — SpectrumCoreStft.pas удалён, воркер побайтно прежний; SSC2.1 начат."
     }
   ]
 }
