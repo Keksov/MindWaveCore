@@ -5,7 +5,7 @@
   "title": "Gnauralcity на Linux (x86_64) и macOS (arm64): рабочее место на самой платформе — редакция r2 после критики этапа A: доставка bundle/ветки lmx, родной FPC с ассетом исходников, бутстрап и сборки на Bun/TS, клон kb-ubuntu + Ubuntu 24.02.2, CI GitHub Actions",
   "status": "active",
   "createdAt": "2026-11-21",
-  "updatedAt": "2026-11-22",
+  "updatedAt": "2026-12-26",
   "decisions": [
     {
       "id": "LMX-D1",
@@ -267,7 +267,7 @@
       "id": "LMX0.4",
       "phase": "0. План, защита, база",
       "title": "База Windows: копии *.baseline, пересборка из HEAD движка, трёх генераторов, воркера и one-shot; sha256; эталон рендера трёх примеров и дампа; зелёное «до» Windows-verify с числами, включая пять суит SpectrumCore (по одной, chcp 866) и uitest-аудио gnauralcity; опись привязок SpectrumCore",
-      "status": "blocked",
+      "status": "active",
       "dependsOn": [
         "LMX0.6"
       ],
@@ -277,14 +277,19 @@
       "verify": "Числа прогонов, время и sha256 в evidence",
       "startedAt": "2026-11-22",
       "finishedAt": null,
-      "blockedReason": "Зелёного «до» нет: ночной профиль 2026-11-22 — 16 из 17 шагов зелёные, корпус 111/120, и откат корпуса MindWave после T-05 НЕ сошёлся (расписание 610de1c87ad0 ≠ посев 4b9b5c72d516; корпус оставлен как есть — «разбирать, не подчищать»). Красные возникли ДО первой строки кода плана (бинари = HEAD побайтно) и принадлежат QA-контуру, не этому плану. Нужно решение владельца: разбор через /qa (рекомендация) или принять красную базу с поимённым списком.",
+      "blockedReason": null,
       "evidence": [
-        "Копии *.baseline: 38 файлов в KKMindWave/.lmx-baseline/2026-11-22-pre (+ SHA256SUMS; /.lmx-baseline/ в .git/info/exclude корня). Ключевые sha256: Gnaural.exe a01cecafcec6, circle.exe 30e2db76e3c0, hypnosis.exe b04c0a200a1d, solfeggio.exe acb390bee58e, SpectrumCore.exe c9ba7ff2d1b8, SpectrumCoreFftwWorkerProbe.exe 04f913d50165 (одинаков в SpectrumCore/build/win64 и в бандлах обоих хостов), manifest.json 9788b537f450 (оба хоста).",
-        "Пересборка из HEAD (FPC 3.3.1 main @ ea5abcd3): движок, три генератора, one-shot SpectrumCore.exe и воркер — все восемь бинарей побайтно равны копиям (A/A: сборки детерминированы, бинари на диске соответствовали HEAD). Пересборка бандла переписывает только generatedAtUtc в двух manifest.json — откачено git checkout; после ночного прогона sha256sum -c по SHA256SUMS: 38/38 OK.",
-        "Эталон рендера (KKMindWave/.lmx-baseline/render): circle 60 с — wav a9191e347b8c, dump bd05d66fa050; hypnosis 180 с — wav dc8f33de37f9, dump 742bfeca6edd; solfeggio 180 с — wav 10ab5af2f5b7, dump 61ff34941b66. Каждый пример отрендерен дважды — run1 = run2 побайтно; dump.err пуст.",
-        "Windows-verify: node src/night-run.ts --profile=night (2026-11-22T00:19Z, артефакты MindWaveCore/uitest/artifacts/night-2026-11-21-21-21-01 и forest-2026-11-21-21-28-38). Зелёные 16 шагов: qa-validate 8 с (107 инвариантов, 197 тестов); ui-typecheck 14 с; ui-typecheck-tests 9 с; ui-build 19 с; gnauralcity-ui-typecheck 13 с; gnauralcity-ui-typecheck-tests 7 с; gnauralcity-ui-build 9 с; hostkit-tests 3 с (190 тестов, 17 файлов, 0 fail); server-typecheck 3 с; server-tests 12 с (118 тестов, 12 файлов, 0 fail); gnaural-tests 310 с (3142 теста, 237 файлов, 0 fail); spectrum-kernel 2 с (default + native-link); spectrum-parity-unit 4 с 5/5; golden 30 с 56/56; contract 6 с 41/41; ensure-range 6 с.",
-        "corpus-night 10233 с — 111/120 OK. Красные (разбор первичный, не QA-триаж): T-02 model-fuzz и T-05 soak (7 из 7 прогонов exit 1) — движок отвечает на автозапись дорожек «ERROR: Invalid floating point operation», затем /api/audio/schedule и editor/save отваливаются по сроку; после T-05 откат корпуса mindwave не сошёлся (rollback=1). Подозрение — переход на FPC main (план fpc-upgrade, 2026-11-21; его verify гонял 11 тестов, fuzz/soak не входили). T-116 np32-startup-noname — 7 FAIL: после перезапуска вкладки (ET-D6) не восстановлены, «уход на другую вкладку не размонтировал страницу Аудио». T-159 — бюджетная фаза требует ≥ 8 ГБ свободной памяти, было 7.7 ГБ (среда). T-185 contract-busy-bundle — сьюта contract под SPECTRUMCORE_BUNDLE_DESTDIR даёт exit 1 «declared but never executed: S1.3» в обоих прогонах (тот же contract шагом ночи — 41/41). T-192..T-195 (lane-panel) — сценарии строят своё расписание во временной папке, а раннер дал им корпус gnauralcity как песочницу: открыт noname, 0 дорожек, кнопки «Параметры полос» нет — в реестре тестов не стоит «корпус не давать». T-185 и T-192..T-195 ночным профилем гонялись впервые (в runs.json их прогонов нет).",
-        "Опись привязок SpectrumCore — docs/linux-macos/spectrumcore-bindings.md (по SpectrumCore dccb849): LINKLIB ucrt/msvcrt, имена DLL декодеров, ifdef-ы uos, TThread без cthreads в 11 программах, build\\win64 в скриптах, список .dll бандла."
+        "[2026-11-22] Копии *.baseline: 38 файлов в KKMindWave/.lmx-baseline/2026-11-22-pre (+ SHA256SUMS; /.lmx-baseline/ в .git/info/exclude корня). Ключевые sha256: Gnaural.exe a01cecafcec6, circle.exe 30e2db76e3c0, hypnosis.exe b04c0a200a1d, solfeggio.exe acb390bee58e, SpectrumCore.exe c9ba7ff2d1b8, SpectrumCoreFftwWorkerProbe.exe 04f913d50165 (одинаков в SpectrumCore/build/win64 и в бандлах обоих хостов), manifest.json 9788b537f450 (оба хоста).",
+        "[2026-11-22] Пересборка из HEAD (FPC 3.3.1 main @ ea5abcd3): движок, три генератора, one-shot SpectrumCore.exe и воркер — все восемь бинарей побайтно равны копиям (A/A: сборки детерминированы, бинари на диске соответствовали HEAD). Пересборка бандла переписывает только generatedAtUtc в двух manifest.json — откачено git checkout; после ночного прогона sha256sum -c по SHA256SUMS: 38/38 OK.",
+        "[2026-11-22] Эталон рендера (KKMindWave/.lmx-baseline/render): circle 60 с — wav a9191e347b8c, dump bd05d66fa050; hypnosis 180 с — wav dc8f33de37f9, dump 742bfeca6edd; solfeggio 180 с — wav 10ab5af2f5b7, dump 61ff34941b66. Каждый пример отрендерен дважды — run1 = run2 побайтно; dump.err пуст.",
+        "[2026-11-22] Windows-verify: node src/night-run.ts --profile=night (2026-11-22T00:19Z, артефакты MindWaveCore/uitest/artifacts/night-2026-11-21-21-21-01 и forest-2026-11-21-21-28-38). Зелёные 16 шагов: qa-validate 8 с (107 инвариантов, 197 тестов); ui-typecheck 14 с; ui-typecheck-tests 9 с; ui-build 19 с; gnauralcity-ui-typecheck 13 с; gnauralcity-ui-typecheck-tests 7 с; gnauralcity-ui-build 9 с; hostkit-tests 3 с (190 тестов, 17 файлов, 0 fail); server-typecheck 3 с; server-tests 12 с (118 тестов, 12 файлов, 0 fail); gnaural-tests 310 с (3142 теста, 237 файлов, 0 fail); spectrum-kernel 2 с (default + native-link); spectrum-parity-unit 4 с 5/5; golden 30 с 56/56; contract 6 с 41/41; ensure-range 6 с.",
+        "[2026-11-22] corpus-night 10233 с — 111/120 OK. Красные (разбор первичный, не QA-триаж): T-02 model-fuzz и T-05 soak (7 из 7 прогонов exit 1) — движок отвечает на автозапись дорожек «ERROR: Invalid floating point operation», затем /api/audio/schedule и editor/save отваливаются по сроку; после T-05 откат корпуса mindwave не сошёлся (rollback=1). Подозрение — переход на FPC main (план fpc-upgrade, 2026-11-21; его verify гонял 11 тестов, fuzz/soak не входили). T-116 np32-startup-noname — 7 FAIL: после перезапуска вкладки (ET-D6) не восстановлены, «уход на другую вкладку не размонтировал страницу Аудио». T-159 — бюджетная фаза требует ≥ 8 ГБ свободной памяти, было 7.7 ГБ (среда). T-185 contract-busy-bundle — сьюта contract под SPECTRUMCORE_BUNDLE_DESTDIR даёт exit 1 «declared but never executed: S1.3» в обоих прогонах (тот же contract шагом ночи — 41/41). T-192..T-195 (lane-panel) — сценарии строят своё расписание во временной папке, а раннер дал им корпус gnauralcity как песочницу: открыт noname, 0 дорожек, кнопки «Параметры полос» нет — в реестре тестов не стоит «корпус не давать». T-185 и T-192..T-195 ночным профилем гонялись впервые (в runs.json их прогонов нет).",
+        "[2026-11-22] Опись привязок SpectrumCore — docs/linux-macos/spectrumcore-bindings.md (по SpectrumCore dccb849): LINKLIB ucrt/msvcrt, имена DLL декодеров, ifdef-ы uos, TThread без cthreads в 11 программах, build\\win64 в скриптах, список .dll бандла.",
+        "[2026-12-26] База снята заново по слову владельца («обнови опись, сними базу и запусти ночь»): ноябрьская устарела — движок, воркер, one-shot и тестовые бинари SpectrumCore с тех пор менялись; находки прогона R-2026-11-22-01 закрыты. HEAD: корень 2199851, MindWaveCore 9dbd1aa, GnauralCore 4ceb7a9, HostKitCore 0bd0917, SharedPasCore 9c4e750, SpectrumCore e28da58, VendorsCore ea77fa6, Gnauralcity cc41e6d, BodyMonitorCore bcd4483.",
+        "[2026-12-26] Копии: 39 файлов в KKMindWave/.lmx-baseline/2026-12-26-pre (+ SHA256SUMS; к ноябрьскому списку добавлен SpectrumCoreWavMapTests.exe). Ключевые sha256: Gnaural.exe ee622fa4b8ba, circle.exe 30e2db76e3c0, hypnosis.exe b04c0a200a1d, solfeggio.exe acb390bee58e (генераторы — как в ноябре), SpectrumCore.exe 1fd57f5b65f4, SpectrumCoreFftwWorkerProbe.exe 687fdbd3662a (одинаков в SpectrumCore/build/win64 и в бандлах обоих хостов), manifest.json 26c8d870bd3b (оба хоста).",
+        "[2026-12-26] Пересборка из HEAD штатными .bat — все бинари побайтно равны копиям (FPC при этом взял готовые .ppu); поэтому движок, one-shot и воркер собраны ещё раз с нуля в пустые каталоги вне репо — sha256 те же три: ee622fa4b8ba, 1fd57f5b65f4, 687fdbd3662a. В двух manifest.json пересборка сменила только generatedAtUtc — откачено.",
+        "[2026-12-26] Эталон рендера (KKMindWave/.lmx-baseline/2026-12-26-render): три примера, по два рендера и дампу — побайтно равны между собой и ноябрьскому эталону (wav a9191e347b8c, dc8f33de37f9, 10ab5af2f5b7; dump bd05d66fa050, 742bfeca6edd, 61ff34941b66), хотя движок менялся.",
+        "[2026-12-26] Опись SpectrumCore переснята по e28da58, ссылки плана на строки сверены, раздел плана «Сверка с кодом 2026-12-26». Главное новое: SharedPasCore/PatientDeadline.pas без условия использует Windows и входит в движок — предмет LMX4.2."
       ]
     },
     {
@@ -1224,6 +1229,11 @@
       "at": "2026-11-22",
       "step": "LMX3.1",
       "note": "done: fpc-main-src-ea5abcd3.tar.gz, sha256 ba552cef…, детерминирован, LF, биты исполнения по дереву; загрузка — после слова владельца на LMX3.2."
+    },
+    {
+      "at": "2026-12-26",
+      "step": "LMX0.4",
+      "note": "Снова active: копии, пересборка, эталон рендера и опись готовы; идёт ночной профиль — от него зависит, закрывается ли шаг."
     }
   ]
 }

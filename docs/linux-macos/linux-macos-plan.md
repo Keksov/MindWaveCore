@@ -117,23 +117,23 @@
   `./bun.exe` (`Gnauralcity/server/package.json:7–8`, `MindWaveCore/server/package.json:7–10`).
   `win_x64-bootstrap.bat` при провале выходит с кодом 0 (`:print_summary`).
 - **Движок Gnaural** (`GnauralCore/cli`; после b634e03 был ещё 87fdf9f, без новых Windows-зависимостей):
-  - `core/GnauralSchedule.pas:182` — `uses Windows`; `runExternalCommand` :420 на сыром WinAPI,
-    `quoteWindowsArgument` :449;
-  - абсолютность пути — `ExtractFileDrive(...) <> ''` (`:384` генератор, `:863` PCM-голос); на unix
+  - `core/GnauralSchedule.pas:197` — `uses Windows`; `runExternalCommand` :458 на сыром WinAPI,
+    `quoteWindowsArgument` :486;
+  - абсолютность пути — `ExtractFileDrive(...) <> ''` (`:401` генератор, `:924` PCM-голос); на unix
     это всегда пусто;
   - примеры: 10 ссылок `generator="*.exe"` в `examples/*/*.gnaural`; генератор ищется от каталога
-    расписания (`:390–392`), `FileExists` иначе исключение (`:667–669`); живые замки QA-I65,
+    расписания (`:407–409`), `FileExists` иначе исключение (`:707–709`); живые замки QA-I65,
     `gnaural-changed-range`, `gnaural-audible-scope` прибиты к `circle.exe`;
   - PortAudio — `core/GnauralAudioOutput.pas:59` `exeDir + 'portaudio.dll'`; libsndfile — ПЯТЬ мест
-    (`GnauralAudioFileReader.pas:18,67`, `GnauralAudioWriter.pas:45` и др.), грузится голым именем;
+    (`GnauralAudioFileReader.pas:18,80`, `GnauralAudioWriter.pas:46` и др.), грузится голым именем;
     `dlopen` каталог exe не ищет;
-  - офлайн-рендер `-o x.wav` есть и не грузит ни PortAudio, ни libsndfile (`GnauralApp.pas:1079`,
-    `GnauralAudioWriter.pas:185–200`);
+  - офлайн-рендер `-o x.wav` есть и не грузит ни PortAudio, ни libsndfile (`GnauralApp.pas:1093`,
+    `GnauralAudioWriter.pas:193–209`);
   - PE детерминирован (`TimeDateStamp=0`, без `-g` и `%DATE%`) — побайтное сравнение работает;
   - на unix у `TProcess` несуществующий генератор даёт код 127, смерть от сигнала — `ExitCode=0`.
 - **SpectrumCore.** Алгоритмический код чист. Но:
   - golden и contract гоняют не только воркер, а и one-shot `SpectrumCore.exe`
-    (`run-parity-tests.ps1:787–791`);
+    (`run-parity-tests.ps1:803–807`);
   - в `tests/golden` — 38 `.json`-манифестов со sha256 блоба и 10 `.jsonl`; самих блобов под git нет
     (≈12,3 МБ; лежат только в гитигнорённом `build/parity`);
   - исходники avtx-моста (`lib/vendor/avtx/{bridge,tx}`, наше подмножество FFmpeg tx) — под
@@ -149,20 +149,20 @@
   последним битом float32, `m-mt-gauss35` — до 7,5·10⁻⁵ у пола 120-dB лог-шкалы. Наборы GnauralCore сверяют sha256 Windows-рендеров
   (`gnaural-longest-voice-end.test.ts:93–94`, `gnaural-no-duration.test.ts:139`).
 - **TS-слой.**
-  - Гашение дерева на POSIX — SIGKILL одному PID (`dev-watch.ts:386–401`, `render-pass.ts:132–147`);
+  - Гашение дерева на POSIX — SIGKILL одному PID (`dev-watch.ts:386–401`, `render-pass.ts:473–488`);
     дерево вложенное: dev-watch → сервер → рендер/воркер. `detached` в Bun на POSIX — `setsid()`,
     на Windows — `UV_PROCESS_DETACHED`.
   - UI не знает платформы сервера: в `GnauralCore/ui` вне тестов нет ни `process.platform`, ни
     `navigator`. `parseProjectDirectory` принимает только диск/UNC; `isAbsolutePath`/`joinBase`
     клеят через `\`; `resolve('/home/u')` на win32 даёт `C:\home\u`.
-  - Свёртка регистра — `project-store.ts:103–106,575,1940`, `version-log-store.ts:662`,
-    `gnaural-editor-store.ts:499,505`, `project-name-rules.ts:195`, `use-project.ts:213`,
-    `audio-file-ref.ts:33,50`, `request-failure-notice.ts:162`, `FileOpenPanel.vue:446`,
+  - Свёртка регистра — `project-store.ts:103–106,634,2000`, `version-log-store.ts:662`,
+    `gnaural-editor-store.ts:499,505`, `project-name-rules.ts:195`, `use-project.ts:214`,
+    `audio-file-ref.ts:33,50`, `request-failure-notice.ts:202`, `FileOpenPanel.vue:446`,
     `FsEntryList.vue:516–525`.
   - «Показать в папке» — `explorer.exe`, иначе 501. Ctrl+клик — `ShellConnectionIndicator.vue:20`,
     `GnauralScheduleView.vue:2334`, состояние «Ctrl зажат» миникарты `:2369,2492,2500`.
   - Браузер: все тесты Gnauralcity уже идут в Chromium без AppCore. Но «Выход» в браузере ломает
-    сеанс (`markCleanExit` + `window.close()` без эффекта, `AudioPage.vue:1018–1066`), крестик
+    сеанс (`markCleanExit` + `window.close()` без эффекта, `AudioPage.vue:1031–1076`), крестик
     вкладки — F-0014.
   - Гипотеза: `schedule-watcher.ts:30` — `fs.watch` на один файл при записи temp+rename
     (`gnaural-editor-store.ts:427`) на Linux/macOS может «слепнуть».
@@ -184,6 +184,36 @@
   `C:\projects`, рабочий стол. Гостю отдаётся AVX2. GitHub: `macos-15` — arm64, `ubuntu-24.04` —
   x86_64 (`macos-14` снят 2026-11-02).
 - **AppCore** (`c:\projects\Games\AppCore`, вне рабочего пространства) — весь на WinAPI; вне плана.
+
+### Сверка с кодом 2026-12-26 (LMX0.4)
+
+С ноября GnauralCore ушёл с `0048e99` на `4ceb7a9` (движок — 11 файлов), SpectrumCore — с `dccb849` на
+`e28da58`, HostKitCore — с `0a31a22` на `0bd0917`. Номера строк в «Контексте», «Решениях» и «Шагах»
+приведены к этим ревизиям; разделы критики не правлены — там номера той редакции, которую читали
+критики. Привязки SpectrumCore — в [spectrumcore-bindings.md](spectrumcore-bindings.md). Состав шагов не
+менялся; ниже — что нового попадает в уже существующие.
+
+- **`SharedPasCore/PatientDeadline.pas:49` — `uses Windows` без условия** (`NtQuerySystemInformation`), и
+  движок теперь его использует: `GnauralSchedule.pas:200`, срок генератора в `runExternalCommand` — `:631`.
+  Пока у этого юнита нет ветки для unix, движок там не соберётся. Предмет `LMX4.2`: одного `TProcess`
+  мало. На unix срок идёт обычными часами — так же, как TS-близнец `HostKitCore/server/process-cpu-wait.ts:98`,
+  который вне Windows сразу отвечает «неизвестно».
+- **Отображение WAV в память** — `GnauralPcmSource.pas` в движке, `SpectrumCoreWavMap.pas` в воркере. Вызовы
+  Windows закрыты `{$IFDEF MSWINDOWS}`, на unix остаётся частная копия: работает, но памяти на больших
+  файлах нужно больше. Замер — `LMX4.6` и `LMX5.6`.
+- **`cwstring` нет ни в движке, ни в SpectrumCore.** Гипотеза, не проверено: на unix RTL без него не переводит
+  не-ASCII между `string` и `UnicodeString` (`GnauralSchedule.pas:707` — имя генератора из XML,
+  `SpectrumCoreAudioReader.pas:493` — путь к Opus), то есть портится кириллица в именах и путях. Проба — первым делом в `LMX4.6` и `LMX5.2`.
+- **`cthreads`** в `Gnaural.pas` уже стоит под `UNIX`; в 12 программах SpectrumCore его нет (`LMX5.2`).
+- **Метка процесса** (`GnauralCore/server/process-identity.ts:41`): вне Windows момент создания неизвестен,
+  метка `<pid>-0`, живость — по `kill(pid, 0)`. Переиспользованный PID там примут за живого хозяина, и
+  брошенный каталог или временный рендер останется лежать. Учесть в `LMX6.2`.
+- **«Показать в папке»** переехала в `GnauralCore/server/routes/projects.ts:237` (`LMX6.6`).
+- **Тесты.** Литералы `C:\`/`D:\` — в 47 из 282 тестовых файлов GnauralCore (было 39 из 237). В uitest `bun.exe` —
+  в 15 файлах (было 13), запросы процессов через CIM — в 10 (было 4). Хост gnauralcity — 129 тестов: 56
+  корпусных и 73 некорпусных (было 55 и 52), поэтому числа 52 и 55 в `LMX7.5`, `LMX7.6` и LMX-D19 читать
+  как «все некорпусные» и «все корпусные» на день шага.
+- **GitHub** почти синхронизирован: впереди origin только MindWaveCore (3 коммита) и GnauralCore (1).
 
 ## Решения (редакция r2)
 
@@ -387,7 +417,7 @@
   `GNAURAL_EXE_LOCKS=skip` / `SPECTRUMCORE_WORKER_LOCKS=skip`, пока движка и воркера на ВМ нет,
   AGENTS.md п. 6b). Каждый шаг фаз 6–7 в verify показывает дельту на ВМ против неё.
 - **LMX-D22 (Claude). Правило сборки Паскаля в AGENTS.md меняется вместе с первым TS-скриптом
-  сборки.** «Pascal Files» сегодня разрешает только `build_x64.bat` с `-Twin64` (`AGENTS.md:457–468`).
+  сборки.** «Pascal Files» сегодня разрешает только `build_x64.bat` с `-Twin64` (`AGENTS.md:477–498`).
   `LMX3.3` (первая сборка не через `.bat`) дописывает туда TS-скрипты и unix-цели, чтобы ни один
   шаг не нарушал правило, действующее в момент шага (находка B30).
 
