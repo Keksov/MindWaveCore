@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -12181,6 +12181,64 @@
         "F-0169",
         "F-0170"
       ]
+    },
+    {
+      "id": "R-2026-12-25-01",
+      "startedAt": "2026-12-25",
+      "finishedAt": "2026-12-25",
+      "profile": "план spectrum-stale-tail: замки T-235, T-236 и соседние тесты (SST2.1), закрытие F-0168…F-0170",
+      "build": "Воркер спектра sha cc63c8d6 (SpectrumCore c8aaaeb); Gnauralcity/ui собран 2026-12-25; последний прогон T-235 — на GnauralCore 107d113.",
+      "results": [
+        {
+          "test": "T-235",
+          "result": "pass",
+          "detail": "зелёный трижды; на прежнем коде красный, 8 проверок в [1] и [3]",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-236",
+          "result": "pass",
+          "detail": "37/37 в суите unit 6/6; до правки 35/37",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-147",
+          "result": "pass",
+          "detail": "в наборе server со звуковыми замками, 911/911",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "суита unit 6/6",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "код выхода 0",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "код выхода 0",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-233",
+          "result": "pass",
+          "detail": "все четыре раунда",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-234",
+          "result": "pass",
+          "detail": "в наборе server",
+          "artifacts": "—"
+        }
+      ],
+      "findings": []
     }
   ]
 }

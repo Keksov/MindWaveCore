@@ -3,7 +3,7 @@
   "plan": "spectrum-stale-tail",
   "planDoc": "spectrum-stale-tail-plan.md",
   "title": "Устаревший хвост спектра, немой отказ и Opus в утилите (F-0168, F-0169, F-0170)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-24",
   "updatedAt": "2026-12-25",
   "decisions": [
@@ -189,7 +189,7 @@
       "id": "SST2.2",
       "phase": "2. Замок, приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0168, F-0169, F-0170",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SST2.1"
@@ -197,9 +197,12 @@
       "artifacts": [],
       "verify": "Владелец принял. Затем /qa close для F-0168, F-0169 и F-0170: T-id замков, guards QA-I09, QA-I126 и QA-I65, профиль fast.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Приёмка владельца 2026-12-25: «Принимаю, закрывай F-0168, F-0169 и F-0170».",
+        "/qa close: F-0168 и F-0169 — T-235 (guards QA-I09, QA-I126), F-0170 — T-236 (guards QA-I65), оба в профиле fast. Перед закрытием на GnauralCore 107d113: T-235 зелёный, суита unit SpectrumCore 6/6, T-147 с юнитами graph-refusal 43/43."
+      ]
     }
   ],
   "log": [
@@ -226,6 +229,10 @@
     {
       "at": "2026-12-25",
       "note": "SST2.1 done: замок красный на прежнем коде, зелёный дважды на новом; цепочка зелёная. По дороге исключён ложный отказ при уходе вкладки в фон (a7c51dc). SST2.2 (PAUSE) — ждёт приёмки владельца."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "SST2.2 done: принято владельцем, F-0168, F-0169 и F-0170 закрыты."
     }
   ]
 }
