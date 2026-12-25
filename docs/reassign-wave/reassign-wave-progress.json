@@ -62,7 +62,7 @@
       "id": "RWV1.1",
       "phase": "1. Исправление",
       "title": "Воркер отдаёт волну в reassign (RWV-D2, RWV-D3)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -73,7 +73,7 @@
         "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json"
       ],
       "verify": "план spectrum-stale-tail закрыт (RWV-D4); юнит WavMapTests: в reassign get-peaks отдаёт все запрошенные столбцы, до бита равные столбцам magnitude, — WAV копией и отображённый, моно и оба канала стерео; новые проверки красные на коде до правки (копия файла); сверка прежней и новой сборки (uitest/artifacts/audit-2026-12-24-spectrumcore/compare-builds.mjs): расходятся только ответы get-peaks в reassign — 150 из 22 500; пять суит SpectrumCore, эталоны не тронуты; набор GnauralCore bun run test на новом воркере; sha256 воркера в бандлах обоих хостов совпадает со сборкой.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -140,6 +140,10 @@
     {
       "at": "2026-12-25",
       "note": "По слову владельца «это баг, добавь F-0172 в этот же план» добавлены RWV-D6, RWV-D7, шаг RWV1.2 и раунды [4], [5] сценария. Условие RWV-D4 про spectrum-stale-tail выполнено; для RWV1.2 новое условие — закрытые шаги GAF4.x. Код не менялся."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "RWV1.1 начат: spectrum-stale-tail закрыт (5 из 5 шагов done)."
     }
   ]
 }
