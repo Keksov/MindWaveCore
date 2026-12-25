@@ -114,7 +114,7 @@
       "id": "RWV2.1",
       "phase": "2. Замок, приёмка",
       "title": "Регрессионный замок scenario-reassign-wave.ts и полная цепочка",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "RWV1.1",
@@ -125,22 +125,30 @@
       ],
       "verify": "раунды [2] и [3] красные на прежнем воркере (копия exe через SPECTRUMCORE_WORKER_EXE), [1] зелёный и там; раунды [4] и [5] красные на прежнем SpectrogramView.vue (копия файла, пересборка UI) с новым воркером; на исправленном коде сценарий зелёный дважды; T-153, T-233; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, validate-qa.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Сценарий uitest/src/scenario-reassign-wave.ts, 5 раундов, около 45 с; порт 3489. Мера — точки цвета волны в каждом столбце канвы; волна выкрашена в чистый пурпурный.",
+        "Красный на прежнем воркере (копия exe, sha 13730642, через SPECTRUMCORE_WORKER_EXE) с новой страницей: 8 проверок в [2], [3], [5] — волна в 0 столбцах; [1] и [4] зелёные.",
+        "Красный на прежнем SpectrogramView.vue (копия файла, пересборка UI) с новым воркером: ровно 2 проверки — [4] и [5], по 508 иных столбцов из 862; [1]–[3] зелёные. Файл возвращён из копии, git status чист, UI пересобран.",
+        "На новом коде зелёный дважды подряд после красных прогонов: 0 иных столбцов во всех сравнениях.",
+        "Соседние замки зелёные: T-153, T-233 и сверх плана T-235.",
+        "Полная цепочка: GnauralCore server 901 прошло и 10 пропущено (звуковые, без GNAURAL_AUDIO_TESTS), ui 2730; MindWaveCore/server 123 и typecheck 0; HostKitCore 226; typecheck и build обоих хостов 0; validate-qa OK. Упавших нет.",
+        "Прогоны и снимки: uitest/artifacts/rwv-2026-12-25/ (gitignored)."
+      ]
     },
     {
       "id": "RWV2.2",
       "phase": "2. Замок, приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0171, F-0172",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "RWV2.1"
       ],
       "artifacts": [],
       "verify": "PAUSE: владелец видит волну поверх спектра и на мини-карте в «Переназначении», а после правки звука — новую волну поверх спектра без смены масштаба; затем /qa close F-0171, F-0172.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -170,6 +178,10 @@
     {
       "at": "2026-12-25",
       "note": "RWV1.2 done. RWV2.1 начат в той же сессии."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "RWV2.1 done. RWV2.2 — PAUSE: ждёт приёмки владельца."
     }
   ]
 }
