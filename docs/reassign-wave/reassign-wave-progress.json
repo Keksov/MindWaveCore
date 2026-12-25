@@ -89,7 +89,7 @@
       "id": "RWV1.2",
       "phase": "1. Исправление",
       "title": "Волна поверх спектра обновляется вслед за звуком (F-0172; RWV-D6, RWV-D7)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "RWV1.1"
@@ -98,7 +98,7 @@
         "GnauralCore/ui/components/SpectrogramView.vue"
       ],
       "verify": "шаги GAF4.1–GAF4.5 плана gnauralcore-audit-fixes закрыты (RWV-D4); живая проба (probe-wave-live.ts): после правки громкости волна поверх спектра без смены масштаба совпадает с волной после перезапуска, а до правки отличалась от неё сотнями столбцов — в «Частотах» и в «Переназначении»; от правки до новой волны стоит прежняя, пустого кадра нет; запрос get-peaks этого графика — один на ответ открытия, приход плиток новых не добавляет; GnauralCore bun run test; typecheck и build обоих хостов.",
-      "startedAt": null,
+      "startedAt": "2026-12-25",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -155,6 +155,10 @@
     {
       "at": "2026-12-25",
       "note": "RWV1.1 done: воркер отдаёт волну в reassign. RWV1.2 ждёт закрытия GAF4.3–GAF4.5 (RWV-D4): на HEAD GAF4.3 — active."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "RWV1.2 начат: план gnauralcore-audit-fixes закрыт целиком (GAF4.5 принят, 0ada066). RWV1.1 исполнила другая сессия."
     }
   ]
 }
