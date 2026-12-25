@@ -62,7 +62,7 @@
       "id": "RWV1.1",
       "phase": "1. Исправление",
       "title": "Воркер отдаёт волну в reassign (RWV-D2, RWV-D3)",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -74,9 +74,16 @@
       ],
       "verify": "план spectrum-stale-tail закрыт (RWV-D4); юнит WavMapTests: в reassign get-peaks отдаёт все запрошенные столбцы, до бита равные столбцам magnitude, — WAV копией и отображённый, моно и оба канала стерео; новые проверки красные на коде до правки (копия файла); сверка прежней и новой сборки (uitest/artifacts/audit-2026-12-24-spectrumcore/compare-builds.mjs): расходятся только ответы get-peaks в reassign — 150 из 22 500; пять суит SpectrumCore, эталоны не тронуты; набор GnauralCore bun run test на новом воркере; sha256 воркера в бандлах обоих хостов совпадает со сборкой.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "SpectrumCore e28da58: ComputePeaks спрашивает только об источнике звука (RWV-D2); договор и комментарии поправлены. Манифесты бандлов: Gnauralcity cc41e6d и этот коммит.",
+        "Юнит TestReassignmentPeaks (моно и оба канала стерео, WAV копией и отображённый, 500, 777 и 1 столбец, весь файл и участок): до правки 255/291, красны ровно 36 новых проверок (0 столбцов); после — 291/291, 0 расхождений с magnitude.",
+        "Сверка прежней (sha cc63c8d6) и новой (sha 687fdbd3) сборки: 22 500 ответов, расхождений 150, все — get-peaks в reassign; в magnitude, phase, uphase и pitch — 0 (RWV-D3).",
+        "Пять суит SpectrumCore зелёные: kernel, ensure-range, unit 6/6, golden 56/56, contract 41/41; эталоны не менялись.",
+        "GnauralCore на новом воркере, двумя половинами: server с GNAURAL_AUDIO_TESTS=1 911/911, ui 2730/2730. В дереве ui лежали незакоммиченные правки сессии GAF (GAF4.3).",
+        "sha256 687fdbd3 — у сборки и в бандлах обоих хостов, манифесты совпадают. Поставка в Gnauralcity удалась с повтора: файл держали прогоны uitest соседней сессии."
+      ]
     },
     {
       "id": "RWV1.2",
@@ -144,6 +151,10 @@
     {
       "at": "2026-12-25",
       "note": "RWV1.1 начат: spectrum-stale-tail закрыт (5 из 5 шагов done)."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "RWV1.1 done: воркер отдаёт волну в reassign. RWV1.2 ждёт закрытия GAF4.3–GAF4.5 (RWV-D4): на HEAD GAF4.3 — active."
     }
   ]
 }
