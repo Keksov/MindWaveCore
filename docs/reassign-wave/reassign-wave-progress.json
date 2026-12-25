@@ -3,7 +3,7 @@
   "plan": "reassign-wave",
   "planDoc": "reassign-wave-plan.md",
   "title": "Волна поверх спектра: «Переназначение» (F-0171) и правка звука (F-0172)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-25",
   "updatedAt": "2026-12-25",
   "decisions": [
@@ -141,7 +141,7 @@
       "id": "RWV2.2",
       "phase": "2. Замок, приёмка",
       "title": "PAUSE — приёмка владельцем; затем /qa close F-0171, F-0172",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "RWV2.1"
@@ -149,9 +149,12 @@
       "artifacts": [],
       "verify": "PAUSE: владелец видит волну поверх спектра и на мини-карте в «Переназначении», а после правки звука — новую волну поверх спектра без смены масштаба; затем /qa close F-0171, F-0172.",
       "startedAt": "2026-12-25",
-      "finishedAt": null,
+      "finishedAt": "2026-12-25",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Приёмка владельца 2026-12-25: «принято, закрывай F-0171 и F-0172».",
+        "/qa close: F-0171 и F-0172 — T-237 (guards QA-I09, QA-I127), профили fast, full и night. Перед закрытием T-237 зелёный на GnauralCore 4ceb7a9 и SpectrumCore e28da58."
+      ]
     }
   ],
   "log": [
@@ -182,6 +185,10 @@
     {
       "at": "2026-12-25",
       "note": "RWV2.1 done. RWV2.2 — PAUSE: ждёт приёмки владельца."
+    },
+    {
+      "at": "2026-12-25",
+      "note": "RWV2.2 done: принято владельцем, F-0171 и F-0172 закрыты."
     }
   ]
 }

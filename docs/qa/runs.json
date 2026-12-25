@@ -12239,6 +12239,40 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-12-25-02",
+      "startedAt": "2026-12-25",
+      "finishedAt": "2026-12-25",
+      "profile": "план reassign-wave: замок T-237 и соседние сценарии (RWV2.1), закрытие F-0171 и F-0172",
+      "build": "Воркер спектра sha 687fdbd3 (SpectrumCore e28da58), GnauralCore 4ceb7a9; Gnauralcity/ui собран 2026-12-25.",
+      "results": [
+        {
+          "test": "T-237",
+          "result": "pass",
+          "detail": "зелёный дважды на шаге RWV2.1 и ещё раз перед закрытием; на прежнем воркере красный, 8 проверок в [2], [3], [5]; на прежней странице — 2, в [4] и [5]",
+          "artifacts": "uitest/artifacts/rwv-2026-12-25/, uitest/artifacts/close-f0171-f0172-2026-12-25/"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "зелёный на шаге RWV2.1",
+          "artifacts": "uitest/artifacts/rwv-2026-12-25/t153.out.txt"
+        },
+        {
+          "test": "T-233",
+          "result": "pass",
+          "detail": "зелёный на шаге RWV2.1",
+          "artifacts": "uitest/artifacts/rwv-2026-12-25/t233.out.txt"
+        },
+        {
+          "test": "T-235",
+          "result": "pass",
+          "detail": "зелёный на шаге RWV2.1",
+          "artifacts": "uitest/artifacts/rwv-2026-12-25/t235.out.txt"
+        }
+      ],
+      "findings": []
     }
   ]
 }
