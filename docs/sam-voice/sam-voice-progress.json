@@ -380,7 +380,7 @@
       "id": "SAM4.2",
       "phase": "4. Интерфейс",
       "title": "Режим дорожки «Глубина»; полосы бита у SAM нет (SAM-D13, D16)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SAM4.1"
@@ -398,13 +398,23 @@
         "GnauralCore/ui/composables/lane-panel-model.ts",
         "GnauralCore/ui/components/LanePanelView.vue",
         "GnauralCore/ui/composables/clip-lane-mode.test.ts",
-        "GnauralCore/ui/composables/gtrack-render.test.ts"
+        "GnauralCore/ui/composables/gtrack-render.test.ts",
+        "GnauralCore/ui/composables/sam-depth-lane.test.ts",
+        "GnauralCore/ui/composables/lane-audio-view.ts",
+        "GnauralCore/ui/composables/graph-order.test.ts",
+        "GnauralCore/ui/components/lane-form.test.ts",
+        "MindWaveCore/uitest/src/probe-gtrack-mode-eye.ts"
       ],
       "verify": "юниты: режим предлагается только дорожке с голосом SAM или где уже включён; остальные голоса на нём не рисуются и не ловят мышь; значение точки ↔ правка обратимы, границы 0 и 180; групповой сдвиг и шаг с клавиатуры; сохранённая раскладка без режима читается как прежде; полоса бита у SAM не рисуется и не тянется, у бинаурального — как прежде. Живая проба: перетащить точку на кривой глубины, график звука и спектр обновились, отмена вернула; в отсоединённой панели дорожек режим тоже предлагается. GnauralCore bun test ui; typecheck и build обоих хостов; typecheck MindWaveCore/server; probe-gtrack-mode-eye.ts зелёная.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Юниты sam-depth-lane.test.ts, 12 тестов: режим предлагается полосе с SAM и где уже включён; рисуются на нём одни голоса SAM; ось 0–180°; значение и правка обратимы, за краем — край; тяга вершины и групповой сдвиг стрелками меняют только глубину одним шагом журнала, отмена возвращает; раскладка без режима читается как прежде; у SAM нет полосы бита в форме и на оси, у бинаурального есть.",
+        "Живой прогон на Gnauralcity (scenario-sam-voice.ts, песочница): режим предложен полосе SAM и не предложен бинауральной; в отсоединённой панели полос он тоже есть; тяга точки вниз — в файле 60/120 → 60/45, в звуке 55,2° и 50,2° при 55,0° и 50,0° по файлу; спектр обновлён заплаткой (строка patch solo=mix в следе); Ctrl+Z вернул 60/120 и звук; после повторного открытия глубина и полоса на месте.",
+        "probe-gtrack-mode-eye.ts: сначала 20 проверок зелёные и падение на «Скрытых дорожках» — выпадашка с LNP1.1 выключена по умолчанию, пробу тогда не поправили. Проба включает её сама, 24 из 24. Корпус Forest после прогонов возвращён к посеву corpus-rollback.ts, контрольная сумма файла совпала.",
+        "GnauralCore GNAURAL_AUDIO_TESTS=1 bun run test: 3739 зелёных, 0 красных, 289 файлов. MindWaveCore/server: 123, HostKitCore: 226, красных 0. Typecheck трёх программ и сборки обоих хостов — без ошибок."
+      ]
     },
     {
       "id": "SAM5.1",
@@ -496,6 +506,11 @@
       "at": "2026-12-26",
       "step": "SAM4.1",
       "note": "Голос SAM можно создать и править числом; кривая глубины на полосе — SAM4.2."
+    },
+    {
+      "at": "2026-12-26",
+      "step": "SAM4.2",
+      "note": "Инструмент собран: голос SAM создаётся, глубина правится числом и кривой, звук и спектр следуют."
     }
   ]
 }
