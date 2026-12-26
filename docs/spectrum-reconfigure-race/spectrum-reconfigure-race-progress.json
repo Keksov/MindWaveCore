@@ -122,7 +122,7 @@
       "id": "SRR2.1",
       "phase": "2. Замок, приёмка",
       "title": "Регрессионный замок scenario-reconfigure-race.ts и полная цепочка",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SRR1.1",
@@ -136,9 +136,16 @@
       ],
       "verify": "раунды [2], [3] красные на прежнем use-spectrogram.ts (копия, пересборка UI), [4] — на прежнем spectrogram-session.ts, [1] зелёный и там; на новом коде сценарий зелёный дважды; probe-t199-open3.ts — 0 отказов за 13 открытий; T-199 зелёный 5 раз подряд; T-150, T-153, T-196, T-237; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, validate-qa.",
       "startedAt": "2026-12-26",
-      "finishedAt": null,
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель: Opus. Сценарий uitest/src/scenario-reconfigure-race.ts (T-238, гвард QA-I84, профили fast/full/night). Ответы сервера держит заслонка в сокете страницы: в момент смены в полёте 3 плитки, в очереди 19 — одинаково во всех прогонах.",
+        "На прежнем use-spectrogram.ts (копия, пересборка UI) — 6 красных проверок: [2] 7 отказов, [3] 23, [4] 2, текст ошибки на графиках во всех трёх. На прежнем spectrogram-session.ts — 1: [4], 2 отказа плиткам мини-карты. [1] зелёный в обоих случаях. По плану [4] ждали красным только на прежнем сервере; на прежней странице он краснеет из-за плиток самого графика.",
+        "На новом коде T-238 зелёный 4 раза (2 до проверки на прежнем коде, 2 на чистовой сборке).",
+        "probe-t199-open3.ts, 13 первых открытий по одному: отказов «no active analysis» 0 (на триаже — в 6 из 13). В каждом открытии остаётся другая ошибка — «audio file is not allowed or has an unsupported type» на первый запрос страницы; она была и на триаже, 13 из 13, к F-0177 не относится.",
+        "T-199 зелёный 5 раз подряд; T-150, T-196, T-237, T-153 зелёные.",
+        "Полная цепочка: GnauralCore со звуком 3647 pass / 0 fail (внутри T-151, T-152, T-154); MindWaveCore/server 123 pass, typecheck 0; HostKitCore 226 pass; typecheck и build обоих хостов — exit 0; validate-qa OK."
+      ]
     },
     {
       "id": "SRR2.2",
