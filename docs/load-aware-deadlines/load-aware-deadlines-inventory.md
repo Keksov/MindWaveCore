@@ -84,7 +84,7 @@ MindWaveCore `be5b510`, Gnauralcity `3aa6059`, SpectrumCore `3cdce80`, SharedPas
 | `editor-tabs-restore.ts`, 5 с | есть ли файл вкладки | не ответили — файл считается существующим, вкладка остаётся |
 | `write-retry.ts`, `startup-project.ts`, `use-project.ts` (повторы журнала и проекта) | паузы повторов и срок показа плашки | повторяется, пока не запишется; выход ограничен А12 |
 | `use-audio-transport.ts`, 1,5 с | временное положение бегунка | дальше показывается настоящее |
-| `use-spectrogram.ts`, `WaveformView.vue`, `SpectrogramView.vue`, `SpectrogramMinimap.vue`, `spectrogram-stale.ts`, `TrackEditorView.vue`, `UndoJournalPanel.vue`, `TracksPanel.vue`, `AppMenuList.vue`, `new-project-defaults.ts` | склейка ввода, анимация, подсветка | задержка показа |
+| `use-spectrogram.ts`, `spectrogram-latest-params.ts`, `WaveformView.vue`, `SpectrogramView.vue`, `SpectrogramMinimap.vue`, `spectrogram-stale.ts`, `TrackEditorView.vue`, `UndoJournalPanel.vue`, `TracksPanel.vue`, `AppMenuList.vue`, `new-project-defaults.ts` | склейка ввода, анимация, подсветка | задержка показа |
 | `PanelWindow.vue` 1 с, `PanelHostPage.vue` 1 с | «окно закрыли» или его перезагрузили; запись положения | окно уже закрылось; ожившее отменяет таймер |
 | `ShellBunActionsDialog.vue`, `connection-lost-notify.ts`, `request-failure-notice.ts`, `write-retry-notice.ts`, `clip-summary-notice.ts`, `SpectrogramPresetsDialog.vue`, `DeviceScanBlock.vue` | сколько висит сообщение | показ |
 | `journal-diag.ts`, `resynth-diag.ts`, `perf-log.ts` | отправка следа пачкой | пауза |
