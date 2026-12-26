@@ -7,7 +7,8 @@
 // несущая с фазами +φ·sin Ωt и −φ·sin Ωt, φ = глубина/2. Поэтому наибольшее |L − R| за период качания равно
 // 2A·sin(глубина/2), и глубина ИЗМЕРЯЕТСЯ из звука, а не сверяется с собой же (soundDepth).
 //
-//   [1] создание: в диалоге есть тип SAM, «Моно» у него погашено; голос в файле — тип 7, у каждой точки глубина 90;
+//   [1] создание: в диалоге есть тип SAM, «Моно» у него погашено; полоса голоса открылась сразу с графиком «Глубина»
+//       (SAM-D17); голос в файле — тип 7, у каждой точки глубина 90;
 //       в звуке 90°;
 //   [2] панель точки: поле «Глубина» есть у точки SAM и нет у бинауральной; форма SAM не выше бинауральной и без
 //       прокрутки; новое число — в файле и в звуке;
@@ -174,6 +175,10 @@ try {
   const samLane = (await laneIds(page)).find((aId) => !lanesBefore.includes(aId))
   if (samLane === undefined) throw new Error("дорожка нового голоса не появилась")
   const binLane = lanesBefore[0]!
+  // SAM-D17: кривую глубины никто не включал — полоса открылась с ней сама.
+  const depthGraph = page.locator(`.gtrack-view[data-gtrack-lane="${samLane}"]`, { has: page.locator(".gtrack-view__label-overlay", { hasText: "Глубина" }) })
+  const opened = await waitUntil(async () => await depthGraph.count(), (aN) => aN === 1, 10_000)
+  check("[1] полоса нового голоса SAM открылась с графиком «Глубина»", opened.ok, (await page.locator(`.gtrack-view[data-gtrack-lane="${samLane}"] .gtrack-view__label-overlay`).allInnerTexts()).join(" | "))
 
   // --- [2] панель точки ---
   await clickPoint(page, laneCanvasOf(page, binLane, 0), 30)
@@ -250,10 +255,7 @@ try {
   check("[5] в отсоединённой панели полос режим тоже есть", remoteModes.join() === samModes.join(), remoteModes.join(", "))
   await lanesWindow.close()
   await page.waitForTimeout(1000)
-  await openLaneFormOf(page, samLane)
-  await page.locator("[data-lane-panel] .lane-view__block--schedule .lane-view__mode-box", { hasText: /^Глубина$/u }).first().click()
   await closeLaneForm(page)
-  const depthGraph = page.locator(`.gtrack-view[data-gtrack-lane="${samLane}"]`, { has: page.locator(".gtrack-view__label-overlay", { hasText: "Глубина" }) })
   await depthGraph.waitFor({ timeout: 10_000 })
   const canvas = depthGraph.locator("canvas.gtrack-view__canvas")
   await canvas.scrollIntoViewIfNeeded()
