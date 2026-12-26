@@ -18,6 +18,7 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { corpusDir, corpusGnauralPath } from "./corpus-seed.ts"
 import { closeLaneForm, openLaneForm } from "./lane-form-kit.ts"
+import { viewKey } from "./hosts.ts"
 import { startSandboxServer } from "./sandbox.ts"
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = []
@@ -45,6 +46,8 @@ const fixture = await corpusGnauralPath()
 const browser = await chromium.launch({ headless: true })
 try {
   const page: Page = await browser.newPage({ viewport: { width: 1500, height: 880 } })
+  // LNP-D6: выпадашка «Скрытые» в тулбаре — по настройке, умолчание выкл; последняя проверка читает её список.
+  await page.addInitScript((aKey: string) => { localStorage.setItem(aKey, "true") }, viewKey("lane-hidden-toolbar-dropdown"))
   const pageErrors: string[] = []
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
   await page.goto(`${sandbox.baseUrl}/#/audio`, { waitUntil: "load" })
