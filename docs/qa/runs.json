@@ -13508,6 +13508,58 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-12-26-05",
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
+      "profile": "Проверка исправления F-0178 (шаг SLC2.1 и закрытие): соседи и новый замок, не профиль",
+      "build": "GnauralCore b2d0328, uitest — f8d706f, свежая сборка Gnauralcity/ui; хост gnauralcity. Не больше двух сценариев сразу.",
+      "results": [
+        {
+          "test": "T-239",
+          "result": "pass",
+          "detail": "3 из 3, 17 проверок; на сборке до исправления — 5 непрошедших в [2]–[5]",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        },
+        {
+          "test": "T-238",
+          "result": "pass",
+          "detail": "14 проверок, на общей заслонке",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        },
+        {
+          "test": "T-199",
+          "result": "pass",
+          "detail": "15 проверок",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        },
+        {
+          "test": "T-150",
+          "result": "pass",
+          "detail": "10 проверок",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        },
+        {
+          "test": "T-196",
+          "result": "pass",
+          "detail": "9 проверок",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        },
+        {
+          "test": "T-237",
+          "result": "pass",
+          "detail": "41 проверка",
+          "artifacts": "uitest/artifacts/slc-2026-12-26/"
+        }
+      ],
+      "findings": []
     }
   ]
 }

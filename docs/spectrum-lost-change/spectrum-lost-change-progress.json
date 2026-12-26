@@ -3,7 +3,7 @@
   "plan": "spectrum-lost-change",
   "planDoc": "spectrum-lost-change-plan.md",
   "title": "Последняя смена параметров спектра не теряется (F-0178)",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-26",
   "updatedAt": "2026-12-26",
   "decisions": [
@@ -118,17 +118,19 @@
       "id": "SLC2.2",
       "phase": "2. Замок, приёмка",
       "title": "PAUSE: приёмка владельцем",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SLC2.1"
       ],
       "artifacts": [],
       "verify": "владелец принял; затем /qa close F-0178.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец, 2026-12-26: «Принимаю, /qa close F-0178». Перед закрытием T-239 прогнан третий раз — зелёный, 17 проверок. F-0178 закрыта с замком T-239."
+      ]
     }
   ],
   "log": [
@@ -143,6 +145,10 @@
     {
       "at": "2026-12-26",
       "note": "SLC2.1 done. Дальше PAUSE SLC2.2 — приёмка владельцем."
+    },
+    {
+      "at": "2026-12-26",
+      "note": "План выполнен и принят владельцем. F-0178 закрыта (T-239)."
     }
   ]
 }

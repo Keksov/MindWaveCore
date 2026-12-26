@@ -1,6 +1,6 @@
 # spectrum-lost-change — последняя смена параметров спектра не теряется (F-0178)
 
-> **Статус: в работе с 2026-12-26.** Авторитетный леджер —
+> **Статус: выполнен и принят владельцем 2026-12-26.** Авторитетный леджер —
 > [spectrum-lost-change-progress.json](spectrum-lost-change-progress.json). Префикс решений и шагов — SLC.
 > Находка — `MindWaveCore/docs/qa/findings.json`, F-0178; инвариант — QA-I128. Предшественник —
 > [spectrum-reconfigure-race](../spectrum-reconfigure-race/spectrum-reconfigure-race-plan.md) (F-0177, SRR).
