@@ -1,6 +1,6 @@
 # spectrum-reconfigure-race — смена параметров спектра не оставляет запросов к удалённому анализу (F-0177)
 
-> **Статус: план написан 2026-12-26, код не менялся.** Авторитетный леджер —
+> **Статус: выполнен и принят владельцем 2026-12-26.** Авторитетный леджер —
 > [spectrum-reconfigure-race-progress.json](spectrum-reconfigure-race-progress.json). Префикс решений и шагов — SRR.
 > Находка — `MindWaveCore/docs/qa/findings.json`, F-0177; инвариант — QA-I84.
 
