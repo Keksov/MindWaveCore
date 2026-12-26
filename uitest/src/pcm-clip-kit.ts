@@ -172,14 +172,33 @@ export interface CanvasPixels {
   readonly cssH: number
   readonly dpr: number
   readonly w: number
-  readonly data: number[]
+  readonly data: Uint8Array
 }
-export const readCanvas = async (aCanvas: Locator): Promise<CanvasPixels> =>
-  await aCanvas.evaluate((aEl) => {
+/** F-0176: пиксели едут строкой base64. Массивом чисел холст партитуры (7 млн) ехал 40–55 с — дольше сроков ожидания. */
+export const readCanvas = async (aCanvas: Locator): Promise<CanvasPixels> => {
+  const { base64, ...size } = await aCanvas.evaluate((aEl) => {
     const c = aEl as HTMLCanvasElement
-    const img = c.getContext("2d")!.getImageData(0, 0, c.width, c.height)
-    return { cssW: c.clientWidth, cssH: c.clientHeight, dpr: c.width / Math.max(1, c.clientWidth), w: c.width, data: Array.from(img.data) }
+    const bytes = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data
+    const parts: string[] = []
+    for (let i = 0; i < bytes.length; i += 0x8000) parts.push(String.fromCharCode(...bytes.subarray(i, i + 0x8000)))
+    return { cssW: c.clientWidth, cssH: c.clientHeight, dpr: c.width / Math.max(1, c.clientWidth), w: c.width, base64: btoa(parts.join("")) }
   })
+  return { ...size, data: Buffer.from(base64, "base64") }
+}
+
+/**
+ * Блок (капсула) клипа под точкой экрана ловит мышь только с готовой сводкой файла, а на свежей песочнице сводка считается
+ * впервые. Готовность видна так же, как её видит человек: наведение показывает подсказку клипа (F-0176).
+ */
+export async function waitClipUnderMouse(aPage: Page, aX: number, aY: number, aFileName: string): Promise<void> {
+  const name = aPage.locator(".gtrack-view__tooltip-name").first()
+  const shown = await waitFor(async () => {
+    await aPage.mouse.move(aX + 1, aY)
+    await aPage.mouse.move(aX, aY)
+    return (await name.count()) > 0 ? (await name.textContent().catch(() => "")) ?? "" : ""
+  }, (aText) => aText.includes(aFileName), 60_000)
+  if (!shown.includes(aFileName)) throw new Error(`блок клипа ${aFileName} не отозвался на наведение за 60 с`)
+}
 
 const BG = [15, 23, 42] // #0f172a — фон холста
 const GRID = [30, 41, 59] // #1e293b — средняя линия сетки

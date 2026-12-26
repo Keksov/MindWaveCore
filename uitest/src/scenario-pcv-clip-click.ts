@@ -23,7 +23,7 @@ import { chromium, type Locator, type Page } from "playwright"
 import { check, finish, info, say } from "./et-scenario-kit.ts"
 import {
   PCM_TYPE_INDEX, binauralVoice, clipSummary, firstOpen, forestSandbox, geometryOf, laneCanvas, openForest, pcmVoice, putSection,
-  readCanvas, volumeLane, waitFor, type ScheduleVoice,
+  readCanvas, volumeLane, waitClipUnderMouse, waitFor, type ScheduleVoice,
 } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
@@ -79,7 +79,7 @@ try {
   for (const id of [1, 2, 3, 4, 5]) await laneCanvas(page, id).waitFor({ timeout: 60_000 })
   await page.locator('[data-clip-strip-lane="2"] canvas').waitFor({ timeout: 30_000 })
   await page.mouse.move(2, 2)
-  await page.waitForTimeout(4000) // сводки клипов
+  await page.waitForTimeout(4000)
 
   const panel = page.locator(".point-inspector-panel").first()
   const pointNumber = async (): Promise<string | null> =>
@@ -109,6 +109,13 @@ try {
 
   // Тело блока — середина звучания запуска, далеко от вершины (вершина на 123,97 с).
   const bodySec = 160
+  {
+    const c = laneCanvas(page, 3)
+    await c.scrollIntoViewIfNeeded()
+    const g = geometryOf(await readCanvas(c), WIN)
+    const box = (await c.boundingBox())!
+    await waitClipUnderMouse(page, box.x + g.timeToX(bodySec), box.y + g.yOf(0.6), "26Nature.wav")
+  }
   await opensLaunch("[1] «Клипы»:", () => clickAt(laneCanvas(page, 3), bodySec, 0.6))
   // Капсула — под кривой громкости 26Nature (около 0,25): значение 0,08.
   await opensLaunch("[2] капсула под «Громкостью»:", () => clickAt(laneCanvas(page, 4), bodySec, 0.08))

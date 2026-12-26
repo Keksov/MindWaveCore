@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url"
 import { chromium, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { isBusySaveConsoleError, watchBusySaves } from "./busy-save-watch.ts"
 import { startHangClock } from "./hang-clock.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { checkScheduleInvariant } from "./schedule-invariant.ts"
@@ -83,7 +84,7 @@ try {
     if (text.startsWith("Failed to load resource")) {
       return
     }
-    if (CONSOLE_ALLOWLIST.some((aPattern) => aPattern.test(text))) {
+    if (isBusySaveConsoleError(text) || CONSOLE_ALLOWLIST.some((aPattern) => aPattern.test(text))) {
       return
     }
     void record(page, "console.error", text)
@@ -92,10 +93,12 @@ try {
     void record(null, "dialog", `${aDialog.type()}: ${aDialog.message()}`)
     void aDialog.dismiss().catch(() => {})
   })
+  const busySaves = watchBusySaves(page)
   page.on("response", (aResponse) => {
-    if (aResponse.status() >= 500) {
-      void record(page, "http", `${aResponse.status()} ${aResponse.request().method()} ${aResponse.url()}`)
-    }
+    if (aResponse.status() < 500) return
+    void busySaves.take(aResponse).then(async (aTaken) => {
+      if (!aTaken) await record(page, "http", `${aResponse.status()} ${aResponse.request().method()} ${aResponse.url()}`)
+    })
   })
   // F-0141: упавшая страница НЕ закрыта (isClosed() === false), но любой её вызов — goto,
   // waitForTimeout — бросает «Page crashed». Флаг нужен, чтобы цикл кусков остановился, а не
@@ -218,7 +221,7 @@ try {
       await page.waitForTimeout(1000).catch(() => {})
     } finally {
       hangClock.stop()
-      if (hangClock.stoodMs() > 0) console.log(`[fuzz] раннер сам стоял ${hangClock.stoodMs()} мс (chunk seed ${chunkSeed}) — в срок страницы не засчитано`)
+      if (hangClock.stoodMs() > 0) console.log(`[fuzz] машина стояла или была занята целиком ${hangClock.stoodMs()} мс (chunk seed ${chunkSeed}) — в срок страницы не засчитано`)
     }
     if (!pageCrashed && !page.url().includes(args.route)) {
       await page.goto(targetUrl, { waitUntil: "load" }).catch(() => {})
@@ -235,6 +238,8 @@ try {
       if (violations.length > 0) break // дальше фаззить бессмысленно — состояние уже испорчено
     }
   }
+
+  if (!pageCrashed) for (const stuck of await busySaves.settle()) await record(page, "http", stuck)
 
   if (!page.isClosed()) {
     await page.screenshot({ path: join(runDir, "final-state.png"), timeout: 5000 }).catch(() => {})

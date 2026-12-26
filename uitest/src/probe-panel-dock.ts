@@ -59,10 +59,11 @@ try {
   const fileCell = page.locator('[data-panel-cell="file-open"]')
   // Регрессия PL7.1: биндинг tracksPanel в setup перехватывал резолв тега <tracks-panel> —
   // контент дорожек молча исчезал (comment node), чанк TracksPanel выпадал из сборки.
-  check(
-    "контент дорожек смонтирован (TracksPanel жив, есть плейсхолдер без файла)",
-    (await page.getByText("Выберите аудиофайл").count()) === 1,
-  )
+  // F-0173 (триаж 2026-12-26): стартовый noname лежит вне забора песочницы, сервер в нём отказывает, и с F-0169 на этом
+  // месте не «Выберите аудиофайл…», а причина отказа. Предмет проверки — само место: его рисует только живой TracksPanel.
+  const emptyPlace = tracksCell.locator(".audio-page__empty")
+  const emptyText = (await emptyPlace.count()) === 1 ? (await emptyPlace.innerText()).trim() : ""
+  check("контент дорожек смонтирован (TracksPanel жив: на месте графиков — его текст)", emptyText !== "", emptyText.slice(0, 120))
   check("ячейка журнала в доке", (await journalCell.count()) === 1)
   check("ячейка панели файлов в доке", (await fileCell.count()) === 1)
   check("PanelWindow журнала телепортирован в ячейку", (await journalCell.locator(".panel-window").count()) === 1)

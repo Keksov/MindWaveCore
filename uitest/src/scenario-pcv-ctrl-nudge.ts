@@ -29,7 +29,7 @@ import { join } from "node:path"
 import { chromium, type Locator, type Page } from "playwright"
 
 import { check, finish, say } from "./et-scenario-kit.ts"
-import { binauralVoice, firstOpen, forestSandbox, geometryOf, laneCanvas, openForest, pcmVoice, putSection, readCanvas, volumeLane, waitFor } from "./pcm-clip-kit.ts"
+import { binauralVoice, firstOpen, forestSandbox, geometryOf, laneCanvas, openForest, pcmVoice, putSection, readCanvas, volumeLane, waitClipUnderMouse, waitFor } from "./pcm-clip-kit.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
@@ -111,6 +111,7 @@ try {
     const before = (await rawEntries(p(), long.id))[li]!
     const x0 = clip.box.x + clip.g.timeToX(160) // тело блока; вершина — на 123,97 с
     const y0 = clip.box.y + clip.g.yOf(0.6)
+    await waitClipUnderMouse(p(), x0, y0, "26Nature.wav")
     await p().keyboard.down("Control")
     await p().mouse.move(x0, y0)
     await p().mouse.down()

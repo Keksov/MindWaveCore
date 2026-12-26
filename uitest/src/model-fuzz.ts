@@ -14,6 +14,7 @@ import fc from "fast-check"
 import { chromium, type Browser, type Page } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
+import { isBusySaveConsoleError, watchBusySaves } from "./busy-save-watch.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { viewKeyPrefix } from "./hosts.ts"
 
@@ -316,10 +317,13 @@ try {
       const real: Real = { page, errors: [], targetRow: "", selftest: args.selftest }
       page.on("pageerror", (aError) => real.errors.push(`pageerror: ${String(aError)}`))
       page.on("console", (aMessage) => {
-        if (aMessage.type() === "error" && !aMessage.text().startsWith("Failed to load resource")) {
+        if (aMessage.type() === "error" && !aMessage.text().startsWith("Failed to load resource") && !isBusySaveConsoleError(aMessage.text())) {
           real.errors.push(`console.error: ${aMessage.text()}`)
         }
       })
+      // F-0175: занятый файл страница записывает повтором сама; ошибка — правка, которая так и не записалась.
+      const busySaves = watchBusySaves(page)
+      page.on("response", (aResponse) => void busySaves.take(aResponse))
       // F-0113: ошибка подготовки страницы роняет свойство (контрпример `[]`) молча — печатаем и её.
       let stage = "setup"
       try {
@@ -350,6 +354,8 @@ try {
 
         stage = "command"
         await fc.asyncModelRun(() => ({ model, real }), aCommands)
+        const stuck = await busySaves.settle()
+        if (stuck.length > 0) throw new Error(stuck.join(" | "))
       } catch (error) {
         // fast-check в отчёте прячет текст исключения — дублируем его в консоль/отчёт сами.
         // F-0113: 4 строк мало — причина ожидания клика (перекрытие, «not stable») стоит в call log ниже.

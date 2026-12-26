@@ -184,8 +184,10 @@ try {
 
   // Блок 26Nature должен быть ПРИХОДОМ сводки закрашен — клик по нему попадает только в готовый блок.
   const midSec = launch.startSec + playSec / 2
-  const mid = await pointAt(midSec, rowIndex)
+  // F-0176 (триаж 2026-12-26): точка пересчитывается на КАЖДОМ чтении. Сводки приходят по одной, холст растёт, и страница
+  // прокручивается: снятая один раз координата указывала мимо блока до конца срока.
   const painted = await waitFor(async () => {
+    const mid = await pointAt(midSec, rowIndex)
     const px = await readCanvas(canvas)
     const x = mid.x - (await canvas.boundingBox())!.x
     const y = mid.y - (await canvas.boundingBox())!.y
