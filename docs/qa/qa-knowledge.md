@@ -3624,8 +3624,9 @@ poisson порог теста 95 %, у остальных 99 %: их табли�
 `get-peaks` на экране неотличим от выключенной волны.
 
 ### QA-I128 — График спектра посчитан с теми параметрами, которые стоят в «Параметрах»
-- **Область:** `SpectrogramView.vue` (`reconfigureAnalysis`) — смена параметров анализа
-- **Стережёт:** нет замка — F-0178 (план `docs/spectrum-lost-change`, замок — шаг SLC2.1)
+- **Область:** `SpectrogramView.vue`, `spectrogram-latest-params.ts` — смена параметров анализа
+- **Стережёт:** T-239 (`scenario-spectrum-last-params.ts`, gnauralcity: «Окно» сменено до ответа на прежнюю смену и до
+  ответа на открытие файла); юниты `spectrogram-latest-params.test.ts`
 - **Происхождение:** F-0178 (догадка SRR-D6 плана spectrum-reconfigure-race, воспроизведена 2026-12-26); владелец:
   «F-0178 — это баг»
 

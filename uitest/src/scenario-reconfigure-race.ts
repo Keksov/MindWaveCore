@@ -27,137 +27,17 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import { chromium, type Page, type WebSocketRoute } from "playwright"
+import { chromium } from "playwright"
 
-import { preloadFixture } from "./app-driver.ts"
 import { check, finish, frameDrawn, gnauralXml, info, newRunMark, waitUntil } from "./et-scenario-kit.ts"
 import { startSandboxServer } from "./sandbox.ts"
+import { mainTiles, NO_ANALYSIS, openSpectrumGraph, SpectrumWire, type Frame, type SpectrumGraph as Graph } from "./spectrum-wire.ts"
 import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3490)
-const NO_ANALYSIS = "no active analysis"
 /** Потолок плиток в полёте на страницу — TILE_INFLIGHT_CAP в GnauralCore/ui/composables/use-spectrogram.ts. */
 const INFLIGHT_CAP = 3
-const QUIET_MS = 1200
-const CEILING_MS = 60_000
-
-interface SpecMessage {
-  readonly type: string
-  readonly requestId: string
-  readonly analysisId?: string
-  readonly window?: number
-  readonly timeStartSec?: number
-  readonly zoom?: number
-  readonly viewBinCount?: number
-  readonly error?: string
-  readonly analysis?: { readonly analysisId: string; readonly windowSize: number }
-}
-interface Frame {
-  readonly at: number
-  readonly out: boolean
-  readonly m: SpecMessage
-}
-
-/** Сокет страницы: все кадры спектра и заслонка на ответы сервера. */
-class Wire {
-  readonly frames: Frame[] = []
-  private held: string[] | null = null
-  /** Сколько ещё ответов на смену параметров пропустить, прежде чем заслонка закроется сама. */
-  private changesToPass = 0
-  private route: WebSocketRoute | null = null
-
-  async attach(aPage: Page): Promise<void> {
-    await aPage.routeWebSocket(/\/ws\/ui/u, (aRoute) => {
-      const server = aRoute.connectToServer()
-      this.route = aRoute
-      aRoute.onMessage((aMessage) => {
-        this.note(true, String(aMessage))
-        server.send(aMessage)
-      })
-      server.onMessage((aMessage) => {
-        const text = String(aMessage)
-        // Отказ виден здесь — до заслонки: он случился на сервере, когда бы страница о нём ни узнала.
-        if (!this.note(false, text)) aRoute.send(aMessage)
-        else if (this.held !== null) this.held.push(text)
-        else this.pass(text)
-      })
-    })
-  }
-
-  private note(aOut: boolean, aText: string): boolean {
-    if (!aText.includes('"spectrogram:')) return false
-    this.frames.push({ at: Date.now(), out: aOut, m: JSON.parse(aText) as SpecMessage })
-    return true
-  }
-
-  hold(): void {
-    this.held ??= []
-  }
-
-  release(): void {
-    const held = this.held ?? []
-    this.held = null
-    for (const text of held) this.pass(text)
-  }
-
-  /** Пропустить ответы по aCount-й ответ на смену параметров включительно — следующий уже за заслонкой. */
-  releaseThroughChanges(aCount: number): void {
-    this.changesToPass = aCount
-    this.release()
-  }
-
-  private pass(aText: string): void {
-    if (this.held !== null) {
-      this.held.push(aText)
-      return
-    }
-    this.route?.send(aText)
-    if (this.changesToPass > 0 && (JSON.parse(aText) as SpecMessage).type === "spectrogram:reconfigured") {
-      this.changesToPass -= 1
-      if (this.changesToPass === 0) this.held = []
-    }
-  }
-
-  /** Последние кадры — для разбора сорванного прогона. */
-  tail(aCount: number): string {
-    const start = this.frames.at(-aCount)?.at ?? this.frames[0]?.at ?? 0
-    return this.frames.slice(-aCount).map((aFrame) => {
-      const id = aFrame.m.analysisId ?? aFrame.m.analysis?.analysisId ?? ""
-      return `    +${aFrame.at - start} ${aFrame.out ? ">" : "<"} ${aFrame.m.type.slice("spectrogram:".length)} #${aFrame.m.requestId.split("-").at(-1)} ${id.slice(0, 6)} ${aFrame.m.viewBinCount ?? ""}`
-    }).join("\n")
-  }
-
-  sent(aType: string, aFrom = 0): Frame[] {
-    return this.frames.slice(aFrom).filter((aFrame) => aFrame.out && aFrame.m.type === aType)
-  }
-
-  /** Плитки, на которые страница ещё не получила ответа (ответ за заслонкой — не получен). */
-  waitingTiles(): number {
-    const answered = new Set(this.frames.filter((aFrame) => !aFrame.out).map((aFrame) => aFrame.m.requestId))
-    const held = new Set((this.held ?? []).map((aText) => (JSON.parse(aText) as SpecMessage).requestId))
-    return this.sent("spectrogram:get-tile").filter((aFrame) => !answered.has(aFrame.m.requestId) || held.has(aFrame.m.requestId)).length
-  }
-
-  refusals(): string[] {
-    const asked = new Map(this.frames.filter((aFrame) => aFrame.out).map((aFrame) => [aFrame.m.requestId, aFrame.m]))
-    return this.frames
-      .filter((aFrame) => !aFrame.out && aFrame.m.type === "spectrogram:error" && (aFrame.m.error ?? "").includes(NO_ANALYSIS))
-      .map((aFrame) => {
-        const ask = asked.get(aFrame.m.requestId)
-        return `${ask?.type.slice("spectrogram:".length) ?? "?"}${ask?.viewBinCount === undefined ? "" : ` высотой ${ask.viewBinCount}`}`
-      })
-  }
-
-  async quiet(aWhat: string): Promise<void> {
-    const settled = await waitUntil(
-      async () => this.waitingTiles() === 0 && Date.now() - (this.frames.at(-1)?.at ?? 0) >= QUIET_MS,
-      (aOk) => aOk, CEILING_MS, 50,
-    )
-    if (!settled.ok) throw new Error(`${aWhat}: сокет не затих, плиток без ответа ${this.waitingTiles()}`)
-  }
-}
-
 const sandbox = await startSandboxServer({ port: PORT })
 const browser = await chromium.launch({ headless: !headed })
 const runMark = newRunMark()
@@ -172,55 +52,12 @@ const newFile = async (aRound: number): Promise<string> => {
   return file
 }
 
-interface Graph {
-  readonly page: Page
-  readonly wire: Wire
-  pick(aWindow: number): Promise<void>
-  zoomTwice(): Promise<void>
-  errorTexts(): Promise<string[]>
-  picture(): Promise<string>
-}
-
 /** Страница с открытым файлом, нарисованным «Общим спектром» и раскрытыми «Параметрами» — в покое, заслонка открыта. */
-let lastWire: Wire | null = null
+let lastWire: SpectrumWire | null = null
 const openGraph = async (aRound: number): Promise<Graph> => {
   const file = await newFile(aRound)
-  const page = await browser.newPage({ viewport: { width: 2600, height: 1000 } })
-  const wire = new Wire()
-  lastWire = wire
-  await wire.attach(page)
-  await page.goto(sandbox.appUrl, { waitUntil: "load" })
-  await page.waitForTimeout(800)
-  await preloadFixture(page, file)
-  const drawn = await waitUntil(async () => await frameDrawn(page), (aOk) => aOk, CEILING_MS, 200)
-  if (!drawn.ok) throw new Error("«Общий спектр» не нарисован")
-  await page.locator('[data-focus-stop="overall:spectrum"] button.tracks-panel__gtrack-header-gear').first().click({ timeout: 20_000 })
-  const panel = page.locator('[data-lane-panel-overall-form="spectrum"]')
-  await panel.waitFor({ timeout: 15_000 })
-  const label = page.locator(".spectrogram-fields__label", { hasText: /^Окно$/u })
-  const field = panel.locator(".spectrogram-fields__field").filter({ has: label }).first()
-  if (!(await field.isVisible())) {
-    await panel.locator(".q-expansion-item--collapsed").filter({ has: label })
-      .locator(".q-expansion-item__container > .q-item").first().click({ timeout: 15_000 })
-    await field.waitFor({ state: "visible", timeout: 10_000 })
-  }
-  const canvas = page.locator('[data-track-kind="spectrogram"] canvas.spectrogram-view__canvas').first()
-  await canvas.scrollIntoViewIfNeeded()
-  await wire.quiet("открытие")
-  return {
-    page,
-    wire,
-    pick: async (aWindow) => {
-      await field.locator(".q-select").click({ timeout: 15_000 })
-      await page.locator(".q-menu .q-item").filter({ hasText: new RegExp(`^${aWindow}$`, "u") }).first().click({ timeout: 15_000 })
-    },
-    zoomTwice: async () => {
-      await canvas.click({ button: "right", timeout: 15_000 })
-      await page.locator(".spectrogram-view__zoom-presets button").filter({ hasText: /^×2$/u }).click({ timeout: 15_000 })
-    },
-    errorTexts: async () => await page.locator(".spectrogram-view__error").allInnerTexts(),
-    picture: async () => await canvas.evaluate((aCanvas) => (aCanvas as HTMLCanvasElement).toDataURL()),
-  }
+  lastWire = new SpectrumWire()
+  return await openSpectrumGraph(browser, sandbox.appUrl, file, lastWire)
 }
 
 /** Дождаться, пока страница упрётся в потолок плиток в полёте и перестанет слать. */
@@ -247,8 +84,6 @@ const checkClean = async (aRound: string, aGraph: Graph): Promise<void> => {
   const texts = await aGraph.errorTexts()
   check(`${aRound} текста ошибки на графиках нет`, texts.length === 0, JSON.stringify(texts))
 }
-/** Плитки «Общего спектра» (мини-карта просит низкие). */
-const mainTiles = (aFrames: readonly Frame[]): Frame[] => aFrames.filter((aFrame) => (aFrame.m.viewBinCount ?? 0) > 128)
 const spots = (aFrames: readonly Frame[]): string => aFrames.map((aFrame) => `${aFrame.m.zoom}@${aFrame.m.timeStartSec?.toFixed(1)}`).join(" ")
 /** Окна последней смены по обоим каналам и сколько плиток спрошено у её анализов. */
 const tilesOfLastChange = (aGraph: Graph): { readonly window: string; readonly tiles: number } => {
@@ -341,7 +176,7 @@ try {
   await mini.page.close()
 } catch (aError) {
   check("сценарий дошёл до конца", false, String(aError))
-  info(`последние кадры спектра:\n${(lastWire as Wire | null)?.tail(40) ?? ""}`)
+  info(`последние кадры спектра:\n${(lastWire as SpectrumWire | null)?.tail(40) ?? ""}`)
 } finally {
   await browser.close().catch(() => undefined)
   await sandbox.stop().catch(() => undefined)
