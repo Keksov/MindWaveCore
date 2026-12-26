@@ -420,7 +420,7 @@
       "id": "SAM5.1",
       "phase": "5. Замок, приёмка",
       "title": "Инвариант и тесты в реестре QA, сценарий, полная цепочка",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SAM3.3",
@@ -432,10 +432,16 @@
         "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "QA-I129 «правка глубины SAM доходит до звука и до файла». T-240 — юнит движка gnaural-sam-voice.test.ts: на прежнем exe (GNAURAL_EXE, рендер прямо в файл, мимо кэша) красный. T-241 — сценарий на gnauralcity в своей песочнице: создать голос SAM через диалог, перетащить точку глубины, файл и звук изменились, отмена вернула прежнее, после повторного открытия глубина на месте; зелёный дважды; с прежним gnaural-changed-range.ts (подмена копией) красный. Номера проверены на занятость. Полная цепочка: GnauralCore с GNAURAL_AUDIO_TESTS=1, HostKitCore, MindWaveCore/server — bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server; validate-qa.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Номера T-240, T-241 и QA-I129 были свободны (nextId 240); занесены в tests.json (fast, full, night) и qa-knowledge.md. validate-qa: OK, 129 инвариантов, 241 тест.",
+        "T-240, gnaural-sam-voice.test.ts: 15 тестов, зелёный; на прежнем Gnaural.exe через GNAURAL_EXE красны 11.",
+        "T-241, scenario-sam-voice.ts на Gnauralcity в своей песочнице: 28 проверок, зелёный дважды, 33–37 с. Глубина измеряется в звуке, который отдаёт сервер.",
+        "T-241 с прежним gnaural-changed-range.ts (подмена копией, возвращён, git status чист): первый прогон остался ЗЕЛЁНЫМ — проверка спектра принимала строку «patch … declined: none». Теперь требуется выполненная заплатка; на прежнем коде красна ровно эта проверка. Файл и звук при старом планировщике верны, устаревал только спектр.",
+        "Полная цепочка: GnauralCore GNAURAL_AUDIO_TESTS=1 bun run test — 3739 зелёных, HostKitCore — 226, MindWaveCore/server — 123, красных 0. Typecheck трёх программ и сборки обоих хостов — без ошибок. После неё менялись только сценарий и реестр QA; MindWaveCore/server прогнан ещё раз."
+      ]
     },
     {
       "id": "SAM5.2",
@@ -511,6 +517,11 @@
       "at": "2026-12-26",
       "step": "SAM4.2",
       "note": "Инструмент собран: голос SAM создаётся, глубина правится числом и кривой, звук и спектр следуют."
+    },
+    {
+      "at": "2026-12-26",
+      "step": "SAM5.1",
+      "note": "Дальше PAUSE SAM5.2: владелец пробует голос SAM сам."
     }
   ]
 }
