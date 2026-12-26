@@ -13303,6 +13303,150 @@
         "F-0176",
         "F-0177"
       ]
+    },
+    {
+      "id": "R-2026-12-26-02",
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
+      "profile": "триаж F-0173…F-0177: повтор упавших сценариев и всех сценариев с readCanvas после правки тестов",
+      "build": "Сборка та же, что в R-2026-12-26-01; менялись только файлы uitest/src. T-05 целиком не повторён.",
+      "results": [
+        {
+          "test": "T-33",
+          "result": "pass",
+          "detail": "57/57, дважды",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-179",
+          "result": "pass",
+          "detail": "16/16, дважды",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-199",
+          "result": "fail",
+          "detail": "1 красный из 4: [3] «no active analysis» — F-0177",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-184",
+          "result": "pass",
+          "detail": "3 из 3 после правки ожидания",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-177",
+          "result": "pass",
+          "detail": "3 из 3 после правки ожидания",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-189",
+          "result": "pass",
+          "detail": "код выхода 0, 11s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-197",
+          "result": "pass",
+          "detail": "код выхода 0, 14s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-178",
+          "result": "pass",
+          "detail": "код выхода 0, 18s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-174",
+          "result": "pass",
+          "detail": "код выхода 0, 14s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-175",
+          "result": "pass",
+          "detail": "код выхода 0, 15s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-187",
+          "result": "pass",
+          "detail": "код выхода 0, 28s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-171",
+          "result": "pass",
+          "detail": "код выхода 0, 13s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-170",
+          "result": "pass",
+          "detail": "код выхода 0, 18s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-172",
+          "result": "pass",
+          "detail": "код выхода 0, 18s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-173",
+          "result": "pass",
+          "detail": "код выхода 0, 11s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-180",
+          "result": "pass",
+          "detail": "код выхода 0, 18s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-182",
+          "result": "pass",
+          "detail": "код выхода 0, 28s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-176",
+          "result": "pass",
+          "detail": "код выхода 0, 25s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-188",
+          "result": "pass",
+          "detail": "код выхода 0, 14s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-181",
+          "result": "pass",
+          "detail": "код выхода 0, 51s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-212",
+          "result": "pass",
+          "detail": "код выхода 0, 16s — с быстрым readCanvas",
+          "artifacts": "—"
+        },
+        {
+          "test": "T-198",
+          "result": "pass",
+          "detail": "код выхода 0, 28s — с быстрым readCanvas",
+          "artifacts": "—"
+        }
+      ],
+      "findings": [
+        "F-0177"
+      ]
     }
   ]
 }
