@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-lost-change",
+  "planDoc": "spectrum-lost-change-plan.md",
+  "title": "Последняя смена параметров спектра не теряется (F-0178)",
+  "status": "active",
+  "createdAt": "2026-12-26",
+  "updatedAt": "2026-12-26",
+  "decisions": [
+    {
+      "id": "SLC-D1",
+      "title": "Это баг",
+      "decidedAt": "2026-12-26",
+      "by": "owner",
+      "rationale": "«F-0178 — это баг». График приходит к последним выбранным параметрам (QA-I128)."
+    },
+    {
+      "id": "SLC-D2",
+      "title": "После каждого ответа — сверка",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "График помнит параметры последнего отправленного запроса (открытие или смена); после ответа, если выбраны другие, уходит одна смена на последние. Промежуточные не отправляются."
+    },
+    {
+      "id": "SLC-D3",
+      "title": "Открытие закрывается той же правкой",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Смена во время открытия файла теряется так же (2 из 2, probe-open.ts), а ожидание там — весь рендер звука."
+    },
+    {
+      "id": "SLC-D4",
+      "title": "Сверяется отправленное, а не ответ сервера",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Сверка с ответом могла бы слать смены без конца. На одно значение — одна попытка, отказанное само не повторяется."
+    },
+    {
+      "id": "SLC-D5",
+      "title": "Отказ смены с новым значением в ожидании — новая попытка",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Она открывает файл заново (SRR-D4). Отказ открытия ничего не запускает: причина остаётся на графике."
+    },
+    {
+      "id": "SLC-D6",
+      "title": "Открытие в полёте не прерывается",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Новое открытие отменило бы идущий рендер звука, а от параметров анализа звук не зависит."
+    },
+    {
+      "id": "SLC-D7",
+      "title": "Логика — отдельным модулем",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": ".vue в bun test не поднять; юниты должны звать настоящий код."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SLC1.1",
+      "phase": "1. Исправление",
+      "title": "График после каждого ответа сверяет параметры и досылает последние (SLC-D2..D7)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/spectrogram-latest-params.ts",
+        "GnauralCore/ui/composables/spectrogram-latest-params.test.ts",
+        "GnauralCore/ui/components/SpectrogramView.vue"
+      ],
+      "verify": "юниты на настоящем модуле: смена до ответа на смену — после ответа уходит одна, с последним значением; три подряд — средняя не отправлена; возврат к прежнему значению до ответа — график приходит к нему; смена до ответа на открытие — уходит после ответа; ответ сервера с другими значениями — второй смены нет; отказ смены: то же значение не повторяется, новое уходит; отказ открытия — смены нет; сверка вместе с ждущим дебаунсом — одна отправка; перебитый запрос ничего не досылает. Замер первого открытия на раскладке T-199 с задержанным ответом — до правки и после. probe-d6.ts и probe-open.ts на новой сборке: спектр посчитан с последним окном. GnauralCore bun run test; typecheck обоих хостов.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLC2.1",
+      "phase": "2. Замок, приёмка",
+      "title": "Замок T-239 и полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SLC1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/spectrum-wire.ts",
+        "MindWaveCore/uitest/src/scenario-spectrum-last-params.ts",
+        "MindWaveCore/uitest/src/scenario-reconfigure-race.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
+      "verify": "T-239 на прежнем SpectrogramView.vue (подмена копией, пересборка): [2]–[5] красные, [1] зелёный; на новом коде зелёный дважды; раунд без своего предусловия красный. T-238 на общей заслонке зелёный, состав проверок прежний. Соседи T-199, T-150, T-153, T-196, T-237 зелёные. GnauralCore и HostKitCore bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server; validate-qa.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SLC2.2",
+      "phase": "2. Замок, приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SLC2.1"
+      ],
+      "artifacts": [],
+      "verify": "владелец принял; затем /qa close F-0178.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-26",
+      "note": "План составлен после вердикта владельца «F-0178 — это баг». При составлении найден второй путь потери — смена во время открытия файла (probe-open.ts, 2 из 2)."
+    }
+  ]
+}
