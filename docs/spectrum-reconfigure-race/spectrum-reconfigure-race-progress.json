@@ -55,7 +55,7 @@
       "id": "SRR1.1",
       "phase": "1. Исправление",
       "title": "Страница не просит плитки удалённого анализа (SRR-D2, SRR-D4)",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -63,16 +63,21 @@
         "GnauralCore/ui/composables/use-spectrogram-reconfigure.test.ts"
       ],
       "verify": "юниты на настоящем модуле с поддельным сервером: очередь не пуста — отказов 0 и ошибки нет; масштаб сменён до ответа — отказов 0, после ответа плитки запрошены для нового масштаба; отказ смены — на графике его причина, запросов с прежним номером нет, следующая смена открывает файл заново; плитки соседнего графика уходят как прежде; первые два красные на коде до правки (копия файла); GnauralCore bun run test; typecheck обоих хостов.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Исполнитель: Opus. use-spectrogram.ts: с отправки reconfigure `analysisId` = null (рисуется прежний кадр — `tilesAnalysisId`), доля своего графика в общей очереди плиток снята, refetch откладывается, пики/точка/область ждут ответа; после ответа — одна подкачка с новым номером. Отказ — номер не возвращается, причина на графике, следующая смена открывает файл заново (SRR-D4).",
+        "Сверх плана, нужно для SRR-D5 (двойное закрытие забрало бы анализ у соседа): закрытие во время смены не шлёт close прежнему номеру, а новый анализ возвращает одним закрытием по ответу; размонтированный график дослушивает ответ смены.",
+        "Юниты use-spectrogram-reconfigure.test.ts (7, 56 проверок) на настоящем модуле с подставным сервером. На прежнем коде (подмена копией) — 0 pass / 7 fail; на новом — 7/7 дважды.",
+        "GnauralCore bun run test: 3633 pass, 10 skip (звуковые замки без флага), 0 fail, 291 с; после этого — только переименование помощника, bun test ui зелёный. typecheck MindWaveCore/ui, Gnauralcity/ui, MindWaveCore/server — exit 0."
+      ]
     },
     {
       "id": "SRR1.2",
       "phase": "1. Исправление",
       "title": "Сервер не удаляет анализ, который держит другой график (SRR-D5)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
@@ -80,7 +85,7 @@
         "GnauralCore/server/spectrogram-session-reconfigure.test.ts"
       ],
       "verify": "юниты: два открытия одного анализа и смена одним — плитка со старым номером отдаётся; после закрытия соседом анализ закрыт в воркере, звук отпущен ровно один раз на каждый анализ; при одном держателе — порядок и команды прежние; первый красный на коде до правки (копия файла); T-151, T-152, T-154; GnauralCore bun run test; MindWaveCore/server bun run typecheck.",
-      "startedAt": null,
+      "startedAt": "2026-12-26",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
