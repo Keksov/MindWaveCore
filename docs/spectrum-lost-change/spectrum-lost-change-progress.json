@@ -88,7 +88,7 @@
       "id": "SLC2.1",
       "phase": "2. Замок, приёмка",
       "title": "Замок T-239 и полная цепочка",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SLC1.1"
@@ -97,13 +97,22 @@
         "MindWaveCore/uitest/src/spectrum-wire.ts",
         "MindWaveCore/uitest/src/scenario-spectrum-last-params.ts",
         "MindWaveCore/uitest/src/scenario-reconfigure-race.ts",
-        "MindWaveCore/docs/qa/tests.json"
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
       ],
       "verify": "T-239 на прежнем SpectrogramView.vue (подмена копией, пересборка): [2]–[5] красные, [1] зелёный; на новом коде зелёный дважды; раунд без своего предусловия красный. T-238 на общей заслонке зелёный, состав проверок прежний. Соседи T-199, T-150, T-153, T-196, T-237 зелёные. GnauralCore и HostKitCore bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server; validate-qa.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "T-239 на прежнем коде (artifacts/slc-2026-12-26/t239-red-2.log): 5 непрошедших в [2]–[5] — посчитано 16384 в [2] и [3], 2048 в [4] и [5]; [1] зелёный. Вместо подмены .vue и пересборки подставлена сохранённая сборка Gnauralcity/server/public от 14:58: она собрана до правки, с GnauralCore 94d3a70. После прогона новая сборка возвращена, хэш дерева совпал. Раунд [5] красный — догадка про «Сохранить» верна.",
+        "Первый красный прогон (t239-red.log) показал неверные числа — «2048, 16384» и один канал в [5]. Ошибалась мера, не программа: отмена открытия (cancel-open) идёт с номером открытия, но без канала, и затирала его. Исправлено; заодно quiet() ждёт ответа и на открытия и смены, а не только на плитки.",
+        "T-239 на новом коде после исправления меры: зелёный дважды, 17 проверок, ~70 с.",
+        "T-238 на общей заслонке: зелёный, 14 проверок — столько же, сколько до переноса.",
+        "Соседи зелёные: T-199 (15 проверок), T-150 (10), T-153, T-196 (9), T-237 (41).",
+        "Полная цепочка: GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1 — 3662 прошло, 0 упало, 0 пропущено; MindWaveCore/server — 123 прошло, 0 упало; HostKitCore — 226 прошло, 0 упало. Typecheck обоих хостов и MindWaveCore/server — 0 ошибок; build обоих хостов прошёл.",
+        "T-239 внесён в tests.json и три профиля, QA-I128 получил замок; validate-qa — OK."
+      ]
     },
     {
       "id": "SLC2.2",
@@ -130,6 +139,10 @@
     {
       "at": "2026-12-26",
       "note": "SLC1.1 done. Уточнение к SLC-D2: пока дебаунс не истёк, смену посылает таймер, а не ответ."
+    },
+    {
+      "at": "2026-12-26",
+      "note": "SLC2.1 done. Дальше PAUSE SLC2.2 — приёмка владельцем."
     }
   ]
 }
