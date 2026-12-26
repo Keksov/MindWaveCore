@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-reconfigure-race",
+  "planDoc": "spectrum-reconfigure-race-plan.md",
+  "title": "Смена параметров спектра не оставляет запросов к удалённому анализу (F-0177)",
+  "status": "active",
+  "createdAt": "2026-12-26",
+  "updatedAt": "2026-12-26",
+  "decisions": [
+    {
+      "id": "SRR-D1",
+      "title": "Это баг",
+      "decidedAt": "2026-12-26",
+      "by": "owner",
+      "rationale": "«F-0177 — это баг». После смены параметров график рисуется с новыми параметрами, ошибки нет (QA-I84)."
+    },
+    {
+      "id": "SRR-D2",
+      "title": "С прежним номером не просится ничего от отправки смены до ответа",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Очередь своего графика чистится до отправки, подкачка откладывается до ответа. Очистка только после ответа оставляет 3 отказа из 18 (замер на копии модуля)."
+    },
+    {
+      "id": "SRR-D3",
+      "title": "Ошибка не прячется",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Текст «no active analysis» — признак нарушения QA-I84; глушить его нельзя."
+    },
+    {
+      "id": "SRR-D4",
+      "title": "Смена не удалась — прежнего анализа тоже нет",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Сервер при отказе закрывает и прежний анализ. Страница забывает его номер, показывает настоящую причину; следующая смена открывает файл заново."
+    },
+    {
+      "id": "SRR-D5",
+      "title": "Анализ, который держит другой график, смена параметров не удаляет",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Мини-карта делит анализ с основным графиком и получает отказы до своего переоткрытия (2 из 6 пойманных случаев). Счёт openCount уменьшается, анализ живёт до закрытия соседом."
+    },
+    {
+      "id": "SRR-D6",
+      "title": "Соседняя догадка сначала проверяется",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "reconfigureAnalysis при идущей смене выходит сразу — последняя смена могла бы потеряться. Не воспроизведено; подтвердится — отдельная находка."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SRR1.1",
+      "phase": "1. Исправление",
+      "title": "Страница не просит плитки удалённого анализа (SRR-D2, SRR-D4)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/use-spectrogram.ts",
+        "GnauralCore/ui/composables/use-spectrogram-reconfigure.test.ts"
+      ],
+      "verify": "юниты на настоящем модуле с поддельным сервером: очередь не пуста — отказов 0 и ошибки нет; масштаб сменён до ответа — отказов 0, после ответа плитки запрошены для нового масштаба; отказ смены — на графике его причина, запросов с прежним номером нет, следующая смена открывает файл заново; плитки соседнего графика уходят как прежде; первые два красные на коде до правки (копия файла); GnauralCore bun run test; typecheck обоих хостов.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRR1.2",
+      "phase": "1. Исправление",
+      "title": "Сервер не удаляет анализ, который держит другой график (SRR-D5)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "GnauralCore/server/spectrogram-session.ts",
+        "GnauralCore/server/spectrogram-session-reconfigure.test.ts"
+      ],
+      "verify": "юниты: два открытия одного анализа и смена одним — плитка со старым номером отдаётся; после закрытия соседом анализ закрыт в воркере, звук отпущен ровно один раз на каждый анализ; при одном держателе — порядок и команды прежние; первый красный на коде до правки (копия файла); T-151, T-152, T-154; GnauralCore bun run test; MindWaveCore/server bun run typecheck.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRR1.3",
+      "phase": "1. Исправление",
+      "title": "Проверка догадки: теряется ли вторая смена параметров при долгой первой (SRR-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRR1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/findings.json"
+      ],
+      "verify": "пробник в живом приложении: ответ на первую смену задержан, вторая смена сделана до него; записано, с какими параметрами график остался; подтвердилось — новая находка со статусом triage и вопрос владельцу; не подтвердилось — запись в evidence.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRR2.1",
+      "phase": "2. Замок, приёмка",
+      "title": "Регрессионный замок scenario-reconfigure-race.ts и полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRR1.1",
+        "SRR1.2",
+        "SRR1.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-reconfigure-race.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "раунды [2], [3] красные на прежнем use-spectrogram.ts (копия, пересборка UI), [4] — на прежнем spectrogram-session.ts, [1] зелёный и там; на новом коде сценарий зелёный дважды; probe-t199-open3.ts — 0 отказов за 13 открытий; T-199 зелёный 5 раз подряд; T-150, T-153, T-196, T-237; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, validate-qa.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SRR2.2",
+      "phase": "2. Замок, приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SRR2.1"
+      ],
+      "artifacts": [],
+      "verify": "владелец меняет «Окно» во время загрузки длинного файла и подтверждает; затем /qa close F-0177 и возврат к LMX0.4 плана linux-macos.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-26",
+      "note": "План и леджер созданы по слову владельца «F-0177 — это баг». Оба источника отказов пойманы записью кадров сокета (6 случаев из 13), исправление страницы проверено на копии модуля вне репозитория; код не менялся."
+    }
+  ]
+}
