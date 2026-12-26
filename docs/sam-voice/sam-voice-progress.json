@@ -269,7 +269,7 @@
       "id": "SAM3.2",
       "phase": "3. Движок",
       "title": "Тип открывается: создание с умолчанием глубины, SAM-D8 в commitEdit, буфер точек, тональные наборы и авто-диапазон",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SAM3.1"
@@ -287,13 +287,23 @@
         "GnauralCore/ui/settings/NewProjectSettingsTab.vue",
         "GnauralCore/ui/composables/schedule-freq-range.ts",
         "GnauralCore/ui/components/GnauralScheduleView.vue",
-        "GnauralCore/ui/composables/sam-depth.test.ts"
+        "GnauralCore/ui/composables/sam-depth.test.ts",
+        "GnauralCore/ui/composables/sam-depth.ts",
+        "GnauralCore/ui/composables/use-point-inspector-snapshot.ts",
+        "GnauralCore/ui/composables/use-track-editor.ts",
+        "GnauralCore/ui/composables/voice-create-model.test.ts"
       ],
       "verify": "юниты, после каждого действия у всех точек голоса SAM есть глубина: вставка бинауральных точек (умолчание), копирование и вставка строк таблицы SAM (глубина сохранена), первая точка пустого голоса, правка формы создания (глубина сохранена), правка точки в панели; точки SAM, вставленные в бинауральный голос, — без глубины. После каждого — запись в файл и дамп живого exe: подпись модели и файла совпадают, журнал не перестраивается. Новый голос и новый проект типа SAM создаются с умолчанием. Авто-диапазон — несущая ± 2 биения. GnauralCore и MindWaveCore/server — bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "sam-depth.test.ts — 34 теста, все зелёные; на коде до шага (копия HEAD SAM3.1) красных 12. Проверено, что глубина есть у всех точек SAM после: вставки бинауральных точек (90), копирования и вставки своих (сохранена), первой точки пустого голоса, правки формы создания, правки точки в панели; точки SAM в бинауральном голосе — без глубины. После каждого действия модель записана в файл и прочитана дампом живого Gnaural.exe: подписи совпадают.",
+        "Новый голос и новый проект типа SAM создаются с глубиной 90. Авто-диапазон спектра — несущая ± 2 биения.",
+        "Проверены все места, где величины точки копируются по одной: глубина есть везде. server/noname-template.ts и point-table-ops.ts правок не потребовали: первый берёт UI-модуль, во втором глубина с SAM2.1.",
+        "Первый полный прогон GnauralCore: 1 красный — закрытый список импортов черновика голоса (voice-create-model.test.ts). Добавленный ./sam-depth без единого импорта, внесён в список, и это там же проверяется. Повтор: 3706 зелёных, 0 красных, 10 пропущено (звуковые, без флага), 287 файлов.",
+        "MindWaveCore/server: 123 зелёных, 0 красных. Typecheck MindWaveCore/ui, Gnauralcity/ui, MindWaveCore/server и сборки обоих хостов — без ошибок."
+      ]
     },
     {
       "id": "SAM3.3",
@@ -451,6 +461,11 @@
       "at": "2026-12-26",
       "step": "SAM3.1",
       "note": "Движок играет SAM по формуле; прежние типы и файлы не изменились ни в байте. В диалогах тип появится на SAM3.2."
+    },
+    {
+      "at": "2026-12-26",
+      "step": "SAM3.2",
+      "note": "Голос SAM можно создать и сохранить; менять глубину с экрана — SAM4.1, кривой — SAM4.2."
     }
   ]
 }
