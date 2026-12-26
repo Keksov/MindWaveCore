@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "plan": "sam-voice",
+  "planDoc": "sam-voice-plan.md",
+  "title": "Голос с пространственной модуляцией (SAM), глубина — кривая по точкам",
+  "status": "active",
+  "createdAt": "2026-12-26",
+  "updatedAt": "2026-12-26",
+  "decisions": [
+    {
+      "id": "SAM-D1",
+      "title": "Новый тип голоса SAM",
+      "decidedAt": "2026-12-26",
+      "by": "owner",
+      "rationale": "«да, составь план и леджер по SAM». Несущая в обоих ушах одна, разность фаз между ушами качается с частотой биения."
+    },
+    {
+      "id": "SAM-D2",
+      "title": "Глубина — кривая по точкам",
+      "decidedAt": "2026-12-26",
+      "by": "owner",
+      "rationale": "«Кривая по точкам»: глубина своя в каждой точке и меняется плавно, как громкость. Отклонены: свойство голоса, постоянная без настройки."
+    },
+    {
+      "id": "SAM-D3",
+      "title": "Глубина — наибольшая разность фаз между ушами, 0–180°",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Разность фаз ходит от −глубины до +глубины; фи = глубина / 2. 0 — звук в центре, 180° — противофаза, дальше сторона неоднозначна. Кандидат в умолчания 90°. Подтверждает владелец на SAM1.2."
+    },
+    {
+      "id": "SAM-D4",
+      "title": "Частота биения = число полных качаний в секунду",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Одно качание — влево, вправо и обратно. Подтверждает владелец на SAM1.2."
+    },
+    {
+      "id": "SAM-D5",
+      "title": "Сначала прослушивание, потом код",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Записи делает скрипт без движка. Если эффект не нравится, остальные шаги — deferred, продукт не меняется."
+    },
+    {
+      "id": "SAM-D6",
+      "title": "В файле: <type>7</type> и атрибут mindwave_sam_depth у <entry>",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "В градусах, пишется только у голосов SAM. Нет или не число — умолчание, вне 0–180 движок прижимает к границе. Строгая проверка отсутствие допускает, не-число и выход за границы называет; у других типов атрибут не читается и не проверяется."
+    },
+    {
+      "id": "SAM-D7",
+      "title": "Прежние файлы и журналы не сдвигаются ни на байт",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "samDepthStart/samDepthEnd в дампе и samDepth в точке и подписи есть только у голосов SAM (приём JF-D16)."
+    },
+    {
+      "id": "SAM-D8",
+      "title": "У каждой точки голоса SAM глубина есть всегда",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Точка без глубины получает умолчание в commitEdit до зеркала последней точки, точка в голосе другого типа её теряет. Иначе умолчание подставит движок, файл разойдётся с моделью, и журнал потеряется (JF7.6). Исполняет SAM3.2."
+    },
+    {
+      "id": "SAM-D9",
+      "title": "«Моно» для SAM в интерфейсе не включается",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Сумма каналов убирает движение, остаётся дрожание громкости с удвоенной частотой. Касается создания, дублирования и редактора трека; файл с voice_mono=1 и правка XML играются честно, выключить флаг можно."
+    },
+    {
+      "id": "SAM-D10",
+      "title": "Данные раньше движка",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Поле проходит через модель, журнал, файл и сервер до того, как движок начнёт его отдавать. Иначе в промежутке сохранение стирало бы глубину."
+    },
+    {
+      "id": "SAM-D11",
+      "title": "Умолчание записано в паскале и в TS, под замком",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Замок читает паскаль как текст, как у VOICE_TYPES."
+    },
+    {
+      "id": "SAM-D12",
+      "title": "Голос из stdin держит глубину из атрибута своего <entry>",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Протокол stdin не расширяется."
+    },
+    {
+      "id": "SAM-D13",
+      "title": "Режим дорожки «Глубина» — только для дорожек с голосом SAM",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Ось 0–180°, остальные голоса не рисуются (прецедент — «Клипы»). Признак «есть голос SAM» едет в снимке дорожки, как clipBandAvailable. Авто-диапазон спектра — несущая ± 2 биения: при 180° там 99 % мощности."
+    },
+    {
+      "id": "SAM-D14",
+      "title": "Отпечаток слышимого несёт версию формулы SAM",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Метка sam:1 только при слышимом голосе SAM, по образцу endRuleDiscriminator. Ключ кэша не знает версии движка. Остальные отпечатки прежние."
+    },
+    {
+      "id": "SAM-D15",
+      "title": "В фазе 2 глубина необязательна",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "Конечность проверяется, только если поле есть; при вставке с глубиной у одного соседа берётся она; «нет» и «нет» равны, «нет» и число — изменение; журнал показывает отсутствие прочерком."
+    },
+    {
+      "id": "SAM-D16",
+      "title": "Полосы бита на графике «База» у SAM нет",
+      "decidedAt": "2026-12-26",
+      "by": "claude",
+      "rationale": "База ± бит/2 — частоты ушей бинаурального голоса, у SAM их нет. Биение правится в режиме «Частота биений»."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SAM1.1",
+      "phase": "1. Прослушивание",
+      "title": "Восемь записей для прослушивания, без движка (SAM-D3..D5)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/sam-listen/ (gitignored)"
+      ],
+      "verify": "восемь WAV по 30 с, 44100 Гц, 16 бит, стерео, громкость одинаковая; состав — из плана. Измерение самих файлов: каждое ухо отдельно демодулировано по несущей, фаза развёрнута. У SAM наибольшее отклонение разности фаз (не размах) равно глубине ± 1°, частота качания равна биению, громкость в каждом ухе постоянна; у бинауральных разность частот между ушами равна биению. Щелчков в начале и в конце нет.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM1.2",
+      "phase": "1. Прослушивание",
+      "title": "PAUSE: владелец слушает и решает",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/sam-voice/sam-voice-plan.md"
+      ],
+      "verify": "ответы владельца записаны дословно: продолжаем ли; единица и потолок глубины (SAM-D3); счёт качаний (SAM-D4); умолчание. Если нет — остальные шаги deferred.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM2.1",
+      "phase": "2. Глубина проходит через данные",
+      "title": "Протокол, модель, журнал и запись в файл несут глубину точки (SAM-D6, D7, D10, D15)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/protocol/schedule.ts",
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/gtrack-xml.ts",
+        "GnauralCore/ui/composables/lane-undo-log.ts",
+        "GnauralCore/ui/composables/free-hand-point.ts",
+        "GnauralCore/ui/composables/edit-hint-windows.ts",
+        "GnauralCore/ui/composables/point-table-ops.ts",
+        "GnauralCore/ui/composables/gtrack-lint.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/components/UndoJournalPanel.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/composables/sam-depth.test.ts"
+      ],
+      "verify": "таблица операций, каждая с проверкой глубины: дамп → точки → отрезки (цикл включён и выключен, одна точка), снимок журнала с id точек, вставка между точками (линейная интерполяция; глубина у одного соседа; нет у обоих), добавление в конец с глубиной и без неё, удаление, свободная точка, вставка строк таблицы, дублирование голоса, зеркало последней точки, округление до 0,001, отмена и повтор, дельта точки, слияние веток, починка замечаний линтера. Журнал подписывает правку глубины на обоих языках. Запись в файл: атрибут есть у голоса с глубиной и отсутствует у остальных. Подпись, снимок и XML расписания без глубины совпадают с эталоном, снятым до правки, побайтово. Перед правкой — полный поиск мест, перечисляющих поля точки; найденное сверх artifacts дописать сюда. GnauralCore bun run test; MindWaveCore/server bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM2.2",
+      "phase": "2. Глубина проходит через данные",
+      "title": "Сервер: разбор дампа, диапазон пересчёта и отпечаток знают глубину и тип 7 (SAM-D14, D15)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/server/gnaural-session.ts",
+        "GnauralCore/server/gnaural-changed-range.ts",
+        "GnauralCore/server/gnaural-changed-range.test.ts",
+        "GnauralCore/server/gnaural-audible-scope.ts",
+        "GnauralCore/server/gnaural-audible-scope.test.ts"
+      ],
+      "verify": "юниты: правка одной глубины даёт диапазон из своих отрезков, а не «изменений нет» (на прежнем коде красный); правка глубины первой точки затрагивает и хвост цикла; правка частоты или времени у типа 7 — до конца расписания (на прежнем коде красный); появившийся или исчезнувший атрибут — изменение; файл без глубины даёт тот же локальный диапазон, что до правки. Отпечаток: слышимый голос типа 7 — метка есть (на прежнем коде красный), замьюченный или другой тип — отпечаток прежний побайтово. Разбор дампа пропускает samDepthStart/samDepthEnd и не требует их у остальных голосов. GnauralCore с GNAURAL_AUDIO_TESTS=1 и MindWaveCore/server — bun run test; typecheck MindWaveCore/server.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM3.1",
+      "phase": "3. Движок",
+      "title": "Тип 7 в движке: чтение, дамп, строгая проверка, последовательный синтез, живая подмена частот, stdin; таблица типов",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM2.2"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/cli/core/GnauralVoiceSynth.pas",
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralValidate.pas",
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/ui/composables/voice-types.ts",
+        "GnauralCore/ui/composables/gtrack-xml.test.ts",
+        "GnauralCore/ui/components/VoiceCreateDialog.vue",
+        "GnauralCore/ui/settings/NewProjectSettingsTab.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/server/project-store.test.ts",
+        "GnauralCore/server/gnaural-sam-voice.test.ts"
+      ],
+      "verify": "перед правкой: открытые шаги linux-macos и git status GnauralCore — тех же паскалевских файлов никто не правит. Прежний Gnaural.exe сохранён копией до сборки. На живом exe, рендер прямо в файл: наибольшее отклонение разности фаз равно глубине ± 1° (60, 90, 180), частота качания — биению, громкость в каждом ухе постоянна; глубина, меняющаяся между точками, растёт линейно; глубина 0 — каналы одинаковы; нет атрибута или не число — умолчание, 200 — как 180; живая подмена базовой частоты и биения действует; голос из stdin звучит с глубиной своего <entry>. Рендеры типов 0–6 прежним и новым exe совпадают побайтово. Дамп: samDepth* только у типа 7, у остальных файлов дамп побайтово прежний. --validate-strict: у типа 7 вне 0–180 и не число — замечание, нет атрибута — нет замечания, у типа 0 атрибут не проверяется. Умолчание в паскале и TS совпадает (замок). Отказ на неизвестный тип проверяется на 8. Диалог создания и настройки нового проекта тип ещё не предлагают. GnauralCore с GNAURAL_AUDIO_TESTS=1 и MindWaveCore/server — bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM3.2",
+      "phase": "3. Движок",
+      "title": "Тип открывается: создание с умолчанием глубины, SAM-D8 в commitEdit, буфер точек, тональные наборы и авто-диапазон",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-model.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/point-inspector-model.ts",
+        "GnauralCore/ui/composables/point-table-ops.ts",
+        "GnauralCore/ui/components/PointTableView.vue",
+        "GnauralCore/ui/composables/voice-create-model.ts",
+        "GnauralCore/ui/composables/noname-template.ts",
+        "GnauralCore/server/noname-template.ts",
+        "GnauralCore/ui/components/VoiceCreateDialog.vue",
+        "GnauralCore/ui/settings/NewProjectSettingsTab.vue",
+        "GnauralCore/ui/composables/schedule-freq-range.ts",
+        "GnauralCore/ui/components/GnauralScheduleView.vue",
+        "GnauralCore/ui/composables/sam-depth.test.ts"
+      ],
+      "verify": "юниты, после каждого действия у всех точек голоса SAM есть глубина: вставка бинауральных точек (умолчание), копирование и вставка строк таблицы SAM (глубина сохранена), первая точка пустого голоса, правка формы создания (глубина сохранена), правка точки в панели; точки SAM, вставленные в бинауральный голос, — без глубины. После каждого — запись в файл и дамп живого exe: подпись модели и файла совпадают, журнал не перестраивается. Новый голос и новый проект типа SAM создаются с умолчанием. Авто-диапазон — несущая ± 2 биения. GnauralCore и MindWaveCore/server — bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM3.3",
+      "phase": "3. Движок",
+      "title": "Параллельный рендер и рендер с середины для SAM",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/server/gnaural-sam-voice.test.ts",
+        "GnauralCore/server/gnaural-range-render.test.ts"
+      ],
+      "verify": "перед правкой — та же сверка с linux-macos, что в SAM3.1. Расписание длиннее 10 с только из голосов SAM, бинаурального и PCM, с меняющимися частотой, биением и глубиной: доказано, что параллельный путь пройден (не отказ), и его рендер совпадает с последовательным побайтово; рендер с середины совпадает с тем же куском полного — начало внутри отрезка, на точке и после конца короткого голоса. Отдельное расписание с розовым шумом: рендер с середины совпадает с полным. Правка частоты и правка глубины через настоящий путь заплатки дают звук, побайтово равный полному рендеру. Типы 0–6 прежним и новым exe — побайтово. Время полного рендера SAM и бинаурального записано. GnauralCore с GNAURAL_AUDIO_TESTS=1 и MindWaveCore/server — bun run test.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM4.1",
+      "phase": "4. Интерфейс",
+      "title": "Поле глубины в панели точки, диалоге создания и таблице; «Моно» (SAM-D9)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM3.2"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/components/PointTableView.vue",
+        "GnauralCore/ui/components/VoiceCreateDialog.vue",
+        "GnauralCore/ui/components/TrackEditorView.vue",
+        "GnauralCore/ui/composables/point-inspector-model.ts",
+        "GnauralCore/ui/composables/use-point-inspector-snapshot.ts",
+        "GnauralCore/ui/composables/point-table-ops.ts",
+        "GnauralCore/ui/composables/voice-create-model.ts",
+        "GnauralCore/ui/composables/use-track-editor.ts",
+        "GnauralCore/ui/composables/track-editor-model.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/composables/gtrack-render.ts",
+        "GnauralCore/ui/composables/use-point-inspector.ts"
+      ],
+      "verify": "юниты: поле есть только у точек SAM; значение ограничено 0–180 и в шаге стрелками, и в групповой правке (clampFieldValue); правка глубины — один шаг журнала «было → стало», отмена возвращает; таблица показывает столбец, только если в ней есть голос SAM, и меняет глубину у выбранных строк; «Моно» у SAM не включается ни при создании, ни при дублировании, ни в редакторе трека, включённое в файле выключается. Живая проба на Gnauralcity: создать голос SAM, сменить глубину в панели и в таблице, в файле — новое число; то же в отсоединённом окне точки. Панель точки не выросла так, что появилась прокрутка. GnauralCore bun test ui; typecheck и build обоих хостов; typecheck MindWaveCore/server.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM4.2",
+      "phase": "4. Интерфейс",
+      "title": "Режим дорожки «Глубина»; полосы бита у SAM нет (SAM-D13, D16)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM4.1"
+      ],
+      "artifacts": [
+        "GnauralCore/ui/composables/gtrack-render.ts",
+        "GnauralCore/ui/composables/use-gtrack-lanes.ts",
+        "GnauralCore/ui/composables/lane-view-bands.ts",
+        "GnauralCore/ui/composables/graph-order.ts",
+        "GnauralCore/ui/components/GTrackView.vue",
+        "GnauralCore/ui/components/TracksPanel.vue",
+        "GnauralCore/ui/components/LaneForm.vue",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json",
+        "GnauralCore/ui/composables/lane-panel-model.ts",
+        "GnauralCore/ui/components/LanePanelView.vue",
+        "GnauralCore/ui/composables/clip-lane-mode.test.ts",
+        "GnauralCore/ui/composables/gtrack-render.test.ts"
+      ],
+      "verify": "юниты: режим предлагается только дорожке с голосом SAM или где уже включён; остальные голоса на нём не рисуются и не ловят мышь; значение точки ↔ правка обратимы, границы 0 и 180; групповой сдвиг и шаг с клавиатуры; сохранённая раскладка без режима читается как прежде; полоса бита у SAM не рисуется и не тянется, у бинаурального — как прежде. Живая проба: перетащить точку на кривой глубины, график звука и спектр обновились, отмена вернула; в отсоединённой панели дорожек режим тоже предлагается. GnauralCore bun test ui; typecheck и build обоих хостов; typecheck MindWaveCore/server; probe-gtrack-mode-eye.ts зелёная.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM5.1",
+      "phase": "5. Замок, приёмка",
+      "title": "Инвариант и тесты в реестре QA, сценарий, полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM3.3",
+        "SAM4.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/uitest/src/scenario-sam-voice.ts",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "QA-I129 «правка глубины SAM доходит до звука и до файла». T-240 — юнит движка gnaural-sam-voice.test.ts: на прежнем exe (GNAURAL_EXE, рендер прямо в файл, мимо кэша) красный. T-241 — сценарий на gnauralcity в своей песочнице: создать голос SAM через диалог, перетащить точку глубины, файл и звук изменились, отмена вернула прежнее, после повторного открытия глубина на месте; зелёный дважды; с прежним gnaural-changed-range.ts (подмена копией) красный. Номера проверены на занятость. Полная цепочка: GnauralCore с GNAURAL_AUDIO_TESTS=1, HostKitCore, MindWaveCore/server — bun run test; typecheck и build обоих хостов; typecheck MindWaveCore/server; validate-qa.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SAM5.2",
+      "phase": "5. Замок, приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM5.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/sam-voice/sam-voice-progress.json"
+      ],
+      "verify": "владелец создаёт голос SAM, рисует кривую глубины и слушает в наушниках; слова записаны дословно. Сказано, что прежние сборки и оригинальный Gnaural сыграют такой голос как бинауральный.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-26",
+      "step": "SAM1.1",
+      "note": "План составлен по посту про bwsync.com, разбору движка, модели и сервера и ответу владельца «Кривая по точкам». Код не менялся."
+    },
+    {
+      "at": "2026-12-26",
+      "step": "SAM1.1",
+      "note": "Редакция 2 по находкам независимого критика, каждая перепроверена по коду: «размах» исправлен на наибольшее отклонение, SAM-D8 получил шаг, метка версии формулы в отпечатке, правила необязательного поля, доказательство параллельного пути, SAM3.1 разрезан (бывший SAM3.2 стал SAM3.3), решения SAM-D14..D16. Код не менялся."
+    }
+  ]
+}
