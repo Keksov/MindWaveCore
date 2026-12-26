@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-26",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -12273,6 +12273,1036 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-12-26-01",
+      "startedAt": "2026-12-26",
+      "finishedAt": "2026-12-26",
+      "profile": "night",
+      "build": "node src/night-run.ts --profile=night, 02:02–05:16; база Windows шага LMX0.4 плана linux-macos. MindWaveCore 7d46bc7, GnauralCore 4ceb7a9, HostKitCore 0bd0917, SpectrumCore e28da58, SharedPasCore 9c4e750, BodyMonitorCore bcd4483, Gnauralcity cc41e6d, VendorsCore ea77fa6, корень 2199851. Verify 16 из 16 OK (GnauralCore 3636 pass, HostKitCore 226, MindWaveCore/server 123; звуковые замки включены); корпус-раннер 138/142 за 11106 с; откат корпуса сошёлся после каждого теста. Наборы verify исполняют все юниты каталога, поэтому lastRun обновлён у всех 94 юнитов, а в results — только входящие в профиль. От сети; журнал частоты и памяти uitest/artifacts/night-2026-12-25-23-01-53/nightmon.log: частота ниже 40 % в 26 отсчётах из 689 (03:06–03:54, 05:03 и 05:08), минимум свободной памяти 7851 МБ. Артефакты: uitest/artifacts/night-2026-12-25-23-01-53, uitest/artifacts/forest-2026-12-25-23-11-03.",
+      "results": [
+        {
+          "test": "T-06",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 1 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-07",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 1 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-03",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 13 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-04",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 15 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-10",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 31 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-09",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 42 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-08",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 42 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-11",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 64 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-12",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 31 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-13",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 491 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-14",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 368 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-15",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 31 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-16",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 16 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-22",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 28 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-28",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 25 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-30",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 27 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-31",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 17 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-02",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 61 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-01",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 107 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-33",
+          "result": "fail",
+          "detail": "профиль night, корпус-раннер: тест=1, откат=0, 31 с; probe-panel-dock: 56/57 — «контент дорожек смонтирован (TracksPanel жив, есть плейсхолдер без файла)», первая проверка после подъёма приложения",
+          "artifacts": "uitest/artifacts/forest-2026-12-25-23-11-03/T-33.log"
+        },
+        {
+          "test": "T-34",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 14 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-35",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 25 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-36",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 17 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-37",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-38",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 26 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-39",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 129 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-40",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 21 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-42",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 177 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-43",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 63 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 51 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 64 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-46",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 138 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-47",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 72 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-48",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 48 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-49",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 31 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-51",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 59 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-53",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 25 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-54",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 6 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-55",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 17 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-57",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 6 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-85",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 4 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-87",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 11 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-61",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 10 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-62",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 6 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 2 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-59",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 22 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-65",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 126 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-66",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 55 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-67",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 28 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-71",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 56 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-72",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-73",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 7 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-74",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 16 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-75",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 19 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-60",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 12 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-05",
+          "result": "fail",
+          "detail": "профиль night, корпус-раннер: тест=1, откат=0, 3278 с; soak: 16 прогонов, с находками 2 — фазз seed=1110738589: hang «страница не ответила за 35с» (00:06:32Z); фазз seed=1110738594: HTTP 500 на POST /api/audio/editor/save (00:21:56Z), EPERM при переименовании временного файла в ForestMeditation.gnaural; остальные 13 фазз и model-based чистые",
+          "artifacts": "uitest/artifacts/forest-2026-12-25-23-11-03/T-05.log"
+        },
+        {
+          "test": "T-52",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 98 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-76",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 43 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-77",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 29 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-78",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 66 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-79",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 35 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-80",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 29 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-81",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 11 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-82",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 9 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-83",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 29 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-88",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 359 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-89",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 485 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-93",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 13 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-97",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-102",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 10 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-115",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 50 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-116",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 7 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-117",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 164 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-118",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 26 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-119",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 29 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-120",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 7 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-121",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 32 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-138",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 2 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-139",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 1 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-140",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 8 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-141",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 33 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-144",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 5 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-148",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 46 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-150",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 53 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 57 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-155",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 12 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-156",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 19 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-157",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 15 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-158",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 17 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-159",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 136 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-160",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 103 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-161",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 24 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-169",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 13 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-170",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 76 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-171",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 43 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-172",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 26 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-173",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 44 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-174",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 38 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-175",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 21 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-176",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 163 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-177",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 36 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-178",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 38 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-179",
+          "result": "fail",
+          "detail": "профиль night, корпус-раннер: тест=1, откат=0, 124 с; scenario-pcv-score: НЕ ПРОШЛО ПРОВЕРОК: 1 — «контроль: блок 26Nature в партитуре закрашен (сводка пришла)» — 0/16, после перезапуска сервера",
+          "artifacts": "uitest/artifacts/forest-2026-12-25-23-11-03/T-179.log"
+        },
+        {
+          "test": "T-180",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 69 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-181",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 50 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-182",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 70 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-183",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-184",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 79 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-185",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 7 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-187",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 84 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-188",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-189",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 24 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-190",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 8 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-191",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 6 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-192",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 12 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-193",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 4 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-194",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 4 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-195",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 7 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-196",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 24 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-197",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 32 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-198",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 120 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-199",
+          "result": "fail",
+          "detail": "профиль night, корпус-раннер: тест=1, откат=0, 155 с; scenario-analysis-memory: КРАСНО — 1 — [3] в сокете нет «no active analysis» — 4 сообщения spectrogram:error",
+          "artifacts": "uitest/artifacts/forest-2026-12-25-23-11-03/T-199.log"
+        },
+        {
+          "test": "T-200",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 31 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-201",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 21 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-203",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 24 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-205",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 90 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-207",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 23 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-208",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 37 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-209",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 62 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-210",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 18 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-212",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 27 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-215",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 33 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-216",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 103 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-217",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 266 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-219",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 186 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-222",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 144 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-226",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 36 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-229",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 157 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-231",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 12 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-233",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 29 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-235",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 116 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-237",
+          "result": "pass",
+          "detail": "профиль night, корпус-раннер: тест=0, откат=0, 38 с",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/corpus-night.log"
+        },
+        {
+          "test": "T-90",
+          "result": "pass",
+          "detail": "профиль night, шаг verify spectrum-parity-unit: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/spectrum-parity-unit.log"
+        },
+        {
+          "test": "T-91",
+          "result": "pass",
+          "detail": "профиль night, шаг verify spectrum-parity-golden: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/spectrum-parity-golden.log"
+        },
+        {
+          "test": "T-92",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-94",
+          "result": "pass",
+          "detail": "профиль night, шаг verify spectrum-parity-contract: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/spectrum-parity-contract.log"
+        },
+        {
+          "test": "T-95",
+          "result": "pass",
+          "detail": "профиль night, шаг verify spectrum-ensure-range: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/spectrum-ensure-range.log"
+        },
+        {
+          "test": "T-96",
+          "result": "pass",
+          "detail": "профиль night, шаг verify spectrum-kernel: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/spectrum-kernel.log"
+        },
+        {
+          "test": "T-103",
+          "result": "pass",
+          "detail": "профиль night, шаг verify qa-validate: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/qa-validate.log"
+        },
+        {
+          "test": "T-168",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-186",
+          "result": "pass",
+          "detail": "профиль night, шаг verify server-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/server-tests.log"
+        },
+        {
+          "test": "T-202",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-204",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-206",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-211",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-213",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-214",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-218",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-220",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-221",
+          "result": "pass",
+          "detail": "профиль night, шаг verify hostkit-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/hostkit-tests.log"
+        },
+        {
+          "test": "T-223",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-224",
+          "result": "pass",
+          "detail": "профиль night, шаг verify hostkit-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/hostkit-tests.log"
+        },
+        {
+          "test": "T-225",
+          "result": "pass",
+          "detail": "профиль night, шаг verify hostkit-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/hostkit-tests.log"
+        },
+        {
+          "test": "T-227",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-228",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-230",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-232",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-234",
+          "result": "pass",
+          "detail": "профиль night, шаг verify gnaural-tests: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/gnaural-tests.log"
+        },
+        {
+          "test": "T-236",
+          "result": "pass",
+          "detail": "профиль night, шаг verify spectrum-parity-unit: OK",
+          "artifacts": "uitest/artifacts/night-2026-12-25-23-01-53/spectrum-parity-unit.log"
+        }
+      ],
+      "findings": [
+        "F-0173",
+        "F-0174",
+        "F-0175",
+        "F-0176",
+        "F-0177"
+      ]
     }
   ]
 }

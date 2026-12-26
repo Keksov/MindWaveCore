@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25",
-  "nextId": 173,
+  "updatedAt": "2026-12-26",
+  "nextId": 178,
   "findings": [
     {
       "id": "F-0017",
@@ -6224,6 +6224,127 @@
         "2026-12-25, закрыто: план reassign-wave выполнен, приёмка владельца 2026-12-25: «принято, закрывай F-0171 и F-0172». Запас волны привязан к ответу сервера (GnauralCore 4ceb7a9, RWV1.2, RWV-D7). Замок T-237, раунды [4] и [5]."
       ],
       "updatedAt": "2026-12-25"
+    },
+    {
+      "id": "F-0173",
+      "title": "T-33 красный в ночном прогоне 2026-12-26 (профиль night): probe-panel-dock: 56/57 — «контент дорожек смонтирован (TracksPanel жив, есть плейсхолдер без файла)», первая проверка после подъёма приложения",
+      "area": "uitest/src/probe-panel-dock.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-12-26",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-26-01",
+        "detail": "node src/night-run.ts --profile=night. Корпус-раннер, хост gnauralcity, своя песочница: тест=1, откат=0, 31 с. Лог теста uitest/artifacts/forest-2026-12-25-23-11-03/T-33.log; сводка uitest/artifacts/night-2026-12-25-23-01-53/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-26, факт без толкования: журнал частоты процессора (uitest/artifacts/night-2026-12-25-23-01-53/nightmon.log, местное время UTC+3, отсчёт раз в 15 с) — 82–101 % за время теста (02:34:43–02:35:30), провалов нет."
+      ],
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "id": "F-0174",
+      "title": "T-05 красный в ночном прогоне 2026-12-26 (профиль night), фазз seed=1110738589: hang «страница не ответила за 35с» (00:06:32Z, chunk seed 1110738592)",
+      "area": "uitest/src/soak.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-12-26",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-26-01",
+        "detail": "node src/night-run.ts --profile=night. Корпус-раннер, хост mindwave: тест=1, откат=0, 3278 с. Лог теста uitest/artifacts/forest-2026-12-25-23-11-03/T-05.log; сводка uitest/artifacts/night-2026-12-25-23-01-53/summary.txt. Отчёт фазза uitest/artifacts/2026-12-26-00-05-01-seed1110738589/report.json."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-26, факт без толкования: журнал частоты процессора (uitest/artifacts/night-2026-12-25-23-01-53/nightmon.log, местное время UTC+3, отсчёт раз в 15 с) — между отсчётами 03:05:44 и 03:06:38 перерыв 54 с, в 03:06:38 — 14 %; hang — 03:06:32."
+      ],
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "id": "F-0175",
+      "title": "T-05 красный в ночном прогоне 2026-12-26 (профиль night), фазз seed=1110738594: HTTP 500 на POST /api/audio/editor/save (00:21:56Z) — «EPERM: operation not permitted, rename» временного файла в ForestMeditation.gnaural; страница пишет «auto-write failed; retry scheduled»",
+      "area": "uitest/src/soak.ts; POST /api/audio/editor/save",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-12-26",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-26-01",
+        "detail": "node src/night-run.ts --profile=night. Корпус-раннер, хост mindwave: тест=1, откат=0, 3278 с; откат корпуса сошёлся. Лог теста uitest/artifacts/forest-2026-12-25-23-11-03/T-05.log, лог сервера uitest/artifacts/forest-2026-12-25-23-11-03/T-05.server.log; сводка uitest/artifacts/night-2026-12-25-23-01-53/summary.txt. Отчёт и снимок фазза uitest/artifacts/2026-12-26-00-19-20-seed1110738594/."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-26, факт без толкования: журнал частоты процессора (uitest/artifacts/night-2026-12-25-23-01-53/nightmon.log, местное время UTC+3, отсчёт раз в 15 с) — в 03:21:37 — 14 %, в 03:21:54 — 104 %; HTTP 500 — 03:21:56."
+      ],
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "id": "F-0176",
+      "title": "T-179 красный в ночном прогоне 2026-12-26 (профиль night): scenario-pcv-score: НЕ ПРОШЛО ПРОВЕРОК: 1 — «контроль: блок 26Nature в партитуре закрашен (сводка пришла)» — 0/16, после перезапуска сервера",
+      "area": "uitest/src/scenario-pcv-score.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-12-26",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-26-01",
+        "detail": "node src/night-run.ts --profile=night. Корпус-раннер, хост gnauralcity: тест=1, откат=0, 124 с. Лог теста uitest/artifacts/forest-2026-12-25-23-11-03/T-179.log; сводка uitest/artifacts/night-2026-12-25-23-01-53/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-26, факт без толкования: журнал частоты процессора (uitest/artifacts/night-2026-12-25-23-01-53/nightmon.log, местное время UTC+3, отсчёт раз в 15 с) — 82–105 % за время теста (04:36:10–04:38:45), провалов нет."
+      ],
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "id": "F-0177",
+      "title": "T-199 красный в ночном прогоне 2026-12-26 (профиль night): scenario-analysis-memory: КРАСНО — 1 — [3] в сокете нет «no active analysis» — 4 сообщения spectrogram:error",
+      "area": "uitest/src/scenario-analysis-memory.ts",
+      "severity": null,
+      "status": "new",
+      "discoveredAt": "2026-12-26",
+      "source": {
+        "layer": "scenario",
+        "run": "R-2026-12-26-01",
+        "detail": "node src/night-run.ts --profile=night. Корпус-раннер, хост gnauralcity: тест=1, откат=0, 155 с. Лог теста uitest/artifacts/forest-2026-12-25-23-11-03/T-199.log; сводка uitest/artifacts/night-2026-12-25-23-01-53/summary.txt."
+      },
+      "repro": [],
+      "expected": null,
+      "actual": null,
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-26, факт без толкования: журнал частоты процессора (uitest/artifacts/night-2026-12-25-23-01-53/nightmon.log, местное время UTC+3, отсчёт раз в 15 с) — 80–101 % за время теста (04:49:20–04:51:55), провалов нет.",
+        "2026-12-26, факт: в ночи R-2026-12-24-01 тот же тест падал на других проверках — [1] и [4] (F-0160, rejected, тест правлен 2026-12-24)."
+      ],
+      "updatedAt": "2026-12-26"
     }
   ]
 }
