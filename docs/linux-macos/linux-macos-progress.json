@@ -267,7 +267,7 @@
       "id": "LMX0.4",
       "phase": "0. План, защита, база",
       "title": "База Windows: копии *.baseline, пересборка из HEAD движка, трёх генераторов, воркера и one-shot; sha256; эталон рендера трёх примеров и дампа; зелёное «до» Windows-verify с числами, включая пять суит SpectrumCore (по одной, chcp 866) и uitest-аудио gnauralcity; опись привязок SpectrumCore",
-      "status": "blocked",
+      "status": "done",
       "dependsOn": [
         "LMX0.6"
       ],
@@ -276,8 +276,8 @@
       ],
       "verify": "Числа прогонов, время и sha256 в evidence",
       "startedAt": "2026-11-22",
-      "finishedAt": null,
-      "blockedReason": "Ждёт одного: исправления F-0177 (T-199, баг по вердикту владельца 2026-12-26) — план docs/spectrum-reconfigure-race. Остальные красные ночи R-2026-12-26-01 закрыты: T-33 и T-179 зелёные (R-2026-12-26-02), T-05 зелёный целиком (R-2026-12-26-03). После исправления — T-199 и решение о закрытии шага.",
+      "finishedAt": "2026-12-26",
+      "blockedReason": null,
       "evidence": [
         "[2026-11-22] Копии *.baseline: 38 файлов в KKMindWave/.lmx-baseline/2026-11-22-pre (+ SHA256SUMS; /.lmx-baseline/ в .git/info/exclude корня). Ключевые sha256: Gnaural.exe a01cecafcec6, circle.exe 30e2db76e3c0, hypnosis.exe b04c0a200a1d, solfeggio.exe acb390bee58e, SpectrumCore.exe c9ba7ff2d1b8, SpectrumCoreFftwWorkerProbe.exe 04f913d50165 (одинаков в SpectrumCore/build/win64 и в бандлах обоих хостов), manifest.json 9788b537f450 (оба хоста).",
         "[2026-11-22] Пересборка из HEAD (FPC 3.3.1 main @ ea5abcd3): движок, три генератора, one-shot SpectrumCore.exe и воркер — все восемь бинарей побайтно равны копиям (A/A: сборки детерминированы, бинари на диске соответствовали HEAD). Пересборка бандла переписывает только generatedAtUtc в двух manifest.json — откачено git checkout; после ночного прогона sha256sum -c по SHA256SUMS: 38/38 OK.",
@@ -290,7 +290,8 @@
         "[2026-12-26] Пересборка из HEAD штатными .bat — все бинари побайтно равны копиям (FPC при этом взял готовые .ppu); поэтому движок, one-shot и воркер собраны ещё раз с нуля в пустые каталоги вне репо — sha256 те же три: ee622fa4b8ba, 1fd57f5b65f4, 687fdbd3662a. В двух manifest.json пересборка сменила только generatedAtUtc — откачено.",
         "[2026-12-26] Эталон рендера (KKMindWave/.lmx-baseline/2026-12-26-render): три примера, по два рендера и дампу — побайтно равны между собой и ноябрьскому эталону (wav a9191e347b8c, dc8f33de37f9, 10ab5af2f5b7; dump bd05d66fa050, 742bfeca6edd, 61ff34941b66), хотя движок менялся.",
         "[2026-12-26] Опись SpectrumCore переснята по e28da58, ссылки плана на строки сверены, раздел плана «Сверка с кодом 2026-12-26». Главное новое: SharedPasCore/PatientDeadline.pas без условия использует Windows и входит в движок — предмет LMX4.2.",
-        "[2026-12-26] Windows-verify: ночной профиль 02:02–05:16, прогон R-2026-12-26-01 (артефакты uitest/artifacts/night-2026-12-25-23-01-53). Зелёные 16 из 16 проверок: hostkit-tests 226, server-tests 123, gnaural-tests 3636 (282 файла), 0 fail; SpectrumCore — kernel, parity unit 6/6, golden 56/56, contract 41/41, ensure-range. corpus-night 11106 с — 138/142, откат корпуса сошёлся после каждого теста. Красные: T-33, T-05, T-179, T-199 — F-0173…F-0177, status new, не разобраны. После ночи sha256sum -c: 39/39 OK (в двух manifest.json сменился только generatedAtUtc — откачено)."
+        "[2026-12-26] Windows-verify: ночной профиль 02:02–05:16, прогон R-2026-12-26-01 (артефакты uitest/artifacts/night-2026-12-25-23-01-53). Зелёные 16 из 16 проверок: hostkit-tests 226, server-tests 123, gnaural-tests 3636 (282 файла), 0 fail; SpectrumCore — kernel, parity unit 6/6, golden 56/56, contract 41/41, ensure-range. corpus-night 11106 с — 138/142, откат корпуса сошёлся после каждого теста. Красные: T-33, T-05, T-179, T-199 — F-0173…F-0177, status new, не разобраны. После ночи sha256sum -c: 39/39 OK (в двух manifest.json сменился только generatedAtUtc — откачено).",
+        "[2026-12-26] Последний красный ночи закрыт: F-0177 исправлена (план spectrum-reconfigure-race, GnauralCore ca775a2 и 94d3a70, принято владельцем), T-199 зелёный 5 раз подряд (R-2026-12-26-04). Полная цепочка на этом коде: GnauralCore со звуком 3647 pass, MindWaveCore/server 123, HostKitCore 226, 0 fail. Менялся только TypeScript: sha256sum -c по 2026-12-26-pre — 39/39 OK. Ночь целиком после исправления не повторялась: красные R-2026-12-26-01 закрыты поодиночке (R-2026-12-26-02…04)."
       ]
     },
     {
@@ -1250,6 +1251,11 @@
       "at": "2026-12-26",
       "step": "LMX0.4",
       "note": "T-05 повторён целиком, зелёный (R-2026-12-26-03). F-0177 — баг (владелец), план spectrum-reconfigure-race. Шаг остаётся blocked до исправления."
+    },
+    {
+      "at": "2026-12-26",
+      "step": "LMX0.4",
+      "note": "LMX0.4 done: F-0177 исправлена и принята, T-199 зелёный. База — копии 2026-12-26-pre, 39/39 OK. Дальше LMX1.3."
     }
   ]
 }
