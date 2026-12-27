@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-27",
-  "nextId": 181,
+  "nextId": 182,
   "findings": [
     {
       "id": "F-0017",
@@ -6447,9 +6447,9 @@
     {
       "id": "F-0180",
       "title": "Воркер спектра аварийно завершается на команде aux-transform с DST, если на входе 8 чисел и больше",
-      "area": "SpectrumCore — вспомогательные преобразования AVTX: src/bindings/SpectrumCoreAvtxBackend.pas, SpectrumCoreAvtxBridge.pas и мост avtx; причина не искалась",
+      "area": "SpectrumCore/src/bindings/SpectrumCoreAvtxBridgeStatic.inc — воркер линкуется сразу с ucrt и msvcrt",
       "severity": "low",
-      "status": "confirmed",
+      "status": "planned",
       "discoveredAt": "2026-12-27",
       "source": {
         "layer": "analysis",
@@ -6464,7 +6464,7 @@
       "expected": "Ответ с результатом преобразования или {\"ok\":false,…}; воркер продолжает работать.",
       "actual": "Код завершения 0xC0000374 (порча кучи), ответа нет. Проверено 1–9 и 16 чисел: при 1–7 ответ ok:true, при 8, 9 и 16 — падение, у обеих операций.",
       "invariant": "QA-I132",
-      "plan": null,
+      "plan": "docs/aux-dst-crash",
       "regressionTest": null,
       "ownerVerdict": {
         "verdict": "bug",
@@ -6476,8 +6476,37 @@
         "2026-12-27: заведена после слова владельца «План принят» на предложение завести находку. Воспроизведена инструментально.",
         "Программу, похоже, не задевает: в коде сервера и интерфейса вызовов aux-transform не найдено (поиск по GnauralCore, MindWaveCore/server, BodyMonitorCore/ui). dct-forward и mdct-forward на 8 и 64 числах отвечают.",
         "Кернел-тест SpectrumCoreKernelTests гоняет DST только на 4 числах, поэтому зелёный.",
-        "Гипотеза, не проверена: порча кучи означает запись за границу буфера, и на входе короче 8 она может происходить без видимого падения.",
-        "2026-12-27, вердикт владельца: «Да, это баг». Инвариант QA-I132; замка и плана исправления пока нет."
+        "2026-12-27, вердикт владельца: «Да, это баг». Инвариант QA-I132; замка пока нет.",
+        "2026-12-27, причина: calloc приходит из msvcrt.dll, malloc и free — из UCRT (objdump -p); calloc зовёт только быстрый путь DST с длины 8. Прежняя догадка о записи за границу буфера не подтвердилась. С ucrtbase вместо msvcrt падений 0. План docs/aux-dst-crash (ADC)."
+      ],
+      "updatedAt": "2026-12-27"
+    },
+    {
+      "id": "F-0181",
+      "title": "aux-transform: logicalLength больше входа — воркер отвечает «ok» с мусором из чужой памяти, а на большом значении портит строку ответа",
+      "area": "SpectrumCore — SpectrumCoreAuxTransformRequests.pas: logicalLength из запроса не сверяется с длиной input; SpectrumCoreFftwWorkerProbe.pas, WriteAuxTransformResponse печатает logicalOutputLength чисел из более короткого буфера",
+      "severity": "low",
+      "status": "triage",
+      "discoveredAt": "2026-12-27",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "detail": "Замечено при разборе F-0180 на SpectrumCore e28da58, build/win64/SpectrumCoreFftwWorkerProbe.exe (sha256 687fdbd3…). Проба: uitest/artifacts/f0180-2026-12-27/aux.mjs."
+      },
+      "repro": [
+        "Запустить SpectrumCoreFftwWorkerProbe.exe.",
+        "Послать {\"cmd\":\"aux-transform\",\"operation\":\"dct-forward\",\"input\":[1,2,3,4],\"logicalLength\":8}.",
+        "Послать то же с logicalLength 1000000."
+      ],
+      "expected": "{\"ok\":false,…} с объяснением: чисел на входе меньше, чем просит logicalLength.",
+      "actual": "При 8: ok:true, восемь чисел, последние четыре — содержимое соседней памяти (в замере среди них −2,5e41). При 1000000: около 150 КБ чисел, и в той же строке, без перевода, {\"ok\":false,…\"Access violation\"} — строка не разбирается как JSON; воркер жив, ping отвечает.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-27: воспроизведена инструментально; вердикт «баг или так задумано» ещё не дан.",
+        "Вызовов aux-transform в коде сервера и интерфейса не найдено, поэтому программу дефект, похоже, не задевает."
       ],
       "updatedAt": "2026-12-27"
     }

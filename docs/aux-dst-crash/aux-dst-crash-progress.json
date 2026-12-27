@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "plan": "aux-dst-crash",
+  "planDoc": "aux-dst-crash-plan.md",
+  "title": "Воркер спектра падает на DST (F-0180)",
+  "status": "active",
+  "createdAt": "2026-12-27",
+  "updatedAt": "2026-12-27",
+  "decisions": [
+    {
+      "id": "ADC-D1",
+      "title": "Отдельный план, исполняется после закрытия spectrum-worker-speed",
+      "decidedAt": "2026-12-27",
+      "by": "owner",
+      "rationale": "Тот план сверяет новый воркер с прежним до бита, посторонняя правка SpectrumCore посередине сбила бы сверку."
+    },
+    {
+      "id": "ADC-D2",
+      "title": "Лечится причина: воркер линкуется с одним рантаймом C, `msvcrt` заменяется на `ucrtbase`",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "`ucrtbase.dll` и `api-ms-win-crt-heap` — одна куча. Просто убрать `msvcrt` нельзя: линковщик не находит `calloc` и `sincos`; варианты с `mingwex` и другим порядком `ucrt` не собираются."
+    },
+    {
+      "id": "ADC-D3",
+      "title": "Код avtx не трогаем",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Замена `calloc` на `malloc` с обнулением спрятала бы симптом, а второй рантайм остался бы и сработал на следующей функции. В самом коде DST выхода за границы не найдено."
+    },
+    {
+      "id": "ADC-D4",
+      "title": "Замков три: значения, живой воркер, состав импорта",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Кернел-тест гонял DST на 4 числах, а быстрый путь начинается с 8. Импорт проверяется отдельно: смешанный рантайм может и не упасть сразу."
+    },
+    {
+      "id": "ADC-D5",
+      "title": "Прежние ответы не меняются",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Все операции, которые раньше отвечали, обязаны отвечать тем же текстом, а плитки и запросы анализа — теми же байтами."
+    },
+    {
+      "id": "ADC-D6",
+      "title": "Вне плана: F-0181",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "`logicalLength` больше входа — другой дефект (Pascal, не линковка), вердикта владельца по нему ещё нет."
+    }
+  ],
+  "steps": [
+    {
+      "id": "ADC1.1",
+      "phase": "1. Исправление",
+      "title": "Один рантайм C в воркере и три замка (ADC-D2…ADC-D5)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "SpectrumCore/src/bindings/SpectrumCoreAvtxBridgeStatic.inc",
+        "SpectrumCore/tests/kernel/SpectrumCoreKernelTests.pas",
+        "SpectrumCore/scripts/run-parity-tests.ps1",
+        "SpectrumCore/spec/fftw-worker-probe-contract.md",
+        "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json",
+        "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
+      ],
+      "verify": "сначала замки на прежней сборке: воркер и импорт красные, кернел-тест в режиме native-link красный (или записано, почему он не может им быть); затем правка, и все три зелёные. Кернел-тест: dst-forward и dst-inverse на 7, 8, 9, 15, 16, 17 и 64 числах против прямой формулы. Сьюта `contract`: все семь операций `aux-transform` на тех же длинах (mdct-forward — на чётных), после каждой `ping` отвечает. Импорт: в воркере нет `msvcrt.dll`. `dst.mjs`: ответы прежних операций равны прежней сборке, DST сходится с формулой; `compare-builds.mjs compare` с прежней сборкой — расхождений нет; sha256 воркера в `build/win64` и в бандлах обоих хостов равны; пять суит без правки эталонов.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ADC1.2",
+      "phase": "1. Исправление",
+      "title": "QA-каталог, база linux-macos, полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ADC1.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/linux-macos/linux-macos-progress.json",
+        "MindWaveCore/docs/linux-macos/spectrumcore-bindings.md"
+      ],
+      "verify": "тест со свободным id заведён, стережёт QA-I132, входит в профиль `fast`, строка «Стережёт» у QA-I132 его называет; база LMX0.4 по SpectrumCore снята заново после пяти суит, в описи привязок и в записи для LMX5.2 `msvcrt` заменён на `ucrtbase`; полная цепочка: GnauralCore с `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; `validate-qa.js` и `validate-ledger.js` зелёные.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "ADC2.1",
+      "phase": "2. Приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "ADC1.2"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/findings.json"
+      ],
+      "verify": "PAUSE: приёмка владельцем. Видимых изменений нет; показывается падение «до» и ответ «после». После слова владельца F-0180 закрывается (`/qa close F-0180`).",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-27",
+      "note": "План написан по слову владельца. Причина найдена и исправление опробовано на сборках вне репозитория (SpectrumCore e28da58); код не менялся. Не начинать, пока не закрыт spectrum-worker-speed (ADC-D1)."
+    }
+  ]
+}
