@@ -5,7 +5,7 @@
   "title": "Gnauralcity на Linux (x86_64) и macOS (arm64): рабочее место на самой платформе — редакция r2 после критики этапа A: доставка bundle/ветки lmx, родной FPC с ассетом исходников, бутстрап и сборки на Bun/TS, клон kb-ubuntu + Ubuntu 24.02.2, CI GitHub Actions",
   "status": "active",
   "createdAt": "2026-11-21",
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-28",
   "decisions": [
     {
       "id": "LMX-D1",
@@ -291,7 +291,9 @@
         "[2026-12-26] Эталон рендера (KKMindWave/.lmx-baseline/2026-12-26-render): три примера, по два рендера и дампу — побайтно равны между собой и ноябрьскому эталону (wav a9191e347b8c, dc8f33de37f9, 10ab5af2f5b7; dump bd05d66fa050, 742bfeca6edd, 61ff34941b66), хотя движок менялся.",
         "[2026-12-26] Опись SpectrumCore переснята по e28da58, ссылки плана на строки сверены, раздел плана «Сверка с кодом 2026-12-26». Главное новое: SharedPasCore/PatientDeadline.pas без условия использует Windows и входит в движок — предмет LMX4.2.",
         "[2026-12-26] Windows-verify: ночной профиль 02:02–05:16, прогон R-2026-12-26-01 (артефакты uitest/artifacts/night-2026-12-25-23-01-53). Зелёные 16 из 16 проверок: hostkit-tests 226, server-tests 123, gnaural-tests 3636 (282 файла), 0 fail; SpectrumCore — kernel, parity unit 6/6, golden 56/56, contract 41/41, ensure-range. corpus-night 11106 с — 138/142, откат корпуса сошёлся после каждого теста. Красные: T-33, T-05, T-179, T-199 — F-0173…F-0177, status new, не разобраны. После ночи sha256sum -c: 39/39 OK (в двух manifest.json сменился только generatedAtUtc — откачено).",
-        "[2026-12-26] Последний красный ночи закрыт: F-0177 исправлена (план spectrum-reconfigure-race, GnauralCore ca775a2 и 94d3a70, принято владельцем), T-199 зелёный 5 раз подряд (R-2026-12-26-04). Полная цепочка на этом коде: GnauralCore со звуком 3647 pass, MindWaveCore/server 123, HostKitCore 226, 0 fail. Менялся только TypeScript: sha256sum -c по 2026-12-26-pre — 39/39 OK. Ночь целиком после исправления не повторялась: красные R-2026-12-26-01 закрыты поодиночке (R-2026-12-26-02…04)."
+        "[2026-12-26] Последний красный ночи закрыт: F-0177 исправлена (план spectrum-reconfigure-race, GnauralCore ca775a2 и 94d3a70, принято владельцем), T-199 зелёный 5 раз подряд (R-2026-12-26-04). Полная цепочка на этом коде: GnauralCore со звуком 3647 pass, MindWaveCore/server 123, HostKitCore 226, 0 fail. Менялся только TypeScript: sha256sum -c по 2026-12-26-pre — 39/39 OK. Ночь целиком после исправления не повторялась: красные R-2026-12-26-01 закрыты поодиночке (R-2026-12-26-02…04).",
+        "[2026-12-28] База SpectrumCore снята заново: план spectrum-worker-speed ввёл -O2 и -B в обоих fpc-x64.cfg и параллельный проход «Переназначения» (SpectrumCore d724b42 и df3a5f0). Копии 27 файлов SpectrumCore и бандлов обоих хостов — KKMindWave/.lmx-baseline/2026-12-28-spectrumcore (+ SHA256SUMS; sha256sum -c — 27/27 OK). Изменились 12: SpectrumCoreFftwWorkerProbe.exe 4ffa19bea871 (одинаков в build/win64 и в бандлах обоих хостов), SpectrumCore.exe 28d886992e31, шесть тестовых exe (AudioReader a63cf1a79af7, BinMapping 6a0233fa7b45, Cli 6affb9b1e6c5, Kernel 9c8883438947, Stream d565a248e45d, WavMap 6f21c68c47db) и manifest.json 7247d33b017b обоих хостов. Воркер и one-shot, собранные вне репозитория, дают те же sha256. Для SpectrumCore прежняя база 2026-12-26-pre больше не действует; про движок Gnaural.exe эта запись не говорит — его меняет план gnaural-render-speed.",
+        "[2026-12-28] На новую базу опираются LMX1.3, LMX5.2 и LMX5.6. На ВМ kkmw-ubuntu лежит прежний SpectrumCore: перед следующим шагом потока SpectrumCore нужна новая доставка (vm/kkmw-deliver.ts)."
       ]
     },
     {
@@ -350,7 +352,7 @@
         "LMX0.4"
       ],
       "artifacts": [],
-      "verify": "в чистом клоне `git ls-files` содержит avtx, и sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны (A/A), и сборка после шага равна базе `LMX0.4`",
+      "verify": "в чистом клоне `git ls-files` содержит avtx, и sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны (A/A), и сборка после шага равна базе `LMX0.4`; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -710,7 +712,7 @@
         "LMX5.1"
       ],
       "artifacts": [],
-      "verify": "Windows-бинари побайтно равны базе; пять суит",
+      "verify": "Windows-бинари побайтно равны базе; пять суит; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -772,7 +774,7 @@
         "LMX5.5"
       ],
       "artifacts": [],
-      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и в CI всё собирается",
+      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и в CI всё собирается; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore); build-spectrum.ts собирает с теми же -O2 и -B, что fpc-x64.cfg (SWS-D2, SWS-D3), и проверка флагов T-246 охватывает и его",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
