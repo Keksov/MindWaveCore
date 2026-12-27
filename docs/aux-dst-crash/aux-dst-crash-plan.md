@@ -91,8 +91,8 @@
   `MindWaveCore/docs/linux-macos/spectrumcore-bindings.md`. Verify: тест сьюты contract со свободным id заведён,
   стережёт QA-I132, входит в профиль `fast` и стоит в `locks:` шага `spectrum-parity-contract`; у T-96 в `guards`
   добавлен QA-I132; строка «Стережёт» у QA-I132 называет оба и оговаривает непокрытое (ADC-D6); база LMX0.4 по
-  SpectrumCore снята заново после пяти суит, `sha256sum -c` зелёный, нужда в новой доставке на ВМ записана; в описи,
-  плане linux-macos привязок и в записи для LMX5.2 `msvcrt` заменён на `ucrtbase`; полная цепочка: GnauralCore с
+  SpectrumCore снята заново после пяти суит, `sha256sum -c` зелёный, нужда в новой доставке на ВМ записана; в описи привязок,
+  плане linux-macos и в записи для LMX5.2 `msvcrt` заменён на `ucrtbase`; полная цепочка: GnauralCore с
   `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов;
   `validate-qa.js` и `validate-ledger.js` зелёные.
 
