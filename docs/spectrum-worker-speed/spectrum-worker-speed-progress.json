@@ -189,7 +189,7 @@
       "id": "SWS3.1",
       "phase": "3. Проверка, приёмка",
       "title": "Живая программа, новая база LMX0.4 по SpectrumCore, полная цепочка",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "SWS2.1"
@@ -201,9 +201,16 @@
       ],
       "verify": "sha256 воркера в `build/win64` и в бандлах обоих хостов равны до начала живой проверки; в песочнице gnauralcity: reassign, смена окна, правка точки, возврат в обычный режим — снимки каждого действия приложены; T-153, T-237 и `scenario-spectrum-worker-audit.ts` зелёные; полная цепочка: GnauralCore с `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; база LMX0.4: копии и sha256 всех изменившихся файлов SpectrumCore, включая тестовые exe и оба `manifest.json`, `sha256sum -c` зелёный; в леджере linux-macos записаны новая база, нужда в новой доставке SpectrumCore на ВМ, опора на неё LMX1.3, LMX5.2 и LMX5.6 и требование повторить `-O2` и `-B` в скрипте сборки LMX5.6; `validate-qa.js` и `validate-ledger.js` зелёные.",
       "startedAt": "2026-12-28",
-      "finishedAt": null,
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "sha256 воркера до живой проверки: build/win64 и бандлы обоих хостов — 4ffa19bea871a656….",
+        "Живая проба в песочнице gnauralcity (проба live.ts): «Частоты» → «Переназначение» → окно 4096 → правка громкости точки → возврат в «Частоты», одни и те же действия на прежнем воркере 687fdbd3… и на новом. Канва общего спектра после каждого действия одинакова: 0 иных байтов из 1 381 120 во всех пяти; каждое действие картинку меняет; ошибок страницы нет; путь работающего воркера сверен, кэш у каждой песочницы свой. Снимки — uitest/artifacts/spectrum-worker-speed/live/{прежний,новый}/ (по 5).",
+        "Сценарии на свежей сборке: T-153 (scenario-reconfigure-after-edit) зелёный, T-237 (scenario-reassign-wave) зелёный, scenario-spectrum-worker-audit зелёный, все четыре раунда.",
+        "Полная цепочка: typecheck и build Gnauralcity/ui и MindWaveCore/ui — exit 0; MindWaveCore/server typecheck — exit 0, test — 123 pass; HostKitCore — 226 pass; GnauralCore с GNAURAL_AUDIO_TESTS=1 — 3899 pass, 0 fail, 0 skip. В рабочем дереве GnauralCore при этом лежали незакоммиченные правки движка параллельного плана gnaural-render-speed (поверх 7389778, Gnaural.exe 39729aea6134).",
+        "База LMX0.4: .lmx-baseline/2026-12-28-spectrumcore, 27 файлов, sha256sum -c OK, изменились 12. Запись в леджере linux-macos (MindWaveCore 209de37): новая доставка SpectrumCore на ВМ, опора LMX1.3, LMX5.2, LMX5.6, повтор -O2 и -B в LMX5.6.",
+        "validate-qa.js — OK, 246 тестов; validate-ledger.js — OK для обоих леджеров."
+      ]
     },
     {
       "id": "SWS3.2",
