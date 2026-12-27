@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-27",
-  "nextId": 182,
+  "nextId": 184,
   "findings": [
     {
       "id": "F-0017",
@@ -6506,7 +6506,66 @@
       "ownerVerdict": null,
       "notes": [
         "2026-12-27: воспроизведена инструментально; вердикт «баг или так задумано» ещё не дан.",
-        "Вызовов aux-transform в коде сервера и интерфейса не найдено, поэтому программу дефект, похоже, не задевает."
+        "Вызовов aux-transform в коде сервера и интерфейса не найдено, поэтому программу дефект, похоже, не задевает.",
+        "2026-12-27, того же вида: input из 4 чисел, inputStrideBytes 8, logicalLength 4 — ok:true, хотя чтение идёт дальше конца входа (замечено критиком плана aux-dst-crash; ответ повторён координатором). Проверка должна сверять logicalLength с учётом шага."
+      ],
+      "updatedAt": "2026-12-27"
+    },
+    {
+      "id": "F-0182",
+      "title": "aux-transform: большой outputStrideBytes переполняет длину буфера — воркер аварийно завершается",
+      "area": "SpectrumCore/src/bindings/SpectrumCoreAvtxBridge.pas — AvtxBridgeExecuteStrided: OutputStorageLength считается в 32-битном Integer",
+      "severity": "low",
+      "status": "triage",
+      "discoveredAt": "2026-12-27",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "detail": "Замечено критиком плана docs/aux-dst-crash (critique/critic-plan.md), повторено координатором на SpectrumCore e28da58."
+      },
+      "repro": [
+        "Запустить SpectrumCoreFftwWorkerProbe.exe.",
+        "Послать aux-transform, dst-forward, 65537 чисел на входе, outputStrideBytes 262144."
+      ],
+      "expected": "Ответ {\"ok\":false,…}; воркер продолжает работать.",
+      "actual": "На сборке с исправленной линковкой (план aux-dst-crash) — EAccessViolation и код 0xD9, ping без ответа. На нынешней DST раньше падает по F-0180; по замеру критика dct-forward на ней ведёт себя так же, как исправленная.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-27: воспроизведена инструментально; вердикт «баг или так задумано» ещё не дан.",
+        "По коду: 65536 × 65536 + 1 в 32 битах даёт 1, выделяется одно число, а мост пишет 65537 с шагом.",
+        "Вызовов aux-transform в коде сервера и интерфейса не найдено."
+      ],
+      "updatedAt": "2026-12-27"
+    },
+    {
+      "id": "F-0183",
+      "title": "Воркер спектра аварийно завершается на глубоко вложенном JSON",
+      "area": "SpectrumCore — разбор строки команды в SpectrumCoreFftwWorkerProbe.pas (fcl-json); глубина не ограничена",
+      "severity": "low",
+      "status": "triage",
+      "discoveredAt": "2026-12-27",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "detail": "Замечено критиком плана docs/aux-dst-crash (critique/critic-plan.md), повторено координатором на SpectrumCore e28da58."
+      },
+      "repro": [
+        "Запустить SpectrumCoreFftwWorkerProbe.exe.",
+        "Послать строку из 200 000 символов «[»."
+      ],
+      "expected": "Ответ {\"ok\":false,…}; воркер продолжает работать.",
+      "actual": "Код завершения 0xC0000005, ответа нет. 1000 уровней (замер координатора) и 2000 (замер критика) проходят.",
+      "invariant": null,
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-27: воспроизведена инструментально; вердикт «баг или так задумано» ещё не дан.",
+        "Гипотеза: переполнение стека при рекурсивном разборе, не проверена.",
+        "Команды воркеру пишет только свой сервер, так что извне строка сюда не приходит — довод за «так и оставить»."
       ],
       "updatedAt": "2026-12-27"
     }
