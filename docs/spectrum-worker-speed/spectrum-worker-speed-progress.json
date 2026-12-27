@@ -5,7 +5,7 @@
   "title": "Оптимизации компилятора и параллельный reassign в SpectrumCore",
   "status": "active",
   "createdAt": "2026-12-27",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-28",
   "decisions": [
     {
       "id": "SWS-D1",
@@ -97,23 +97,31 @@
       "id": "SWS1.1",
       "phase": "1. Флаги сборки",
       "title": "Основа «до»: копии воркера и one-shot, сверка и замеры",
-      "status": "pending",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "MindWaveCore/uitest/artifacts/spectrum-worker-speed/build-before/"
       ],
       "verify": "чистая сборка HEAD вне репозитория равна копии по sha256; `compare-builds.mjs compare` — exe против своей копии, расхождений нет; `cost` и `bench.mjs` «до» записаны; код репозитория не менялся.",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-27",
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Чистая сборка HEAD (SpectrumCore e28da58) в пустую папку равна копии рабочих exe по sha256: воркер 687fdbd3662a0f38…, one-shot 1fd57f5b65f494bd…; воркер в бандлах обоих хостов тот же.",
+        "compare-builds compare (копия «до» против чистой сборки HEAD): 22 500 ответов, 743 МБ, расхождений 0. oneshot.mjs: 365 запусков, расхождений 0.",
+        "Эталонные sha reassign до правок (long.mjs sha): 300 с, окно 2048, zp1 — b631776abbc0806c; zp2 — 02c6a13729241ff1; окно 16384, шаг 4096, zp4 — c4c428b416aff4cf.",
+        "Время открытия reassign до правок (long.mjs time, медиана 3): 1 с — 6,2 мс; 300 с zp1 — 1443 мс, zp2 — 2971 мс; 600 с zp1 — 2967 мс (худшее 5877), zp2 — 5661 мс. Пик PeakPagedMemorySize64: 300 с zp1 — 103 МБ, 300 с zp2 и 600 с zp1 — 204 МБ, 600 с zp2 — 407 МБ.",
+        "cost, повтор 2026-12-28 под замком машины (n=2, до / чистая сборка HEAD): reassign WAV 10 мин zp1 — 3395/3127 мс, 203 МБ; zp2 — 6438/6447 мс, 406 МБ; MP3 zp2 — 6957/6722 мс, 507 МБ; после закрытия 2,1–2,8 МБ, файл свободен.",
+        "bench, повтор 2026-12-28 под замком машины (медиана 7, до / чистая сборка HEAD): magnitude whole z4 — 201,5/200,2 мс; pitch whole z4 — 793,8/763,0; reassign open — 1462,0/1457,1; reassign whole z4 — 470,5/480,3; магнитуды всех четырёх режимов равны бит в бит. Первые прогоны bench и cost 2026-12-27 шли одновременно с замерами сессии gnaural-render-speed (reassign open 2075 мс, выброс cost 22–24 с) и как основа не используются.",
+        "Код не менялся. С сессией gnaural-render-speed условлен общий замок uitest/artifacts/.machine-lock на замеры и полные наборы."
+      ]
     },
     {
       "id": "SWS1.2",
       "phase": "1. Флаги сборки",
       "title": "-O2 и -B в обоих fpc-x64.cfg, проверка флагов в сьюте unit (SWS-D2…SWS-D4)",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "SWS1.1"
@@ -131,7 +139,7 @@
         "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
       ],
       "verify": "`compare-builds.mjs compare` с основой — расхождений нет; one-shot против своей копии — ответы равны во всех режимах, окнах и форматах матрицы; смешанный кэш: в папку сначала собран прежний конфиг (показан прежний sha256), затем новый — sha256 равен сборке с пустым кэшем, у воркера и у one-shot; проверка флагов краснеет, если убрать `-O2` или `-B` из любого из двух конфигов; `bench.mjs` вперемежку с основой: медиана ни одной строки не хуже чем на 10 %, обзор всего файла (magnitude, зум 4) быстрее; QA-I64 ссылается на проверку флагов, `validate-qa.js` зелёный; sha256 воркера в `build/win64` и в бандлах обоих хостов равны; пять суит без правки эталонов.",
-      "startedAt": null,
+      "startedAt": "2026-12-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
