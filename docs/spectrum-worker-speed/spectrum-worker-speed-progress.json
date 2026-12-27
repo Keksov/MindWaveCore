@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "plan": "spectrum-worker-speed",
+  "planDoc": "spectrum-worker-speed-plan.md",
+  "title": "Оптимизации компилятора и параллельный reassign в SpectrumCore",
+  "status": "active",
+  "createdAt": "2026-12-27",
+  "updatedAt": "2026-12-27",
+  "decisions": [
+    {
+      "id": "SWS-D1",
+      "title": "SpectrumCore остаётся на Free Pascal; делаются -O2 и параллельный reassign",
+      "decidedAt": "2026-12-27",
+      "by": "owner",
+      "rationale": "«Да, заводи» на предложение двух шагов вместо переписывания на Rust."
+    },
+    {
+      "id": "SWS-D2",
+      "title": "Уровень оптимизации — -O2",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "По замеру -O3 и AVX2 заметно больше не дают, а AVX2 вдобавок отрезал бы старые процессоры."
+    },
+    {
+      "id": "SWS-D3",
+      "title": "-O2 и -B ставятся в оба fpc-x64.cfg, их сверяет проверка в сьюте unit",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "FPC не пересобирает готовые .ppu при смене -O и молча собирает смешанный бинарь. -B снимает это на любой машине без ручной чистки и почти ничего не стоит: 0,77 с против 0,73 с."
+    },
+    {
+      "id": "SWS-D4",
+      "title": "Значения не меняются ни в одном бите",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Как в SSC-D6. Разошлось — шаг blocked: допуск не вводится, эталоны не переписываются."
+    },
+    {
+      "id": "SWS-D5",
+      "title": "Reassign делится на параллельный расчёт и параллельную раскладку по полосам частот; SSC-D5 пересматривается в части потоков",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Каждый поток раскладки пишет только в свою полосу частот назначения и проходит кадры и бины в исходном порядке, поэтому ячейка получает те же слагаемые в том же порядке и сумма совпадает до бита при любом числе потоков."
+    },
+    {
+      "id": "SWS-D6",
+      "title": "Размер блока reassign ограничен в байтах, а не в кадрах",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Размер кадра растёт с окном и zero-padding. Предел назначает SWS2.1 по замеру. Память не должна вернуться к значениям до SSC1.2."
+    },
+    {
+      "id": "SWS-D7",
+      "title": "Устройство потоков — как у ComputeStandardStftParallel",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Планы FFTW создаёт вызывающий поток, у каждого потока свои план, буферы и TSampleBlockReader, ошибка потока доходит до ответа open-analysis."
+    },
+    {
+      "id": "SWS-D8",
+      "title": "Вне плана",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Замена FFTW, FFTW-планы MEASURE, reassign по требованию, пул потоков, оптимизации движка Gnaural."
+    }
+  ],
+  "steps": [
+    {
+      "id": "SWS1.1",
+      "phase": "1. Флаги сборки",
+      "title": "Основа «до»: копии воркера и one-shot, сверка и замеры",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/spectrum-worker-speed/build-before/"
+      ],
+      "verify": "чистая сборка HEAD вне репозитория равна копии по sha256; `compare-builds.mjs compare` — exe против своей копии, расхождений нет; `cost` и `bench.mjs` «до» записаны; код репозитория не менялся.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWS1.2",
+      "phase": "1. Флаги сборки",
+      "title": "-O2 и -B в обоих fpc-x64.cfg, проверка флагов в сьюте unit (SWS-D2…SWS-D4)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWS1.1"
+      ],
+      "artifacts": [
+        "SpectrumCore/scripts/fpc-x64.cfg",
+        "SpectrumCore/cli/fpc-x64.cfg",
+        "SpectrumCore/scripts/run-parity-tests.ps1"
+      ],
+      "verify": "`compare-builds.mjs compare` с основой — расхождений нет; сборка поверх старого кэша и сборка с пустым кэшем дают один sha256, у воркера и у one-shot; проверка флагов краснеет, если убрать `-O2` или `-B` из любого из двух конфигов; `bench.mjs` — вперемежку с основой, ни одна строка не медленнее; пять суит без правки эталонов.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWS2.1",
+      "phase": "2. Reassign",
+      "title": "Параллельный reassign с прежним порядком сложения (SWS-D4…SWS-D7)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWS1.2"
+      ],
+      "artifacts": [
+        "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
+        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas"
+      ],
+      "verify": "`compare-builds.mjs compare` с основой — расхождений нет; тест: таблица при одном потоке и при нескольких равна побитово, в том числе когда блок меньше файла и когда кадров меньше, чем потоков; тест краснеет, если сломать порядок сложения; ошибка внутри потока даёт `ok:false`, воркер жив, файл свободен; время открытия на WAV 1 с, 5 и 10 минут при zeroPadding 1 и 2 — вперемежку со сборкой SWS1.2, нигде не хуже; пиковая и остаточная память записаны, после закрытия память возвращается; пять суит; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWS3.1",
+      "phase": "3. Проверка, приёмка",
+      "title": "Живая программа, новая база LMX0.4 по SpectrumCore, полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWS2.1"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/linux-macos/linux-macos-progress.json"
+      ],
+      "verify": "снимки приложены; копии и sha256 новых бинарей SpectrumCore записаны в леджер linux-macos вместе с пометкой о новой доставке на ВМ; T-153, T-237 и `scenario-spectrum-worker-audit.ts` зелёные; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; `validate-qa.js` и `validate-ledger.js` зелёные.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "SWS3.2",
+      "phase": "3. Проверка, приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "SWS3.1"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: приёмка владельцем. Картинка измениться не должна; показывается время «до» и «после».",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-27",
+      "note": "План написан по слову владельца «Да, заводи». Замеры -O2/-O3/AVX2, смешанного кэша .ppu и -B сделаны на сборках вне репозитория (SpectrumCore e28da58); код не менялся. Не вести одновременно с LMX1.3: его verify сверяет воркер с базой LMX0.4."
+    }
+  ]
+}
