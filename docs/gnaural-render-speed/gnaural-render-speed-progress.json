@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "plan": "gnaural-render-speed",
+  "planDoc": "gnaural-render-speed-plan.md",
+  "title": "Оптимизации компилятора и рендер, поделённый по времени, в движке Gnaural",
+  "status": "active",
+  "createdAt": "2026-12-27",
+  "updatedAt": "2026-12-27",
+  "decisions": [
+    {
+      "id": "GRS-D1",
+      "title": "Три улучшения в порядке: -O2 с -B, чистка параллельного кода, деление по времени",
+      "decidedAt": "2026-12-27",
+      "by": "owner",
+      "rationale": "«Да, заводи план, потом сразу запусти для него критика» на вопрос о трёх шагах в этом порядке."
+    },
+    {
+      "id": "GRS-D2",
+      "title": "Уровень -O2; -O2 и -B в cli/fpc-x64.cfg под тестом",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Уровень — `-O2`, без `-O3` и AVX2. Флаги `-O2` и `-B` ставятся в `cli/fpc-x64.cfg`; их наличие держит тест. Конфиги генераторов `examples/*` не меняются."
+    },
+    {
+      "id": "GRS-D3",
+      "title": "Звук не меняется ни в одном бите",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Звук не меняется ни в одном бите. Разошлось — шаг `blocked`: допуск не вводится, эталоны не переписываются, метки формул в ключе кэша (`VOICE_FORMULAS`) не поднимаются."
+    },
+    {
+      "id": "GRS-D4",
+      "title": "Рендер делится на отрезки времени: разведчик, снимки, рабочие потоки",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Рендер делится на отрезки времени. Один проход-разведчик ведёт состояние всех голосов от начала окна без вычисления звука и на границе каждого отрезка отдаёт снимок. Рабочий поток берёт снимок, считает все голоса отрезка и отдаёт готовые 16-битные отсчёты; вызывающий поток пишет их в файл по порядку. Разведчик и рабочие идут одновременно, число отрезков в работе ограничено."
+    },
+    {
+      "id": "GRS-D5",
+      "title": "Почему биты те же: те же сложения фазы, прежний порядок суммы, полный снимок",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Почему биты те же. Разведчик делает те же сложения фазы, что и полный рендер, а внутри отрезка голоса прибавляются к сумме в порядке индексов, как в `fillBuffer`. Снимок закрывает всё, что переходит от отсчёта к отсчёту: фазы, счётчик и огибающую изохронного голоса, фильтры и генератор розового шума, волну и номер отсчёта «Шума», `FcurEntry`, счётчик кадров, петлю."
+    },
+    {
+      "id": "GRS-D6",
+      "title": "Общие генераторы: розовые голоса — вместе в рабочем, капли и дождь — в разведчике",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Общие генераторы случайных чисел. Розовые голоса черпают из одного потока по очереди на каждом отсчёте: рабочий ведёт свою копию генератора и считает розовые голоса отрезка вместе. Капли и дождь берут `Random` из RTL раз в 16 отсчётов: их шаг целиком делает разведчик и записывает результат по тикам, рабочие только читают."
+    },
+    {
+      "id": "GRS-D7",
+      "title": "Обновление на тике — одна процедура",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Обновление на тике — одна процедура для `fillBuffer`, разведчика и рабочих. Сейчас это две копии (`fillBuffer` и `parRenderVoice`), третья разошлась бы молча. Живое воспроизведение по-прежнему идёт через `fillBuffer` в одном потоке."
+    },
+    {
+      "id": "GRS-D8",
+      "title": "Отрезок с концом расписания играет fillBuffer",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Конец расписания — отрезок с кадром завершения играет `fillBuffer` из снимка разведчика, как нынешний хвост: иначе пришлось бы повторять его поведение на самом кадре завершения."
+    },
+    {
+      "id": "GRS-D9",
+      "title": "Что остаётся: один поток, --range, пульс, голос из stdin",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Что остаётся. `GNAURAL_RENDER_THREADS=1` — прежний последовательный путь, он же эталон для сверки. Границы окна `--range`, отказы `canRenderRange`, пульс и итоговая строка рендера для сервера не меняются. Голос из stdin остаётся на последовательном пути."
+    },
+    {
+      "id": "GRS-D10",
+      "title": "Вне плана",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Вне плана: свой или векторный `sin`, `--range` для изохронных голосов и капель, живое воспроизведение, сервер и интерфейс GnauralCore, SpectrumCore (план [spectrum-worker-speed](../spectrum-worker-speed/spectrum-worker-speed-plan.md))."
+    }
+  ],
+  "steps": [
+    {
+      "id": "GRS1.1",
+      "phase": "1. Флаги сборки",
+      "title": "Основа «до», набор «Сверки», причина выбросов",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/uitest/artifacts/gnaural-render-speed/build-before/"
+      ],
+      "verify": "чистая сборка HEAD равна копии по sha256; основа против своей копии — расхождений нет; числа «до» записаны; причина выбросов названа по замеру либо записано, что за N прогонов нынешнего движка и прототипа они не повторились; код репозитория не менялся.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS1.2",
+      "phase": "1. Флаги сборки",
+      "title": "-O2 и -B в cli/fpc-x64.cfg, тест флагов (GRS-D2, GRS-D3)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS1.1"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/fpc-x64.cfg",
+        "GnauralCore/server/"
+      ],
+      "verify": "«Сверка» без расхождений; сборка поверх старого кэша и с пустым кэшем — один sha256; тест краснеет без `-O2` и без `-B`; поля, которые пишет один поток, а читает другой (пауза, перемотка, завершение, очередь stdin), просмотрены по коду сборки; `bench.mjs` вперемежку с основой — ни одна строка не медленнее; `GNAURAL_AUDIO_TESTS=1 bun run test` в GnauralCore.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS2.1",
+      "phase": "2. Внутренний цикл",
+      "title": "Чистка parRenderVoice и parSumFrameSlice",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS1.2"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas"
+      ],
+      "verify": "«Сверка» без расхождений; процессорное время ForestMeditation на 15 потоках не больше, чем у последовательного пути с запасом 20 %; ни одна строка `bench.mjs` не медленнее; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS3.1",
+      "phase": "3. Деление по времени",
+      "title": "Обновление на тике одной процедурой, генератор розового шума с явным состоянием (GRS-D6, GRS-D7)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS2.1"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralVoiceSynth.pas"
+      ],
+      "verify": "«Сверка» без расхождений; последовательный рендер не медленнее GRS2.1; GnauralCore `GNAURAL_AUDIO_TESTS=1 bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS3.2",
+      "phase": "3. Деление по времени",
+      "title": "Разведчик, снимки и рабочие потоки для нынешних параллельных расписаний и --range (GRS-D4, GRS-D5, GRS-D8, GRS-D9)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS3.1"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralPulse.pas",
+        "GnauralCore/server/"
+      ],
+      "verify": "«Сверка» без расхождений при 1, 2, 3, 8 и 15 потоках; тест краснеет, если испортить любое поле снимка; ошибка внутри потока и отказ записи дают ненулевой код выхода и не вешают процесс; пульс не замирает и доходит до итога; один бинауральный голос и ForestMeditation быстрее GRS2.1, файл в 60 с не медленнее; доля разведчика и пиковая память записаны, память не выше нынешней; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS3.3",
+      "phase": "3. Деление по времени",
+      "title": "Остальные расписания: розовый шум, изохронные, капли, дождь, петли, без длительности, FLAC (GRS-D6)",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS3.2"
+      ],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSynth.pas",
+        "GnauralCore/cli/core/GnauralWavWriter.pas",
+        "GnauralCore/cli/core/GnauralAudioWriter.pas",
+        "GnauralCore/server/"
+      ],
+      "verify": "«Сверка» без расхождений при тех же числах потоков, FLAC — по самому файлу; hypnosis, solfeggio, изохронные, петли и FLAC быстрее GRS2.1, капли не медленнее; GnauralCore `bun run test`.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS4.1",
+      "phase": "4. Проверка, приёмка",
+      "title": "Живая программа, docs/qa, новая база LMX0.4 по движку, полная цепочка",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS3.3"
+      ],
+      "artifacts": [
+        "MindWaveCore/docs/qa/",
+        "MindWaveCore/docs/linux-macos/linux-macos-progress.json"
+      ],
+      "verify": "снимки и времена «до» и «после» приложены; uitest-сценарии звука gnauralcity зелёные; полная цепочка: GnauralCore со звуком, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов, `validate-qa.js`, `validate-ledger.js`; sha256 новой базы записан в леджер linux-macos.",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "GRS4.2",
+      "phase": "4. Проверка, приёмка",
+      "title": "PAUSE: приёмка владельцем",
+      "status": "pending",
+      "executor": "opus",
+      "dependsOn": [
+        "GRS4.1"
+      ],
+      "artifacts": [],
+      "verify": "PAUSE: приёмка владельцем. Звук измениться не должен; показывается время «до» и «после».",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-27",
+      "note": "План написан по слову владельца «Да, заводи план, потом сразу запусти для него критика». Замеры сделаны на сборках вне репозитория (GnauralCore 8fc9e61), код не менялся. Критик запускается сразу после коммита."
+    }
+  ]
+}
