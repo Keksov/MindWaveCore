@@ -125,6 +125,13 @@
       "decidedAt": "2026-12-27",
       "by": "owner",
       "rationale": "Владелец: «да, включай график «Глубина» сразу у нового голоса SAM». Режимы полосы — «База», «Биения», «Глубина». Правило одно для «Добавить голос…» и для голоса нового проекта (тип задаётся в Настройках). Копия голоса по-прежнему повторяет полосу оригинала, сохранённые раскладки не меняются."
+    },
+    {
+      "id": "SAM-D18",
+      "title": "В циклическом расписании о последней точке сказано словами",
+      "decidedAt": "2026-12-27",
+      "by": "owner",
+      "rationale": "Владелец: «да, исправь ошибку с воспроизведением и добавь подсказку». Подсказка «Циклическое расписание»: последняя точка повторяет первую, своё у неё только время — в панели точки, под строками таблиц («Выбрано точек», «Редактор трека») и у второй точки «Добавить голос…». Поля не запираются: сама семантика (QA-I01) прежняя."
     }
   ],
   "steps": [
@@ -477,6 +484,41 @@
       ]
     },
     {
+      "id": "SAM5.4",
+      "phase": "5. Замок, приёмка",
+      "title": "Воспроизведение не делает расписание циклическим (F-0179); подсказка о последней точке (SAM-D18)",
+      "status": "done",
+      "executor": "opus",
+      "dependsOn": [
+        "SAM5.3"
+      ],
+      "artifacts": [
+        "GnauralCore/server/gnaural-session.ts",
+        "GnauralCore/server/gnaural-session-schedule-fields.test.ts",
+        "GnauralCore/ui/composables/point-inspector-model.ts",
+        "GnauralCore/ui/composables/point-mirrors-first.test.ts",
+        "GnauralCore/ui/components/PointInspectorView.vue",
+        "GnauralCore/ui/components/PointTableView.vue",
+        "GnauralCore/ui/components/VoiceCreateDialog.vue",
+        "MindWaveCore/uitest/src/scenario-play-keeps-noncyclic.ts",
+        "MindWaveCore/docs/qa/findings.json",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/docs/qa/qa-knowledge.md"
+      ],
+      "verify": "Юнит: дамп настоящего движка проходит сессию без потери полей, красный до правки. T-242 живьём на gnauralcity: после «Воспроизвести» точек столько же, последняя точка правится, отметка в файле цела; подсказка в четырёх местах; красный на прежнем gnaural-session.ts, зелёный дважды. Наборы GnauralCore и MindWaveCore/server, typecheck, сборки обоих хостов.",
+      "startedAt": "2026-12-27",
+      "finishedAt": "2026-12-27",
+      "blockedReason": null,
+      "evidence": [
+        "Причина: parseSchedule в gnaural-session.ts собирал событие loaded по полям без cyclic (поле с 2026-08-03). От типа голоса не зависит. В журнале noname владельца — шаг unlogged-write, cyclic false→true, через 4 с после создания голоса.",
+        "GnauralCore 200c12b. T-243: 4 теста, на прежнем коде красны.",
+        "T-242: на прежнем gnaural-session.ts красен (точек 3; 210/150 вместо 210/170; отметки в файле нет), на новом 16 из 16 дважды. Первая редакция дефекта не ловила: эхо записи чинило модель через 0,1 с — добавлена пауза перед пуском.",
+        "По снимкам исправлено: подсказка в узкой таблице обрезалась краем (теперь по видимой ширине, стоит при прокрутке вбок); текст укорочен, чтобы форма точки в окне 340×520 обходилась без прокрутки.",
+        "GnauralCore: ui 2816 зелёных, server 933 и 10 пропущенных (без GNAURAL_AUDIO_TESTS: звук и движок не тронуты). MindWaveCore/server 123. T-241 — 29 из 29. Typecheck трёх программ и сборки обоих хостов — rc=0. validate-qa OK.",
+        "Одна сборка упала на нехватке виртуальной памяти машины и оставила оба server/public пустыми на несколько минут; обе пересобраны."
+      ]
+    },
+    {
       "id": "SAM5.2",
       "phase": "5. Замок, приёмка",
       "title": "PAUSE: приёмка владельцем",
@@ -484,7 +526,8 @@
       "executor": "opus",
       "dependsOn": [
         "SAM5.1",
-        "SAM5.3"
+        "SAM5.3",
+        "SAM5.4"
       ],
       "artifacts": [
         "MindWaveCore/docs/sam-voice/sam-voice-progress.json"
@@ -566,6 +609,11 @@
       "at": "2026-12-27",
       "step": "SAM5.3",
       "note": "Дальше PAUSE SAM5.2: владелец слушает голос SAM."
+    },
+    {
+      "at": "2026-12-27",
+      "step": "SAM5.4",
+      "note": "Шаг добавлен по словам владельца на приёмке: «Почему нельзя изменить базовую частоту у второй точки в SAM графике? Она всегда возврщается в прежнее значение, как через график так и через таблицу». Дальше PAUSE SAM5.2."
     }
   ]
 }
