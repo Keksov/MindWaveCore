@@ -92,13 +92,13 @@ export const verifySteps: readonly Step[] = [
 // если профиль эти id называет. Тёплый прогон всех пяти замерен — 31 с (2+23+3+2+1).
 // `locks` — машинная связь с каталогом: validate-qa.js читает её отсюда и требует, чтобы каждый
 // юнит из профиля был кем-то исполнён.
-// ПОРЯДОК — ЗАМОК F-0060: kernel-локи идут ПЕРВЫМИ. Их дефолтное плечо (без дефайна) — тот самый
-// отравитель общего кэша PPU, от которого четыре FFTW-суиты падали рантайм-ошибкой 217. Сборки с
-// дефайном разведены в build\win64\native\dcu; если кто-то заведёт новый бат с дефайном без своего
-// -FU, при таком порядке это покраснеет в этом же прогоне, а при обратном — не показалось бы.
+// ПОРЯДОК — запасная защита F-0060: kernel-локи идут ПЕРВЫМИ. Их дефолтное плечо (без дефайна) травило
+// общий кэш PPU, и четыре FFTW-суиты падали рантайм-ошибкой 217. С 2026-12-28 (SWS-D3, SWS-D10) причину
+// снимает флаг -B в обоих fpc-x64.cfg: юниты собираются заново, и новый бат с дефайном без своего -FU уже
+// не покраснеет. Сам флаг держит T-246 (сьюта unit); уберут его — порядок снова станет замком.
 export const spectrumSteps: readonly Step[] = [
   { id: "spectrum-kernel", title: "SpectrumCore — run-kernel-locks", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-kernel-locks.ps1"], fatal: false, locks: ["T-96"] },
-  { id: "spectrum-parity-unit", title: "SpectrumCore — run-parity-tests -Suite unit", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "unit"], fatal: false, locks: ["T-90", "T-236"] },
+  { id: "spectrum-parity-unit", title: "SpectrumCore — run-parity-tests -Suite unit", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "unit"], fatal: false, locks: ["T-90", "T-236", "T-246"] },
   { id: "spectrum-parity-golden", title: "SpectrumCore — run-parity-tests -Suite golden", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "golden"], fatal: false, locks: ["T-91"] },
   { id: "spectrum-parity-contract", title: "SpectrumCore — run-parity-tests -Suite contract", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-parity-tests.ps1", "-Suite", "contract"], fatal: false, locks: ["T-94"] },
   { id: "spectrum-ensure-range", title: "SpectrumCore — run-ensure-range-locks", cwd: spectrumScriptsDir, cmd: "pwsh", args: ["-NoProfile", "-File", "run-ensure-range-locks.ps1"], fatal: false, locks: ["T-95"] },
