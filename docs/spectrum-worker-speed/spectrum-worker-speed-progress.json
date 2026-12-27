@@ -37,31 +37,59 @@
     },
     {
       "id": "SWS-D5",
-      "title": "Reassign делится на параллельный расчёт и параллельную раскладку по полосам частот; SSC-D5 пересматривается в части потоков",
+      "title": "Reassign делится на расчёт, раскладку и финальный проход, все на потоках; SSC-D5 пересматривается в части потоков",
       "decidedAt": "2026-12-27",
       "by": "claude",
-      "rationale": "Каждый поток раскладки пишет только в свою полосу частот назначения и проходит кадры и бины в исходном порядке, поэтому ячейка получает те же слагаемые в том же порядке и сумма совпадает до бита при любом числе потоков."
+      "rationale": "Раскладка идёт полосами частот назначения: поток пишет только в свою полосу и проходит кадры и бины в исходном порядке, поэтому ячейка получает те же слагаемые в том же порядке и сумма совпадает до бита при любом числе потоков. Обнуление таблицы и FinalizeReassignedMagnitudes делятся по кадрам: ячейки независимы. Без этого финальный проход занимал 483 мс из 1913 (прототип критика)."
     },
     {
       "id": "SWS-D6",
-      "title": "Размер блока reassign ограничен в байтах, а не в кадрах",
+      "title": "Блок reassign ограничен в байтах: 32 МБ на буфер; пик памяти — не больше нынешнего плюс 64 МБ",
       "decidedAt": "2026-12-27",
       "by": "claude",
-      "rationale": "Размер кадра растёт с окном и zero-padding. Предел назначает SWS2.1 по замеру. Память не должна вернуться к значениям до SSC1.2."
+      "rationale": "Размер кадра растёт с окном и zero-padding, поэтому предел в байтах, но не меньше одного кадра. Прототип: 8 МБ — 511 мс, 32 МБ — 495, 128 МБ — 482; пик при 32 МБ вырос на 38–41 МБ."
     },
     {
       "id": "SWS-D7",
-      "title": "Устройство потоков — как у ComputeStandardStftParallel",
+      "title": "Потоки, планы FFTW и буферы создаются один раз на весь проход reassign",
       "decidedAt": "2026-12-27",
       "by": "claude",
-      "rationale": "Планы FFTW создаёт вызывающий поток, у каждого потока свои план, буферы и TSampleBlockReader, ошибка потока доходит до ответа open-analysis."
+      "rationale": "По образцу ComputeStandardStftParallel: планы создаёт вызывающий поток, у каждого потока свои план, буферы и TSampleBlockReader, ошибка потока доходит до ответа open-analysis. Но не по вызову на блок, как там: на 10 минутах это больше 800 созданий потока и примерно вдвое меньший выигрыш. Когда кадров мало, потоков берётся меньше."
     },
     {
       "id": "SWS-D8",
       "title": "Вне плана",
       "decidedAt": "2026-12-27",
       "by": "claude",
-      "rationale": "Замена FFTW, FFTW-планы MEASURE, reassign по требованию, пул потоков, оптимизации движка Gnaural."
+      "rationale": "Замена FFTW, FFTW-планы MEASURE, reassign по требованию, общий пул потоков воркера, оптимизации движка Gnaural (план gnaural-render-speed)."
+    },
+    {
+      "id": "SWS-D9",
+      "title": "Проход reassign — отдельная процедура модуля: источник звука, число потоков и размер блока — параметры",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "ComputeReassigned приватный и без параметров, тесту нечем задать потоки и блок и нечем вызвать ошибку: NaN и Inf её не дают. Тест передаёт свой TSampleSource, бросающий исключение на заданном кадре. Переменных окружения и команд воркера ради теста не заводим."
+    },
+    {
+      "id": "SWS-D10",
+      "title": "Раздельные папки юнитов и порядок суит (F-0060, QA-I64) остаются",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "-B убирает причину F-0060 (без него выход 217, с ним 21/21), и порядок суит её больше не ловит. QA-I64 теперь стережёт проверка флагов; папки и порядок — запасная защита. Тексты QA-I64, AGENTS.md, verify-steps.ts и .bat правятся в SWS1.2."
+    },
+    {
+      "id": "SWS-D11",
+      "title": "Живая проверка — только на сверенном воркере",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Суита contract при занятом сервере даёт лишь WARN, а сервер берёт сначала копию из vendor/. Поэтому sha256 воркера в build/win64 и в бандлах обоих хостов сверяются в каждом шаге, меняющем воркер, и manifest.json обоих хостов коммитится."
+    },
+    {
+      "id": "SWS-D12",
+      "title": "Два fpc-x64.cfg не сливаются",
+      "decidedAt": "2026-12-27",
+      "by": "claude",
+      "rationale": "Они совпадают байт в байт, но оба пути названы в планах fpc-cross-target и linux-macos. Расхождение ловит проверка флагов (SWS-D3)."
     }
   ],
   "steps": [
@@ -93,9 +121,16 @@
       "artifacts": [
         "SpectrumCore/scripts/fpc-x64.cfg",
         "SpectrumCore/cli/fpc-x64.cfg",
-        "SpectrumCore/scripts/run-parity-tests.ps1"
+        "SpectrumCore/scripts/run-parity-tests.ps1",
+        "SpectrumCore/scripts/*.bat (комментарии F-0060)",
+        "AGENTS.md",
+        "MindWaveCore/docs/qa/qa-knowledge.md",
+        "MindWaveCore/docs/qa/tests.json",
+        "MindWaveCore/uitest/src/verify-steps.ts",
+        "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json",
+        "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
       ],
-      "verify": "`compare-builds.mjs compare` с основой — расхождений нет; сборка поверх старого кэша и сборка с пустым кэшем дают один sha256, у воркера и у one-shot; проверка флагов краснеет, если убрать `-O2` или `-B` из любого из двух конфигов; `bench.mjs` — вперемежку с основой, ни одна строка не медленнее; пять суит без правки эталонов.",
+      "verify": "`compare-builds.mjs compare` с основой — расхождений нет; one-shot против своей копии — ответы равны во всех режимах, окнах и форматах матрицы; смешанный кэш: в папку сначала собран прежний конфиг (показан прежний sha256), затем новый — sha256 равен сборке с пустым кэшем, у воркера и у one-shot; проверка флагов краснеет, если убрать `-O2` или `-B` из любого из двух конфигов; `bench.mjs` вперемежку с основой: медиана ни одной строки не хуже чем на 10 %, обзор всего файла (magnitude, зум 4) быстрее; QA-I64 ссылается на проверку флагов, `validate-qa.js` зелёный; sha256 воркера в `build/win64` и в бандлах обоих хостов равны; пять суит без правки эталонов.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -112,9 +147,11 @@
       ],
       "artifacts": [
         "SpectrumCore/src/core/SpectrumCoreFftwAnalysis.pas",
-        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas"
+        "SpectrumCore/tests/SpectrumCoreWavMapTests.pas",
+        "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json",
+        "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
       ],
-      "verify": "`compare-builds.mjs compare` с основой — расхождений нет; тест: таблица при одном потоке и при нескольких равна побитово, в том числе когда блок меньше файла и когда кадров меньше, чем потоков; тест краснеет, если сломать порядок сложения; ошибка внутри потока даёт `ok:false`, воркер жив, файл свободен; время открытия на WAV 1 с, 5 и 10 минут при zeroPadding 1 и 2 — вперемежку со сборкой SWS1.2, нигде не хуже; пиковая и остаточная память записаны, после закрытия память возвращается; пять суит; GnauralCore `bun run test`.",
+      "verify": "`compare-builds.mjs compare` с основой — расхождений нет; sha256 `export-matrix` в reassign равен основе на WAV 5 минут при zeroPadding 1 и 2 и при окне 16384 с zeroPadding 4 (короткий звук `compare-builds.mjs` весь помещается в один блок); тест: таблица равна побитово прежнему последовательному проходу, записанному в самом тесте, — при 1 и нескольких потоках, при нескольких блоках, при кадрах меньше числа потоков; тест и `export-matrix` краснеют, если сломать порядок сложения только со второго блока; источник, бросающий исключение на заданном кадре, даёт исключение процедуры с текстом ошибки, потоки, планы и буферы освобождены, следующий вызов проходит; конструктор это исключение не глотает (по коду); открытие вперемежку со сборкой SWS1.2 на 16 логических ядрах: 5 и 10 минут (zeroPadding 1 и 2) — медиана быстрее минимум втрое, 1 с — не хуже чем на 5 мс; худшее время каждой серии записано, выброс больше 1 с на 5 минутах разобран; пик `PeakPagedMemorySize64` до закрытия — не больше прежнего плюс 64 МБ на 10 минутах, после закрытия память возвращается; sha256 воркера в `build/win64` и в бандлах обоих хостов равны; пять суит; GnauralCore `bun run test`.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -130,9 +167,11 @@
         "SWS2.1"
       ],
       "artifacts": [
-        "MindWaveCore/docs/linux-macos/linux-macos-progress.json"
+        "MindWaveCore/docs/linux-macos/linux-macos-progress.json",
+        "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json",
+        "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
       ],
-      "verify": "снимки приложены; копии и sha256 новых бинарей SpectrumCore записаны в леджер linux-macos вместе с пометкой о новой доставке на ВМ; T-153, T-237 и `scenario-spectrum-worker-audit.ts` зелёные; полная цепочка: GnauralCore, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; `validate-qa.js` и `validate-ledger.js` зелёные.",
+      "verify": "sha256 воркера в `build/win64` и в бандлах обоих хостов равны до начала живой проверки; в песочнице gnauralcity: reassign, смена окна, правка точки, возврат в обычный режим — снимки каждого действия приложены; T-153, T-237 и `scenario-spectrum-worker-audit.ts` зелёные; полная цепочка: GnauralCore с `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; база LMX0.4: копии и sha256 всех изменившихся файлов SpectrumCore, включая тестовые exe и оба `manifest.json`, `sha256sum -c` зелёный; в леджере linux-macos записаны новая база, нужда в новой доставке SpectrumCore на ВМ, опора на неё LMX1.3, LMX5.2 и LMX5.6 и требование повторить `-O2` и `-B` в скрипте сборки LMX5.6; `validate-qa.js` и `validate-ledger.js` зелёные.",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -159,6 +198,10 @@
     {
       "at": "2026-12-27",
       "note": "План написан по слову владельца «Да, заводи». Замеры -O2/-O3/AVX2, смешанного кэша .ppu и -B сделаны на сборках вне репозитория (SpectrumCore e28da58); код не менялся. Не вести одновременно с LMX1.3: его verify сверяет воркер с базой LMX0.4."
+    },
+    {
+      "at": "2026-12-27",
+      "note": "Критик проверил план (critique/critic-plan.md, редакция e0e2db5): блокирующих дефектов нет, 11 находок. Внесены 1–10; находка 11 (слить два fpc-x64.cfg) отклонена, SWS-D12. Числа прототипа — критика, координатор их не повторял; находки 1 и 4–7 сверены с кодом. Слово владельца на правки: «План принят». Попутное падение aux-transform на DST — F-0180, вне плана."
     }
   ]
 }
