@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "plan": "fpc-release-build",
+  "planDoc": "docs/fpc-release-build/fpc-release-build-plan.md",
+  "title": "Тулчейн FPC ea5abcd3, пересобранный с RELEASE=1 (-O2 в компиляторе, RTL и пакетах), и программы на нём",
+  "status": "active",
+  "createdAt": "2026-12-28",
+  "updatedAt": "2026-12-28",
+  "decisions": [
+    {
+      "id": "FRB-D1",
+      "title": "Пересборка тулчейна с RELEASE=1 на той же ревизии ea5abcd3, затем BodyMonitor -O2, пересборка программ, полные наборы, приёмка, релиз",
+      "decidedAt": "2026-12-28",
+      "by": "owner",
+      "rationale": "Слово владельца «Да, заводи план и начинай с пересборки тулчейна» на отчёт с замерами и пятью пунктами."
+    },
+    {
+      "id": "FRB-D2",
+      "title": "Уровень — -O2 (штатный RELEASE=1), без -O3 и AVX2",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "AVX2 отрезает старые процессоры; SWS-D2 и GRS-D2 от него уже отказались. Замеры — в плане."
+    },
+    {
+      "id": "FRB-D3",
+      "title": "Звук, плитки и golden не меняются ни в одном бите; разошлось — шаг blocked, эталоны не переписываются",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "В пробе совпали восемь расписаний и четыре режима плиток; то же правило, что SWS-D4 и GRS-D3."
+    },
+    {
+      "id": "FRB-D4",
+      "title": "Ревизию закрепляет fpc_main_build.bat --commit <полный sha>; без него берётся верхушка main",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "Пересборка без закрепления сменила бы заодно и компилятор. Это часть, отложенная FPU-D5."
+    },
+    {
+      "id": "FRB-D5",
+      "title": "Проверка читает признак mf_release из заголовка каждого .ppu до замены fpc-main",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "-Ur ставится одной строкой Makefile с -O2. Сам уровень -O в .ppu не записан: проверка ловит потерю RELEASE=1, но не подмену уровня через OPT."
+    },
+    {
+      "id": "FRB-D6",
+      "title": "Сборка в стороне на копии скриптов, установка переносом, прежнее дерево — в work\\",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "Образец — FPU-D2; откат обратным переносом."
+    },
+    {
+      "id": "FRB-D7",
+      "title": "Публикация новым тегом; релиз fpc-3.3.1-20261120 не меняется",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "На прежний релиз опирается план linux-macos (LMX-D5). Его unix-сборкам тоже нужен RELEASE=1 — это правится в том плане."
+    }
+  ],
+  "steps": [
+    {
+      "id": "FRB0.1",
+      "phase": "0. План",
+      "title": "План и леджер",
+      "status": "done",
+      "dependsOn": [],
+      "artifacts": [
+        "MindWaveCore/docs/fpc-release-build/fpc-release-build-plan.md",
+        "MindWaveCore/docs/fpc-release-build/fpc-release-build-progress.json"
+      ],
+      "verify": "validate-ledger.js",
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
+      "blockedReason": null,
+      "evidence": [
+        "План по замерам 2026-12-28 (раздел «Контекст») и слову владельца «Да, заводи план и начинай с пересборки тулчейна»."
+      ]
+    },
+    {
+      "id": "FRB1.1",
+      "phase": "1. Тулчейн",
+      "title": "Скрипты сборки: RELEASE=1, --commit, проверка признака release в .ppu, README",
+      "status": "pending",
+      "dependsOn": [
+        "FRB0.1"
+      ],
+      "artifacts": [
+        "VendorsCore/fpc/scripts/win_x64",
+        "VendorsCore/fpc/README.md"
+      ],
+      "verify": "проверка красная на установленном тулчейне и зелёная на сборке с RELEASE=1",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB1.2",
+      "phase": "1. Тулчейн",
+      "title": "Сборка ea5abcd3 в стороне и сверка",
+      "status": "pending",
+      "dependsOn": [
+        "FRB1.1"
+      ],
+      "artifacts": [],
+      "verify": "сборка без ошибок; fpc -iVD → 3.3.1 2026/11/20; состав файлов как у нынешнего; звук и плитки побитово прежние",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB1.3",
+      "phase": "1. Тулчейн",
+      "title": "Установка переносом, прежний тулчейн — в work\\ (FRB-D6)",
+      "status": "pending",
+      "dependsOn": [
+        "FRB1.2"
+      ],
+      "artifacts": [
+        "VendorsCore/fpc/fpc-main (гитигнорён)",
+        "VendorsCore/fpc/sources (гитигнорён)"
+      ],
+      "verify": "fpc -iVD; проверка .ppu зелёная; путей временной папки в fpc-main нет",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB2.1",
+      "phase": "2. Программы",
+      "title": "BodyMonitor: -O2 и -B в cli/fpc-x64.cfg",
+      "status": "pending",
+      "dependsOn": [
+        "FRB1.3"
+      ],
+      "artifacts": [
+        "BodyMonitorCore/cli/fpc-x64.cfg"
+      ],
+      "verify": "сборка без ошибок",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB2.2",
+      "phase": "2. Программы",
+      "title": "Пересборка всех программ, воркер в хосты",
+      "status": "pending",
+      "dependsOn": [
+        "FRB2.1"
+      ],
+      "artifacts": [],
+      "verify": "сборки без ошибок, манифесты хостов обновлены",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB2.3",
+      "phase": "2. Программы",
+      "title": "Полный verify на новом тулчейне",
+      "status": "pending",
+      "dependsOn": [
+        "FRB2.2"
+      ],
+      "artifacts": [],
+      "verify": "пять суит SpectrumCore, golden 56/56 без перезаписи; GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server bun run test",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB3.1",
+      "phase": "3. Приёмка и публикация",
+      "title": "PAUSE — приёмка владельцем в живом приложении",
+      "status": "pending",
+      "dependsOn": [
+        "FRB2.3"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца в log",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "FRB3.2",
+      "phase": "3. Приёмка и публикация",
+      "title": "Релиз VendorsCore с новым тегом (FRB-D7)",
+      "status": "pending",
+      "dependsOn": [
+        "FRB3.1"
+      ],
+      "artifacts": [
+        "VendorsCore/fpc/README.md"
+      ],
+      "verify": "fpc_release_setup.bat --tag … в отдельной раскладке скачивает, сверяет дайджест, проверка .ppu зелёная",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-28",
+      "step": "FRB0.1",
+      "note": "План и леджер заведены по слову владельца."
+    }
+  ]
+}
