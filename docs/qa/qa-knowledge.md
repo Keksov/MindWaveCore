@@ -2372,7 +2372,8 @@ kernel) — `build\win64\native\dcu`; без него — общий `build\win6
   переданному, расписание то же, что у оригинала; контроль — та же копия по ASCII-пути. Красный на
   сборке до починки (error code 2), зелёный ×5 после; воркер спектра (SpectrumCore) — T-233 и T-234: WAV, FLAC, OGG,
   MP3 и Opus, имена файлов и папки кэша плиток — F-0164, исправлена 2026-12-24; утилита `SpectrumCore.exe` — T-236
-  (`SpectrumCoreAudioReaderTests.pas`) — F-0170, исправлена 2026-12-25
+  (`SpectrumCoreAudioReaderTests.pas`) — F-0170, исправлена 2026-12-25; аргументы и путь генератора с пробелом и
+  кириллицей — T-251 (`GnauralCore/server/gnaural-external-command.test.ts`)
 - **Происхождение:** F-0062 (2026-09-07), вердикт владельца «Да, и починить сейчас» 2026-09-08
 
 Всё, что движок получает строкой, — UTF-8 (`SetMultiByteConversionCodePage(CP_UTF8)`, JF6.4), и всё,

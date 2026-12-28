@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-28",
-  "nextId": 251,
+  "updatedAt": "2026-12-29",
+  "nextId": 252,
   "profiles": {
     "fast": [
       "T-85",
@@ -5022,6 +5022,23 @@
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён шагом ADC1.2 плана docs/aux-dst-crash (ADC-D4, ADC-D7). Каждый блок гоняет свой процесс воркера, после каждой команды ждёт ответ на ping. A1 — семь операций aux-transform на 7, 8, 9, 15, 16, 17, 64 числах (mdct-forward — на чётных); A2 — logicalLength больше входа, меньше входа, с шагом, длина выхода больше 32 бит; J1 — глубина JSON до 200 000 и скобки в строках; L1 — в импорте exe нет msvcrt.dll, api-ms-win-crt-heap есть. Красный на прежнем коде: DST с 8 чисел — выход 0xC0000374, глубина — 0xC0000005, L1 — msvcrt.dll. С исправленным Pascal, но прежней линковкой красны только A1 (DST) и L1: 100/115. Выводы — uitest/artifacts/f0180-2026-12-27 (contract-red.txt, contract-mid.txt). Значения DST сверяет T-96."
+    },
+    {
+      "id": "T-251",
+      "title": "Движок запускает программу-генератор: аргументы доходят буквально (пробел, кириллица, кавычки, хвостовой «\\», пустой), ненулевой код — отказ с причиной, stdin генератора пуст, вывод больше буфера трубы доходит целиком, зависший гасится по сроку, не-программа — ошибка запуска с путём",
+      "file": "../GnauralCore/server/gnaural-external-command.test.ts",
+      "cmd": "bun test server/gnaural-external-command.test.ts (в GnauralCore; входит в его bun run test)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-29",
+      "lastResult": "pass",
+      "flaky": 0,
+      "guards": [
+        "QA-I65"
+      ],
+      "costSec": 3,
+      "notes": "Стенд шага LMX4.1 плана docs/linux-macos (полный GPR0.3): описывает поведение runExternalCommand до замены WinAPI на TProcess (LMX4.2); тем же файлом проверяются Linux и macOS (LMX4.6, LMX4.7). Настоящий Gnaural.exe, генератор собирается из JS на время теста. Проверен пятью испорченными движками, собранными вне репозитория: слабое цитирование, stdin от движка, stderr читается только в конце, код выхода не смотрится, зависший не гасится — каждый красен в своём случае; неиспорченная копия (7e3d7cf51818) зелёная."
     }
   ]
 }
