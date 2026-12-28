@@ -294,7 +294,9 @@
         "[2026-12-26] Последний красный ночи закрыт: F-0177 исправлена (план spectrum-reconfigure-race, GnauralCore ca775a2 и 94d3a70, принято владельцем), T-199 зелёный 5 раз подряд (R-2026-12-26-04). Полная цепочка на этом коде: GnauralCore со звуком 3647 pass, MindWaveCore/server 123, HostKitCore 226, 0 fail. Менялся только TypeScript: sha256sum -c по 2026-12-26-pre — 39/39 OK. Ночь целиком после исправления не повторялась: красные R-2026-12-26-01 закрыты поодиночке (R-2026-12-26-02…04).",
         "[2026-12-28] База SpectrumCore снята заново: план spectrum-worker-speed ввёл -O2 и -B в обоих fpc-x64.cfg и параллельный проход «Переназначения» (SpectrumCore d724b42 и df3a5f0). Копии 27 файлов SpectrumCore и бандлов обоих хостов — KKMindWave/.lmx-baseline/2026-12-28-spectrumcore (+ SHA256SUMS; sha256sum -c — 27/27 OK). Изменились 12: SpectrumCoreFftwWorkerProbe.exe 4ffa19bea871 (одинаков в build/win64 и в бандлах обоих хостов), SpectrumCore.exe 28d886992e31, шесть тестовых exe (AudioReader a63cf1a79af7, BinMapping 6a0233fa7b45, Cli 6affb9b1e6c5, Kernel 9c8883438947, Stream d565a248e45d, WavMap 6f21c68c47db) и manifest.json 7247d33b017b обоих хостов. Воркер и one-shot, собранные вне репозитория, дают те же sha256. Для SpectrumCore прежняя база 2026-12-26-pre больше не действует; про движок Gnaural.exe эта запись не говорит — его меняет план gnaural-render-speed.",
         "[2026-12-28] На новую базу опираются LMX1.3, LMX5.2 и LMX5.6. На ВМ kkmw-ubuntu лежит прежний SpectrumCore: перед следующим шагом потока SpectrumCore нужна новая доставка (vm/kkmw-deliver.ts).",
-        "[2026-12-28] База движка снята заново: план gnaural-render-speed ввёл -O2 и -B в GnauralCore/cli/fpc-x64.cfg и деление рендера по времени (GnauralCore 4b9f548). Копии движка, его DLL и трёх генераторов и рендеры — KKMindWave/.lmx-baseline/2026-12-28-engine (+ SHA256SUMS). Изменился один файл: Gnaural.exe a8e8a1528208; генераторы и DLL прежние. Сборка вне репозитория в пустой каталог даёт тот же sha256. Рендеры и дампы трёх примеров побайтно равны прежнему эталону (2026-12-26-render): sha256sum -c — 9/9 OK. Побитовое равенство при разном числе потоков проверено только на x86_64 Windows, на ВМ его проверяет server/gnaural-time-render.test.ts. На ВМ kkmw-ubuntu лежит прежний движок — перед LMX4.x нужна новая доставка."
+        "[2026-12-28] База движка снята заново: план gnaural-render-speed ввёл -O2 и -B в GnauralCore/cli/fpc-x64.cfg и деление рендера по времени (GnauralCore 4b9f548). Копии движка, его DLL и трёх генераторов и рендеры — KKMindWave/.lmx-baseline/2026-12-28-engine (+ SHA256SUMS). Изменился один файл: Gnaural.exe a8e8a1528208; генераторы и DLL прежние. Сборка вне репозитория в пустой каталог даёт тот же sha256. Рендеры и дампы трёх примеров побайтно равны прежнему эталону (2026-12-26-render): sha256sum -c — 9/9 OK. Побитовое равенство при разном числе потоков проверено только на x86_64 Windows, на ВМ его проверяет server/gnaural-time-render.test.ts. На ВМ kkmw-ubuntu лежит прежний движок — перед LMX4.x нужна новая доставка.",
+        "[2026-12-28] База SpectrumCore снята ещё раз: план aux-dst-crash исправил падения воркера (F-0180…F-0183, SpectrumCore 75d12cd). Копии тех же 27 файлов — KKMindWave/.lmx-baseline/2026-12-28-spectrumcore-adc (+ SHA256SUMS; sha256sum -c — 27/27 OK). Против 2026-12-28-spectrumcore изменились 6: SpectrumCoreFftwWorkerProbe.exe 557457e9a550 (одинаков в build/win64 и в бандлах обоих хостов), SpectrumCoreKernelTests.exe 926d6c8ccddc и manifest.json 93de7ecc25eb обоих хостов; SpectrumCore.exe прежний, 28d886992e31. Эта база заменяет предыдущую для LMX1.3, LMX5.2 и LMX5.6.",
+        "[2026-12-28] Мост avtx линкуется с ucrtbase вместо msvcrt: опись привязок, план и заголовок LMX5.2 поправлены. Доставка SpectrumCore на ВМ kkmw-ubuntu (vm/kkmw-deliver.ts) по-прежнему нужна перед следующим шагом потока SpectrumCore — теперь с 75d12cd."
       ]
     },
     {
@@ -353,7 +355,7 @@
         "LMX0.4"
       ],
       "artifacts": [],
-      "verify": "в чистом клоне `git ls-files` содержит avtx, и sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны (A/A), и сборка после шага равна базе `LMX0.4`; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore)",
+      "verify": "в чистом клоне `git ls-files` содержит avtx, и sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны (A/A), и сборка после шага равна базе `LMX0.4`; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -707,13 +709,13 @@
     {
       "id": "LMX5.2",
       "phase": "5. SpectrumCore",
-      "title": "Переносимые исходники SpectrumCore: cthreads во всех программах, имена библиотек и тексты ошибок (SPR-D2, включая UosSmoke), LINKLIB ucrt/msvcrt только под WINDOWS",
+      "title": "Переносимые исходники SpectrumCore: cthreads во всех программах, имена библиотек и тексты ошибок (SPR-D2, включая UosSmoke), LINKLIB ucrt/ucrtbase только под WINDOWS",
       "status": "pending",
       "dependsOn": [
         "LMX5.1"
       ],
       "artifacts": [],
-      "verify": "Windows-бинари побайтно равны базе; пять суит; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore)",
+      "verify": "Windows-бинари побайтно равны базе; пять суит; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc)",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -775,7 +777,7 @@
         "LMX5.5"
       ],
       "artifacts": [],
-      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и в CI всё собирается; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore); build-spectrum.ts собирает с теми же -O2 и -B, что fpc-x64.cfg (SWS-D2, SWS-D3), и проверка флагов T-246 охватывает и его",
+      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и в CI всё собирается; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc); build-spectrum.ts собирает с теми же -O2 и -B, что fpc-x64.cfg (SWS-D2, SWS-D3), и проверка флагов T-246 охватывает и его",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,

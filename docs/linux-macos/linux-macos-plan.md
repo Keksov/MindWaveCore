@@ -139,7 +139,7 @@
   - исходники avtx-моста (`lib/vendor/avtx/{bridge,tx}`, наше подмножество FFmpeg tx) — под
     `lib/.gitignore:2: vendor/`, в истории их нет, скачать неоткуда;
   - `cthreads` — ни в одной программе, а `TStftFrameWorker` — `TThread` (на unix RunError 232);
-  - `{$LINKLIB ucrt}`/`msvcrt`, имена `LibSndFile-64.dll` и т.п., `bundle-worker.ps1` знает только
+  - `{$LINKLIB ucrt}`/`ucrtbase`, имена `LibSndFile-64.dll` и т.п., `bundle-worker.ps1` знает только
     `.dll`; FFTW на Windows — CMake, float, без потоков и SIMD, MSVC без FMA;
   - `run_kernel_tests_x64.bat:84` (ветка `clean`) сносит `build/win64`; contract-суита через
     `bundle-worker.ps1` переписывает отслеживаемые `manifest.json` в ОБОИХ хостах.
@@ -551,7 +551,7 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
   выбор места хранения по размеру, числовой сравнитель (TS) с замком на самих Windows-блобах. Verify: Все 38 sha256 совпали; замок сравнителя зелёный.
 - **LMX5.2** Переносимые исходники: `cthreads` во всех программах (воркер, one-shot, тестовые);
   имена библиотек и тексты ошибок (SPR-D2), включая `SpectrumCoreUosSmoke.pas:30`; `LINKLIB
-  ucrt`/`msvcrt` — только под `WINDOWS`. Verify: Windows-бинари побайтно равны базе; пять суит.
+  ucrt`/`ucrtbase` — только под `WINDOWS`. Verify: Windows-бинари побайтно равны базе; пять суит.
 - **LMX5.3** Каталоги сборки по цели (SPR-D3); Windows-раскладка не меняется. Verify: пять суит
   под Windows — только неизменность (LMX-D11); сама правка доказывается в LMX5.6.
 - **LMX5.4** FFTW 3.3.11 на unix (LMX-D13: те же опции + `-ffp-contract=off`): скачивание со сверкой

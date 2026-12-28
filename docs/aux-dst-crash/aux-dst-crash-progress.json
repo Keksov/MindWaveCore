@@ -118,7 +118,7 @@
       "id": "ADC1.2",
       "phase": "1. Исправление",
       "title": "QA-каталог, база linux-macos, полная цепочка",
-      "status": "active",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [
         "ADC1.1"
@@ -133,9 +133,14 @@
       ],
       "verify": "тест сьюты contract со свободным id заведён, стережёт QA-I132, входит в профиль `fast` и стоит в `locks:` шага `spectrum-parity-contract`; у T-96 в `guards` добавлен QA-I132; строка «Стережёт» у QA-I132 называет оба; база LMX0.4 по SpectrumCore снята заново после пяти суит, `sha256sum -c` зелёный, нужда в новой доставке на ВМ записана; в описи привязок, плане linux-macos и в записи для LMX5.2 `msvcrt` заменён на `ucrtbase`; полная цепочка: GnauralCore с `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; `validate-qa.js` и `validate-ledger.js` зелёные.",
       "startedAt": "2026-12-28",
-      "finishedAt": null,
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Каталог: T-250 (блоки A1, A2, J1, L1 сьюты contract) стережёт QA-I132, стоит во всех профилях, где есть T-94, включая fast, и в locks шага spectrum-parity-contract. У T-96 в guards добавлен QA-I132; строка «Стережёт» у QA-I132 называет T-96 и T-250. Сьюта contract с новыми блоками зелёная три раза (пять суит и оба прогона T-185).",
+        "База LMX0.4 снята заново: .lmx-baseline/2026-12-28-spectrumcore-adc, 27 файлов, sha256sum -c 27/27; против прежней сменились 6 — воркер в трёх местах, кернел-тест, два манифеста. Сборка воркера вне репозитория в пустой каталог даёт тот же 557457e9a550. На базу переведены LMX1.3, LMX5.2 и LMX5.6; нужда в доставке на ВМ записана. msvcrt заменён на ucrtbase в описи привязок, плане и заголовке LMX5.2.",
+        "Полная цепочка на SpectrumCore 75d12cd и GnauralCore 88ef01d: GnauralCore с GNAURAL_AUDIO_TESTS=1 — 3901 pass, 0 fail; MindWaveCore/server — 123 pass, typecheck exit 0; HostKitCore — 226 pass; typecheck и build обоих хостов exit 0.",
+        "validate-qa.js: 134 инварианта, 250 тестов, инвариантов без замка нет; validate-ledger.js зелёный по aux-dst-crash и linux-macos."
+      ]
     },
     {
       "id": "ADC2.1",

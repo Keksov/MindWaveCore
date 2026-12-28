@@ -17,7 +17,7 @@
 | `src/bindings/SpectrumCoreFftw3fStatic.inc:2` | `{$LINKLIB ucrt}` | только под `WINDOWS` (LMX5.2) |
 | `src/bindings/SpectrumCoreAvtxBridgeStatic.inc:1` | `{$LINKLIB avtx_bridge}` | остаётся; мост собирается под цель (LMX5.5) |
 | `src/bindings/SpectrumCoreAvtxBridgeStatic.inc:2` | `{$LINKLIB m}` | остаётся (libm есть везде) |
-| `src/bindings/SpectrumCoreAvtxBridgeStatic.inc:3–4` | `{$LINKLIB ucrt}`, `{$LINKLIB msvcrt}` | только под `WINDOWS` (LMX5.2) |
+| `src/bindings/SpectrumCoreAvtxBridgeStatic.inc`, последние две строки | `{$LINKLIB ucrt}`, `{$LINKLIB ucrtbase}` (до 2026-12-28 — `msvcrt`, F-0180) | только под `WINDOWS` (LMX5.2) |
 | `src/bindings/SpectrumCoreFftw3f.pas:21,39,68`; `SpectrumCoreAvtxBridge.pas:31,37,101`; `tests/kernel/SpectrumCoreKernelTests.pas:216` | ветки `{$ifdef SPECTRUMCORE_ENABLE_NATIVE_LINK}` | без изменений; дефайн ставят скрипты сборки |
 
 ## Динамические библиотеки декодеров (uos, `DynLibs.SafeLoadLibrary`)

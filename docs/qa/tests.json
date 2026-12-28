@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-28",
-  "nextId": 250,
+  "nextId": 251,
   "profiles": {
     "fast": [
       "T-85",
@@ -50,6 +50,7 @@
       "T-90",
       "T-92",
       "T-94",
+      "T-250",
       "T-95",
       "T-96",
       "T-88",
@@ -220,6 +221,7 @@
       "T-92",
       "T-93",
       "T-94",
+      "T-250",
       "T-95",
       "T-96",
       "T-97",
@@ -407,6 +409,7 @@
       "T-92",
       "T-93",
       "T-94",
+      "T-250",
       "T-95",
       "T-96",
       "T-97",
@@ -2236,7 +2239,7 @@
     },
     {
       "id": "T-94",
-      "title": "Замки F-0053 и F-0057: суита contract приёмочного харнесса SpectrumCore — десять чек-блоков сверяются с исполненными, tile читается декодером binsB64, Z2 держит значения tile-пути при zeroPaddingFactor=2",
+      "title": "Замки F-0053 и F-0057: суита contract приёмочного харнесса SpectrumCore — объявленные чек-блоки сверяются с исполненными, tile читается декодером binsB64, Z2 держит значения tile-пути при zeroPaddingFactor=2",
       "file": "../SpectrumCore/scripts/run-parity-tests.ps1",
       "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract",
       "kind": "unit",
@@ -2277,7 +2280,8 @@
       "kind": "unit",
       "host": "mindwave",
       "guards": [
-        "QA-I61"
+        "QA-I61",
+        "QA-I132"
       ],
       "costSec": 1,
       "state": "enabled",
@@ -5001,6 +5005,23 @@
       ],
       "costSec": 1,
       "notes": "Заведён шагом GRS4.0 плана docs/gnaural-render-speed. До правки prewarmRevision оба случая F-0184 красные (разом 1 кусок вместо 2), после — зелёные три раза подряд. Живьём то же стережёт T-209."
+    },
+    {
+      "id": "T-250",
+      "title": "Замки F-0180…F-0183: воркер спектра на любую команду отвечает — блоки A1, A2, J1 и L1 сьюты contract (операции aux-transform, границы запроса, глубина JSON, один рантайм C)",
+      "file": "../SpectrumCore/scripts/run-parity-tests.ps1",
+      "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite contract",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I132"
+      ],
+      "costSec": 4,
+      "state": "enabled",
+      "lastRun": "2026-12-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом ADC1.2 плана docs/aux-dst-crash (ADC-D4, ADC-D7). Каждый блок гоняет свой процесс воркера, после каждой команды ждёт ответ на ping. A1 — семь операций aux-transform на 7, 8, 9, 15, 16, 17, 64 числах (mdct-forward — на чётных); A2 — logicalLength больше входа, меньше входа, с шагом, длина выхода больше 32 бит; J1 — глубина JSON до 200 000 и скобки в строках; L1 — в импорте exe нет msvcrt.dll, api-ms-win-crt-heap есть. Красный на прежнем коде: DST с 8 чисел — выход 0xC0000374, глубина — 0xC0000005, L1 — msvcrt.dll. С исправленным Pascal, но прежней линковкой красны только A1 (DST) и L1: 100/115. Выводы — uitest/artifacts/f0180-2026-12-27 (contract-red.txt, contract-mid.txt). Значения DST сверяет T-96."
     }
   ]
 }
