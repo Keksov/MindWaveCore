@@ -190,7 +190,8 @@
       "blockedReason": null,
       "evidence": [
         "SpectrumCore, по одной: run-kernel-locks OK (default + native-link); unit 7/7; golden 56/56 без -UpdateGolden, git status SpectrumCore чист; contract 115/115, блоков 14/14; run-ensure-range-locks green.",
-        "GnauralCore, GNAURAL_AUDIO_TESTS=1 bun run test: 3901 pass, 0 fail, 299 файлов, 358 с. MindWaveCore/server bun run test: 123 pass, 0 fail."
+        "GnauralCore, GNAURAL_AUDIO_TESTS=1 bun run test: 3901 pass, 0 fail, 299 файлов, 358 с. MindWaveCore/server bun run test: 123 pass, 0 fail.",
+        "Живое приложение, сценарии uitest в песочнице на новых бинарниках, по одному прогону: T-06 (дым, MindWave), T-63 (воспроизведение), T-47 (рендер WAV), T-148 (листание файлов: волна и спектрограмма; все три — Gnauralcity) — exit 0."
       ]
     },
     {
@@ -261,6 +262,11 @@
       "at": "2026-12-28",
       "step": "FRB2.3",
       "note": "done: полный verify зелёный, эталоны не тронуты."
+    },
+    {
+      "at": "2026-12-28",
+      "step": "FRB3.1",
+      "note": "PAUSE: ждёт приёмки владельцем в живом приложении; публикация релиза (FRB3.2) — после неё."
     }
   ]
 }
