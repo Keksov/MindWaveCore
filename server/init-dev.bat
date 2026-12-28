@@ -2,8 +2,8 @@
 setlocal EnableExtensions DisableDelayedExpansion
 
 rem GCY2.1 (plan gnauralcity, GCY-D17): MindWave's installation is the workspace's common host
-rem installation, HostKitCore\scripts\init-host.bat, run for this server folder -- bun.exe here (own,
-rem else a neighbour host's copy, else a download), then bun install in server\ and ..\ui. This file
+rem installation, HostKitCore\scripts\init-host.bat, run for this server folder -- bun.exe here, of the
+rem version pinned in the workspace's bun-version (own, else a neighbour host's copy, else a download), then bun install in server\ and ..\ui. This file
 rem stays as the entry the owner is used to; the bootstrap calls init-host.bat for every host.
 rem
 rem GCY6.1 (GCY-D38): the dry run is HK_DRY_RUN=1; the old MW_DRY_RUN is no longer read by init-host.bat.
