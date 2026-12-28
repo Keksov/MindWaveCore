@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-28",
-  "nextId": 249,
+  "nextId": 250,
   "profiles": {
     "fast": [
       "T-85",
@@ -146,6 +146,7 @@
       "T-244",
       "T-247",
       "T-248",
+      "T-249",
       "T-245"
     ],
     "full": [
@@ -326,6 +327,7 @@
       "T-244",
       "T-247",
       "T-248",
+      "T-249",
       "T-245"
     ],
     "soak": [
@@ -512,6 +514,7 @@
       "T-244",
       "T-247",
       "T-248",
+      "T-249",
       "T-245"
     ]
   },
@@ -4261,7 +4264,7 @@
       "host": "gnauralcity",
       "state": "enabled",
       "lastRun": "2026-12-28",
-      "lastResult": "fail",
+      "lastResult": "pass",
       "flaky": 0,
       "guards": [
         "QA-I111"
@@ -4981,6 +4984,23 @@
       ],
       "costSec": 0,
       "notes": "Заведён шагом GRS1.2 плана docs/gnaural-render-speed. Краснеет без -O2 и без -B (проверено на обоих)."
+    },
+    {
+      "id": "T-249",
+      "title": "Правка, сменившая и звук, и параметры спектра, запускает куски всех наборов голосов разом: сессия получает смену параметров каждого анализа и сразу за ней открытия с новыми параметрами, без ожидания ответов; второй случай — возврат к параметрам, под которыми лежит запись закрытого анализа. Там же прежняя проверка IR8.3: два набора без смены параметров (замок F-0184)",
+      "file": "../GnauralCore/server/spectrogram-session-prewarm.test.ts",
+      "cmd": "bun test server/spectrogram-session-prewarm.test.ts (в GnauralCore; входит в его bun run test)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-28",
+      "lastResult": "pass",
+      "flaky": 0,
+      "guards": [
+        "QA-I111"
+      ],
+      "costSec": 1,
+      "notes": "Заведён шагом GRS4.0 плана docs/gnaural-render-speed. До правки prewarmRevision оба случая F-0184 красные (разом 1 кусок вместо 2), после — зелёные три раза подряд. Живьём то же стережёт T-209."
     }
   ]
 }

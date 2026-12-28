@@ -13704,6 +13704,81 @@
       "findings": [
         "F-0184"
       ]
+    },
+    {
+      "id": "R-2026-12-28-02",
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
+      "profile": "Проверка исправления F-0184 (GRS4.0) и соседние сценарии спектра, не профиль",
+      "build": "GnauralCore 88ef01d, движок a8e8a1528208; UI тот же, что в R-2026-12-28-01: правка только серверная. До сценариев: gnaural-tests 3891 зелёных, 10 пропущенных (звуковые), typecheck сервера зелёный.",
+      "results": [
+        {
+          "test": "T-249",
+          "result": "pass",
+          "detail": "3 зелёных, трижды; до правки 2 красных из 3",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-209",
+          "result": "pass",
+          "detail": "зелёный дважды, 16 из 16; кусков разом 8",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/t209-fix1.log"
+        },
+        {
+          "test": "T-45",
+          "result": "pass",
+          "detail": "зелёный, 66 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-45.log"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "зелёный, 65 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-153.log"
+        },
+        {
+          "test": "T-196",
+          "result": "pass",
+          "detail": "зелёный, 20 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-196.log"
+        },
+        {
+          "test": "T-199",
+          "result": "pass",
+          "detail": "зелёный, 131 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-199.log"
+        },
+        {
+          "test": "T-200",
+          "result": "pass",
+          "detail": "зелёный, 88 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-200.log"
+        },
+        {
+          "test": "T-229",
+          "result": "pass",
+          "detail": "зелёный, 122 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-229.log"
+        },
+        {
+          "test": "T-235",
+          "result": "pass",
+          "detail": "зелёный, 120 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-235.log"
+        },
+        {
+          "test": "T-238",
+          "result": "pass",
+          "detail": "зелёный, 71 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-238.log"
+        },
+        {
+          "test": "T-239",
+          "result": "pass",
+          "detail": "зелёный, 54 с",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/f0184-T-239.log"
+        }
+      ]
     }
   ]
 }
