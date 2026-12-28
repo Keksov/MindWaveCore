@@ -3,9 +3,9 @@
   "plan": "fpc-release-build",
   "planDoc": "docs/fpc-release-build/fpc-release-build-plan.md",
   "title": "Тулчейн FPC ea5abcd3, пересобранный с RELEASE=1 (-O2 в компиляторе, RTL и пакетах), и программы на нём",
-  "status": "active",
+  "status": "done",
   "createdAt": "2026-12-28",
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-29",
   "decisions": [
     {
       "id": "FRB-D1",
@@ -198,22 +198,24 @@
       "id": "FRB3.1",
       "phase": "3. Приёмка и публикация",
       "title": "PAUSE — приёмка владельцем в живом приложении",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FRB2.3"
       ],
       "artifacts": [],
       "verify": "слово владельца в log",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Владелец на отчёт PAUSE с вопросом о приёмке и релизе с пометкой Latest: «Принимаю, фиксируй commit, публикуй релиз.»"
+      ]
     },
     {
       "id": "FRB3.2",
       "phase": "3. Приёмка и публикация",
       "title": "Релиз VendorsCore с новым тегом (FRB-D7)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FRB3.1"
       ],
@@ -221,10 +223,13 @@
         "VendorsCore/fpc/README.md"
       ],
       "verify": "fpc_release_setup.bat --tag … в отдельной раскладке скачивает, сверяет дайджест, проверка .ppu зелёная",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-29",
+      "finishedAt": "2026-12-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "VendorsCore 514a00b (README) и 5ebb32a запушены. Релиз https://github.com/Keksov/VendorsCore/releases/tag/fpc-3.3.1-20261120-o2, тег на 514a00b; fpc-main.zip 181965527 байт, sha256 d1e95406a98f…, дайджест GitHub равен локальному. Архив побайтно равен установленному fpc-main: 4057 файлов.",
+        "Чистый клон VendorsCore с GitHub, fpc_release_setup.bat --tag fpc-3.3.1-20261120-o2 → EXIT=0 (9 мин 25 с); fpc_check_release.ps1 OK 1634; fpc -iVD «3.3.1 2026/11/20»; diff -rq с установленным fpc-main пуст. Опубликован без Latest, пометка поставлена после этой проверки: releases/latest отдаёт новый тег."
+      ]
     }
   ],
   "log": [
@@ -267,6 +272,16 @@
       "at": "2026-12-28",
       "step": "FRB3.1",
       "note": "PAUSE: ждёт приёмки владельцем в живом приложении; публикация релиза (FRB3.2) — после неё."
+    },
+    {
+      "at": "2026-12-28",
+      "step": "FRB3.1",
+      "note": "done: принято владельцем — «Принимаю, фиксируй commit, публикуй релиз.»"
+    },
+    {
+      "at": "2026-12-29",
+      "step": "FRB3.2",
+      "note": "done: релиз fpc-3.3.1-20261120-o2 опубликован, установка из него проверена, Latest."
     }
   ]
 }
