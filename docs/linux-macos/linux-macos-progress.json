@@ -5,7 +5,7 @@
   "title": "Gnauralcity на Linux (x86_64) и macOS (arm64): рабочее место на самой платформе — редакция r2 после критики этапа A: доставка bundle/ветки lmx, родной FPC с ассетом исходников, бутстрап и сборки на Bun/TS, клон kb-ubuntu + Ubuntu 24.02.2, CI GitHub Actions",
   "status": "active",
   "createdAt": "2026-11-21",
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-29",
   "decisions": [
     {
       "id": "LMX-D1",
@@ -37,10 +37,10 @@
     },
     {
       "id": "LMX-D5",
-      "title": "FPC — родная сборка ea5abcd3: исходники — ассет fpc-main-src-ea5abcd3.tar.gz из git -c core.eol=lf archive, бутстрап 3.2.2 tar с нашими sha256, SOURCE_DATE_EPOCH, verify = sha256 исходников + fpc -iVD; раскладка = win64; -XR от xcrun; одна остановка утверждает загрузку исходников сразу и двоичных — после зелёного verify; macOS-ассет проверяет свежая джоба",
+      "title": "FPC — родная сборка ea5abcd3: исходники — ассет fpc-main-src-ea5abcd3.tar.gz из git -c core.eol=lf archive, бутстрап 3.2.2 tar с нашими sha256, SOURCE_DATE_EPOCH, RELEASE=1 во всех вызовах make с проверкой .ppu до упаковки, verify = sha256 исходников + fpc -iVD; раскладка = win64; -XR от xcrun; одна остановка утверждает загрузку исходников сразу и двоичных — после зелёного verify; macOS-ассет проверяет свежая джоба",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 8 и 17 (владелец). Устройство — Claude по A1–3, A16–19, A26–27, B29, r2-5 (раннеру не из чего собирать до загрузки исходников), r2-10 (CRLF без core.eol=lf)."
+      "rationale": "Треб. 8 и 17 (владелец). Устройство — Claude по A1–3, A16–19, A26–27, B29, r2-5 (раннеру не из чего собирать до загрузки исходников), r2-10 (CRLF без core.eol=lf). RELEASE=1 — треб. 20 (2026-12-29), план fpc-release-build: без него нет -O2, а сборка не падает."
     },
     {
       "id": "LMX-D6",
@@ -540,14 +540,14 @@
     {
       "id": "LMX3.3",
       "phase": "3. Тулчейн FPC",
-      "title": "Загрузка ассета исходников; VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ из опубликованного ассета: бутстрап 3.2.2 со сверкой sha256, SOURCE_DATE_EPOCH, make, раскладка win64; правка «Pascal Files» в AGENTS.md (LMX-D22)",
+      "title": "Загрузка ассета исходников; VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ из опубликованного ассета: бутстрап 3.2.2 со сверкой sha256, SOURCE_DATE_EPOCH, make с RELEASE=1, проверка .ppu, раскладка win64; правка «Pascal Files» в AGENTS.md (LMX-D22)",
       "status": "pending",
       "dependsOn": [
         "LMX3.2",
         "LMX2.3"
       ],
       "artifacts": [],
-      "verify": "`fpc -iVD` = `3.3.1 2026/11/20`; проба с `cthreads`, `TThread`, `TProcess`, `fpjson` собирается с `-n @cfg` и запускается",
+      "verify": "`fpc -iVD` = `3.3.1 2026/11/20`; проба с `cthreads`, `TThread`, `TProcess`, `fpjson` собирается с `-n @cfg` и запускается; признак `-Ur` — во всех `.ppu`, и проверка красная на RTL, собранной без `RELEASE=1`; `-O2` — в строке сборки `pp.pas` журнала make",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -1261,6 +1261,11 @@
       "at": "2026-12-26",
       "step": "LMX0.4",
       "note": "LMX0.4 done: F-0177 исправлена и принята, T-199 зелёный. База — копии 2026-12-26-pre, 39/39 OK. Дальше LMX1.3."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX3.3",
+      "note": "По слову владельца (треб. 20) RELEASE=1 внесён в LMX-D5 и LMX3.3; LMX3.4 наследует через «как LMX3.3». Замечено: тулчейн win64 сменился 2026-12-28 (fpc-release-build), Gnaural.exe, генераторы, воркер, one-shot и тестовые exe SpectrumCore больше не равны базе LMX0.4 — до LMX1.3 и LMX4.2 базу нужно снять заново."
     }
   ]
 }
