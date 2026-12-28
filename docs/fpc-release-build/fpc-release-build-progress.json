@@ -141,7 +141,7 @@
       "id": "FRB2.1",
       "phase": "2. Программы",
       "title": "BodyMonitor: -O2 и -B в cli/fpc-x64.cfg",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FRB1.3"
       ],
@@ -149,40 +149,49 @@
         "BodyMonitorCore/cli/fpc-x64.cfg"
       ],
       "verify": "сборка без ошибок",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "BodyMonitorCore 7874b7e: -O2 и -B в cli/fpc-x64.cfg; build_x64.bat exit 0.",
+        "BodyMonitor.exe без аргументов печатает справку, exit 0; --list-devices — сканирование BLE и опрос найденного устройства прошли, exit 0. Живой прогон с гарнитурой не делался, скорость не мерилась."
+      ]
     },
     {
       "id": "FRB2.2",
       "phase": "2. Программы",
       "title": "Пересборка всех программ, воркер в хосты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FRB2.1"
       ],
       "artifacts": [],
       "verify": "сборки без ошибок, манифесты хостов обновлены",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "GnauralCore/cli/build_x64.bat, examples/{circle,hypnosis,solfeggio}/build.bat, BodyMonitorCore/cli/build_x64.bat — exit 0. SpectrumCore пересобран суитами FRB2.3, воркер разложен в оба хоста без WARN.",
+        "sha256: Gnaural.exe 7e3d7cf51818…, воркер ae78e47d9fb8… в build и в обоих хостах — те же, что у сверенных сборок FRB1.2. Манифесты закоммичены в MindWaveCore и Gnauralcity."
+      ]
     },
     {
       "id": "FRB2.3",
       "phase": "2. Программы",
       "title": "Полный verify на новом тулчейне",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "FRB2.2"
       ],
       "artifacts": [],
       "verify": "пять суит SpectrumCore, golden 56/56 без перезаписи; GnauralCore bun run test с GNAURAL_AUDIO_TESTS=1; MindWaveCore/server bun run test",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "SpectrumCore, по одной: run-kernel-locks OK (default + native-link); unit 7/7; golden 56/56 без -UpdateGolden, git status SpectrumCore чист; contract 115/115, блоков 14/14; run-ensure-range-locks green.",
+        "GnauralCore, GNAURAL_AUDIO_TESTS=1 bun run test: 3901 pass, 0 fail, 299 файлов, 358 с. MindWaveCore/server bun run test: 123 pass, 0 fail."
+      ]
     },
     {
       "id": "FRB3.1",
@@ -237,6 +246,21 @@
       "at": "2026-12-28",
       "step": "FRB1.3",
       "note": "done: тулчейн установлен переносом, прежний — в work\\ для отката."
+    },
+    {
+      "at": "2026-12-28",
+      "step": "FRB2.1",
+      "note": "done: BodyMonitor собирается с -O2 и -B."
+    },
+    {
+      "at": "2026-12-28",
+      "step": "FRB2.2",
+      "note": "done: программы пересобраны, воркер в обоих хостах."
+    },
+    {
+      "at": "2026-12-28",
+      "step": "FRB2.3",
+      "note": "done: полный verify зелёный, эталоны не тронуты."
     }
   ]
 }
