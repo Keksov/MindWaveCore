@@ -38,6 +38,8 @@ const STALL_CHECK_MS = 1_000
  *  Поэтому голод держится, пока движок не простоит подряд STAND_ENOUGH_MS, но не дольше STARVE_MAX_SEC. */
 const STARVE_MAX_SEC = 120
 const STARVE_THREADS = 400
+/** Потоков у движка песочницы (GRS-D13): на всех ядрах рендер кончался раньше, чем голод успевал начаться. */
+const ENGINE_THREADS = 4
 /** Срок диалога — как у замка SLW2.2: порог, шаг проверки и доставка. */
 const DIALOG_MS = RENDER_STALL_MS + STALL_CHECK_MS + 3_000
 /** Стоянка, за которую суд по обычным часам успел бы и погасить рендер, и показать диалог. */
@@ -72,7 +74,7 @@ const stretch = (aText: string): string => {
 
 const seed = await readFile(await corpusGnauralPath())
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `render-starved-${Date.now()}-${process.pid}`)
-let { sandbox, fixture } = await forestSandbox(PORT, sandboxDir, { "ForestMeditation.gnaural": Buffer.from(stretch(seed.toString("latin1")), "latin1") })
+let { sandbox, fixture } = await forestSandbox(PORT, sandboxDir, { "ForestMeditation.gnaural": Buffer.from(stretch(seed.toString("latin1")), "latin1") }, ENGINE_THREADS)
 const FILE = basename(fixture)
 info(`хост ${sandbox.host.id}, порт ${PORT}, файл ${FILE}`)
 
@@ -255,7 +257,7 @@ try {
   // ════════ проход 2: движок и правда стоит, а процессоры заняты ════════
   await fetch(`${sandbox.baseUrl}/api/audio/cache?source=${encodeURIComponent(fixture)}`, { method: "DELETE" })
   await sandbox.stop()
-  ;({ sandbox, fixture } = await restartForest(PORT, sandboxDir))
+  ;({ sandbox, fixture } = await restartForest(PORT, sandboxDir, ENGINE_THREADS))
   traceMark = await sandbox.uiDiagTrail.size()
   const opened = Date.now()
   const second = await openPage(browser)

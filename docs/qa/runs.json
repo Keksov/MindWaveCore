@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-28",
   "runs": [
     {
       "id": "R-2026-08-05-01",
@@ -13560,6 +13560,150 @@
         }
       ],
       "findings": []
+    },
+    {
+      "id": "R-2026-12-28-01",
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
+      "profile": "Полная цепочка плана gnaural-render-speed (GRS4.1) и сценарии рендера и звука gnauralcity, не профиль",
+      "build": "GnauralCore 4b9f548, движок a8e8a1528208, свежие сборки обоих хостов. Проверки до сценариев зелёные 11 из 11: gnaural-tests 3899, server-tests 123, hostkit-tests 226.",
+      "results": [
+        {
+          "test": "T-148",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-200",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-207",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-160",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-44",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-52",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-63",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-141",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-153",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-171",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-196",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-199",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-217",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-219",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-233",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-241",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-242",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-245",
+          "result": "pass",
+          "detail": "зелёный",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-229",
+          "result": "pass",
+          "detail": "второй прогон, движок песочницы в два потока; в один поток — 6 красных в [4]: без --range заплаток нет",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-222",
+          "result": "pass",
+          "detail": "второй прогон, движок в четыре потока; на всех ядрах рендер был готов на 94 % до начала голода",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-209",
+          "result": "fail",
+          "detail": "F-0184: кусков разом 2 при нужных 5; на прежнем движке так же",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        },
+        {
+          "test": "T-159",
+          "result": "fail",
+          "detail": "три прогона: бюджетная фаза не выполнена, свободно 7,4–7,8 ГБ памяти при нужных 8; остальные проверки зелёные",
+          "artifacts": "uitest/artifacts/grs-2026-12-28/"
+        }
+      ],
+      "findings": [
+        "F-0184"
+      ]
     }
   ]
 }

@@ -25,18 +25,18 @@ export const PCM_TYPE_INDEX = 2
  * Песочница с байтовой копией Forest — корпуса ХОСТА ПРОЦЕССА (`corpusGnauralPath`, GCY5.2: путь к корпусу не
  * пишется литералом); `aReplace` — подмены ВНУТРИ копии (имя файла → байты).
  */
-export async function forestSandbox(aPort: number, aSandboxDir: string, aReplace: Readonly<Record<string, Buffer>> = {}): Promise<{ sandbox: SandboxServer; fixture: string }> {
+export async function forestSandbox(aPort: number, aSandboxDir: string, aReplace: Readonly<Record<string, Buffer>> = {}, aEngineThreads?: number): Promise<{ sandbox: SandboxServer; fixture: string }> {
   const forestDir = dirname(await corpusGnauralPath())
   const copy = join(aSandboxDir, "files", "ForestMeditation")
   await mkdir(copy, { recursive: true })
   for (const file of await readdir(forestDir)) await copyFile(join(forestDir, file), join(copy, file))
   for (const [name, bytes] of Object.entries(aReplace)) await writeFile(join(copy, name), bytes)
-  return await restartForest(aPort, aSandboxDir)
+  return await restartForest(aPort, aSandboxDir, aEngineThreads)
 }
 
 /** Сервер над уже разложенной песочницей (перезапуск: файлы, проект и кэши — те, что оставил прошлый). */
-export async function restartForest(aPort: number, aSandboxDir: string): Promise<{ sandbox: SandboxServer; fixture: string }> {
-  const sandbox = await startSandboxServer({ port: aPort, sandboxDir: aSandboxDir, copyFixtures: false })
+export async function restartForest(aPort: number, aSandboxDir: string, aEngineThreads?: number): Promise<{ sandbox: SandboxServer; fixture: string }> {
+  const sandbox = await startSandboxServer({ port: aPort, sandboxDir: aSandboxDir, copyFixtures: false, ...(aEngineThreads === undefined ? {} : { engineThreads: aEngineThreads }) })
   const fixture = sandbox.fixturePaths.find((aPath) => aPath.endsWith("ForestMeditation.gnaural"))
   if (fixture === undefined) throw new Error("ForestMeditation.gnaural не попал в песочницу")
   return { sandbox, fixture }

@@ -15,7 +15,8 @@
 // сервера; scratchpad render-time.mjs): 4 голоса — 600 с → 1,56 с, 1800 с → 4,88 с, 3600 с → 10,77 с; 1 голос — 3600 с →
 // 7,69 с, 7200 с → 15,48 с; 2 голоса — 3600 с → 8,95 с. То есть ≈2,1–3 мс рендера на секунду звука. При SEC = 3000
 // рендер самого лёгкого набора (один голос) ≈6,4 с — вдвое дольше серии (5 × 600 мс = 3 с), и ещё дольше под
-// параллельной нагрузкой серии. Посылка проверяется самим прогоном ([0]: рендеры промежуточных наборов к концу серии
+// параллельной нагрузкой серии. С 2026-12-28 рендер делится по времени и на всех ядрах тот же файл считается
+// примерно в семь раз быстрее, поэтому движок песочницы идёт в один поток (engineThreads: 1, GRS-D13): 2 мс на секунду звука голоса. Посылка проверяется самим прогоном ([0]: рендеры промежуточных наборов к концу серии
 // ещё шли) — сломайся она на другой машине, замок скажет «ничего не мерит», а не позеленеет сам.
 //
 //   [0] контроль: файл загружен, графики общего спектра нарисованы до серии; пока шёл первый рендер (без смен) — ни
@@ -167,7 +168,7 @@ const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeo
 if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры")
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `solo-render-demand-${Date.now()}-${process.pid}`)
 const sandboxMark = basename(sandboxDir)
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
+const sandbox = await startSandboxServer({ port: PORT, sandboxDir, engineThreads: 1 })
 const browser = await chromium.launch({ headless: !headed })
 try {
   const file = join(sandbox.filesDir, `${stem}.gnaural`)

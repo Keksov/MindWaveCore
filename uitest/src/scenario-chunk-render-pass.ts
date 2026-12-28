@@ -163,7 +163,7 @@ const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeo
 if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры")
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `chunk-render-pass-${Date.now()}-${process.pid}`)
 const sandboxMark = basename(sandboxDir)
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
+const sandbox = await startSandboxServer({ port: PORT, sandboxDir, engineThreads: 2 })
 const browser = await chromium.launch({ headless: !headed })
 try {
   const file = join(sandbox.filesDir, `${stem}.gnaural`)

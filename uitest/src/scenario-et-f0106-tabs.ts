@@ -49,7 +49,7 @@ if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR
 const runMark = newRunMark()
 const freqShift = Math.round(Math.random() * 500) / 100
 const sandboxDirName = `et-f0106-tabs-${Date.now()}-${process.pid}`
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir: join(tmpdir(), "mindwave-uitest", sandboxDirName) })
+const sandbox = await startSandboxServer({ port: PORT, sandboxDir: join(tmpdir(), "mindwave-uitest", sandboxDirName), engineThreads: 1 })
 const trail = await startTrail()
 
 interface Fixture { readonly stem: string; readonly path: string }

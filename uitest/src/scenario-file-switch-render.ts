@@ -41,7 +41,7 @@ import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3406)
-/** Длинный файл: на этой машине рендер ~15 с (замер пробы probe-quick-file-switch-graphs, 2026-10-26). */
+/** Длинный файл: рендер двух голосов в один поток (engineThreads: 1) — больше 15 с, на всех ядрах — в разы меньше. */
 const LONG_SEC = 5400
 /** Короткий файл: рендер — доли секунды. */
 const SHORT_SEC = 60
@@ -189,7 +189,7 @@ const check = (aOk: boolean, aWhat: string): void => {
 
 if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры")
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `file-switch-render-${Date.now()}-${process.pid}`)
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir })
+const sandbox = await startSandboxServer({ port: PORT, sandboxDir, engineThreads: 1 })
 const browser = await chromium.launch({ headless: !headed })
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })

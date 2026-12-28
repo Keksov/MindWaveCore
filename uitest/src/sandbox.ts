@@ -74,6 +74,12 @@ export interface SandboxOptions {
    * журнал такими, какими их оставил первый, а копирование затёрло бы правки исходной фикстурой.
    */
   copyFixtures?: boolean
+  /**
+   * Потоков у рендеров этой песочницы (GNAURAL_RENDER_THREADS); без него движок берёт все ядра минус одно. 1 — для сценария,
+   * чья посылка «рендер ещё идёт»: с делением по времени (GRS-D4, GRS-D13) файл считается примерно в семь раз быстрее.
+   * В один поток движок отказывает в `--range`, и правка идёт полным рендером: сценарию с заплатками — 2.
+   */
+  engineThreads?: number
   log?: (aLine: string) => void
 }
 
@@ -197,6 +203,7 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
       HK_WRITE_FENCE: filesDir,
       LOCALAPPDATA: localAppDataDir,
       NO_PROXY: "localhost,127.0.0.1,::1",
+      ...(aOptions.engineThreads === undefined ? {} : { GNAURAL_RENDER_THREADS: String(aOptions.engineThreads) }),
     },
     stdio: ["ignore", "pipe", "pipe"],
   })

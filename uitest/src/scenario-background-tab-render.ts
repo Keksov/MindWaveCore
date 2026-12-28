@@ -44,7 +44,8 @@ const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3483)
 const roundsArg = process.argv.find((aArg) => aArg.startsWith("--rounds="))?.slice("--rounds=".length)
 const rounds = new Set((roundsArg ?? "1,2,3,4").split(","))
-/** [1], [3]: рендер в одиночку — секунды, втроём — дольше: хватает на снимок процессов ОС, пока идут все три. */
+/** Движок песочницы — в два потока (engineThreads, GRS-D13): на всех ядрах рендеры кончаются раньше жеста, а в один поток
+ *  нет `--range`, то есть заплаток [4]. [1], [3]: рендер в одиночку — секунды, втроём — дольше: хватает на снимок процессов ОС, пока идут все три. */
 const LONG_SEC = 5000
 const SHOWN_SEC = 2500
 /** [2]: рендер первой обязан ещё идти, когда две соседние открыты и закрыты. */
@@ -59,7 +60,7 @@ if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR
 const runMark = newRunMark()
 const freqShift = Math.round(Math.random() * 500) / 100
 const sandboxDirName = `background-tab-render-${Date.now()}-${process.pid}`
-const sandbox = await startSandboxServer({ port: PORT, sandboxDir: join(tmpdir(), "mindwave-uitest", sandboxDirName) })
+const sandbox = await startSandboxServer({ port: PORT, sandboxDir: join(tmpdir(), "mindwave-uitest", sandboxDirName), engineThreads: 2 })
 const trail = await startTrail()
 
 interface Fixture { readonly stem: string; readonly path: string }
