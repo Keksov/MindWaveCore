@@ -1,6 +1,6 @@
 # spectrum-worker-speed — оптимизации компилятора и параллельный reassign
 
-> **Статус: active, принят владельцем 2026-12-27, работа не начата.** Критика —
+> **Статус: выполнен, принят владельцем 2026-12-28** («Принимаю исправление и ускорение, закрывай оба плана»)**.** Критика —
   [critique/critic-plan.md](critique/critic-plan.md),
 > её находки внесены. Авторитетный леджер —
 > [spectrum-worker-speed-progress.json](spectrum-worker-speed-progress.json). Префикс решений и шагов — SWS.
