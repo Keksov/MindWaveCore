@@ -66,7 +66,7 @@ export interface SandboxServer {
 
 export interface SandboxOptions {
   port?: number
-  /** Куда класть песочницу; по умолчанию — %TEMP%/mindwave-uitest/sbx-<ts>-<pid>. */
+  /** Куда класть песочницу; по умолчанию — %TEMP%/mindwave-uitest/sbx-<скрипт>-<ts>-<pid>. */
   sandboxDir?: string
   /**
    * false — НЕ перекладывать фикстуры заново, а взять те, что уже лежат в песочнице. Нужно для
@@ -171,7 +171,8 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   // ложится на тот же каталог без изменений.
   const envSandboxDir = sandboxDirFromEnv()
   const sandboxDir = envSandboxDir ?? aOptions.sandboxDir ??
-    join(SANDBOX_ROOT, `sbx-${Date.now()}-${process.pid}`)
+    // Имя скрипта — чтобы «последняя упавшая у сценария» (SAC-D7) различала сценарии без своего каталога.
+    join(SANDBOX_ROOT, `sbx-${basename(process.argv[1] ?? "node").replace(/\.[^.]+$/, "")}-${Date.now()}-${process.pid}`)
   // sandbox-autoclean (F-0115, QA-I102): первый старт в процессе сметает застарелое под корнем (кроме того, что
   // процесс сейчас возьмёт, и корпуса) и ставит уборку выхода; свою песочницу процесс регистрирует ниже, после
   // запуска сервера — уборке нужен его PID.

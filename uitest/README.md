@@ -21,6 +21,9 @@ cd MindWaveCore\uitest
 `server/public` СВОЕГО хоста, поэтому UI хоста должен быть собран (`cd MindWaveCore/ui && bun run build`,
 для Gnauralcity — `cd Gnauralcity/ui && bun run build`).
 
+Песочница зелёного прогона удаляется сама. От упавших остаётся последняя на сценарий, всего до 20 ГБ и не дольше
+72 ч; `HK_UITEST_KEEP_SANDBOX=1` оставляет песочницу на эти 72 ч при любом исходе (план `docs/sandbox-autoclean`).
+
 **Хост** (GCY5.1–5.2, GCY-D31): песочница поднимает сервер хоста из реестра `hosts.json` — по умолчанию
 MindWave, другой — переменной `HK_UITEST_HOST=<id>` (каталог сервера, `bun.exe`, собранный UI, след
 `server/var/ui-diag.log`, корень данных, маршрут и префикс ключей вида — его; `src/hosts.ts`). Хост один на
