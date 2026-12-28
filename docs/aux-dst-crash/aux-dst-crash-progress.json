@@ -5,14 +5,14 @@
   "title": "Воркер спектра падает на DST (F-0180)",
   "status": "active",
   "createdAt": "2026-12-27",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-28",
   "decisions": [
     {
       "id": "ADC-D1",
-      "title": "Отдельный план, исполняется после закрытия spectrum-worker-speed",
-      "decidedAt": "2026-12-27",
+      "title": "Исполняется сразу, не дожидаясь приёмки spectrum-worker-speed",
+      "decidedAt": "2026-12-28",
       "by": "owner",
-      "rationale": "Тот план сверяет новый воркер с прежним до бита, посторонняя правка SpectrumCore посередине сбила бы сверку."
+      "rationale": "Слово владельца 2026-12-28: «Это всё баги, исправляй сейчас». Прежний порядок нужен был, чтобы не сбить сверку воркера до бита; она закончена (SWS3.1 done), осталась только приёмка."
     },
     {
       "id": "ADC-D2",
@@ -40,14 +40,14 @@
       "title": "Прежние ответы не меняются",
       "decidedAt": "2026-12-27",
       "by": "claude",
-      "rationale": "Все операции, которые раньше отвечали, обязаны отвечать тем же текстом, включая `mdct-edit-preview` и `mdct-edit-preview-range`; плитки и запросы анализа — теми же байтами."
+      "rationale": "Все операции, которые раньше отвечали, обязаны отвечать тем же текстом, включая `mdct-edit-preview` и `mdct-edit-preview-range`; плитки и запросы анализа — теми же байтами. Исключения — неверные ответы, которые чинят D8 и D10."
     },
     {
       "id": "ADC-D6",
-      "title": "Вне плана: F-0181, F-0182, F-0183",
-      "decidedAt": "2026-12-27",
-      "by": "claude",
-      "rationale": "Чтение за концом входа, переполнение длины при большом `outputStrideBytes` и глубоко вложенный JSON — дефекты Pascal, а не линковки; вердикта владельца по ним ещё нет. QA-I132 после этого плана стережётся только для семи операций с плотным входом, и строка «Стережёт» обязана это сказать."
+      "title": "F-0181, F-0182 и F-0183 чинятся в этом плане",
+      "decidedAt": "2026-12-28",
+      "by": "owner",
+      "rationale": "Вердикт владельца 2026-12-28. Все три в том же воркере и под тем же инвариантом QA-I132, а второй на прежней линковке у DST заслоняло падение F-0180."
     },
     {
       "id": "ADC-D7",
@@ -55,18 +55,42 @@
       "decidedAt": "2026-12-27",
       "by": "claude",
       "rationale": "Запись в stdin упавшего воркера бросает исключение и обрывает сьюту без сводки, а ранний отказ импорта отключил бы остальные блоки. Красный прогон обязан показать оба отказа."
+    },
+    {
+      "id": "ADC-D8",
+      "title": "`logicalLength` сверяется с длиной входа до преобразования, на любом пути",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "Не хватает чисел — отказ с объяснением. Чисел больше — преобразуются первые `logicalLength`: быстрый путь берётся, только если вход нужен весь. Это меняет прежние ответы, но они были неверны (первые числа чужого преобразования)."
+    },
+    {
+      "id": "ADC-D9",
+      "title": "Длина выходного буфера считается в 64 битах; не помещается в индекс — отказ",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "Своего предела на `outputStrideBytes` не вводим: шаг 2 000 000 000 на 4 числах работал и продолжает работать."
+    },
+    {
+      "id": "ADC-D10",
+      "title": "Глубина JSON проверяется до разбора, предел — 64 уровня",
+      "decidedAt": "2026-12-28",
+      "by": "claude",
+      "rationale": "Командам протокола хватает двух уровней, а стек кончается между 20 000 и 50 000 (замер 2026-12-28), так что 64 далеко от обоих краёв. Библиотеку разбора FPC не правим. Скобки внутри строк не считаются."
     }
   ],
   "steps": [
     {
       "id": "ADC1.1",
       "phase": "1. Исправление",
-      "title": "Один рантайм C в воркере и три замка (ADC-D2…ADC-D5, ADC-D7)",
-      "status": "pending",
+      "title": "Один рантайм C, проверка запроса и глубины JSON; замки (ADC-D2…ADC-D10)",
+      "status": "done",
       "executor": "opus",
       "dependsOn": [],
       "artifacts": [
         "SpectrumCore/src/bindings/SpectrumCoreAvtxBridgeStatic.inc",
+        "SpectrumCore/src/bindings/SpectrumCoreAvtxBridge.pas",
+        "SpectrumCore/src/bindings/SpectrumCoreAuxTransformRequests.pas",
+        "SpectrumCore/src/apps/SpectrumCoreFftwWorkerProbe.pas",
         "SpectrumCore/tests/kernel/SpectrumCoreKernelTests.pas",
         "SpectrumCore/scripts/run-parity-tests.ps1",
         "SpectrumCore/spec/fftw-worker-probe-contract.md",
@@ -74,17 +98,27 @@
         "MindWaveCore/server/vendor/spectrumcore/win64/manifest.json",
         "Gnauralcity/server/vendor/spectrumcore/win64/manifest.json"
       ],
-      "verify": "первым действием воркер с DLL скопирован в `uitest/artifacts/f0180-2026-12-27/build-before/` (`run-kernel-locks.ps1` стирает `build\\win64`), sha256 записан; замки на прежней линковке: `contract` одним прогоном показывает и падение DST, и `msvcrt.dll` в импорте и доходит до сводки, кернел-тест в режиме native-link красный; затем правка, и все три зелёные. Кернел-тест: dst-forward и dst-inverse на 7, 8, 9, 15, 16, 17 и 64 числах против прямой формулы. Сьюта `contract`: все семь операций `aux-transform` на тех же длинах (mdct-forward — на чётных), после каждой `ping` отвечает. Импорт: в байтах exe нет `msvcrt.dll`, контроль — `api-ms-win-crt-heap` там есть. `dst.mjs` против копии: «100 / 100», ошибка DST не больше 1e-6; `mdct-edit-preview` и `mdct-edit-preview-range` — ответы равны прежним; `compare-builds.mjs compare` с прежней сборкой — расхождений нет; sha256 воркера в `build/win64` и в бандлах обоих хостов равны; число блоков в `scenario-contract-busy-bundle.ts` обновлено, T-185 зелёный; пять суит без правки эталонов.",
-      "startedAt": null,
-      "finishedAt": null,
+      "verify": "первым действием воркер с DLL скопирован в `uitest/artifacts/f0180-2026-12-27/build-before/` (`run-kernel-locks.ps1` стирает `build\\win64`), sha256 записан; замки на прежней линковке: `contract` одним прогоном показывает и падение DST, и `msvcrt.dll` в импорте и доходит до сводки, кернел-тест в режиме native-link красный; затем правка, и все три зелёные. Кернел-тест: dst-forward и dst-inverse на 7, 8, 9, 15, 16, 17 и 64 числах против прямой формулы. Сьюта `contract`: все семь операций `aux-transform` на тех же длинах (mdct-forward — на чётных), после каждой `ping` отвечает. Импорт: в байтах exe нет `msvcrt.dll`, контроль — `api-ms-win-crt-heap` там есть. `dst.mjs` против копии: «100 / 100», ошибка DST не больше 1e-6; `mdct-edit-preview` и `mdct-edit-preview-range` — ответы равны прежним; `compare-builds.mjs compare` с прежней сборкой — расхождений нет; sha256 воркера в `build/win64` и в бандлах обоих хостов равны; число блоков в `scenario-contract-busy-bundle.ts` обновлено, T-185 зелёный; пять суит без правки эталонов. Три дефекта Pascal: `edge.mjs` до и после — `logicalLength` больше входа (плотного и с шагом) и переполнение длины дают отказ, `logicalLength` меньше входа равен преобразованию первых чисел, 200 000 уровней JSON — отказ, скобки в строке — ответ, после каждого `ping`; то же держат блоки сьюты `contract` и кернел-тест, на прежнем коде красные.",
+      "startedAt": "2026-12-28",
+      "finishedAt": "2026-12-28",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Воркер прежней сборки (4ffa19bea871…) с DLL скопирован в uitest/artifacts/f0180-2026-12-27/build-before первым действием.",
+        "Красный на прежнем коде (contract-red.txt, kernel-red.txt): contract exit 1, 14/14 блоков исполнены, сводка есть. A1 — dst-forward и dst-inverse на 8, 9, 15, 16, 17, 64 без ответа, выход 0xC0000374; A2 — пять отказов из семи не случились или воркер вышел 217, «2 из 4» дал чужие числа; J1 — 200 000 уровней, выход 0xC0000005; L1 — импорт msvcrt.dll. Кернел-тест в native-link красный.",
+        "Pascal исправлен, линковка прежняя (contract-mid.txt, kernel-mid.txt): contract 100/115, красны только DST в A1 и L1; A2 и J1 зелёные; кернел-тест в native-link красный. Значит, F-0181, F-0182, F-0183 и F-0180 держатся порознь.",
+        "После правки пять суит, эталоны не правились: kernel OK в обоих режимах, unit 7/7, golden 56/56, contract 115/115 (14/14 блоков), ensure-range 13/13.",
+        "Воркер 557457e9a550…, одинаков в build/win64 и в бандлах обоих хостов; one-shot SpectrumCore.exe прежний, 28d886992e31…. В exe нет msvcrt.dll, api-ms-win-crt-heap есть.",
+        "dst.mjs: прежние ответы 100 / 100; DST против формулы — 6736 значений, наибольшая ошибка 5,3e-7. preview.mjs: 115 команд, mdct-edit-preview и mdct-edit-preview-range (по отсчётам и по анализу, с gain и mute) равны прежним.",
+        "compare-builds.mjs compare с прежней сборкой: расхождений нет.",
+        "edge.mjs (edge-before.out.txt, edge-after.out.txt): воркер жив после каждого случая, сменились только ответы по D8, D9 и D10. Шаг 2 000 000 000 на 4 числах работает, как работал.",
+        "T-185 (scenario-contract-busy-bundle) зелёный, 14 блоков."
+      ]
     },
     {
       "id": "ADC1.2",
       "phase": "1. Исправление",
       "title": "QA-каталог, база linux-macos, полная цепочка",
-      "status": "pending",
+      "status": "active",
       "executor": "opus",
       "dependsOn": [
         "ADC1.1"
@@ -97,8 +131,8 @@
         "MindWaveCore/docs/linux-macos/linux-macos-progress.json",
         "MindWaveCore/docs/linux-macos/spectrumcore-bindings.md"
       ],
-      "verify": "тест сьюты contract со свободным id заведён, стережёт QA-I132, входит в профиль `fast` и стоит в `locks:` шага `spectrum-parity-contract`; у T-96 в `guards` добавлен QA-I132; строка «Стережёт» у QA-I132 называет оба и оговаривает непокрытое (ADC-D6); база LMX0.4 по SpectrumCore снята заново после пяти суит, `sha256sum -c` зелёный, нужда в новой доставке на ВМ записана; в описи привязок, плане linux-macos и в записи для LMX5.2 `msvcrt` заменён на `ucrtbase`; полная цепочка: GnauralCore с `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; `validate-qa.js` и `validate-ledger.js` зелёные.",
-      "startedAt": null,
+      "verify": "тест сьюты contract со свободным id заведён, стережёт QA-I132, входит в профиль `fast` и стоит в `locks:` шага `spectrum-parity-contract`; у T-96 в `guards` добавлен QA-I132; строка «Стережёт» у QA-I132 называет оба; база LMX0.4 по SpectrumCore снята заново после пяти суит, `sha256sum -c` зелёный, нужда в новой доставке на ВМ записана; в описи привязок, плане linux-macos и в записи для LMX5.2 `msvcrt` заменён на `ucrtbase`; полная цепочка: GnauralCore с `GNAURAL_AUDIO_TESTS=1`, MindWaveCore/server (test и typecheck), HostKitCore, typecheck и build обоих хостов; `validate-qa.js` и `validate-ledger.js` зелёные.",
+      "startedAt": "2026-12-28",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -115,7 +149,7 @@
       "artifacts": [
         "MindWaveCore/docs/qa/findings.json"
       ],
-      "verify": "PAUSE: приёмка владельцем. Видимых изменений нет; показывается падение «до» и ответ «после». После слова владельца F-0180 закрывается (`/qa close F-0180`).",
+      "verify": "PAUSE: приёмка владельцем. Видимых изменений нет; показывается падение «до» и ответ «после». После слова владельца F-0180…F-0183 закрываются (`/qa close`).",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -130,6 +164,10 @@
     {
       "at": "2026-12-27",
       "note": "Критик проверил редакцию 813ba28 (critique/critic-plan.md): блокирующих дефектов нет, 11 находок, все внесены. Координатор сверил с кодом 1, 2 и 11 и повторил оба падения из находки 5: они заведены как F-0182 и F-0183."
+    },
+    {
+      "at": "2026-12-28",
+      "note": "Владелец: «Это всё баги, исправляй сейчас» — F-0181, F-0182 и F-0183 внесены в план (D6, D8…D10), порядок относительно spectrum-worker-speed снят (D1)."
     }
   ]
 }

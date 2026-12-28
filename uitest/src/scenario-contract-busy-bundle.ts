@@ -5,7 +5,7 @@
 // ПРОСТЫМИ СЛОВАМИ, ЧТО ЗДЕСЬ ПРОВЕРЯЕТСЯ
 //
 // Сьюта contract харнесса SpectrumCore (T-94, ночной шаг spectrum-parity-contract) собирает воркер
-// спектра и гоняет десять чек-блоков по SpectrumCore/build/win64. После сборки воркер раскладывается
+// спектра и гоняет четырнадцать чек-блоков по SpectrumCore/build/win64. После сборки воркер раскладывается
 // копиями в хосты (bundle-worker.ps1). Если сервер хоста держит exe своей копии — в приложении открыта
 // спектрограмма, — копирование падает. До починки это валило ВСЮ сьюту: «worker build failed
 // (exit 1)», ни одного блока, хотя сборка цела. После (CBW-D2): сьюта зелёная, блоки идут, а неудачная
@@ -186,7 +186,7 @@ try {
   say("— прогон 1: копия в назначении занята")
   const busy = runContractSuite(destDir)
   check("сьюта зелёная (exit 0)", busy.code === 0, `exit ${busy.code}`)
-  check("все десять чек-блоков исполнены по build\\win64", /blocks executed: 10\/10 declared/.test(busy.out))
+  check("все четырнадцать чек-блоков исполнены по build\\win64", /blocks executed: 14\/14 declared/.test(busy.out))
   check("нет «worker build failed» — неудачная раскладка не валит сборку", !busy.out.includes("worker build failed"))
   const warnLine = busy.out.split(/\r?\n/).find((aLine) => aLine.startsWith("WARN bundle sync failed:")) ?? ""
   check("есть строка «WARN bundle sync failed: …», называющая папку назначения", warnLine.includes(destDir), warnLine === "" ? "строки нет" : warnLine)
@@ -199,7 +199,7 @@ try {
   say("— прогон 2: копия свободна")
   const free = runContractSuite(destDir)
   check("сьюта зелёная (exit 0)", free.code === 0, `exit ${free.code}`)
-  check("все десять чек-блоков исполнены", /blocks executed: 10\/10 declared/.test(free.out))
+  check("все четырнадцать чек-блоков исполнены", /blocks executed: 14\/14 declared/.test(free.out))
   check("строки WARN нет — её порождает именно занятость", !/^WARN /m.test(free.out))
   check("раскладка в свободную папку прошла (manifest.json записан)", free.out.includes("Bundling into SPECTRUMCORE_BUNDLE_DESTDIR") && existsSync(join(destDir, "manifest.json")))
 } finally {
