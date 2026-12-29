@@ -37,10 +37,10 @@
     },
     {
       "id": "LMX-D5",
-      "title": "FPC — родная сборка ea5abcd3: исходники — ассет fpc-main-src-ea5abcd3.tar.gz из git -c core.eol=lf archive, бутстрап 3.2.2 tar с нашими sha256, SOURCE_DATE_EPOCH, RELEASE=1 во всех вызовах make с проверкой .ppu до упаковки, verify = sha256 исходников + fpc -iVD; раскладка = win64; -XR от xcrun; одна остановка утверждает загрузку исходников сразу и двоичных — после зелёного verify; macOS-ассет проверяет свежая джоба",
+      "title": "FPC — родная сборка ea5abcd3: исходники — ассет fpc-main-src-ea5abcd3.tar.gz из git -c core.eol=lf archive, бутстрап 3.2.2 tar с нашими sha256, SOURCE_DATE_EPOCH, RELEASE=1 во всех вызовах make с проверкой .ppu до упаковки, verify = sha256 исходников + fpc -iVD; раскладка = win64; -XR от xcrun; сборка из локального архива, доставленного по ssh; загрузка трёх ассетов — позже, с отдельного разрешения владельца (LMX3.2)",
       "decidedAt": "2026-11-21",
       "by": "owner+claude",
-      "rationale": "Треб. 8 и 17 (владелец). Устройство — Claude по A1–3, A16–19, A26–27, B29, r2-5 (раннеру не из чего собирать до загрузки исходников), r2-10 (CRLF без core.eol=lf). RELEASE=1 — треб. 20 (2026-12-29), план fpc-release-build: без него нет -O2, а сборка не падает."
+      "rationale": "Треб. 8 и 17 (владелец). Устройство — Claude по A1–3, A16–19, A26–27, B29, r2-5 (раннеру не из чего собирать до загрузки исходников), r2-10 (CRLF без core.eol=lf). RELEASE=1 — треб. 20 (2026-12-29), план fpc-release-build: без него нет -O2, а сборка не падает. Треб. 22 (2026-12-29): локальный архив вместо опубликованного — у macOS теперь есть свой стенд."
     },
     {
       "id": "LMX-D6",
@@ -86,10 +86,10 @@
     },
     {
       "id": "LMX-D12",
-      "title": "Каждая приёмка говорит, чем доказан пункт (сборка / ВМ / CI / человек); тесты, требующие устройства, — объявленный класс (ВМ — null-карта, раннер — по замеру LMX1.7); на macOS звук не слышит никто",
+      "title": "Каждая приёмка говорит, чем доказан пункт (сборка / ВМ / CI / человек); тесты, требующие устройства, — объявленный класс (ВМ — null-карта, раннер — по замеру LMX1.7); живой звук на macOS не проверяется нигде, в приёмке это ограничение",
       "decidedAt": "2026-11-21",
-      "by": "claude",
-      "rationale": "Урок серии 2026-09; C15."
+      "by": "owner+claude",
+      "rationale": "Урок серии 2026-09; C15. Треб. 22 (2026-12-29): на маке живой звук никто не услышит."
     },
     {
       "id": "LMX-D13",
@@ -163,7 +163,7 @@
     },
     {
       "id": "LMX-D23",
-      "title": "macOS-стенд — мак владельца (M1, macOS 26): сборки, наборы и сценарии macOS сначала там, с доставкой из локального дерева; CI macos-15 — проверка чистой машины и второй версии macOS; наше — в одной папке, тяжёлое с nice",
+      "title": "macOS-стенд — мак владельца (M1, macOS 26): сборки, наборы и сценарии macOS сначала там, с доставкой из локального дерева; CI macos-15 — проверка чистой машины и второй версии macOS; наше — в одной папке, тяжёлое с nice; живой звук там не проверяется",
       "decidedAt": "2026-12-29",
       "by": "owner+claude",
       "rationale": "Треб. 21. Проба 2026-12-29: FPC ea5abcd3 собран с RELEASE=1 бутстрапом 3.2.2 за 10,5 минуты, проба cthreads/TThread/TProcess/fpjson работает, три генератора побайтно как под Windows, Bun 1.4.5 запускается. Без cwstring кириллица при переводе в UTF-16 портится (8 знаков вместо 4)."
@@ -541,27 +541,12 @@
       ]
     },
     {
-      "id": "LMX3.2",
-      "phase": "3. Тулчейн FPC",
-      "title": "PAUSE: владелец утверждает загрузку ассета исходников FPC сейчас и двух двоичных — после зелёного verify их сборки",
-      "status": "pending",
-      "dependsOn": [
-        "LMX3.1"
-      ],
-      "artifacts": [],
-      "verify": "fpc -iVD = 3.3.1 2026/11/20; проба с cthreads/TThread/TProcess/fpjson собирается с -n @cfg и запускается",
-      "startedAt": null,
-      "finishedAt": null,
-      "blockedReason": null,
-      "evidence": []
-    },
-    {
       "id": "LMX3.3",
       "phase": "3. Тулчейн FPC",
-      "title": "Загрузка ассета исходников; VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ из опубликованного ассета: бутстрап 3.2.2 со сверкой sha256, SOURCE_DATE_EPOCH, make с RELEASE=1, проверка .ppu, раскладка win64; правка «Pascal Files» в AGENTS.md (LMX-D22)",
+      "title": "VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ из локальных архивов, доставленных по ssh: бутстрап 3.2.2 и исходники со сверкой sha256, SOURCE_DATE_EPOCH, make с RELEASE=1, проверка .ppu, раскладка win64; правка «Pascal Files» в AGENTS.md (LMX-D22)",
       "status": "pending",
       "dependsOn": [
-        "LMX3.2",
+        "LMX3.1",
         "LMX2.3"
       ],
       "artifacts": [],
@@ -574,11 +559,10 @@
     {
       "id": "LMX3.4",
       "phase": "3. Тулчейн FPC",
-      "title": "Тот же скрипт на macos-15 в CI из опубликованного ассета исходников (aarch64-darwin.tar, -XR от xcrun), артефакт джобы",
+      "title": "Тот же скрипт на маке владельца из того же локального архива (aarch64-darwin.tar, -XR от xcrun)",
       "status": "pending",
       "dependsOn": [
-        "LMX3.3",
-        "LMX1.7"
+        "LMX3.3"
       ],
       "artifacts": [],
       "verify": "как LMX3.3 + `file` → Mach-O arm64",
@@ -590,14 +574,29 @@
     {
       "id": "LMX3.5",
       "phase": "3. Тулчейн FPC",
-      "title": "Загрузка двух двоичных ассетов; стадия «тулчейн» в bootstrap.ts со сверкой sha256 по API релиза; свежая macOS-джоба ставит опубликованный ассет",
+      "title": "Стадия «тулчейн» в bootstrap.ts: архив из локальной папки, а если его нет — из релиза; закреплённая sha256",
       "status": "pending",
       "dependsOn": [
         "LMX3.4",
         "LMX2.4"
       ],
       "artifacts": [],
-      "verify": "бутстрап до этой стадии с нуля на `kkmw-clean`; запуск CI зелёный",
+      "verify": "бутстрап до этой стадии с нуля на `kkmw-clean` из локального архива; архив с другой sha256 — отказ с ненулевым кодом",
+      "startedAt": null,
+      "finishedAt": null,
+      "blockedReason": null,
+      "evidence": []
+    },
+    {
+      "id": "LMX3.2",
+      "phase": "3. Тулчейн FPC",
+      "title": "PAUSE: владелец отдельно разрешает загрузку в релиз трёх ассетов — исходников FPC и двух двоичных",
+      "status": "pending",
+      "dependsOn": [
+        "LMX3.5"
+      ],
+      "artifacts": [],
+      "verify": "слово владельца; после загрузки sha256 каждого ассета по API релиза равна закреплённой",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -628,13 +627,13 @@
       "id": "LMX4.2",
       "phase": "4. Движок Gnaural",
       "title": "runExternalCommand → TProcess (GPR-D1 пересмотренный) + fcl-process в cfg; quoteWindowsArgument под WINDOWS; unix-семантика 127/неисполняемый/сигнал = отказ; uses Windows уходит из GnauralSchedule.pas",
-      "status": "pending",
+      "status": "active",
       "dependsOn": [
         "LMX4.1"
       ],
       "artifacts": [],
       "verify": "стенд LMX4.1 зелёный; рендер и дамп побайтно равны базе; GnauralCore `bun run test`; база движка — 2026-12-28 (.lmx-baseline/2026-12-28-engine)",
-      "startedAt": null,
+      "startedAt": "2026-12-29",
       "finishedAt": null,
       "blockedReason": null,
       "evidence": []
@@ -703,13 +702,13 @@
     {
       "id": "LMX4.7",
       "phase": "4. Движок Gnaural",
-      "title": "Движок на macos-15 в CI: то же без слушателя; устройство — по факту LMX1.7",
+      "title": "Движок на маке владельца: сборка, стенд LMX4.1, офлайн-рендер трёх примеров и дамп, замер расхождения, чтение FLAC, загрузка PortAudio без воспроизведения; живой звук не проверяется (треб. 22)",
       "status": "pending",
       "dependsOn": [
         "LMX4.6"
       ],
       "artifacts": [],
-      "verify": "Ссылка на запуск и замеры в evidence",
+      "verify": "Замеры в evidence; расхождение не подгоняется",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -763,14 +762,14 @@
     {
       "id": "LMX5.4",
       "phase": "5. SpectrumCore",
-      "title": "FFTW 3.3.11 на unix: скачивание со сверкой sha256, опции Windows + -ffp-contract=off, CMake+Ninja на ВМ и в CI",
+      "title": "FFTW 3.3.11 на unix: скачивание со сверкой sha256, опции Windows + -ffp-contract=off, CMake+Ninja на ВМ и на маке",
       "status": "pending",
       "dependsOn": [
         "LMX5.3",
         "LMX3.5"
       ],
       "artifacts": [],
-      "verify": "libfftw3f.a собрана на ВМ и в CI, опции записаны",
+      "verify": "libfftw3f.a собрана на ВМ и на маке, опции записаны",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -779,14 +778,14 @@
     {
       "id": "LMX5.5",
       "phase": "5. SpectrumCore",
-      "title": "avtx-мост на unix (исходники в git с LMX1.3, -ffp-contract=off), сборка на ВМ и в CI",
+      "title": "avtx-мост на unix (исходники в git с LMX1.3, -ffp-contract=off), сборка на ВМ и на маке",
       "status": "pending",
       "dependsOn": [
         "LMX5.4",
         "LMX1.3"
       ],
       "artifacts": [],
-      "verify": "Библиотека моста собрана на ВМ и в CI",
+      "verify": "Библиотека моста собрана на ВМ и на маке",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -801,7 +800,7 @@
         "LMX5.5"
       ],
       "artifacts": [],
-      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и в CI всё собирается; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc); build-spectrum.ts собирает с теми же -O2 и -B, что fpc-x64.cfg (SWS-D2, SWS-D3), и проверка флагов T-246 охватывает и его",
+      "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и на маке всё собирается; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc); build-spectrum.ts собирает с теми же -O2 и -B, что fpc-x64.cfg (SWS-D2, SWS-D3), и проверка флагов T-246 охватывает и его",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -810,7 +809,7 @@
     {
       "id": "LMX5.7",
       "phase": "5. SpectrumCore",
-      "title": "PAUSE: числа — замеры LMX4.6/4.7 и сравнитель по golden на ВМ и в CI, выведенные допуски рендера и golden; какие суиты идут на unix и в каком виде",
+      "title": "PAUSE: числа — замеры LMX4.6/4.7 и сравнитель по golden на ВМ и на маке, выведенные допуски рендера и golden; какие суиты идут на unix и в каком виде",
       "status": "pending",
       "dependsOn": [
         "LMX5.6",
@@ -842,13 +841,13 @@
     {
       "id": "LMX5.9",
       "phase": "5. SpectrumCore",
-      "title": "Суиты SpectrumCore на ВМ и в CI по решению LMX5.7",
+      "title": "Суиты SpectrumCore на ВМ и на маке по решению LMX5.7",
       "status": "pending",
       "dependsOn": [
         "LMX5.8"
       ],
       "artifacts": [],
-      "verify": "Итоги прогонов и ссылки в evidence",
+      "verify": "Итоги прогонов в evidence",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -1095,13 +1094,15 @@
     {
       "id": "LMX7.7",
       "phase": "7. Тесты на платформах",
-      "title": "Конвейер в CI на ubuntu-24.04 и macos-15: бутстрап → сборки → наборы → некорпусные сценарии; время против 6-часового лимита",
+      "title": "Конвейер в CI на ubuntu-24.04 и macos-15: бутстрап (FPC из опубликованных ассетов) → сборки → наборы → некорпусные сценарии; время против 6-часового лимита",
       "status": "pending",
       "dependsOn": [
         "LMX7.5",
         "LMX7.3",
         "LMX5.9",
-        "LMX4.7"
+        "LMX4.7",
+        "LMX3.2",
+        "LMX1.7"
       ],
       "artifacts": [],
       "verify": "Ссылки на запуски; зелёный или известные красные с находками",
@@ -1310,6 +1311,11 @@
       "at": "2026-12-29",
       "step": "LMX3.4",
       "note": "Мак владельца проверен и разрешён (треб. 21, LMX-D23). Пробная сборка FPC на нём прошла: бутстрап fpc-3.2.2.aarch64-darwin.tar (sha256 70e93eef29e4…), make all и install с RELEASE=1 — код 0. Это проба, а не шаг: признак -Ur во всех .ppu, -O2 компилятора и раскладка win64 не проверялись."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX3.2",
+      "note": "Треб. 22: FPC для Linux и macOS собирается из локального архива; остановка LMX3.2 (загрузка в релиз) перенесена за LMX3.5 и держит только LMX7.7. LMX3.4 и LMX4.7 идут на маке владельца, macOS-часть фазы 5 тоже; CI проверяет чистую машину в LMX7.7. Живой звук на маке не проверяется."
     }
   ]
 }
