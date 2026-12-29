@@ -490,16 +490,29 @@
       "id": "LMX2.3",
       "phase": "2. Bun и бутстрап на TS",
       "title": "Модуль предпосылок (LMX-D4) и снимок kkmw-clean = ОС + пакеты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX2.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/scripts/prerequisites.ts",
+        "HostKitCore/scripts/prerequisites.test.ts",
+        "HostKitCore/scripts/init-host.sh",
+        "vm/kkmw-vm.ts"
+      ],
       "verify": "на ВМ без одного пакета — понятная команда и ненулевой код; с пакетами — ноль",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-29",
+      "finishedAt": "2026-12-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore eb671f6, корень 9f3530d. Один список — prerequisites.ts: что не найдено, зачем нужно, готовая команда; сам ничего не ставит. Коды 0/1/2; --stand добавляет alsa-utils и xdg-utils. init-host.sh называет curl и unzip той же командой.",
+        "ВМ, снимок kkmw-stand: названо всё, чего нет, код 1. Напечатанные команды apt и snap выполнены как есть (добавлен только ответ -y), после них — «Everything is there», код 0.",
+        "Снимок kkmw-clean = kkmw-stand + эти пакеты, Node 24.24.0 из snap; пакет nodejs (18.19.1) снят. На нём же без unzip, без ninja-build и без libsndfile1 — каждый раз назван один пакет и команда, код 1; после возврата код 0. ВМ откачена к kkmw-clean.",
+        "Старый /usr/bin/node 18 впереди нового из /snap/bin распознан: ставить нечего, печатается только правка PATH.",
+        "Мак: portaudio и libsndfile видны, названы cmake, ninja и node, код 1, команда brew install cmake ninja node. Код 0 на маке — только в тесте.",
+        "Замок T-254 (инвариант QA-I137): 15 pass под Windows и на маке. HostKitCore bun run test — 262 pass, 0 fail; MindWaveCore/server typecheck зелёный; validate-qa OK.",
+        "Не проверялось: что списка библиотек хватает для запуска Chromium, — он взят у Playwright 1.62, запуск идёт в LMX2.4."
+      ]
     },
     {
       "id": "LMX2.4",
@@ -1411,6 +1424,11 @@
       "at": "2026-12-29",
       "step": "LMX2.3",
       "note": "На чистой Ubuntu 24.04 нет unzip: init-host.sh называет его и выходит с кодом 1. На ВМ пакет поставлен через apt после снимка kkmw-stand, в снимок он не входит; список LMX2.3 обязан его содержать, готовую команду apt печатает модуль предпосылок."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX4.7",
+      "note": "С разрешения владельца на маке поставлены portaudio 19.7.0 и libsndfile 1.2.2_1 с зависимостями flac, libogg, libvorbis; прежние пакеты не менялись. cmake, ninja и node там нет: на них разрешения ещё не было."
     }
   ]
 }

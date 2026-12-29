@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-29",
-  "nextId": 254,
+  "nextId": 255,
   "profiles": {
     "fast": [
       "T-85",
@@ -5073,6 +5073,23 @@
       "notes": "Заведён шагом LMX2.2 плана docs/linux-macos (scripts/init-host.ts, init-host.sh). Сети не трогает: настоящую загрузку и bun install проверяют на ВМ и маке руками.",
       "guards": [
         "QA-I136"
+      ]
+    },
+    {
+      "id": "T-254",
+      "title": "Системные предпосылки Linux и macOS: недостача названа вместе с причиной, печатается готовая команда apt, snap или brew; старый Node, заслоняющий новый в PATH; init-host.sh просит те же curl и unzip той же командой",
+      "file": "../HostKitCore/scripts/prerequisites.test.ts",
+      "cmd": "bun test scripts/prerequisites.test.ts (в HostKitCore; входит в его bun run test)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-29",
+      "lastResult": "pass",
+      "flaky": 0,
+      "costSec": 1,
+      "notes": "Заведён шагом LMX2.3 плана docs/linux-macos (scripts/prerequisites.ts). Факты о системе подставные; что имена пакетов настоящие, проверено установкой на ВМ.",
+      "guards": [
+        "QA-I137"
       ]
     }
   ]

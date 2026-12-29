@@ -518,7 +518,10 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
     Для загрузки нужны `curl` и `unzip`; на чистой Ubuntu 24.04 `unzip` нет — это к списку LMX2.3.
 - **LMX2.3** Модуль предпосылок (LMX-D4) и снимок `kkmw-clean` = ОС + пакеты (на стенде пакеты
   ставит координатор, это не бутстрап). Verify: на ВМ без одного пакета — понятная команда и
-  ненулевой код; с пакетами — ноль.
+  ненулевой код; с пакетами — ноль. *(done)*
+  - Модуль — `HostKitCore/scripts/prerequisites.ts`; `--stand` добавляет `alsa-utils` и `xdg-utils`.
+  - Node на Ubuntu 24.04 — из snap (`--classic --channel=24`): `apt` даёт 18-й, а нужен 22.18. Старый
+    `/usr/bin/node` стоит в PATH раньше `/snap/bin`; модуль это называет. На стенде пакет `nodejs` снят.
 - **LMX2.4** `bootstrap.ts` + `bootstrap.sh`, стадия «зависимости»: репо (присутствующие
   пропускаются, недостающие клонируются по `workspace-repos.txt`; BodyMonitorCore — исходниками),
   предпосылки, Bun, init-host для хостов с этой платформой (поле `platforms` в `hosts.json`,
