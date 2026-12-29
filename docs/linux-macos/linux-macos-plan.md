@@ -454,6 +454,13 @@
     `3.3.1 2026/11/20`; программа с `cthreads`, `TThread`, `TProcess`, `fpjson` собирается и работает; три
     генератора примеров печатают побайтно то же, что под Windows; Bun 1.4.5 запускается. FPC 3.2.4 из
     Homebrew бутстрапом не годится: Makefile требует ровно 3.2.2.
+- **LMX-D24 (Claude, 2026-12-30). Скрипты хоста зовут его собственный Bun — `./bun`; `typecheck` —
+  `"$npm_execpath"`.** Прежде план отдавал `"$npm_execpath"` всем скриптам. Проба: Bun 1.4.5 не перезаписывает
+  унаследованный `npm_execpath`, поэтому хост, запущенный из чужого `bun run` или Bun из PATH, встал бы на чужой
+  Bun вместо закреплённого (LMX-D9). `./bun` под Windows находит `server\bun.exe`, на unix это `server/bun`.
+  - `typecheck` нужен и там, где хост не установлен и своего Bun нет (MindWave на Linux), поэтому идёт тем Bun,
+    который его вызвал; `tsc` при этом закреплённый. То же в `ui/`: голого `bun` в PATH на unix нет (код 127).
+  - Правило держит `validate-qa.js` для каждого хоста `hosts.json`.
 
 ## Шаги (редакция r2)
 
@@ -533,11 +540,11 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
     `bootstrap.sh`. Поиск и загрузка Bun — одно место, `HostKitCore/scripts/run-with-bun.sh`.
   - Предпосылки проверяются первыми, до клонирования: отказ приходит сразу. Коды выхода — как у `.bat`.
   - `platforms` обязан содержать `win64`: Windows-бутстрап и ночь ставят и собирают каждый хост реестра.
-- **LMX2.5** `./bun.exe` → `"$npm_execpath"` в `Gnauralcity/server/package.json` и
+- **LMX2.5** `./bun.exe` → `./bun` (`typecheck` — `"$npm_execpath"`, LMX-D24) в `Gnauralcity/server/package.json` и
   `MindWaveCore/server/package.json` (на Linux нужен его `typecheck`). AppCore зовёт
   `"<BunExe>" run start` — то есть тот же Bun. Verify: Windows — AppCore-запуск обоих хостов,
   `bun run test` и `typecheck` MindWave-сервера, HostKitCore `bun test`, Gnauralcity typecheck и
-  build; ВМ — сервер Gnauralcity отвечает на 3310, `typecheck` MindWave-сервера идёт.
+  build; ВМ — сервер Gnauralcity отвечает на 3310, `typecheck` MindWave-сервера идёт. *(done)*
 
 ### Фаза 3 — тулчейн FPC
 
@@ -692,7 +699,7 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
 
 - **Объём** — 61 шаг в девяти репо и трёх внешних системах (VirtualBox, GitHub, релизы VendorsCore).
   Каждая фаза оставляет дерево рабочим; фазы 1–3 меняют продукты только в двух местах
-  (`init-host.bat` — закрепление Bun; `package.json` хостов — `"$npm_execpath"`).
+  (`init-host.bat` — закрепление Bun; `package.json` хостов — `./bun`, LMX-D24).
 - **Чужой стенд** — allow-list UUID клона, sha256 `kb-ubuntu.vbox`, список ВМ и снимков до и после.
 - **Общая папка «Ubuntu 24.02.2»** — запрет в AGENTS.md с первого шага стенда.
 - **Публикация SpectrumCore и ассеты VendorsCore необратимы** — аудит до публикации, оба действия —

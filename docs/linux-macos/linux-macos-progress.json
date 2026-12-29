@@ -5,7 +5,7 @@
   "title": "Gnauralcity на Linux (x86_64) и macOS (arm64): рабочее место на самой платформе — редакция r2 после критики этапа A: доставка bundle/ветки lmx, родной FPC с ассетом исходников, бутстрап и сборки на Bun/TS, клон kb-ubuntu + Ubuntu 24.02.2, CI GitHub Actions",
   "status": "active",
   "createdAt": "2026-11-21",
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2026-12-30",
   "decisions": [
     {
       "id": "LMX-D1",
@@ -167,6 +167,13 @@
       "decidedAt": "2026-12-29",
       "by": "owner+claude",
       "rationale": "Треб. 21. Проба 2026-12-29: FPC ea5abcd3 собран с RELEASE=1 бутстрапом 3.2.2 за 10,5 минуты, проба cthreads/TThread/TProcess/fpjson работает, три генератора побайтно как под Windows, Bun 1.4.5 запускается. Без cwstring кириллица при переводе в UTF-16 портится (8 знаков вместо 4)."
+    },
+    {
+      "id": "LMX-D24",
+      "title": "Скрипты сервера хоста зовут его собственный Bun — ./bun; typecheck в server и ui — \"$npm_execpath\"; правило держит validate-qa.js",
+      "decidedAt": "2026-12-30",
+      "by": "claude",
+      "rationale": "Bun не перезаписывает унаследованный npm_execpath: хост, запущенный из чужого bun run, встал бы на чужой Bun вместо закреплённого (LMX-D9). typecheck нужен там, где хост не установлен и своего Bun нет (MindWave на Linux)."
     }
   ],
   "steps": [
@@ -548,17 +555,30 @@
     {
       "id": "LMX2.5",
       "phase": "2. Bun и бутстрап на TS",
-      "title": "./bun.exe → \"$npm_execpath\" в Gnauralcity/server/package.json и MindWaveCore/server/package.json",
-      "status": "pending",
+      "title": "./bun.exe → ./bun (typecheck — \"$npm_execpath\", LMX-D24) в Gnauralcity/server/package.json и MindWaveCore/server/package.json",
+      "status": "done",
       "dependsOn": [
         "LMX2.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "Gnauralcity/server/package.json",
+        "Gnauralcity/ui/package.json",
+        "MindWaveCore/server/package.json",
+        "MindWaveCore/ui/package.json",
+        "validate-qa.js"
+      ],
       "verify": "Windows — AppCore-запуск обоих хостов, `bun run test` и `typecheck` MindWave-сервера, HostKitCore `bun test`, Gnauralcity typecheck и build; ВМ — сервер Gnauralcity отвечает на 3310, `typecheck` MindWave-сервера идёт",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: Gnauralcity eb01271, MindWaveCore 6351bb7, корень 54dfd2f. Форма отличается от плановой — LMX-D24.",
+        "Windows, AppCore (AppMain.exe, prod, временные конфиги, данные в песочнице): Gnauralcity на 3310 и MindWave на 3300 открылись, окно подключено, /, /api/projects и /api/admin/bun-actions — 200; исполняемый файл сервера — bun.exe самого хоста, хотя в окружении стоял чужой npm_execpath. После закрытия окна порт свободен. bun run dev обоих прямым запуском — сервер под наблюдателем отвечает.",
+        "Windows, наборы: MindWaveCore/server bun run test — 131 pass, 0 fail; HostKitCore — 268 pass, 0 fail; typecheck MindWaveCore/server, MindWaveCore/ui и Gnauralcity/ui, build Gnauralcity/ui, validate-qa — зелёные.",
+        "ВМ (kkmw-clean + доставка + bootstrap.sh): Gnauralcity/ui build — 18 с; сервер Gnauralcity отвечает на 127.0.0.1:3310 под start и под dev, по SIGTERM порт освобождается; typecheck MindWaveCore/server — код 0, с подсаженной ошибкой типа — код 2; typecheck Gnauralcity/ui — код 0.",
+        "Сверх шага: typecheck в ui обоих хостов звал голый bun — на ВМ код 127, исправлено. Правило в validate-qa.js покраснело на ./bun.exe, $npm_execpath и bun в start, на ./bun в typecheck и на голом bun в ui.",
+        "Не проверялось: AppCore в режиме dev (вкладки Windows Terminal, песочница туда не доходит); мак."
+      ]
     },
     {
       "id": "LMX3.1",
@@ -1449,6 +1469,11 @@
       "at": "2026-12-29",
       "step": "LMX3.4",
       "note": "С разрешения владельца на маке поставлены cmake 4.5.2, ninja 1.13.2 и node 26.15.1 с 15 зависимостями; прежние пакеты не менялись. /opt/homebrew/bin не в PATH неинтерактивного ssh — добавлять явно."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX2.5",
+      "note": "На ВМ сервер при старте пишет, что приоритет процесса не поднят (uv_os_setpriority, EACCES), и работает с обычным; спектральный воркер — exe-missing до фазы 5. Оба сообщения ожидаемы."
     }
   ]
 }
