@@ -620,23 +620,37 @@
       "evidence": [
         "Стенд — GnauralCore/server/gnaural-external-command.test.ts (коммит 610c8eb, T-251 в QA), 6 тестов, ~3 с: настоящий Gnaural.exe через --dump-schedule и генератор, собранный из JS. Успех с побуквенной сверкой аргументов (пробел, кириллица, эмодзи, кавычка, «\\» перед кавычкой и в конце, табуляция, пустой, спецсимволы оболочки); коды 1, 3, 127 и откуда берётся причина; stdin генератора пуст, хотя у движка он открыт и с данными; 1 МБ в stderr и 5000 точек в stdout в обоих порядках; зависший погашен по сроку, его PID мёртв; файл-не-программа и отсутствующий файл.",
         "Зелёный на текущем коде: 6 pass, 0 fail. Проверен испорченными движками, собранными вне репозитория: слабое цитирование — красны 2 теста, stdin от движка — 1, stderr не читается до конца процесса — 1, код выхода не смотрится — 2, зависший не гасится — 1; неиспорченная копия (sha256 7e3d7cf51818, как база) зелёная.",
-        "Файл годится и для unix (имена без .exe под не-Windows). Код ошибки запуска в тексте не закреплён: под Windows это GetLastError. Полный набор GnauralCore после добавления — 3905 pass, 0 fail; T-107 в нём."
+        "Файл годится и для unix (имена без .exe под не-Windows). Код ошибки запуска в тексте не закреплён: под Windows это GetLastError. Полный набор GnauralCore после добавления — 3897 pass, 0 fail (сначала записано 3905: деревья шли раздельно, и фильтр «ui» посчитал 8 серверных тестов дважды); T-107 в нём."
       ]
     },
     {
       "id": "LMX4.2",
       "phase": "4. Движок Gnaural",
       "title": "runExternalCommand → TProcess (GPR-D1 пересмотренный) + fcl-process в cfg; quoteWindowsArgument под WINDOWS; unix-семантика 127/неисполняемый/сигнал = отказ; uses Windows уходит из GnauralSchedule.pas",
-      "status": "active",
+      "status": "done",
       "dependsOn": [
         "LMX4.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralExternalCommand.pas",
+        "GnauralCore/cli/core/GnauralSchedule.pas",
+        "GnauralCore/cli/Gnaural.pas",
+        "GnauralCore/cli/fpc-x64.cfg",
+        "SharedPasCore/PatientDeadline.pas",
+        "GnauralCore/server/gnaural-external-command.test.ts"
+      ],
       "verify": "стенд LMX4.1 зелёный; рендер и дамп побайтно равны базе; GnauralCore `bun run test`; база движка — 2026-12-28 (.lmx-baseline/2026-12-28-engine)",
       "startedAt": "2026-12-29",
-      "finishedAt": null,
+      "finishedAt": "2026-12-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: GnauralCore c0083ef, SharedPasCore bb9825f. runExternalCommand вынесен в свой юнит на TProcess; в GnauralSchedule.pas юнита Windows больше нет. PatientDeadline.pas получил ветку вне Windows (обычные часы); его объектный код под Windows прежний (sha256 62c7a41b66fe до и после) — BodyMonitor не задет. cwstring подключён под UNIX.",
+        "Windows: стенд 7 pass, 1 skip (сигнал — только unix); gnaural-cyrillic-path (T-107) и gnaural-generator-deadline зелёные. Рендер и дамп трёх примеров побайтно равны базе 2026-12-29-pre (6 из 6). Текст отказа запуска тот же, что у прежнего движка, вместе с кодом ошибки (216).",
+        "Новый движок — sha256 a4a353f808eb, копия в .lmx-baseline/2026-12-29-lmx42; сборка из другой папки дала тот же файл побайтно.",
+        "Стенд дополнен: приоритет генератора у фонового рендера (зелёный и на прежнем движке 7e3d7cf51818), смерть от сигнала, файл с правом на исполнение, но чужого формата. Испорченные движки: цитирование RTL, stdin-труба, stderr без чтения, код выхода, гашение, приоритет — каждый красный; неиспорченный зелёный.",
+        "GnauralCore bun run test: 3898 pass, 11 skip, 0 fail (3909 тестов, 300 файлов). Звуковые тесты (GNAURAL_AUDIO_TESTS=1) не запускались. Typecheck программы MindWaveCore/server зелёный.",
+        "Мак (проба, не LMX4.7): движок собрался FPC ea5abcd3 как есть. Стенд как есть — 0 из 8: «/…» движок считает относительным путём (LMX4.3). С заглушкой этой строки в пробной копии — 8 из 8; без своего argv — 3 красных, без проверки сигнала — 1, без cwstring — все 8. Linux не проверялся (LMX4.6)."
+      ]
     },
     {
       "id": "LMX4.3",
@@ -647,7 +661,7 @@
         "LMX4.2"
       ],
       "artifacts": [],
-      "verify": "Windows-бинарь и рендер побайтно равны базе — это доказывает только неизменность Windows (LMX-D11); сама правка доказывается в LMX4.6; база движка — 2026-12-28 (.lmx-baseline/2026-12-28-engine)",
+      "verify": "Windows-бинарь и рендер побайтно равны базе — это доказывает только неизменность Windows (LMX-D11); сама правка доказывается в LMX4.6; база рендера — .lmx-baseline/2026-12-29-pre, база самого Gnaural.exe — .lmx-baseline/2026-12-29-lmx42",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -662,7 +676,7 @@
         "LMX4.3"
       ],
       "artifacts": [],
-      "verify": "(LMX-D11): открытие устройства и чтение FLAC под Windows; рендер побайтно равен базе; база движка — 2026-12-28 (.lmx-baseline/2026-12-28-engine)",
+      "verify": "(LMX-D11): открытие устройства и чтение FLAC под Windows; рендер побайтно равен базе; база рендера — .lmx-baseline/2026-12-29-pre, база самого Gnaural.exe — .lmx-baseline/2026-12-29-lmx42",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -1316,6 +1330,16 @@
       "at": "2026-12-29",
       "step": "LMX3.2",
       "note": "Треб. 22: FPC для Linux и macOS собирается из локального архива; остановка LMX3.2 (загрузка в релиз) перенесена за LMX3.5 и держит только LMX7.7. LMX3.4 и LMX4.7 идут на маке владельца, macOS-часть фазы 5 тоже; CI проверяет чистую машину в LMX7.7. Живой звук на маке не проверяется."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX4.2",
+      "note": "done: runExternalCommand на TProcess, Windows без изменений в поведении; unix-ветка проверена пробой на маке. Дальше LMX4.3."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX4.3",
+      "note": "Из пробы LMX4.2 на маке: движок без этого шага не принимает ни одного абсолютного пути генератора — стенд LMX4.1 красный целиком; с одной строкой «начинается с /» он зелёный."
     }
   ]
 }
