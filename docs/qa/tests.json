@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-29",
-  "nextId": 255,
+  "nextId": 256,
   "profiles": {
     "fast": [
       "T-85",
@@ -5090,6 +5090,23 @@
       "notes": "Заведён шагом LMX2.3 плана docs/linux-macos (scripts/prerequisites.ts). Факты о системе подставные; что имена пакетов настоящие, проверено установкой на ВМ.",
       "guards": [
         "QA-I137"
+      ]
+    },
+    {
+      "id": "T-255",
+      "title": "Бутстрап Linux и macOS: недостающие репо клонируются своей веткой, ставятся только хосты своей платформы, bun install во всех папках плана, код выхода у каждой стадии свой; bootstrap.sh — LF и 100755 в индексе",
+      "file": "../HostKitCore/scripts/bootstrap.test.ts",
+      "cmd": "bun test scripts/bootstrap.test.ts (в HostKitCore; входит в его bun run test)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-29",
+      "lastResult": "pass",
+      "flaky": 0,
+      "costSec": 1,
+      "notes": "Заведён шагом LMX2.4 плана docs/linux-macos (scripts/bootstrap.ts, bootstrap.sh корня). План строится на настоящих workspace-repos.txt и hosts.json. Сама установка проверяется на ВМ и маке руками.",
+      "guards": [
+        "QA-I138"
       ]
     }
   ]

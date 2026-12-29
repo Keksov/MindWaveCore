@@ -528,7 +528,11 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
   `validate-qa.js` его знает), `bun install` во всех компонентах (GnauralCore server и ui,
   HostKitCore ui, uitest, MindWaveCore ui и server — ради программы typecheck), Playwright chromium;
   ненулевой код при провале. Verify: с нуля на `kkmw-clean` (+ доставка); под Windows
-  `validate-qa.js` зелёный, `.bat` не тронуты; HostKitCore `bun test`; Gnauralcity typecheck и build.
+  `validate-qa.js` зелёный, `.bat` не тронуты; HostKitCore `bun test`; Gnauralcity typecheck и build. *(done)*
+  - Стадии — в `HostKitCore/scripts/bootstrap.ts` (там их видят тесты и проверка типов), в корне только
+    `bootstrap.sh`. Поиск и загрузка Bun — одно место, `HostKitCore/scripts/run-with-bun.sh`.
+  - Предпосылки проверяются первыми, до клонирования: отказ приходит сразу. Коды выхода — как у `.bat`.
+  - `platforms` обязан содержать `win64`: Windows-бутстрап и ночь ставят и собирают каждый хост реестра.
 - **LMX2.5** `./bun.exe` → `"$npm_execpath"` в `Gnauralcity/server/package.json` и
   `MindWaveCore/server/package.json` (на Linux нужен его `typecheck`). AppCore зовёт
   `"<BunExe>" run start` — то есть тот же Bun. Verify: Windows — AppCore-запуск обоих хостов,

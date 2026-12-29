@@ -518,17 +518,32 @@
       "id": "LMX2.4",
       "phase": "2. Bun и бутстрап на TS",
       "title": "bootstrap.ts + bootstrap.sh, стадия «зависимости»: репо (присутствующие пропускаются, BodyMonitorCore исходниками), предпосылки, Bun, init-host по полю platforms в hosts.json, bun install во всех компонентах (включая MindWaveCore ui и server), Playwright chromium; ненулевой код при провале",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX2.3",
         "LMX1.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "bootstrap.sh",
+        "HostKitCore/scripts/bootstrap.ts",
+        "HostKitCore/scripts/bootstrap.test.ts",
+        "HostKitCore/scripts/run-with-bun.sh",
+        "hosts.json",
+        "validate-qa.js"
+      ],
       "verify": "с нуля на `kkmw-clean` (+ доставка); под Windows `validate-qa.js` зелёный, `.bat` не тронуты; HostKitCore `bun test`; Gnauralcity typecheck и build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-29",
+      "finishedAt": "2026-12-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore 2dd907c, корень 8746b47, Gnauralcity 5763718. Стадии по порядку: системные пакеты, репозитории, хосты своей платформы, зависимости компонентов и uitest, зависимости программы типов (MindWaveCore/server и ui), Chromium. Поиск и загрузка Bun — в одном месте, run-with-bun.sh.",
+        "ВМ с нуля (kkmw-clean + доставка девяти репо, sha256 сошлись): ./bootstrap.sh — код 0. Повтор — 2 с, код 0. Chromium 151 запускается и рисует страницу с кириллицей (этим проверен и список библиотек LMX2.3). Программа типов MindWaveCore/server там зелёная; тесты HostKitCore/scripts — 41 pass, 1 skip.",
+        "Недостающие HostKitCore и SharedPasCore клонированы по workspace-repos.txt (адрес GitHub на ВМ подменён локальным зеркалом), код 0.",
+        "Отказы на ВМ: системные пакеты — 2, клонирование — 3, хост — 6, GnauralCore — 11, HostKitCore — 12, hosts.json — 13, uitest — 14, зависимости чужого хоста — 15, браузер — 16, лишний аргумент — 1; стадия названа.",
+        "Мак (сверх verify): код 0 за 6 минут, повтор 1 с, Chromium запускается. Из репо туда переданы корень, HostKitCore, Gnauralcity и манифесты остальных.",
+        "Замок T-255 (инвариант QA-I138). Windows: HostKitCore bun run test — 268 pass, 0 fail; Gnauralcity/ui typecheck и build, MindWaveCore/server typecheck, validate-qa зелёные; .bat не тронуты. Правило platforms в validate-qa.js проверено на двух порчах hosts.json.",
+        "Не проверялось: клонирование с настоящего GitHub — это LMX8.5."
+      ]
     },
     {
       "id": "LMX2.5",
@@ -1429,6 +1444,11 @@
       "at": "2026-12-29",
       "step": "LMX4.7",
       "note": "С разрешения владельца на маке поставлены portaudio 19.7.0 и libsndfile 1.2.2_1 с зависимостями flac, libogg, libvorbis; прежние пакеты не менялись. cmake, ninja и node там нет: на них разрешения ещё не было."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX3.4",
+      "note": "С разрешения владельца на маке поставлены cmake 4.5.2, ninja 1.13.2 и node 26.15.1 с 15 зависимостями; прежние пакеты не менялись. /opt/homebrew/bin не в PATH неинтерактивного ssh — добавлять явно."
     }
   ]
 }
