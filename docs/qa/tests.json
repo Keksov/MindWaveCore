@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-29",
-  "nextId": 253,
+  "nextId": 254,
   "profiles": {
     "fast": [
       "T-85",
@@ -5056,6 +5056,23 @@
       "guards": [
         "QA-I135",
         "QA-I65"
+      ]
+    },
+    {
+      "id": "T-253",
+      "title": "Установка хоста (init-host): план действий для Windows, Linux и macOS, выбор сборки Bun, замена неисправного и чужой версии, dry-run ничего не меняет, коды отказа; каждый .sh — LF и 100755 в индексе",
+      "file": "../HostKitCore/scripts/init-host.test.ts",
+      "cmd": "bun test scripts/init-host.test.ts (в HostKitCore; входит в его bun run test)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-29",
+      "lastResult": "pass",
+      "flaky": 0,
+      "costSec": 2,
+      "notes": "Заведён шагом LMX2.2 плана docs/linux-macos (scripts/init-host.ts, init-host.sh). Сети не трогает: настоящую загрузку и bun install проверяют на ВМ и маке руками.",
+      "guards": [
+        "QA-I136"
       ]
     }
   ]

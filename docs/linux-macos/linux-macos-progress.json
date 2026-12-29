@@ -459,17 +459,32 @@
       "id": "LMX2.2",
       "phase": "2. Bun и бутстрап на TS",
       "title": "HostKitCore/scripts/init-host.ts + init-host.sh: unix-режим, осмысленный dry-run, Windows-режим написан, но не подключён; первый .sh — с .gitattributes eol=lf и 100755 в индексе",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX2.1",
         "LMX1.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/scripts/init-host.sh",
+        "HostKitCore/scripts/init-host.ts",
+        "HostKitCore/scripts/init-host.test.ts",
+        "HostKitCore/.gitattributes",
+        "Gnauralcity/README.md",
+        "MindWaveCore/server/tsconfig.json",
+        "validate-qa.js"
+      ],
       "verify": "на ВМ — Bun 1.4.5, `bun install` в server и ui зелёный, `./init-host.sh` исполняется без `sh` впереди; замок плана действий для трёх платформ под Windows; HostKitCore `bun test`; Gnauralcity typecheck и build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-29",
+      "finishedAt": "2026-12-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: HostKitCore f4834cf, Gnauralcity 06ba61a, MindWaveCore 104c44e, корень a24d8f2. init-host.sh находит или качает Bun закреплённой версии и запускает init-host.ts, где все правила. init-host.bat не тронут.",
+        "ВМ (Ubuntu 24.04, x86_64), без Bun в рабочем пространстве: ./HostKitCore/scripts/init-host.sh Gnauralcity/server без sh впереди — Bun 1.4.5, bun install в server и ui зелёный, код 0; bun.lock не изменился. Повтор ничего не меняет (1 с). Чужая версия Bun заменена копией соседа. Без сети — отказ, код 1, файла Bun не осталось. Без аргумента и не папка хоста — код 2. Временных файлов не остаётся.",
+        "Мак (macOS, arm64): тот же сценарий с тем же итогом, первая установка 6 мин 19 с (медленная сеть), два bun install; неисправный Bun заменён копией соседа.",
+        "Замок T-253 (инвариант QA-I136): под Windows 21 pass, на ВМ 20 pass и 1 skip (случай только для Windows). Планы действий всех трёх платформ проверяются под Windows.",
+        "HostKitCore bun run test — 247 pass, 0 fail; Gnauralcity/ui typecheck и build зелёные; MindWaveCore/server typecheck зелёный; validate-qa OK.",
+        "Не проверялось: настоящая установка в Windows-режиме init-host.ts (он не подключён, только тест) и baseline-сборка Bun на процессоре без AVX2."
+      ]
     },
     {
       "id": "LMX2.3",
@@ -1391,6 +1406,11 @@
       "at": "2026-12-29",
       "step": "LMX4.4",
       "note": "Находка F-0185 этого шага исправлена (GnauralCore 2c7c407): файл открывает openSndfile, под unix — прежний sf_open. Движок — sha256 203d7a7808bb; рендер и дамп трёх примеров равны базе 2026-12-29-pre; набор GnauralCore со звуковыми тестами 3915 pass, 3 skip, 0 fail."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX2.3",
+      "note": "На чистой Ubuntu 24.04 нет unzip: init-host.sh называет его и выходит с кодом 1. На ВМ пакет поставлен через apt после снимка kkmw-stand, в снимок он не входит; список LMX2.3 обязан его содержать, готовую команду apt печатает модуль предпосылок."
     }
   ]
 }
