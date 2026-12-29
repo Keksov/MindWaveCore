@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-28",
-  "nextId": 185,
+  "updatedAt": "2026-12-29",
+  "nextId": 186,
   "findings": [
     {
       "id": "F-0017",
@@ -6628,6 +6628,35 @@
         "2026-12-28, закрыто: шаг GRS4.0 плана gnaural-render-speed (GnauralCore 88ef01d). Прогрев ищет живую ревизию сперва по своим параметрам, а если её нет — самую свежую того же файла и набора голосов. Замок T-249 (юнит, два случая): до правки красный — разом шёл 1 кусок, после — 2. T-209: до правки красный 4 раза, после зелёный дважды — 8 кусков разом через 1,7 и 0,8 с после правки. Коммит, которым дефект внесён, так и не проверен."
       ],
       "updatedAt": "2026-12-28"
+    },
+    {
+      "id": "F-0185",
+      "title": "Движок не открывает FLAC, OGG и MP3 с русскими буквами в пути, а записанный FLAC называет искажённо",
+      "area": "GnauralCore/cli/vendor/uos/src/uos_libsndfile.pas (sf_open), cli/core/GnauralAudioFileReader.pas, GnauralAudioWriter.pas",
+      "severity": "medium",
+      "status": "new",
+      "discoveredAt": "2026-12-29",
+      "source": {
+        "layer": "analysis",
+        "run": null,
+        "detail": "Проба шага LMX4.4 плана linux-macos на Gnaural.exe."
+      },
+      "repro": [
+        "Скопировать рабочий a.flac в звук.flac.",
+        "Gnaural.exe --convert-audio звук.flac b.wav — «Failed to open audio file», код 1; a.flac тем же вызовом читается.",
+        "Gnaural.exe --convert-audio a.wav выход.flac — код 0, на диске файл «РІС‹С…РѕРґ.flac»."
+      ],
+      "expected": "Путь к файлу — Unicode до самой ОС (QA-I65), имя файла не влияет на чтение и запись.",
+      "actual": "Чтение отказывает, запись создаёт файл под искажённым именем. WAV читает свой код, его это не касается.",
+      "invariant": "QA-I65",
+      "plan": null,
+      "regressionTest": null,
+      "ownerVerdict": null,
+      "notes": [
+        "2026-12-29: дефект старый — то же на движке до LMX4.4 (a4a353f808eb). Проверено на FLAC; OGG и MP3 идут тем же вызовом sf_open, отдельно не проверялись. Голос с таким файлом должен молчать с предупреждением в stderr — по коду, в программе не проверено.",
+        "Причина: под Windows sf_open берёт путь в кодовой странице системы, а движок передаёт UTF-8. Родня F-0164: в SpectrumCore исправлено через sf_wchar_open."
+      ],
+      "updatedAt": "2026-12-29"
     }
   ]
 }

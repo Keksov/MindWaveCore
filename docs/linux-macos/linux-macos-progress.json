@@ -681,16 +681,32 @@
       "id": "LMX4.4",
       "phase": "4. Движок Gnaural",
       "title": "Библиотеки: PortAudio и libsndfile (пять мест) по платформе, поиск рядом с exe → на macOS /opt/homebrew/lib, /usr/local/lib → системное имя; тексты и справка без .exe/.dll; снятие winunits-base/fcl-registry проверкой; in 'core/…'; ParamStr(0) на darwin — ограничение",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX4.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/cli/core/GnauralSoundLibs.pas",
+        "GnauralCore/cli/core/GnauralAudioOutput.pas",
+        "GnauralCore/cli/core/GnauralAudioFileReader.pas",
+        "GnauralCore/cli/core/GnauralAudioWriter.pas",
+        "GnauralCore/cli/core/GnauralApp.pas",
+        "GnauralCore/cli/Gnaural.pas",
+        "GnauralCore/cli/fpc-x64.cfg",
+        "GnauralCore/server/gnaural-sound-libs.test.ts"
+      ],
       "verify": "(LMX-D11): открытие устройства и чтение FLAC под Windows; рендер побайтно равен базе; база рендера — .lmx-baseline/2026-12-29-pre, база самого Gnaural.exe — .lmx-baseline/2026-12-29-lmx42",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-29",
+      "finishedAt": "2026-12-29",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммит GnauralCore ca7c165. Поиск PortAudio и libsndfile — одно место, GnauralSoundLibs.pas: рядом с движком, на macOS /opt/homebrew/lib и /usr/local/lib, затем система по голому имени (константы uos). Файл есть, но не грузится — пробуется следующее место. Отказ одной строкой называет имя, все места и причины. Справка и отказы без .exe/.dll, кроме настоящего имени библиотеки.",
+        "fcl-registry и winunits-base сняты с fpc-x64.cfg, in 'core\\\\…' заменён на 'core/…': на одних этих правках Gnaural.exe побайтно прежний (a4a353f808eb). Новый движок — sha256 7e3fd3e324aa, копия в .lmx-baseline/2026-12-29-lmx44.",
+        "Windows: рендер и дамп трёх примеров побайтно равны базе 2026-12-29-pre. FLAC пишется и читается без потерь. Замок T-252 (4 теста) на прежнем движке — 3 красных. Устройство открывается: gnaural-start-cancel и gnaural-render-stats с GNAURAL_AUDIO_TESTS=1 — 13 pass, 0 fail.",
+        "Мак (проба, не LMX4.7), библиотеки-заглушки, без звука: рядом с движком раньше Homebrew, /opt/homebrew/lib раньше /usr/local/lib (каталоги подменены на свои), чужая архитектура пропускается, без библиотек — отказ со всеми местами; движок без места «рядом» берёт следующее. Настоящих PortAudio и libsndfile на маке нет, поэтому чтение FLAC там не проверено.",
+        "GnauralCore, ui и server параллельно: 3904 pass, 13 skip, 0 fail (3917 тестов, 301 файл). Это второй прогон: в первом два красных по срокам — f0068-open-tail-lifecycle.test.ts и ESR-D7(3), задержка ответа 1159 мс, — рядом шли тесты другого проекта. ESR-D7(3) отдельно, новый движок: раз красный (597 мс), раз зелёный; затем вперемежку с прежним — новый 6 из 6 при 0,2–0,3 мс, у прежнего 12 из 12, всплеск 465 мс в одном. f0068 отдельно — 3 раза зелёный.Typecheck программы MindWaveCore/server зелёный.",
+        "Ограничение (B8): на macOS каталог движка — от argv[0]; при запуске по PATH место «рядом» пропускается (проверено пробой). Хосты запускают движок абсолютным путём. Linux не проверялся (LMX4.6)."
+      ]
     },
     {
       "id": "LMX4.5",
@@ -702,7 +718,7 @@
         "LMX3.5"
       ],
       "artifacts": [],
-      "verify": "на Windows `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок; база движка — 2026-12-28 (.lmx-baseline/2026-12-28-engine); build.ts собирает движок с теми же -O2 и -B, что fpc-x64.cfg (GRS-D2), и проверка флагов T-248 охватывает и его",
+      "verify": "на Windows `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок; база движка — .lmx-baseline/2026-12-29-lmx44; build.ts собирает движок с теми же -O2 и -B, что fpc-x64.cfg (GRS-D2), и проверка флагов T-248 охватывает и его",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -1360,6 +1376,16 @@
       "at": "2026-12-29",
       "step": "LMX4.6",
       "note": "Следствие буквы LMX-D18: если папку с проектом принесли с Windows вместе с circle.exe, движок под unix возьмёт его и откажет запуском, даже когда рядом собран circle. Примеры в git .exe не содержат, в корпусе генераторов .exe нет."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX4.4",
+      "note": "done: звуковые библиотеки ищутся по платформе, одним юнитом. База движка теперь 2026-12-29-lmx44. Дальше LMX4.5 — он ждёт LMX3.5."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX4.7",
+      "note": "На маке владельца нет portaudio и libsndfile (Homebrew: только opus). Для чтения FLAC и загрузки PortAudio их надо поставить: brew install portaudio libsndfile — только с разрешения владельца."
     }
   ]
 }
