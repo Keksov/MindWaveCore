@@ -1,6 +1,8 @@
 node_modules/
 bun.exe
 bunx.exe
+# Linux, macOS: the same Bun, placed by HostKitCore/scripts/init-host.sh
+/bun
 bunx.txt
 
 # AppCore launcher binaries (sync-only via sync-appcore-launcher.ps1; AP-D7a)
