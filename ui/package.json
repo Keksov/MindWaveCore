@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "quasar dev",
     "build": "quasar build",
-    "typecheck": "bun run typecheck:app && bun run typecheck:tests",
+    "typecheck": "\"$npm_execpath\" run typecheck:app && \"$npm_execpath\" run typecheck:tests",
     "typecheck:app": "vue-tsc --noEmit",
     "typecheck:tests": "vue-tsc --noEmit -p tsconfig.test.json"
   },

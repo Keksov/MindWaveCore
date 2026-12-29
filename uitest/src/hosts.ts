@@ -41,7 +41,7 @@ export const hostsJsonPath = join(workspaceDir, "hosts.json")
 /** Хост, когда `HK_UITEST_HOST` не задан, — MindWave (GCY-D31: «по умолчанию — MindWave»). */
 export const DEFAULT_HOST_ID = "mindwave"
 
-/** Точка входа сервера каждого хоста (их `bun run start` — `./bun.exe run server.ts`). */
+/** Точка входа сервера каждого хоста (их `bun run start` — `./bun run server.ts`). */
 export const SERVER_ENTRY = "server.ts"
 
 /**
