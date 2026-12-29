@@ -718,7 +718,7 @@
         "LMX3.5"
       ],
       "artifacts": [],
-      "verify": "на Windows `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок; база движка — .lmx-baseline/2026-12-29-lmx44; build.ts собирает движок с теми же -O2 и -B, что fpc-x64.cfg (GRS-D2), и проверка флагов T-248 охватывает и его",
+      "verify": "на Windows `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок; база движка — .lmx-baseline/2026-12-29-lmx44 (Gnaural-f0185.exe); build.ts собирает движок с теми же -O2 и -B, что fpc-x64.cfg (GRS-D2), и проверка флагов T-248 охватывает и его",
       "startedAt": null,
       "finishedAt": null,
       "blockedReason": null,
@@ -1386,6 +1386,11 @@
       "at": "2026-12-29",
       "step": "LMX4.7",
       "note": "На маке владельца нет portaudio и libsndfile (Homebrew: только opus). Для чтения FLAC и загрузки PortAudio их надо поставить: brew install portaudio libsndfile — только с разрешения владельца."
+    },
+    {
+      "at": "2026-12-29",
+      "step": "LMX4.4",
+      "note": "Находка F-0185 этого шага исправлена (GnauralCore 2c7c407): файл открывает openSndfile, под unix — прежний sf_open. Движок — sha256 203d7a7808bb; рендер и дамп трёх примеров равны базе 2026-12-29-pre; набор GnauralCore со звуковыми тестами 3915 pass, 3 skip, 0 fail."
     }
   ]
 }
