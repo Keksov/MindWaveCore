@@ -1501,7 +1501,7 @@
       "id": "LMX7.7",
       "phase": "7. Тесты на платформах",
       "title": "Конвейер в CI на ubuntu-24.04 и macos-15: бутстрап (FPC из опубликованных ассетов) → сборки → наборы → некорпусные сценарии; время против 6-часового лимита",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX7.5",
         "LMX7.3",
@@ -1510,12 +1510,26 @@
         "LMX3.2",
         "LMX1.7"
       ],
-      "artifacts": [],
+      "artifacts": [
+        ".github/workflows/platforms.yml",
+        "GnauralCore/cli/core/GnauralAudioOutput.pas",
+        "MindWaveCore/uitest/src/runner-selection.ts",
+        "MindWaveCore/uitest/src/corpus-runner.ts",
+        "MindWaveCore/server/uitest-runner-selection.test.ts",
+        "MindWaveCore/server/uitest-keys.test.ts"
+      ],
       "verify": "Ссылки на запуски; зелёный или известные красные с находками",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Запуск https://github.com/Keksov/KKMindWave/actions/runs/52829188539 — все 10 частей зелёные, 29 минут. Сценарии UI без корпуса: 67 из 67 на Linux и 67 из 67 на macOS. HostKitCore: 282 прошло на обеих. GnauralCore: 3873 + 14 на Linux, 3876 + 13 на macOS, 0 красных. SpectrumCore: 48 из 48 эталонов равны Windows на обеих.",
+        "Каждая машина готовится с нуля: клоны с GitHub, bootstrap.sh, компилятор из релиза VendorsCore, сборка движка, воркера и UI. Части: checks (типы, HostKitCore, GnauralCore со звуковыми замками, SpectrumCore с эталонами) и сценарии UI в четырёх долях. Полный запуск — 20–30 минут при пределе джобы 6 часов.",
+        "CI нашёл ошибку продукта: на macOS движок не играл вовсе — EZeroDivide при открытии устройства. FPC прерывает программу на делении на ноль, а CoreAudio на это не рассчитан. Теперь на время вызовов PortAudio эти прерывания выключены (GnauralCore 9ec7c3d); под Windows код прежний, беззвучный файл играет. На маке владельца это не всплыло: звук там не проверяется (LMX-D12).",
+        "Исправлено в сценариях: Ctrl → ControlOrMeta (на маке Ctrl+A и щелчок с Ctrl значат другое; замок T-269); T-201 придерживает ответ на запись; T-242 терпит дробную прокрутку; T-229 считает обычным приоритетом свой (на машинах macOS он nice −10); T-80 ждал обрыва ровно 9 с, а часы окна прибавляют к сроку время без свободного процессора (LAD-D1) — теперь ждёт столько же. Прежний T-80 на macOS красный дважды подряд (запуск 52822651997), под Windows та же краснота вызвана подачей ui_cpu_busy, новый зелёный.",
+        "Корпус в CI не попадает: runner-selection.ts берёт сценарии без корпуса, те, что берут из него дорожку, помечены corpusTrack (замок T-268). На Linux-машине нет звуковой карты — устройством служит пустой приёмник PulseAudio, на macOS — виртуальное устройство. Звук никто не слышал: слышимость CI не доказывает.",
+        "Внутренняя сторона полосы отмены (T-70) на macOS не измеряется: виртуальное устройство открывается за 7–24 мс, это шум. Код отмены на всех системах один, под Windows и Linux случай идёт."
+      ]
     },
     {
       "id": "LMX8.1",
@@ -1604,18 +1618,30 @@
       "id": "LMX8.4",
       "phase": "8. Windows на TS, правила, приёмка",
       "title": "Правила: AGENTS.md/CLAUDE.md (CI ручной и он же macOS-verify, доставка на ВМ, verify на платформах, корпус только на ВМ, Bun), README, указатели в GPR/SPR/FXT",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX8.3",
         "LMX7.7",
         "LMX7.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "MindWaveCore/docs/gnaural-portable-runtime/gnaural-portable-runtime-plan.md",
+        "MindWaveCore/docs/spectrumcore-portable-runtime/spectrumcore-portable-runtime-plan.md",
+        "MindWaveCore/docs/fpc-cross-target/fpc-cross-target-plan.md"
+      ],
       "verify": "validate-ledger.js; validate-qa.js",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "AGENTS.md: доставка кода на стенды из локального дерева; чем проверяется шаг под Linux и macOS; CI запускается только руками; корпус не покидает эту машину и её ВМ; одна версия Bun; Ctrl в сценариях — ControlOrMeta (корень 01fa7f6).",
+        "Уточнено против заголовка шага: проверка под macOS — мак владельца (LMX-D23), CI проверяет чистую машину. Исключение — вывод звука: на маке его не играют, поэтому он проверяется в CI.",
+        "CLAUDE.md и README называют workflow и команду запуска; в планах GPR, SPR и FXT стоят указатели на linux-macos (926a2e7).",
+        "validate-ledger.js и validate-qa.js: OK."
+      ]
     },
     {
       "id": "LMX8.5",
@@ -1888,6 +1914,16 @@
       "at": "2026-12-30",
       "step": "LMX1.7",
       "note": "На раннере Linux нет звуковой карты: для сценариев устройством станет пустой приёмник PulseAudio."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX7.7",
+      "note": "CI на чистых машинах Linux и macOS зелёный; по дороге исправлено воспроизведение на macOS."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX8.4",
+      "note": "Правила для Linux и macOS записаны в AGENTS.md, CLAUDE.md и README; старые планы указывают на этот."
     }
   ]
 }
