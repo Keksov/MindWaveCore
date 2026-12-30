@@ -192,7 +192,7 @@ try {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await page2.keyboard.press("Control+z")
+  await page2.keyboard.press("ControlOrMeta+z")
   const undone = await waitEntryCount(entriesBefore)
   check("ОТМЕНА ПОСЛЕ ПЕРЕЗАПУСКА УБИРАЕТ ДОБАВЛЕННУЮ ТОЧКУ", undone === entriesBefore,
     `записей ${entriesAfter} -> ${undone}, ожидалось ${entriesBefore}`)

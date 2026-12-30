@@ -251,7 +251,7 @@ async function attempt(aFile: string): Promise<{ outcome: Outcome; page: Page; d
   if (!onB.ok) throw new Error(`форма не переехала на точку B (база ${onB.value})`)
   const timeB = formField(page, "timeSec")
   await timeB.click()
-  await page.keyboard.press("Control+A")
+  await page.keyboard.press("ControlOrMeta+A")
   await page.keyboard.type("150")
   info(`набор «150» кончился через ${Date.now() - t0} мс после Enter; задержанных GET: ${delay.delayed}, отпущенных: ${delay.done}`)
   const outcome = await awaitWriteEnd(cursor, all)
@@ -288,7 +288,7 @@ try {
 
   // [3] Enter с «125».
   const timeB = formField(page, "timeSec")
-  await page.keyboard.press("Control+A")
+  await page.keyboard.press("ControlOrMeta+A")
   await page.keyboard.type("125")
   await timeB.press("Enter")
   await settledSha(file)

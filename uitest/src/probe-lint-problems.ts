@@ -240,7 +240,7 @@ try {
   // Хоткей висит на окне (surfaces: MAIN_SURFACE), поэтому переводить фокус кликом не нужно —
   // и НЕЛЬЗЯ: к этому месту панель уже стоит внизу, и клик по прежним координатам дорожек не
   // попадает никуда.
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.waitForTimeout(800)
   check("Ctrl+Z вернул 26", (await badgeCount()) === "26", await badgeCount())
 

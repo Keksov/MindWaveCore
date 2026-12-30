@@ -130,7 +130,7 @@ try {
   ]
   for (let i = 0; i < undoSteps.length; i += 1) {
     await blur()
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     now = await waitValues(undoSteps[i])
     const expected = undoSteps[i]
     check(

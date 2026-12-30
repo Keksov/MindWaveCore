@@ -140,7 +140,7 @@ try {
   console.log("\n[4] журнал после миграции")
   info(`строк журнала: ${await journalRows(page).count()}`)
   const beforeUndo = await freqs()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.waitForTimeout(SETTLE_MS + 1000)
   const afterUndo = await freqs()
   info(`отмена: ${beforeUndo.join(", ")} -> ${afterUndo.join(", ")}`)

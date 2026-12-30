@@ -363,8 +363,8 @@ try {
   // Коричневый у 3 кГц ещё несёт остаток низа, который «Яркость» не трогает, — оттого верх плавает меньше своих 12 дБ.
   check("[5] «Яркость»: верх плавает, низ — нет", heard.high > 4.5 && heard.low < 2.5, heardText(heard))
   await shot(page, "5-editor-after")
-  await pressWindowKey(page, "Control+z")
-  await pressWindowKey(page, "Control+z")
+  await pressWindowKey(page, "ControlOrMeta+z")
+  await pressWindowKey(page, "ControlOrMeta+z")
   check("[5] две отмены вернули вид движения и уши", (await waitOwn(file, "brown loudness common")).own === "brown loudness common")
   // Розовый — ещё и для раздела [6]: отмена открыла спектр, уже лежавший готовым, и первая правка после неё считается
   // целиком, без заплатки (так у любого свойства голоса); новый цвет даёт спектр, от которого заплатки идут.
@@ -430,7 +430,7 @@ try {
     check(`[6] «${mode}»: спектр обновлён заплаткой ${index === 1 ? "до конца записи" : "до соседней точки"}`,
       patched.ok && (index === 1 ? until >= 60 : until >= 45 && until < 47), `до ${until.toFixed(1)} с; ${line.slice(0, 160) || trail.since(mark, /patch solo=/u)[0]?.slice(0, 160)}`)
     await shot(page, `6-curve-${index}`)
-    await pressWindowKey(page, "Control+z")
+    await pressWindowKey(page, "ControlOrMeta+z")
     points = await waitPoints(file, start)
     check(`[6] «${mode}»: Ctrl+Z вернул`, points === start, points)
   }

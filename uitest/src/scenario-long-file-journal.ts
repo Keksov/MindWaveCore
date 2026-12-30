@@ -192,7 +192,7 @@ async function journalRound(aRound: Round): Promise<void> {
   check(`${aRound.name}: после открытия редактор = файл`, model.ok, show(model.value))
 
   await blurAll(page)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const undone = await waitUntil(async () => await filePts(file), (aV) => samePts(aV, seeded), 15_000)
   check(`${aRound.name}: Ctrl+Z возвращает прежнее время`, undone.ok, `${show(undone.value)}; ждали ${show(seeded)}`)
   await page.close()

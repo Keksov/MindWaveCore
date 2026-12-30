@@ -198,10 +198,10 @@ try {
 
     // 2. Ctrl+Z / Ctrl+Y с фокусом в поле имени (как в repro находки), ждём ТОЛЬКО значения ячейки.
     await nameInput.click()
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     const afterUndo = await pollValue(() => baseCell.inputValue(), (aV) => aV === originalBase, 6000)
     note(`Ctrl+Z: ячейка ${afterUndo === originalBase ? "вернулась" : `НЕ вернулась (${afterUndo})`}`)
-    await page.keyboard.press("Control+y")
+    await page.keyboard.press("ControlOrMeta+y")
     const afterRedo = await pollValue(() => baseCell.inputValue(), (aV) => aV === editedBase, 6000)
     note(`Ctrl+Y: ячейка ${afterRedo === editedBase ? "вернулась к правке" : `НЕ вернулась (${afterRedo})`}`)
 
@@ -233,7 +233,7 @@ try {
       await observe()
     } else {
       note(`набор «${targetValue}» начат (${mode === "pause" ? "после паузы" : "окно гонки"})`)
-      await page.keyboard.press("Control+a")
+      await page.keyboard.press("ControlOrMeta+a")
       for (const ch of targetValue) {
         await page.keyboard.press(ch === " " ? "Space" : ch, { delay: TYPE_DELAY_MS })
         await observe()

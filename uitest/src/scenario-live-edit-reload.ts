@@ -290,7 +290,7 @@ async function attempt(aFile: string, aDelayMs: number): Promise<{ outcome: Outc
   if (!onB.ok) throw new Error(`форма не переехала на точку B (база ${onB.value})`)
   const timeB = formField(page, "timeSec")
   await timeB.click()
-  await page.keyboard.press("Control+A")
+  await page.keyboard.press("ControlOrMeta+A")
   const wait = aDelayMs - (Date.now() - t0)
   if (wait > 0) await sleep(wait)
   await page.keyboard.type("350") // живая правка: «3», «35», «350» — точка уже за 200 и 300
@@ -351,7 +351,7 @@ try {
   const undoSteps = reopened.length - 1
   for (let i = 0; i < undoSteps; i += 1) {
     await blurAll(page)
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await sleep(1200)
   }
   const back = await settledSha(file, 3000)

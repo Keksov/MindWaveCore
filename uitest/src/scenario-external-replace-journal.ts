@@ -138,7 +138,7 @@ try {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await page2.keyboard.press("Control+z")
+  await page2.keyboard.press("ControlOrMeta+z")
   const undone = await waitFileValue(0, "321")
   check("отмена внешней подмены возвращает точки, которые были до неё",
     undone[0] === "321" && undone[1] === "654",
@@ -178,13 +178,13 @@ try {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await page3.keyboard.press("Control+z")
+  await page3.keyboard.press("ControlOrMeta+z")
   await waitFileValue(0, freqsBeforeRevert[0]!)
   check("первая отмена отменяет ЗАМЕНУ файла — возвращается состояние, которое было до неё",
     (await fileFreqs())[0] === freqsBeforeRevert[0] && (await fileLoops()) === loopsBeforeRevert,
     `первая точка ${(await fileFreqs())[0]} (ожидалось ${freqsBeforeRevert[0]}), loops=${await fileLoops()} (ожидалось ${loopsBeforeRevert})`)
 
-  await page3.keyboard.press("Control+z")
+  await page3.keyboard.press("ControlOrMeta+z")
   await waitFileValue(1, "654")
   check("вторая отмена идёт дальше по хронологии — к правкам точек",
     (await fileFreqs())[1] === "654",

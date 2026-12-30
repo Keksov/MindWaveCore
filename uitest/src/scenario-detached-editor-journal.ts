@@ -207,7 +207,7 @@ try {
   await main.locator(".audio-page__inner").first().click({ position: { x: 5, y: 5 } }).catch(async () => {
     await main.locator("body").click({ position: { x: 5, y: 5 } })
   })
-  await main.keyboard.press("Control+z")
+  await main.keyboard.press("ControlOrMeta+z")
   const afterUndo = await waitFirstFreq(warm)
   check(
     "Ctrl+Z в ГЛАВНОМ окне отменил правку дочернего окна (файл вернулся на шаг назад)",

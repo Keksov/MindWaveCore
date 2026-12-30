@@ -87,11 +87,11 @@ try {
   const hit = await waitFor(overVertex, (aOn) => aOn, 3000)
   const before = await tip()
   check("[6] курсор над вершиной запуска (хит-тест приложения)", hit, before.slice(0, 100))
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.down()
   for (let i = 1; i <= 8; i += 1) await page.mouse.move(box.x + vx, box.y + vy - (i * 20) / 8)
   await page.mouse.up()
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   await page.mouse.move(box.x + 2, box.y + 2)
   await page.waitForTimeout(600)
   let after = ""

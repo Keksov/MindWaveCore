@@ -539,7 +539,7 @@ async function undoByKeyboard(aPage: Page): Promise<void> {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await aPage.keyboard.press("Control+z")
+  await aPage.keyboard.press("ControlOrMeta+z")
 }
 
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `np33-new-${Date.now()}-${process.pid}`)

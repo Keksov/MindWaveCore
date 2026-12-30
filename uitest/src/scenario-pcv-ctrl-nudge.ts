@@ -95,13 +95,13 @@ try {
     return ys.length === 0 ? Number.NaN : (ys[0]! + ys[ys.length - 1]!) / 2
   }
   const ctrlClick = async (aX: number, aY: number): Promise<void> => {
-    await p().keyboard.down("Control")
+    await p().keyboard.down("ControlOrMeta")
     await p().mouse.click(aX, aY)
-    await p().keyboard.up("Control")
+    await p().keyboard.up("ControlOrMeta")
   }
   const undo = async (): Promise<void> => {
     await p().mouse.move(2, 2)
-    await p().keyboard.press("Control+z")
+    await p().keyboard.press("ControlOrMeta+z")
   }
 
   // --- [1] Ctrl-тяга тела блока ---
@@ -112,12 +112,12 @@ try {
     const x0 = clip.box.x + clip.g.timeToX(160) // тело блока; вершина — на 123,97 с
     const y0 = clip.box.y + clip.g.yOf(0.6)
     await waitClipUnderMouse(p(), x0, y0, "26Nature.wav")
-    await p().keyboard.down("Control")
+    await p().keyboard.down("ControlOrMeta")
     await p().mouse.move(x0, y0)
     await p().mouse.down()
     for (let i = 1; i <= 10; i += 1) await p().mouse.move(x0 + 6 * i, y0 - 2.5 * i)
     await p().mouse.up()
-    await p().keyboard.up("Control")
+    await p().keyboard.up("ControlOrMeta")
     const expected = before.startSec + 60 * clip.secPerPx
     const after = await waitFor(async () => (await rawEntries(p(), long.id))[li]!, (aE) => Math.abs(aE.startSec - before.startSec) > 0.05, 20_000)
     check("[1] Ctrl-тяга тела блока двинула запуск на 60 px по времени", Math.abs(after.startSec - expected) < 2 * clip.secPerPx, `${before.startSec.toFixed(3)} → ${after.startSec.toFixed(3)} (ожидалось ${expected.toFixed(3)}, пиксель ${clip.secPerPx.toFixed(3)} с)`)
@@ -140,7 +140,7 @@ try {
     await ctrlClick(base.box.x + vx, base.box.y + vy)
     await p().waitForTimeout(300)
     const shotBefore = await readCanvas(laneCanvas(p(), 2))
-    await p().keyboard.down("Control")
+    await p().keyboard.down("ControlOrMeta")
     for (let i = 0; i < 5; i += 1) await p().keyboard.press("ArrowRight")
     for (let i = 0; i < 3; i += 1) await p().keyboard.press("ArrowUp")
     await p().waitForTimeout(400)
@@ -148,7 +148,7 @@ try {
     let changed = 0
     for (let k = 0; k < shotBefore.data.length; k += 4) if (Math.abs(shotBefore.data[k]! - shotDuring.data[k]!) > 8) changed += 1
     check("[2] пока Ctrl зажат: точка на холсте уже сдвинута", changed > 20, `${changed} пикс.`)
-    await p().keyboard.up("Control")
+    await p().keyboard.up("ControlOrMeta")
     const expectedT = before.startSec + 5 * base.secPerPx
     const after = await waitFor(async () => (await rawEntries(p(), binaural.id))[bi]!, (aE) => Math.abs(aE.startSec - before.startSec) > 0.05, 20_000)
     check("[2] отпустили Ctrl — время +5 px", Math.abs(after.startSec - expectedT) < 1.5 * base.secPerPx, `${before.startSec.toFixed(3)} → ${after.startSec.toFixed(3)} (ожидалось ${expectedT.toFixed(3)})`)
@@ -173,9 +173,9 @@ try {
     await ctrlClick(gv.box.x + x1, gv.box.y + vertexY(gv.px, x1))
     await ctrlClick(gv.box.x + x2, gv.box.y + vertexY(gv.px, x2))
     await p().waitForTimeout(300)
-    await p().keyboard.down("Control")
+    await p().keyboard.down("ControlOrMeta")
     await p().keyboard.press("Alt+ArrowRight")
-    await p().keyboard.up("Control")
+    await p().keyboard.up("ControlOrMeta")
     const after = await waitFor(async () => await rawEntries(p(), binaural.id), (aE) => Math.abs(aE[bi]!.startSec - before[bi]!.startSec) > 0.05, 20_000)
     const d1 = after[bi]!.startSec - before[bi]!.startSec
     const d2 = after[bi + 1]!.startSec - before[bi + 1]!.startSec
@@ -194,8 +194,8 @@ try {
     await timeInput.waitFor({ timeout: 10_000 })
     const before = (await rawEntries(p(), binaural.id))[bi]!
     await timeInput.click()
-    await p().keyboard.press("Control+ArrowRight")
-    await p().keyboard.press("Control+ArrowRight")
+    await p().keyboard.press("ControlOrMeta+ArrowRight")
+    await p().keyboard.press("ControlOrMeta+ArrowRight")
     await p().keyboard.press("Tab")
     await p().waitForTimeout(3000)
     const after = (await rawEntries(p(), binaural.id))[bi]!

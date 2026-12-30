@@ -192,7 +192,7 @@ try {
   check("журнал пережил перезагрузку", await journalRows(page).count() > 0, `строк: ${await journalRows(page).count()}`)
   await checkInvariantIn(fixture, check, baseline, "E: массив цел после переоткрытия")
 
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.waitForTimeout(SETTLE_MS + 800)
   const afterUndo = await filePoints()
   info(`после отмены: ${show(afterUndo)}`)

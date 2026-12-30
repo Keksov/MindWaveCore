@@ -59,9 +59,9 @@ try {
   // --undo-redo: прелюдия T-08 — Ctrl+Z затем Ctrl+Y перед перемоткой (гипотеза: цикл
   // отмена/повтор ломает последующий «Применить» к «Исходному состоянию»).
   if (process.argv.includes("--undo-redo")) {
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await page.waitForTimeout(1200)
-    await page.keyboard.press("Control+y")
+    await page.keyboard.press("ControlOrMeta+y")
     await page.waitForTimeout(1500)
     console.log(`[probe] прелюдия: Ctrl+Z + Ctrl+Y выполнены`)
   }

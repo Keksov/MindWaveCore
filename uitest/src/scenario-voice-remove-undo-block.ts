@@ -165,7 +165,7 @@ try {
 
   // [2] Ctrl+Z — голос вернулся, автозапись: файл = исходник байт в байт.
   await blurAll(page)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const back = await settledWhen((aXml) => blockOf(aXml, 1) !== null, "блок голоса 1 вернулся в файл")
   const backBlock = blockOf(back, 1) ?? "(нет)"
   check("[2] Ctrl+Z, автозапись: файл = исходник байт в байт (sha256)", sha(back) === sha(SEED),
@@ -213,7 +213,7 @@ try {
 
   // [5] Ctrl+Z до базы.
   await blurAll(page)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const base0 = await settledWhen((aXml) => aXml === SEED, "файл вернулся к исходнику")
   check("[5] Ctrl+Z до базы: файл = исходник байт в байт", sha(base0) === sha(SEED), `${sha(base0)} против ${sha(SEED)}`)
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "))

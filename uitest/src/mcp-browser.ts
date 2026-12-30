@@ -106,7 +106,7 @@ server.registerTool(
   async ({ text, clear }) => {
     const target = await ensurePage()
     if (clear === true) {
-      await target.keyboard.press("Control+a")
+      await target.keyboard.press("ControlOrMeta+a")
     }
     await target.keyboard.type(text, { delay: 20 })
     return { content: [{ type: "text", text: `введено: ${text}` }] }

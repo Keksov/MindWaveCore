@@ -153,7 +153,7 @@ try {
   } catch {
     await childName.click({ force: true })
   }
-  await child.keyboard.press("Control+y")
+  await child.keyboard.press("ControlOrMeta+y")
   const afterRedo = await pollUntil(child, async () => await childBase.inputValue(), (aV) => aV === edited)
   // Проверка не должна проходить сама собой: если undo не сработал, значение УЖЕ равно edited.
   check(
@@ -180,7 +180,7 @@ try {
   )
   const broken = xmlText.replace(/volume_left="[^"]*"/u, 'volume_left="3"')
   await cmContent.click()
-  await child.keyboard.press("Control+a")
+  await child.keyboard.press("ControlOrMeta+a")
   await child.keyboard.insertText(broken)
   const markers = await pollUntil(
     child,

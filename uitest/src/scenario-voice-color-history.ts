@@ -123,7 +123,7 @@ const lastSteps = (aLines: readonly string[]): number | null => {
 }
 
 /** Ctrl+Z / Ctrl+Y мимо полей ввода (Escape и щелчок по пустому верху окна снимают фокус поля). */
-async function undoKey(aKey: "Control+z" | "Control+y"): Promise<void> {
+async function undoKey(aKey: "ControlOrMeta+z" | "ControlOrMeta+y"): Promise<void> {
   await page.keyboard.press("Escape")
   await page.mouse.click(800, 8)
   await page.keyboard.press(aKey)
@@ -157,9 +157,9 @@ try {
   await muteBtn(page, 1).click({ timeout: 5_000 })
   const muted = await waitUntil(async () => (await dump()).get(1)?.muted, (aM) => aM === true, 10_000)
   await sleep(500) // перечитывание после секции успевает дойти до слоя дорожек (как у цвета ниже)
-  await undoKey("Control+z")
+  await undoKey("ControlOrMeta+z")
   const u1 = await fileA(110)
-  await undoKey("Control+y")
+  await undoKey("ControlOrMeta+y")
   const r1 = await fileA(150)
   await muteBtn(page, 1).click({ timeout: 5_000 })
   const unmuted = await waitUntil(async () => (await dump()).get(1)?.muted, (aM) => aM === false, 10_000)
@@ -200,14 +200,14 @@ try {
   check("[3] шагов журнала по-прежнему 1", stepsBefore === 1 && stepsAfter === 1, `до ${stepsBefore}, после ${stepsAfter}`)
 
   // [4] Ctrl+Z откатывает правку A, цвет B остаётся новым; Ctrl+Y возвращает.
-  await undoKey("Control+z")
+  await undoKey("ControlOrMeta+z")
   const u2 = await fileA(110)
   const colorAfterUndo = (await dump()).get(1)?.color ?? null
   await sleep(300)
   const pixelsAfterUndo = await pixelsOf(1, chosen)
   check("[4] Ctrl+Z после цвета — A=110, цвет B новый (дамп и холст)",
     u2.ok && colorAfterUndo === chosen && pixelsAfterUndo > 0, `A@100 ${u2.value}; цвет ${colorAfterUndo}; пикселей ${pixelsAfterUndo}`)
-  await undoKey("Control+y")
+  await undoKey("ControlOrMeta+y")
   const r2 = await fileA(150)
   check("[4] Ctrl+Y — A=150", r2.ok, `A@100 ${r2.value}`)
 
@@ -227,7 +227,7 @@ try {
     adopted !== undefined && /\bsteps=1\b/u.test(adopted) && refusedOnOpen === undefined,
     (refusedOnOpen ?? adopted ?? "строки ADOPTED нет").slice(0, 180))
   await sleep(500)
-  await undoKey("Control+z")
+  await undoKey("ControlOrMeta+z")
   const u3 = await fileA(110)
   check("[5] Ctrl+Z после перезагрузки — A=110", u3.ok, `A@100 ${u3.value}`)
   const d5 = await dump()

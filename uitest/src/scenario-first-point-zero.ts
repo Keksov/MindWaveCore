@@ -257,7 +257,7 @@ try {
   const undoSteps = steps4.length - 1
   for (let i = 0; i < undoSteps; i += 1) {
     await blurAll(page)
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await sleep(1200)
   }
   const back = await settledSha(3000)

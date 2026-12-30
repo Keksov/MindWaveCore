@@ -167,20 +167,20 @@ try {
   await waitTable([round3(initial[0]! + 1.1), null, null])
   info(`после четырёх кликов: ${(await tableVals()).join(", ")}`)
 
-  await burst("Control+z", 4) // отмены подряд, без пауз — окно F-0004
+  await burst("ControlOrMeta+z", 4) // отмены подряд, без пауз — окно F-0004
   const afterUndo = await waitTable([initial[0]!, initial[1]!, initial[2]!])
   check("A: 4 отмены подряд вернули таблицу к исходным", afterUndo.join(",") === initial.join(","),
     `ожидалось ${initial.join(", ")}, реально ${afterUndo.join(", ")}`)
   await convergence("A: файл сошёлся с таблицей после отмен подряд (QA-I03)")
   await checkInvariantIn(fixture, check, baseline, "A: точки целы после отмен подряд (QA-I14)")
 
-  await burst("Control+y", 4) // и повторы так же, подряд
+  await burst("ControlOrMeta+y", 4) // и повторы так же, подряд
   const afterRedo = await waitTable([round3(initial[0]! + 1.1), round3(initial[1]! + 1.0), null])
   check("A: 4 повтора подряд вернули вершину линии",
     afterRedo[0] === round3(initial[0]! + 1.1) && afterRedo[1] === round3(initial[1]! + 1.0),
     `реально ${afterRedo.join(", ")}`)
   await convergence("A: файл сошёлся после повторов подряд")
-  await burst("Control+z", 4) // назад к исходным — часть B стартует с чистого листа
+  await burst("ControlOrMeta+z", 4) // назад к исходным — часть B стартует с чистого листа
   await waitTable([initial[0]!, initial[1]!, initial[2]!])
   await convergence("A: возврат к исходным перед фаззом")
 
@@ -218,11 +218,11 @@ try {
       if (!ok) label = "toggle (промах — цель перерисовалась)"
     } else if (kind === "undoBurst") {
       const n = 1 + Math.floor(rng() * 4)
-      await burst("Control+z", n)
+      await burst("ControlOrMeta+z", n)
       label = `undo x${n} подряд`
     } else if (kind === "redoBurst") {
       const n = 1 + Math.floor(rng() * 3)
-      await burst("Control+y", n)
+      await burst("ControlOrMeta+y", n)
       label = `redo x${n} подряд`
     } else {
       await page.waitForTimeout(100 + Math.floor(rng() * 400))
@@ -257,7 +257,7 @@ try {
   console.log("\n[B] отмена до упора и сверка с исходным состоянием")
   let last = (await tableVals()).join(",")
   for (let i = 0; i < Math.ceil(ACTIONS / 2) + 6; i += 1) {
-    await burst("Control+z", 4)
+    await burst("ControlOrMeta+z", 4)
     await page.waitForTimeout(400)
     const now = (await tableVals()).join(",")
     if (now === last && now === initial.join(",")) break

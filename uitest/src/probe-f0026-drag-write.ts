@@ -140,7 +140,7 @@ try {
     await cell.press("Enter")
     await settled()
     await page.locator("body").click({ position: { x: 5, y: 5 } })
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await settled()
     console.log(`--- перемотано: правка ${was}→${Number(was) + 7} отменена, sha=${await sha()}`)
   }

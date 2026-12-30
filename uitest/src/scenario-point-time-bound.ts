@@ -131,7 +131,7 @@ try {
 
   const typeTime = async (aText: string): Promise<void> => {
     await timeInput.click()
-    await page.keyboard.press("Control+A")
+    await page.keyboard.press("ControlOrMeta+A")
     await page.keyboard.type(aText, { delay: 60 })
   }
 

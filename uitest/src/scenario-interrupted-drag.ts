@@ -72,13 +72,13 @@ try {
   if (hit0 === null) throw new Error("вершина для подготовительной правки не найдена")
   const box = await lane.boundingBox()
   if (box === null) throw new Error("канва без геометрии")
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.move(box.x + hit0.x, box.y + hit0.y)
   await page.mouse.down()
   await page.mouse.move(box.x + hit0.x - 40, box.y + hit0.y)
   await page.mouse.move(box.x + hit0.x - 80, box.y + hit0.y)
   await page.mouse.up()
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   await page.waitForTimeout(2200)
   const prepared = await fileFreqs()
   info(`после подготовительной правки: ${prepared.join(", ")}`)
@@ -88,7 +88,7 @@ try {
   console.log("\n[1] драг, у которого отбирают захват (pointercancel)")
   const hit = await findVertex(page, lane, prepared.length > 1 ? 45 : 45, GEOMETRY)
   if (hit === null) throw new Error("вершина для драга не найдена")
-  await page.keyboard.down("Control")
+  await page.keyboard.down("ControlOrMeta")
   await page.mouse.move(box.x + hit.x, box.y + hit.y)
   await page.mouse.down()
   await page.mouse.move(box.x + hit.x - 30, box.y + hit.y) // порог драга превышен, жест пошёл
@@ -96,7 +96,7 @@ try {
   // Браузер отбирает указатель: событие приходит на канву, pointerup НЕ придёт никогда.
   await lane.dispatchEvent("pointercancel", { pointerId: 1, isPrimary: true })
   await page.waitForTimeout(300)
-  await page.keyboard.up("Control")
+  await page.keyboard.up("ControlOrMeta")
   // Мышь у Playwright осталась «нажатой» — отпускаем её ВНЕ канвы, как было бы при потере захвата.
   await page.mouse.move(box.x + box.width / 2, box.y - 200)
   await page.mouse.up()
@@ -118,7 +118,7 @@ try {
   // --- что стало с журналом ----------------------------------------------------------------------
   console.log("\n[2] работает ли журнал после такого жеста")
   const beforeUndo = await fileFreqs()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.waitForTimeout(2500)
   const afterUndo = await fileFreqs()
   const tail2 = await diagTail()
@@ -141,7 +141,7 @@ try {
   const hit3 = await findVertex(page, lane, (await fileFreqs()).length > 0 ? 10 : 10, GEOMETRY)
   if (hit3 !== null) {
     await diagTail()
-    await page.keyboard.down("Control")
+    await page.keyboard.down("ControlOrMeta")
     await page.mouse.move(box.x + hit3.x, box.y + hit3.y)
     await page.mouse.down()
     await page.mouse.move(box.x + hit3.x + 30, box.y + hit3.y)
@@ -150,7 +150,7 @@ try {
     await page.evaluate(() => { window.location.hash = "#/logs" })
     await page.waitForTimeout(1500)
     await page.mouse.up()
-    await page.keyboard.up("Control")
+    await page.keyboard.up("ControlOrMeta")
     await page.evaluate(() => { window.location.hash = "#/audio" })
     await page.waitForTimeout(3500)
 
@@ -166,7 +166,7 @@ try {
     }
 
     const before3 = await fileFreqs()
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     await page.waitForTimeout(2500)
     const after3 = await fileFreqs()
     const tail4 = await diagTail()

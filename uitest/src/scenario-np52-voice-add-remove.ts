@@ -569,7 +569,7 @@ try {
     `строк с иконкой person_remove: ${removeRows4}`)
 
   // …и undo возвращает — ВМЕСТЕ С ДОРОЖКОЙ (NP-D6/NP1.4: членство в дорожках едет в дельте).
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const lanesAfterUndo = await waitLaneCount(page, 1, OPERATION_WAIT_MS)
   check("UNDO: голос вернулся, и вернулся ПОКАЗАННЫМ — со своей дорожкой",
     lanesAfterUndo.length === 1, JSON.stringify(lanesAfterUndo))
@@ -643,7 +643,7 @@ try {
   check("ДУБЛЬ: в журнале ровно ОДИН новый шаг voice-add", addRowsAfterDup === addRowsBeforeDup + 1,
     `было ${addRowsBeforeDup}, стало ${addRowsAfterDup}`)
 
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const lanesAfterDupUndo = await waitLaneCount(page, 1, OPERATION_WAIT_MS)
   check("ДУБЛЬ → UNDO: один Ctrl+Z убирает копию вместе с её дорожкой",
     lanesAfterDupUndo.length === 1 && lanesAfterDupUndo[0] === originLane, JSON.stringify(lanesAfterDupUndo))

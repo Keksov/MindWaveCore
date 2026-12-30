@@ -274,7 +274,7 @@ try {
   const patched = await waitUntil(async () => { await trail.pump(); return trail.since(mark, /patch solo=\S+ ms=\d+ ranges=/u).length }, (aN) => aN > 0, 20_000)
   check("[5] спектр обновлён заплаткой", patched.ok, trail.since(mark, /patch solo=/u)[0]?.slice(0, 160) ?? "строк «patch solo=» нет")
   await shot(page, "5-depth-lane")
-  await pressWindowKey(page, "Control+z")
+  await pressWindowKey(page, "ControlOrMeta+z")
   depths = await waitDepths(file, (aD) => aD.join("/") === before.join("/"))
   check("[5] Ctrl+Z вернул прежнюю глубину", depths.join("/") === before.join("/"), depths.join("/"))
   await checkSound("[5] отмена", file, depths)

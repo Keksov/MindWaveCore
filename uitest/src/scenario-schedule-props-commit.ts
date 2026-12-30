@@ -211,7 +211,7 @@ try {
   console.log("\n[B] QA-I12 — набор названия по клавишам (с задержкой) не порождает шагов журнала")
   const typedTitle = "spc typed title"
   await titleInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   const stepsBefore = await settledStepCount()
   const typedFrom = Date.now()
   for (const ch of typedTitle) {
@@ -253,7 +253,7 @@ try {
   // Вторая половина QA-I12: BLUR фиксирует сам по себе — путь мышью, без Enter вообще.
   const blurredTitle = "spc blurred title"
   await titleInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   const blurFrom = Date.now()
   for (const ch of blurredTitle) {
     await page.keyboard.press(ch === " " ? "Space" : ch)
@@ -279,7 +279,7 @@ try {
   console.log("\n[C] Esc закрывает «Свойства проекта», набранное фиксируется")
   const escTitle = "spc esc title"
   await titleInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   const stepsBeforeEsc = await settledStepCount()
   const escFrom = Date.now()
   for (const ch of escTitle) {
@@ -324,7 +324,7 @@ try {
 
   const stepsBeforeLoops = await settledStepCount()
   await loopsInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   for (const ch of "12") {
     await page.keyboard.press(ch)
     await sleep(TYPE_DELAY_MS)
@@ -344,13 +344,13 @@ try {
   // а не набранное (иначе форма врёт о содержимом документа). Предусловие сбрасывается явно:
   // в фикстуре громкость уже 1, и без этого проверка прошла бы сама собой.
   await volLInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type("0.5")
   await volLInput.press("Enter")
   const volPre = await pollUntil(() => fileTag("overallvolume_left"), (aV) => Number(aV) === 0.5, 12_000)
   check("предусловие: громкость в файле стала 0.5", Number(volPre) === 0.5, `в файле «${volPre}»`)
   await volLInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("5")
   await volLInput.press("Enter")
   const volInFile = await pollUntil(() => fileTag("overallvolume_left"), (aV) => Number(aV) === 1, 12_000)
@@ -361,7 +361,7 @@ try {
   // Пустое поле — не NaN в документе: правило «повторов не меньше одного» осталось прежним.
   // Предусловие честное: в файле сейчас 12, так что возврат к 1 — это результат жеста.
   await loopsInput.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("Delete")
   await loopsInput.press("Enter")
   const loopsAfterEmpty = await pollUntil(() => fileTag("loops"), (aV) => aV === "1", 12_000)

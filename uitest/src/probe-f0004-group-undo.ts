@@ -109,7 +109,7 @@ const runOnce = async (aRun: number): Promise<void> => {
   ]
 
   for (const [i, want] of expected.entries()) {
-    await page.keyboard.press("Control+z")
+    await page.keyboard.press("ControlOrMeta+z")
     const table = await waitTable([want[0]!, want[1]!, null])
     const file = await fileFreqs()
     // --fast: отмены идут подряд, как в T-03. Пауза между ними — единственное отличие пробы от

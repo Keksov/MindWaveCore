@@ -323,7 +323,7 @@ try {
   // правит в расписании, а правило то же самое — Ctrl/Shift-клик не перематывает.
   const emptyCanvas = page.locator("[data-gtrack-lane]").last().locator("canvas.gtrack-view__canvas").first()
   await emptyCanvas.scrollIntoViewIfNeeded()
-  for (const modifier of ["Control", "Shift"] as const) {
+  for (const modifier of ["ControlOrMeta", "Shift"] as const) {
     await setPositionSec(page, 0)
     const before = await readPositionSec(page)
     const box = await emptyCanvas.boundingBox()

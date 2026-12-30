@@ -236,7 +236,7 @@ class UndoRedoCommand implements Command {
   }
   public async run(aModel: Model, aReal: Real): Promise<void> {
     await blurActiveElement(aReal)
-    await aReal.page.keyboard.press(this.redo ? "Control+y" : "Control+z")
+    await aReal.page.keyboard.press(this.redo ? "ControlOrMeta+y" : "ControlOrMeta+z")
     // Модель журнала по значениям: undo возвращает прежнее значение, redo — отменённую правку;
     // при пустом стеке команда — no-op по данным.
     if (this.redo) {

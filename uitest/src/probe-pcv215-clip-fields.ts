@@ -122,7 +122,7 @@ try {
   check("[2] контроль: у точки клипа в копии ненулевые частоты (база 123,5, биения/2 3,625)", before.baseFreqStart === 123.5 && before.beatFreqHalfStart === 3.625, `база ${before.baseFreqStart}, биения/2 ${before.beatFreqHalfStart}`)
   const newTime = Math.round((launch.startSec + 1) * 1000) / 1000
   await field("timeSec").click()
-  await page.keyboard.press("Control+A")
+  await page.keyboard.press("ControlOrMeta+A")
   await page.keyboard.type(String(newTime))
   await page.keyboard.press("Tab")
   const after = await waitFor(async () => (await rawEntries(page, long.id))[li], (aE) => aE !== undefined && Math.abs(aE.startSec - newTime) < 0.01, 20_000)

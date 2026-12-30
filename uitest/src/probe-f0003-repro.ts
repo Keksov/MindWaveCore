@@ -162,9 +162,9 @@ try {
         const box = await lane.boundingBox()
         if (hit !== null && box !== null) {
           for (const dx of [14, 20, -14, -20, 28]) {
-            await page.keyboard.down("Control")
+            await page.keyboard.down("ControlOrMeta")
             await page.mouse.click(box.x + hit.x + dx, box.y + hit.y)
-            await page.keyboard.up("Control")
+            await page.keyboard.up("ControlOrMeta")
             await page.waitForTimeout(900)
             if ((await filePoints()).length > points.length) { label += ` [+1 при dx=${dx}]`; break }
           }
@@ -191,10 +191,10 @@ try {
       }
     } else if (kind === "undo") {
       label = "undo (Ctrl+Z)"
-      await page.keyboard.press("Control+z")
+      await page.keyboard.press("ControlOrMeta+z")
     } else if (kind === "redo") {
       label = "redo (Ctrl+Y)"
-      await page.keyboard.press("Control+y")
+      await page.keyboard.press("ControlOrMeta+y")
     } else if (kind === "reload") {
       label = "перезагрузка (новый контекст — id точек перевыпускаются)"
       await page.context().close()

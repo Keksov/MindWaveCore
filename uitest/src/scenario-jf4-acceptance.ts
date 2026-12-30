@@ -187,13 +187,13 @@ try {
   console.log("\n[2] перемотка журнала, ветки, общий undo")
 
   await blurActive()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const undoneFreqs = await waitFile(0, freqsBefore[0])
   const undoneCell = await cell("0:0").inputValue()
   check("Ctrl+Z в редакторе трека отменяет ПРАВКУ (общий журнал, своей истории нет)", undoneCell === freqsBefore[0], `в поле ${undoneCell}, ожидалось ${freqsBefore[0]}`)
   check("отмена дошла до файла", undoneFreqs[0] === freqsBefore[0], `в файле ${undoneFreqs.join(", ")}`)
 
-  await page.keyboard.press("Control+y")
+  await page.keyboard.press("ControlOrMeta+y")
   const redoneFreqs = await waitFile(0, "333")
   check("Ctrl+Y возвращает правку", redoneFreqs[0] === "333", `в файле ${redoneFreqs.join(", ")}`)
 
@@ -252,7 +252,7 @@ try {
 
   // Ветка-сирота: отменяем и правим заново — брошенный хвост обязан стать веткой.
   await blurActive()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.waitForTimeout(1500)
   await cell("0:1").fill("444")
   await cell("0:1").press("Enter")

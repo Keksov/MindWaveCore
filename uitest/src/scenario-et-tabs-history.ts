@@ -152,7 +152,7 @@ try {
   say("── 3. Ctrl+Z в A отменяет правку A, а не B")
   check("предусловие Ctrl+Z: правка A стоит в файле (ожидаемое состояние до жеста ЛОЖНО)",
     (await fileBaseFreqs(A.path))[0] === "321", (await fileBaseFreqs(A.path)).join(", "))
-  await pressWindowKey(page, "Control+z")
+  await pressWindowKey(page, "ControlOrMeta+z")
   const aUndone = await waitUntil(() => fileBaseFreqs(A.path), (aFreqs) => aFreqs[0] === String(A.base), 20_000)
   check("Ctrl+Z в A вернул файл A к исходному", aUndone.ok, `в файле A: ${aUndone.value.join(", ")} (за ${aUndone.ms} мс)`)
   await sleep(1500) // окно, в котором чужая отмена успела бы дойти до файла B (условия нет: «ничего не случилось» ждать нечем)
@@ -162,7 +162,7 @@ try {
   check("таблица A показывает исходное значение после отмены", aTable.ok, `ячейка 0:0 = ${aTable.value}`)
 
   await activate(B, [A, C])
-  await pressWindowKey(page, "Control+z")
+  await pressWindowKey(page, "ControlOrMeta+z")
   const bUndone = await waitUntil(() => fileBaseFreqs(B.path), (aFreqs) => aFreqs[1] === String(B.base + 60), 20_000)
   check("КОНТРОЛЬ: Ctrl+Z во вкладке B отменяет правку B (отмена идёт в активную вкладку, а не «в A всегда»)",
     bUndone.ok && (await fileBaseFreqs(A.path))[0] === String(A.base), `B: ${bUndone.value.join(", ")}; A: ${(await fileBaseFreqs(A.path)).join(", ")}`)

@@ -1238,7 +1238,7 @@ try {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const undone = await waitFileBaseFreq(renamedPath, fixtureFreqBefore ?? "")
   check("ПЕРЕИМЕНОВАНИЕ: ОТМЕНА РАБОТАЕТ — Ctrl+Z вернул прежнее значение в НОВОМ файле",
     undone === fixtureFreqBefore,

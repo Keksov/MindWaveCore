@@ -239,7 +239,7 @@ try {
   // Якорь раундов — ДО набора: сегодня запись порождается самим набором (дебаунс от последней
   // буквы) и может уйти раньше Enter; после починки — Enter'ом. Оба случая позже этого якоря.
   const quietFrom = Date.now()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   for (const ch of quietName) await page.keyboard.press(ch === " " ? "Space" : ch)
   const typedQuiet = await nameInput.inputValue()
   check("набор по клавишам виден в поле", typedQuiet === quietName, `поле=«${typedQuiet}»`)
@@ -288,10 +288,10 @@ try {
   await baseCell.press("Enter")
   await pollUntil(() => baseCell.inputValue(), (aV) => aV === editedBase, 6000)
   await nameInput.click() // фокус в поле имени — хоткеи идут через поверхность View (как в repro)
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const afterUndo = await pollUntil(() => baseCell.inputValue(), (aV) => aV === originalBase, 6000)
   check("Ctrl+Z вернул ячейку (жест состоялся)", afterUndo === originalBase, `ячейка=«${afterUndo}»`)
-  await page.keyboard.press("Control+y")
+  await page.keyboard.press("ControlOrMeta+y")
   const afterRedo = await pollUntil(() => baseCell.inputValue(), (aV) => aV === editedBase, 6000)
   check("Ctrl+Y вернул правку (жест состоялся)", afterRedo === editedBase, `ячейка=«${afterRedo}»`)
   // НЕМЕДЛЕННО (ждали только значения ячейки — как в repro находки): имя одним вводом + Enter.

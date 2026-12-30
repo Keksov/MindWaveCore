@@ -161,7 +161,7 @@ try {
   // FR3.2 (корпус Forest): ожидание — ИСХОДНОЕ значение третьей точки, снятое до правок (before),
   // а не синтетическое 200: на реальном файле отмена честно возвращала 261.873, а проверка ждала
   // литерал из фикстуры.
-  await page2.keyboard.press("Control+z")
+  await page2.keyboard.press("ControlOrMeta+z")
   const undone = await waitFileValue(2, before[2]!)
   check("отмена ПОСЛЕ перезапуска возвращает предыдущее значение, а не ломает трек",
     undone[2] === before[2],

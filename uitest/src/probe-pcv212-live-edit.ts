@@ -119,7 +119,7 @@ try {
     check(`${aTag} контроль меры: два снимка без ввода совпадают`, pixelDiff(before, again, 0, before.cssW) === 0)
     check(`${aTag} до ввода «Отменить» серая (журнал песочницы пуст)`, !(await undoEnabled()))
     await aInput.click()
-    await page.keyboard.press("Control+A")
+    await page.keyboard.press("ControlOrMeta+A")
     await page.keyboard.type(aValue, { delay: 60 })
     const typed = await settled(aCanvas)
     const focused = await aInput.evaluate((aEl) => aEl === document.activeElement)

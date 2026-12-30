@@ -180,7 +180,7 @@ try {
     const active = document.activeElement
     if (active instanceof HTMLElement) active.blur()
   })
-  await page3.keyboard.press("Control+z")
+  await page3.keyboard.press("ControlOrMeta+z")
   const undone = await waitFileValue(1, before[1]!)
   check("отмена после перезапуска возвращает прежнее значение",
     undone[1] === before[1],

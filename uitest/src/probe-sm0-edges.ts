@@ -134,7 +134,7 @@ try {
   check("E1: порядок точек цел", (await checkScheduleInvariant(fixture)).length === 0)
 
   // Отмена ПОСЛЕ внешней правки — что именно она откатит?
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await page.waitForTimeout(SETTLE_MS + 1200)
   observe("файл после Ctrl+Z", (await freqsOf(fixture)).join(", "))
   check("E1: отмена не сломала порядок точек", (await checkScheduleInvariant(fixture)).length === 0)

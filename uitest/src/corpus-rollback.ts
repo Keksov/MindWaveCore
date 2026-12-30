@@ -286,7 +286,7 @@ let headAfter: string | null = null
     while (presses < 3000) {
       if (start.root !== null && lastHead === start.root) break
       for (let i = 0; i < 10; i += 1) {
-        await page.keyboard.press("Control+z")
+        await page.keyboard.press("ControlOrMeta+z")
         presses += 1
         await page.waitForTimeout(40)
       }

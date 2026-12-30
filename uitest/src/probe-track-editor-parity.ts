@@ -140,7 +140,7 @@ try {
   const broken = xmlText.replace(/volume_left="[^"]*"/u, 'volume_left="3"')
   check("подготовлен заведомо невалидный блок (volume_left=3)", broken !== xmlText)
   await cmContent.click()
-  await page.keyboard.press("Control+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.insertText(broken)
   const markerCount = await pollUntil(
     page,
@@ -170,7 +170,7 @@ try {
   // Фокус ВНУТРИ редактора (поле имени) — событие обязано попасть в поверхность 'track-editor',
   // то есть в слушатель, который живёт во View. guard 'always': Ctrl+Z в поле отменяет ПРАВКУ.
   await nameInput.click()
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   const afterUndo = await pollUntil(page, async () => await baseCell.inputValue(), (aV) => aV === originalBase)
   check(
     "Ctrl+Z из поля редактора отменил правку (слушатель во View, TD-D4)",
@@ -178,7 +178,7 @@ try {
     `${afterEdit} → ${afterUndo}`,
   )
   await nameInput.click()
-  await page.keyboard.press("Control+y")
+  await page.keyboard.press("ControlOrMeta+y")
   const afterRedo = await pollUntil(page, async () => await baseCell.inputValue(), (aV) => aV === editedBase)
   check("Ctrl+Y из поля редактора вернул правку", afterRedo === editedBase, `${afterUndo} → ${afterRedo}`)
 

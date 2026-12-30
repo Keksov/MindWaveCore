@@ -474,12 +474,12 @@ try {
   const dragSplitter = async (aIndex: number, aDx: number, aCtrl: boolean): Promise<void> => {
     const sp = page2.locator(".panel-dock__splitter--row").nth(aIndex)
     const r = await rectOf(sp)
-    if (aCtrl) await page2.keyboard.down("Control")
+    if (aCtrl) await page2.keyboard.down("ControlOrMeta")
     await page2.mouse.move(r.x + r.w / 2, r.y + r.h / 2)
     await page2.mouse.down()
     await page2.mouse.move(r.x + r.w / 2 + aDx, r.y + r.h / 2, { steps: 8 })
     await page2.mouse.up()
-    if (aCtrl) await page2.keyboard.up("Control")
+    if (aCtrl) await page2.keyboard.up("ControlOrMeta")
     await page2.waitForTimeout(300)
   }
   const widths = async (): Promise<{ tracks: Rect; journal: Rect; file: Rect }> => ({

@@ -169,7 +169,7 @@ export async function dragVertexToTime(
   const steps = Math.max(2, aOptions.steps ?? 8)
 
   await aPage.mouse.move(box.x + aHit.x, box.y + aHit.y)
-  await aPage.keyboard.down("Control")
+  await aPage.keyboard.down("ControlOrMeta")
   try {
     await aPage.mouse.down()
     // Первый шаг обязан превысить порог клика, иначе жест закроется как клик.
@@ -181,7 +181,7 @@ export async function dragVertexToTime(
     }
     await aPage.mouse.up()
   } finally {
-    await aPage.keyboard.up("Control")
+    await aPage.keyboard.up("ControlOrMeta")
   }
 }
 
