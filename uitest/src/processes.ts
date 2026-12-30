@@ -3,6 +3,7 @@
 // строке, воркер — по серверу-предку.
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { getPriority } from "node:os"
 
 import { descendantsOf } from "../../../HostKitCore/server/process-tree.ts"
 
@@ -20,7 +21,7 @@ export const PRIORITY_SETTLE_MS = WINDOWS ? 800 : 1_800
 
 export interface EngineProc {
   readonly pid: number
-  /** Класс Windows; в Linux и macOS nice 0 — «Normal», 19 — «Idle» (так их ставит render-pass.ts), иное — «nice N». */
+  /** Класс Windows; в Linux и macOS nice самого сценария — «Normal», 19 — «Idle» (его ставит render-pass.ts), иное — «nice N». */
   readonly priority: string
   readonly commandLine: string
 }
@@ -31,14 +32,15 @@ const powershell = (aScript: string): string =>
 const ps = (aColumns: string): readonly string[] =>
   (spawnSync("ps", ["-A", "-ww", "-o", aColumns], { encoding: "utf8", maxBuffer: 1 << 24, env: { ...process.env, LC_ALL: "C.UTF-8" } }).stdout ?? "").split("\n")
 
-const priorityOfNice = (aNice: string): string => aNice === "0" ? "Normal" : aNice === "19" || aNice === "20" ? "Idle" : `nice ${aNice}`
+/** Обычный — тот, с каким пришёл сам сценарий: движок его наследует, а машины CI с macOS работают на nice −10. */
+const priorityOfNice = (aNice: string, aOwn: number): string => aNice === String(aOwn) ? "Normal" : aNice === "19" || aNice === "20" ? "Idle" : `nice ${aNice}`
 
 /** Строки `pid nice команда` от `ps`: движки, чья командная строка содержит метку. */
-export const enginesInPs = (aLines: readonly string[], aMark: string): EngineProc[] =>
+export const enginesInPs = (aLines: readonly string[], aMark: string, aOwnNice = getPriority()): EngineProc[] =>
   aLines.flatMap((aLine) => {
     const m = /^\s*(\d+)\s+(-?\d+)\s+(.*)$/u.exec(aLine)
     if (m === null || !/^(\S*\/)?Gnaural(\s|$)/u.test(m[3]!) || !m[3]!.includes(aMark)) return []
-    return [{ pid: Number(m[1]), priority: priorityOfNice(m[2]!), commandLine: m[3]! }]
+    return [{ pid: Number(m[1]), priority: priorityOfNice(m[2]!, aOwnNice), commandLine: m[3]! }]
   })
 
 /** Живые движки, чья командная строка содержит метку песочницы (имя её каталога). */

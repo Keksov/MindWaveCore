@@ -15,7 +15,9 @@ test("движок узнаётся по имени программы и мет
     `  106   0 /home/u/Gnauralcity ${mark}`,
     "",
   ]
-  expect(enginesInPs(lines, mark).map((aProc) => [aProc.pid, aProc.priority])).toEqual([[101, "Normal"], [1022, "Idle"], [103, "nice 5"]])
+  expect(enginesInPs(lines, mark, 0).map((aProc) => [aProc.pid, aProc.priority])).toEqual([[101, "Normal"], [1022, "Idle"], [103, "nice 5"]])
+  // Обычный приоритет — свой: на машинах CI с macOS всё идёт на nice −10.
+  expect(enginesInPs(lines, mark, 5).map((aProc) => aProc.priority)).toEqual(["nice 0", "Idle", "Normal"])
   expect(ENGINE_NAME).toBe(process.platform === "win32" ? "Gnaural.exe" : "Gnaural")
 })
 
