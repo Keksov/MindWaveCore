@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 261,
+  "nextId": 262,
   "profiles": {
     "fast": [
       "T-85",
@@ -4941,13 +4941,13 @@
     },
     {
       "id": "T-246",
-      "title": "Флаги сборки SpectrumCore: в scripts/fpc-x64.cfg и cli/fpc-x64.cfg ровно один уровень оптимизации -O2 и есть -B, баты их не перекрывают",
+      "title": "Флаги сборки SpectrumCore: во всех четырёх конфигах (scripts/fpc-x64.cfg, cli/fpc-x64.cfg, Linux, macOS) ровно один уровень оптимизации -O2 и есть -B, баты их не перекрывают",
       "file": "../SpectrumCore/scripts/run-parity-tests.ps1",
       "cmd": "pwsh -NoProfile -File ../SpectrumCore/scripts/run-parity-tests.ps1 -Suite unit",
       "kind": "unit",
       "host": "mindwave",
       "state": "enabled",
-      "lastRun": "2026-12-28",
+      "lastRun": "2026-12-30",
       "lastResult": "pass",
       "flaky": 0,
       "guards": [
@@ -5190,6 +5190,23 @@
       "notes": "Заведён шагом LMX6.4 плана docs/linux-macos.",
       "guards": [
         "QA-I143"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-261",
+      "title": "Спектр равен эталонам Windows число в число: 48 случаев на любой из трёх систем",
+      "file": "../SpectrumCore/scripts/check-golden.ts",
+      "cmd": "server/bun.exe ../SpectrumCore/scripts/check-golden.ts",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 2,
+      "notes": "Заведён шагом LMX5.1 плана docs/linux-macos. Нужен собранный one-shot CLI. Под Windows то же, но с допуском, проверяет сьюта golden (T-91).",
+      "guards": [
+        "QA-I145"
       ],
       "state": "enabled",
       "lastRun": "2026-12-30",

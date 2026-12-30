@@ -181,6 +181,13 @@
       "decidedAt": "2026-12-30",
       "by": "claude",
       "rationale": "Владелец просит бекенд на маке и на Linux, а клиент — у себя на ноутбуке. Сервер не знает, кто к нему пришёл, и отдаёт файлы только своему компьютеру; открыть его в сеть значило бы завести вход и права. Туннель даёт то же без правки охранников. Обозреватель файлов слушает второй порт — HK_FS_BROWSER_PORT делает его известным заранее."
+    },
+    {
+      "id": "LMX-D26",
+      "title": "Спектр под unix: сверка с Windows точная, воркер берётся из папки сборки без бандла, файлы WAV не отображаются в память",
+      "decidedAt": "2026-12-30",
+      "by": "claude",
+      "rationale": "48 из 48 случаев равны до бита — допуск только скрыл бы ошибку. Вторая копия воркера в vendor/ хоста закрывала бы собой свежую сборку; бандл нужен готовому пакету для чужой машины, а его в плане нет. Отображённый файл, усечённый другим процессом, под unix убивает воркер. Подтверждает владелец на LMX5.7."
     }
   ],
   "steps": [
@@ -375,16 +382,27 @@
       "id": "LMX1.3",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "Аудит и подготовка SpectrumCore: LICENSE GPL-3.0-or-later, THIRD_PARTY.md, avtx bridge+tx в git, секреты и личные пути в дереве и истории, размер истории",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX0.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/LICENSE",
+        "SpectrumCore/THIRD_PARTY.md",
+        "SpectrumCore/.gitattributes",
+        "SpectrumCore/lib/.gitignore",
+        "SpectrumCore/lib/vendor/avtx"
+      ],
       "verify": "в чистом клоне `git ls-files` содержит avtx, и sha256 этих файлов равны нынешним в `lib/vendor`; две сборки воркера одного HEAD побайтно равны (A/A), и сборка после шага равна базе `LMX0.4`; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Чистый клон SpectrumCore: 10 файлов avtx в git, их sha256 равны файлам в lib/vendor (.gitattributes запрещает менять в них концы строк).",
+        "Воркер и one-shot CLI, собранные из чистого клона, побайтно равны установленным (воркер ae78e47d9fb8, CLI 134fef394c6f); до правок сборка HEAD равнялась им же (A/A).",
+        "Секретов в дереве и во всей истории (143 коммита) не найдено. Путей вида C:\\Users в дереве и в истории нет. Есть 126 файлов с путём C:\\projects\\KKMindWave — рабочая папка без имени пользователя, в эталонах поле inputFile. Адрес почты автора стоит в каждом коммите; чужой адрес один, в заголовке модуля uos.",
+        "История — 14 МБ, крупнейшие файлы по 1,5 МБ. LICENSE — GPL версии 3, THIRD_PARTY.md называет происхождение и лицензию каждой чужой части."
+      ]
     },
     {
       "id": "LMX1.4",
@@ -895,93 +913,133 @@
       "id": "LMX5.1",
       "phase": "5. SpectrumCore",
       "title": "Блобы Windows-эталонов: выгрузка из прогона golden, sha256 против 38 манифестов, место хранения по размеру, числовой сравнитель TS с замком на Windows-блобах",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX4.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/check-golden.ts"
+      ],
       "verify": "Все 38 sha256 совпали; замок сравнителя зелёный",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Блобы Windows (12,3 МБ) выгружены, все 38 sha256 совпали с манифестами. Хранить их не стали: сравнение точное, значения для него не нужны.",
+        "check-golden.ts под Windows: 48 из 48 за 1,5 с. Проверен на порче: другой sha256 в манифесте и одно изменённое число в текстовом эталоне дают код 2 и строку с названием случая."
+      ]
     },
     {
       "id": "LMX5.2",
       "phase": "5. SpectrumCore",
       "title": "Переносимые исходники SpectrumCore: cthreads во всех программах, имена библиотек и тексты ошибок (SPR-D2, включая UosSmoke), LINKLIB ucrt/ucrtbase только под WINDOWS",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/src",
+        "SpectrumCore/tests"
+      ],
       "verify": "Windows-бинари побайтно равны базе; пять суит; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Windows: воркер и one-shot CLI после правок побайтно прежние. Пять суит зелёные: kernel, unit (116, 13, 37, 21 и 405 проверок), golden, contract, ensure-range; бандл при прогоне шёл во временную папку.",
+        "Под unix исправлены: частота в mpg123 — C long, 32-битная запись портила стек, и MP3 не открывался; поиск библиотек — рядом с программой, в папках Homebrew, в системе; текст отказа называет пакет, а не «рядом с exe».",
+        "Ожидание потоков под unix: RTL из главного потока проверяет завершение раз в 100 мс. Теперь потоки сообщают событием. Набор отображения файлов на маке: 146 с → 2,5 с.",
+        "Отображения файлов под unix нет намеренно: усечённый во время чтения файл уронил бы воркер (SIGBUS). Анализ держит свою копию канала; тесты SpectrumCoreWavMapTests это знают и пропуски называют."
+      ]
     },
     {
       "id": "LMX5.3",
       "phase": "5. SpectrumCore",
       "title": "Каталоги сборки по цели (SPR-D3); Windows-раскладка не меняется",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/fpc-linux-x86_64.cfg",
+        "SpectrumCore/scripts/fpc-macos-arm64.cfg"
+      ],
       "verify": "пять суит под Windows — только неизменность (LMX-D11); сама правка доказывается в LMX5.6",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "build/linux-x86_64 и build/macos-arm64 — те же имена, по которым хосты ищут воркер; build/win64 не тронута, пять суит зелёные.",
+        "Флаги -O2 и -B новых конфигов держит та же проверка T-246, что и у fpc-x64.cfg."
+      ]
     },
     {
       "id": "LMX5.4",
       "phase": "5. SpectrumCore",
       "title": "FFTW 3.3.11 на unix: скачивание со сверкой sha256, опции Windows + -ffp-contract=off, CMake+Ninja на ВМ и на маке",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.3",
         "LMX3.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/build-spectrum.ts"
+      ],
       "verify": "libfftw3f.a собрана на ВМ и на маке, опции записаны",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "libfftw3f.a собрана на ВМ и на маке из fftw-3.3.11.tar.gz с сайта авторов, sha256 5630c24c…39a1 закреплена, содержимое равно нашей копии в lib/vendor.",
+        "Опции: float, без потоков, OpenMP и Fortran, без SIMD, -ffp-contract=off, Release. Готовая библиотека не пересобирается, пока не сменились опции или архив."
+      ]
     },
     {
       "id": "LMX5.5",
       "phase": "5. SpectrumCore",
       "title": "avtx-мост на unix (исходники в git с LMX1.3, -ffp-contract=off), сборка на ВМ и на маке",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.4",
         "LMX1.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/build-spectrum.ts"
+      ],
       "verify": "Библиотека моста собрана на ВМ и на маке",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "libavtx_bridge.a собрана на ВМ и на маке с -ffp-contract=off; пересобирается при правке любого файла lib/vendor/avtx. Тест ядра SpectrumCoreKernelTests зелёный на обоих."
+      ]
     },
     {
       "id": "LMX5.6",
       "phase": "5. SpectrumCore",
       "title": "build-spectrum.ts (воркер, one-shot, тестовые) и bundle-worker.ts: поставка библиотек на unix ($ORIGIN/@executable_path, спутники opusfile), бандл без .dll-имён, стадия «спектр» в bootstrap.ts",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/build-spectrum.ts",
+        "HostKitCore/scripts/bootstrap.ts",
+        "HostKitCore/scripts/prerequisites.ts",
+        "MindWaveCore/server/tsconfig.json",
+        "validate-qa.js"
+      ],
       "verify": "на Windows бинари побайтно равны базе, манифест совпадает во всех полях, кроме `generatedAtUtc`; на ВМ и на маке всё собирается; база SpectrumCore — 2026-12-28 (.lmx-baseline/2026-12-28-spectrumcore-adc); build-spectrum.ts собирает с теми же -O2 и -B, что fpc-x64.cfg (SWS-D2, SWS-D3), и проверка флагов T-246 охватывает и его",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "build-spectrum.ts собирает воркер и one-shot CLI (с --tests — и семь программ тестов): на ВМ и на маке первый раз 33 и 79 с, дальше около 5 с.",
+        "Бутстрап: стадия «воркер спектра» сразу за движком, код отказа 17; libmpg123 и opusfile — в списке системных пакетов. ./bootstrap.sh на ВМ целиком — код 0 за 5 с.",
+        "Программы тестов на ВМ зелёные все: FFT, CLI 116, ядро, bin-mapping 21, поток 13, чтение звука 37, отображение 314. На маке то же, кроме чтения Opus: библиотека не установлена. check-golden.ts — 48 из 48 на обоих.",
+        "Живой редактор в Chromium, бекенды на ВМ и на маке: общая волна, общий спектр обоих каналов, масштаб до 0,2 с, правка точки. Первая картина — 1,0 с на ВМ и 2,9 с на маке, пересчёт после правки — 3,1 и 3,5 с; ошибок нет, после закрытия страниц процессов воркера не осталось.",
+        "Windows: бинари побайтно прежние, HostKitCore 272 pass, typecheck программы сервера (теперь и SpectrumCore/scripts) и validate-qa зелёные. Полный набор GnauralCore не гонялся: в нём изменён один тест, он зелёный на трёх системах."
+      ]
     },
     {
       "id": "LMX5.7",
@@ -1639,6 +1697,16 @@
       "at": "2026-12-30",
       "step": "LMX6",
       "note": "Проверяемая версия (просьба владельца от 2026-12-30): бекенд Gnauralcity на ВМ и на маке, клиент — браузер на Windows через ssh-туннель, vm/kkmw-remote.ts. Прогон в Chromium на обоих: открыть пример с генератором, «Сохранить как», правка точки, Ctrl+S, отмена, повтор, перезагрузка страницы — содержимое файла верное; на ВМ ещё проигрывание и пауза (на маке звук не включался). Не работает: общая волна и спектры — нет воркера SpectrumCore (фаза 5); «Выход» в браузере сохраняет, но ничего не закрывает (LMX6.9)."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX7.1",
+      "note": "Из LMX5.6: тесты воркера в GnauralCore/server (spectrogram*) с настоящим воркером: ВМ 167 pass, 6 fail; мак 166 pass, 7 fail — до правки замка F-0164, теперь на один меньше. Остались четыре теста, ждущие отображения файла (его под unix нет), и ET1.2 про регистр пути. На маке ещё opus — там нет библиотеки opusfile."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX5.7",
+      "note": "Всё для остановки готово: 48 из 48 случаев спектра на Linux и на маке равны Windows до бита, программы тестов зелёные. Вопросы владельцу — LMX-D26 и разрешение поставить opusfile на мак."
     }
   ]
 }
