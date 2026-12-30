@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 264,
+  "nextId": 265,
   "profiles": {
     "fast": [
       "T-85",
@@ -5241,6 +5241,23 @@
       "notes": "Заведён шагом LMX6.9 плана docs/linux-macos. Ручка stop-server — в server/admin.test.ts.",
       "guards": [
         "QA-I147"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-264",
+      "title": "Сохранение документа: «только для чтения» и запрет папки — 403; вне Windows сохраняются права файла и ссылка",
+      "file": "../GnauralCore/server/gnaural-editor-readonly.test.ts",
+      "cmd": "bun run test (в GnauralCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 3,
+      "notes": "Файл — QF1; заведён шагом LMX7.2 плана docs/linux-macos. Случай с держателем файла — только Windows.",
+      "guards": [
+        "QA-I148"
       ],
       "state": "enabled",
       "lastRun": "2026-12-30",

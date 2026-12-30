@@ -1317,23 +1317,33 @@
       "id": "LMX7.1",
       "phase": "7. Тесты на платформах",
       "title": "Наборы GnauralCore переносимы: 39 файлов с C:\\/D:\\, ожидания рендера по LMX5.7, класс «требует устройства»",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.7",
         "LMX6.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/package.json",
+        "GnauralCore/server/gnaural-exe-locks.ts",
+        "GnauralCore/server/process-identity.ts",
+        "GnauralCore/server/audio-file-utils.ts",
+        "validate-qa.js"
+      ],
       "verify": "под Windows набор как в базе",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Windows: 3918 + 4 прошло, 0 красных, 97 с (прежде 170); три одиночных файла со звуком — 14 из 14. ВМ без звука — 112 с, мак — 88 с, код 0.",
+        "Найдены и исправлены два дефекта сервера вне Windows: пропавший файл за символической ссылкой отвечал 403 вместо 404 (macOS); время рождения процесса не читалось, и уборка временных рендеров не отличала живой процесс от чужого с тем же номером.",
+        "Один прогон Windows дал 6 красных: ENOMEM и сроки 5 с, свободно было 2,6 ГБ. Эти три файла отдельно и весь набор следом — зелёные."
+      ]
     },
     {
       "id": "LMX7.2",
       "phase": "7. Тесты на платформах",
       "title": "GnauralCore bun run test на ВМ (GNAURAL_AUDIO_TESTS=1, null-карта), красные — через QA-контур, против базы LMX6.1",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX7.1",
         "LMX4.6",
@@ -1342,30 +1352,45 @@
         "LMX6.5",
         "LMX6.8"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/gnaural-editor-store.ts",
+        "GnauralCore/server/gnaural-editor-readonly.test.ts",
+        "GnauralCore/server/gnaural-start-cancel.test.ts"
+      ],
       "verify": "Итог и разбор каждого красного в evidence",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ВМ, GNAURAL_AUDIO_TESTS=1, нулевая карта: два прогона подряд, оба 3861 + 14 прошло, 0 красных, 160 с. После правки сохранения — без звука 3870 + 4, 0 красных. База LMX6.1 была 26 + 18 красных.",
+        "Пропущенные проверки доступа включены вне Windows и нашли три дефекта сохранения: документ «только для чтения» молча перезаписывался; личный файл (600) становился видимым всем; документ-ссылка превращался в обычный файл, а настоящий оставался старым. Исправлено; на прежнем коде замки красные (3 из 4).",
+        "Красные gnaural-stdin-latency — остановки самой ВМ: независимый процесс в красном прогоне видел 101 паузу дольше 60 мс, худшая 3185 мс; в зелёных p90 0,5–0,8 мс.",
+        "Красный gnaural-start-cancel — порог оснастки: нулевая карта открывается за 18–22 мс, а тест звал шумом всё короче 20 мс. Вне Windows порог взят от шага её таймера — 5 мс."
+      ]
     },
     {
       "id": "LMX7.3",
       "phase": "7. Тесты на платформах",
       "title": "HostKitCore bun test, Gnauralcity typecheck и build, MindWave-сервер typecheck на ВМ",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.2",
         "LMX6.4",
         "LMX6.6",
         "LMX6.7"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/server/process-priority.ts"
+      ],
       "verify": "Итоги прогонов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ВМ: HostKitCore 280 прошло, 0 красных; Gnauralcity typecheck и build — код 0; typecheck сервера MindWave — код 0. Windows: HostKitCore 282, 0 красных.",
+        "Мак: 277 прошло; три красных требуют git-копии и всех репозиториев (там лежат только нужные папки) — их проверит CI. Gnauralcity typecheck и build — код 0.",
+        "Приоритет сервера поднимается только под Windows: в Linux и macOS его унаследовали бы рендеры, а без прав администратора система его и не даёт."
+      ]
     },
     {
       "id": "LMX7.4",
