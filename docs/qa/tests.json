@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 262,
+  "nextId": 264,
   "profiles": {
     "fast": [
       "T-85",
@@ -5207,6 +5207,40 @@
       "notes": "Заведён шагом LMX5.1 плана docs/linux-macos. Нужен собранный one-shot CLI. Под Windows то же, но с допуском, проверяет сьюта golden (T-91).",
       "guards": [
         "QA-I145"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-262",
+      "title": "Модификатор жестов и горячих клавиш — по системе клиента; ни один жест не смотрит на ctrlKey сам",
+      "file": "../HostKitCore/ui/app/client-modifier.test.ts",
+      "cmd": "bun run test (в HostKitCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 1,
+      "notes": "Заведён шагом LMX6.7 плана docs/linux-macos. Исключение — колесо: щипок тачпада браузер присылает как ctrlKey.",
+      "guards": [
+        "QA-I146"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-263",
+      "title": "bun run app: сборка нужна, когда исходник новее; браузер открывает система; занятый порт — отказ, а не второй сервер",
+      "file": "../HostKitCore/scripts/run-app.test.ts",
+      "cmd": "bun run test (в HostKitCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 1,
+      "notes": "Заведён шагом LMX6.9 плана docs/linux-macos. Ручка stop-server — в server/admin.test.ts.",
+      "guards": [
+        "QA-I147"
       ],
       "state": "enabled",
       "lastRun": "2026-12-30",

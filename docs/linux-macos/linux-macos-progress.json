@@ -186,8 +186,8 @@
       "id": "LMX-D26",
       "title": "Спектр под unix: сверка с Windows точная, воркер берётся из папки сборки без бандла, файлы WAV не отображаются в память",
       "decidedAt": "2026-12-30",
-      "by": "claude",
-      "rationale": "48 из 48 случаев равны до бита — допуск только скрыл бы ошибку. Вторая копия воркера в vendor/ хоста закрывала бы собой свежую сборку; бандл нужен готовому пакету для чужой машины, а его в плане нет. Отображённый файл, усечённый другим процессом, под unix убивает воркер. Подтверждает владелец на LMX5.7."
+      "by": "claude; подтверждено владельцем 2026-12-30",
+      "rationale": "48 из 48 случаев равны до бита — допуск только скрыл бы ошибку. Вторая копия воркера в vendor/ хоста закрывала бы собой свежую сборку; бандл нужен готовому пакету для чужой машины, а его в плане нет. Отображённый файл, усечённый другим процессом, под unix убивает воркер."
     }
   ],
   "steps": [
@@ -1064,31 +1064,40 @@
       "id": "LMX5.8",
       "phase": "5. SpectrumCore",
       "title": "Раннер суит по решению LMX5.7; бандл в Gnauralcity/server/vendor/spectrumcore/<dir>",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.7"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/run-tests.ts"
+      ],
       "verify": "Под Windows суиты как в базе",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "run-tests.ts: сборка с --tests, семь программ тестов и check-golden.ts одной командой; коды: 1 — не собрано или не та система, 2 — есть красные.",
+        "Пять суит Windows зелёные в тот же день, бинари с тех пор побайтно те же."
+      ]
     },
     {
       "id": "LMX5.9",
       "phase": "5. SpectrumCore",
       "title": "Суиты SpectrumCore на ВМ и на маке по решению LMX5.7",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.8"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore/scripts/run-tests.ts"
+      ],
       "verify": "Итоги прогонов в evidence",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ВМ и мак: 8 из 8, код 0. Чтение Opus на маке теперь тоже зелёное: поставлен opusfile 0.12_3, других пакетов установка не принесла."
+      ]
     },
     {
       "id": "LMX6.1",
@@ -1235,16 +1244,26 @@
       "id": "LMX6.7",
       "phase": "6. Переносимый TS-слой",
       "title": "Модификатор macOS (LMX-D16)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/ui/app/client-modifier.ts",
+        "HostKitCore/ui/app/client-modifier.test.ts",
+        "HostKitCore/ui/app/app-messages.ts",
+        "GnauralCore/ui/composables/editor-hotkeys.ts",
+        "GnauralCore/ui/components"
+      ],
       "verify": "Замки функции выбора модификатора; Windows-verify",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Правило в одном месте, client-modifier.ts: жесты и горячие клавиши принимают Ctrl и ⌘, подписи на маке клиента показывают ⌘ — в сообщениях обоих языков замена идёт при сборке словаря.",
+        "Живая страница с navigator.platform = MacIntel (Chromium под Windows): ⌘ с мышью двигает точку, ⌘Z отменяет, в файле — новое и прежнее значение.",
+        "GnauralCore ui 2913 pass, HostKitCore 280 pass, typecheck и сборка UI обоих хостов — код 0."
+      ]
     },
     {
       "id": "LMX6.8",
@@ -1271,16 +1290,28 @@
       "id": "LMX6.9",
       "phase": "6. Переносимый TS-слой",
       "title": "Браузерный режим (LMX-D3): штатный останов в admin.ts, «Выход», beforeunload, bun run app, проба перехватов сочетаний",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/scripts/run-app.ts",
+        "HostKitCore/scripts/run-app.test.ts",
+        "HostKitCore/server/admin.ts",
+        "HostKitCore/ui/shell/browser-exit.ts",
+        "HostKitCore/ui/shell/ShellExitScreen.vue",
+        "GnauralCore/ui/pages/AudioPage.vue"
+      ],
       "verify": "проба на Windows в Chromium; на «Ubuntu 24.02.2» — глазами владельца входит в приёмку",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Проба в Chromium под Windows через `bun run app`: «Выход» сразу после правки — правка в файле, экран через 1,4 с, сервер и сама команда завершились с кодом 0, порт свободен, плашки о потере связи нет.",
+        "Крестик сразу после правки — вопрос браузера, правка потом дописывается; после записи вкладка закрывается молча. Если что-то не записалось, «Выход» оставляет программу открытой и говорит об этом.",
+        "Занятый порт — отказ с кодом 1 и адресом, второго сервера нет.",
+        "ВМ и мак: `./bun run app` поднимает программу (на ВМ сам пересобрал устаревший интерфейс), останов — код 0. «Выход» в живой странице с ноутбука останавливает оба бекенда."
+      ]
     },
     {
       "id": "LMX7.1",
