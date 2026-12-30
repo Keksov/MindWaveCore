@@ -719,7 +719,7 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
   пространства): сравнение это учитывает, а не «находит». Цена — гигабайты загрузок и лимит
   GitHub API 60/ч — условие шага. Verify: Расхождения объяснены или устранены; цена загрузок записана. *(done)*
 - **LMX8.3** `.bat` → тонкие обёртки (бутстрап, init-host, сборка движка, сборка и бандл воркера).
-  Verify: полный Windows-verify, AppCore-запуск обоих хостов.
+  Verify: полный Windows-verify, AppCore-запуск обоих хостов. *(done)*
 - **LMX8.4** Правила: AGENTS.md/CLAUDE.md (CI — ручной, для macOS это и есть verify; доставка на ВМ;
   verify на платформах; корпус только на ВМ; закрепление Bun), README, указатели в GPR/SPR/FXT. Verify: validate-ledger.js; validate-qa.js.
 - **LMX8.5 PAUSE.** Владелец синхронизирует GitHub (`push-workspace.bat` + `git push` корня): только

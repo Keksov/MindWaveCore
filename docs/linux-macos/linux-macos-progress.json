@@ -1524,16 +1524,34 @@
       "id": "LMX8.3",
       "phase": "8. Windows на TS, правила, приёмка",
       "title": ".bat → тонкие обёртки (бутстрап, init-host, сборка движка, сборка и бандл воркера)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX8.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "win_x64-bootstrap.bat",
+        "HostKitCore/scripts/run-with-bun.bat",
+        "HostKitCore/scripts/init-host.bat",
+        "HostKitCore/scripts/bootstrap.ts",
+        "GnauralCore/cli/build_x64.bat",
+        "GnauralCore/cli/build.ts",
+        "SpectrumCore/scripts/build-spectrum.ts",
+        "SpectrumCore/scripts/bundle-worker.ts",
+        "SpectrumCore/scripts/bundle-worker.ps1",
+        "SpectrumCore/scripts/build_fftw_worker_probe_x64.bat",
+        "SpectrumCore/scripts/run-ts.bat"
+      ],
       "verify": "полный Windows-verify, AppCore-запуск обоих хостов",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Тонкими стали: win_x64-bootstrap.bat, init-host.bat, build_x64.bat движка, build_fftw_worker_probe_x64.bat и bundle-worker.ps1. Bun закреплённой версии им даёт новый run-with-bun.bat: берёт у хоста, иначе скачивает во временную папку. Коммиты: корень 8ddbcef, HostKitCore 6bcbc78, GnauralCore 6ca2a3f, SpectrumCore 20d69f6.",
+        "Gnaural.exe и SpectrumCoreFftwWorkerProbe.exe, собранные обёртками, совпали с прежними байт в байт; манифест раскладки отличается только датой. Раскладка прошла в оба хоста.",
+        "Чистый клон одного корня, без HostKitCore и без Bun: win_x64-bootstrap.bat дошёл до конца, код 0, 322 с. 17 сценариев отказа: коды прежние, кроме пустого bun-version — было 6, стало 2: без версии нечем запустить сам сценарий, так же отвечает bootstrap.sh.",
+        "Наборы под Windows: HostKitCore 285, GnauralCore 3921 и 4 (15 пропусков, звук выключен), сервер MindWave 133 — 0 красных. SpectrumCore: unit 7/7, golden 56/56, contract 115/115 дважды, в замке T-185, kernel и ensure-range зелёные. Типы и сборки UI обоих хостов и типы сервера — код 0.",
+        "AppCore: Gnauralcity/server/AppMain.exe — окно «Gnauralcity», сервер 3310 через 12 с, движок и воркер запущены; MindWaveCore/server/AppMain.exe (у владельца Mode=dev) — окно «MindWave», сервер 3300 и quasar 9000. Звук и спектрограмма в этих окнах глазами и ушами не проверялись."
+      ]
     },
     {
       "id": "LMX8.4",
@@ -1798,6 +1816,11 @@
       "at": "2026-12-30",
       "step": "LMX7.5",
       "note": "67 некорпусных сценариев зелёные на Linux; исправлен приоритет рендера вне Windows."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX8.3",
+      "note": "Windows ставится и собирается теми же TypeScript-сценариями, что Linux и macOS; .bat — только входы."
     }
   ]
 }

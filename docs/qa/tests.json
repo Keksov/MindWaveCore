@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 265,
+  "nextId": 267,
   "profiles": {
     "fast": [
       "T-85",
@@ -3846,7 +3846,7 @@
       ],
       "costSec": 6,
       "state": "enabled",
-      "lastRun": "2026-12-26",
+      "lastRun": "2026-12-30",
       "lastResult": "pass",
       "flaky": 2,
       "notes": "Заведён шагом CBW2.1 плана docs/contract-bundle-warn (CBW-D4) на /qa close F-0114. Сервер и UI не нужны: замок зовёт сьюту так же, как ночь (pwsh -NoProfile -File run-parity-tests.ps1 -Suite contract из SpectrumCore/scripts), с SPECTRUMCORE_BUNDLE_DESTDIR (CBW-D3) = временная папка %TEMP%/mindwave-uitest/contract-busy-bundle-* только у дочернего процесса; воркер запущен ИЗ неё и остановлен по записанному PID; копии хостов хэшируются (SHA-256 + mtime) до и после. corpusSafe:false — корпус не трогается; host — умолчание D31, хост не поднимается. 15 проверок, ~5-6 с. Красный на коде до CBW1.2 (run-parity-tests.ps1 и батник подменены копиями из SpectrumCore 3c16d0c, bundle-worker.ps1 с CBW-D3 на месте, файлы возвращены байт в байт): 6 непрошедших — сьюта exit 1, «worker build failed», «declared but never executed» на всех 10 блоках, WARN нет; свободная папка на том же коде — exit 0, то есть краснит именно занятость. Зелёный на текущем трижды (15/15). Нужна сборочная среда SpectrumCore (FPC из VendorsCore), как у T-94. 2026-12-24 (триаж): F-0159 — .bat SpectrumCore переведены в CRLF: с LF они ломались при кодовой странице 65001."
@@ -5035,7 +5035,7 @@
       ],
       "costSec": 4,
       "state": "enabled",
-      "lastRun": "2026-12-28",
+      "lastRun": "2026-12-30",
       "lastResult": "pass",
       "flaky": 0,
       "notes": "Заведён шагом ADC1.2 плана docs/aux-dst-crash (ADC-D4, ADC-D7). Каждый блок гоняет свой процесс воркера, после каждой команды ждёт ответ на ping. A1 — семь операций aux-transform на 7, 8, 9, 15, 16, 17, 64 числах (mdct-forward — на чётных); A2 — logicalLength больше входа, меньше входа, с шагом, длина выхода больше 32 бит; J1 — глубина JSON до 200 000 и скобки в строках; L1 — в импорте exe нет msvcrt.dll, api-ms-win-crt-heap есть. Красный на прежнем коде: DST с 8 чисел — выход 0xC0000374, глубина — 0xC0000005, L1 — msvcrt.dll. С исправленным Pascal, но прежней линковкой красны только A1 (DST) и L1: 100/115. Выводы — uitest/artifacts/f0180-2026-12-27 (contract-red.txt, contract-mid.txt). Значения DST сверяет T-96."
@@ -5275,6 +5275,40 @@
       "guards": [
         "QA-I148"
       ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-265",
+      "title": "Перепись процессов сценариев в Linux и macOS: движок узнаётся по имени программы и метке песочницы, чужая метка — отказ",
+      "file": "server/uitest-processes.test.ts",
+      "cmd": "bun run test (в MindWaveCore/server)",
+      "costSec": 1,
+      "notes": "Заведён шагом LMX7.4 плана docs/linux-macos. Ошибка разбора `ps` не видна сама: «движков нет» — то, чего сценарий и ждёт в конце.",
+      "guards": [
+        "QA-I149"
+      ],
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-266",
+      "title": "Вне Windows рендер становится фоновым только после секунды без спроса",
+      "file": "../GnauralCore/server/render-pass.test.ts",
+      "cmd": "bun run test (в GnauralCore)",
+      "costSec": 2,
+      "notes": "Заведён шагом LMX7.5 плана docs/linux-macos: три случая про отложенное снижение приоритета.",
+      "guards": [
+        "QA-I149"
+      ],
+      "kind": "unit",
+      "host": "mindwave",
       "state": "enabled",
       "lastRun": "2026-12-30",
       "lastResult": "pass",
