@@ -48,6 +48,8 @@ const SILENCE_MS = RENDER_STALL_MS + P + DELIVERY_MS
 /** Страховка от зависания прогона (не порог качества): потолок качества — по следу. */
 const SAFETY_MS = 900_000
 const CONTROL = "ForestControl.gnaural"
+/** С 2026-12-28 движок собран с -O2: на всех потоках слой готов за 28 с, и старый срок в 32 с не проверялся бы. */
+const ENGINE_THREADS = 2
 
 const PORT = uitestPort(3477)
 if (withdrawSandboxDirEnv()) say("[сценарий] снимаю HK_SANDBOX_DIR: сценарий пишет свои фикстуры")
@@ -221,7 +223,7 @@ async function traceOfSets(aSandbox: SandboxServer, aMark: number, aFile: string
 const seed = await readFile(await corpusGnauralPath())
 const stretched = Buffer.from(stretch(seed.toString("latin1")), "latin1")
 const sandboxDir = join(tmpdir(), "mindwave-uitest", `score-levels-wait-${Date.now()}-${process.pid}`)
-const { sandbox, fixture } = await forestSandbox(PORT, sandboxDir, { "ForestMeditation.gnaural": stretched, [CONTROL]: seed })
+const { sandbox, fixture } = await forestSandbox(PORT, sandboxDir, { "ForestMeditation.gnaural": stretched, [CONTROL]: seed }, ENGINE_THREADS)
 const control = join(dirname(fixture), CONTROL)
 info(`хост ${sandbox.host.id}, порт ${PORT}; растянутый ${basename(fixture)}, контроль ${CONTROL}`)
 const browser = await chromium.launch({ headless: true })
