@@ -867,16 +867,22 @@
       "id": "LMX4.7",
       "phase": "4. Движок Gnaural",
       "title": "Движок на маке владельца: сборка, стенд LMX4.1, офлайн-рендер трёх примеров и дамп, замер расхождения, чтение FLAC, загрузка PortAudio без воспроизведения; живой звук не проверяется (треб. 22)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX4.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/cli/fpc-macos-arm64.cfg"
+      ],
       "verify": "Замеры в evidence; расхождение не подгоняется",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Мак (M1), build.ts: движок и три генератора собраны. Рендер и дамп всех трёх примеров побайтно равны Windows-базе 2026-12-29-pre (дамп — с точностью до CR). Расхождения нет.",
+        "Стенд, звуковые библиотеки, флаги и кириллические пути: 22 pass, 3 skip (регистр — только Linux; подмена библиотек — только Windows), 0 fail. FLAC пишется и читается настоящей libsndfile 1.2.2 из Homebrew.",
+        "PortAudio 19.7.0 грузится тем же кодом, что у движка (GnauralSoundLibs), из /opt/homebrew/lib; устройство не открывалось. Живой звук не проверялся (треб. 22)."
+      ]
     },
     {
       "id": "LMX5.1",
