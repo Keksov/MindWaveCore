@@ -1647,16 +1647,19 @@
       "id": "LMX8.5",
       "phase": "8. Windows на TS, правила, приёмка",
       "title": "PAUSE: владелец синхронизирует GitHub (push-workspace.bat + git push корня) перед приёмкой",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX8.4"
       ],
       "artifacts": [],
       "verify": "ahead = 0 по всем девяти репо",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-12-30: «да, закрой LMX7.7 и LMX8.4 и отправь всё в main». По нему пушил Claude, а не push-workspace.bat.",
+        "После отправки во всех девяти репозиториях ahead = 0 и behind = 0. CI на main запущен: https://github.com/Keksov/KKMindWave/actions/runs/52834392324."
+      ]
     },
     {
       "id": "LMX8.6",
@@ -1924,6 +1927,11 @@
       "at": "2026-12-30",
       "step": "LMX8.4",
       "note": "Правила для Linux и macOS записаны в AGENTS.md, CLAUDE.md и README; старые планы указывают на этот."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX8.5",
+      "note": "Всё отправлено в main; осталась приёмка LMX8.6."
     }
   ]
 }
