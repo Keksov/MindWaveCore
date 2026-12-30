@@ -25,6 +25,7 @@
 // тест хоста без корпуса (или с непосеянным) — отказ, прогон не начат.
 //
 // Запуск: node src/corpus-runner.ts [--only=T-03,T-04] [--skip=T-15]
+//         node src/corpus-runner.ts --no-corpus=gnauralcity [--shard=1/4]   — машина без корпуса (CI, LMX7.7)
 import { spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createWriteStream, existsSync } from "node:fs"
@@ -34,6 +35,7 @@ import { fileURLToPath } from "node:url"
 
 import { corpusOf, persistSectionDiff, PROJECT_FILE_NAME, type HostCorpus, type ProjectPersistFile } from "./corpus-host.ts"
 import { DEFAULT_HOST_ID, hasCorpus, uiDiagTrailFor, uitestHost } from "./hosts.ts"
+import { needsCorpus, shardOf, withoutCorpus } from "./runner-selection.ts"
 import type { UiDiagTrail } from "./ui-diag-trail.ts"
 import { SANDBOX_DIR_ENV, UITEST_HOST_ENV } from "./uitest-env.ts"
 
@@ -42,7 +44,9 @@ const testsJsonPath = resolve(uitestDir, "..", "docs", "qa", "tests.json")
 
 const arg = (aName: string): string | undefined =>
   process.argv.find((aArg) => aArg.startsWith(`--${aName}=`))?.split("=").slice(1).join("=")
-const only = arg("only")?.split(",").map((aS) => aS.trim()).filter((aS) => aS !== "")
+const noCorpusHost = arg("no-corpus")
+const shard = arg("shard")
+if (shard !== undefined && noCorpusHost === undefined) throw new Error("--shard делит только набор --no-corpus: корпус и порт у остальных общие")
 const skip = new Set(arg("skip")?.split(",").map((aS) => aS.trim()) ?? [])
 
 interface TestEntry {
@@ -70,6 +74,9 @@ interface TestEntry {
    * без него берёт MindWave (D31: «по умолчанию — MindWave») и говорит об этом строкой.
    */
   readonly host?: string
+  /** LMX7.7: песочница своя, но дорожку сценарий копирует из корпуса (runner-selection.ts). */
+  readonly corpusTrack?: boolean
+  readonly state?: string
   /** LMX7.4: системы, где тест имеет смысл (`process.platform`); нет поля — любая. Причина — рядом, в `platformReason`. */
   readonly platforms?: readonly string[]
   readonly platformReason?: string
@@ -84,6 +91,11 @@ const byId = new Map(testsJson.tests.map((aT) => [aT.id, aT]))
 // FR3.4 (владелец 2026-08-12: «набор тестов, которые должны долго гоняться ночью или по запросу,
 // включая UI тесты»): профиль выбирается флагом, а не прибит к full. Неизвестное имя — ошибка сразу,
 // а не тихий пустой прогон.
+const noCorpus = noCorpusHost === undefined ? undefined : withoutCorpus(testsJson.tests, noCorpusHost, process.platform)
+const only = noCorpus === undefined
+  ? arg("only")?.split(",").map((aS) => aS.trim()).filter((aS) => aS !== "")
+  : (shard === undefined ? noCorpus : shardOf(noCorpus, shard)).map((aT) => aT.id)
+if (only?.length === 0) throw new Error("ни один сценарий не выбран")
 const profileName = arg("profile") ?? "full"
 const profileFromJson = testsJson.profiles[profileName]
 if (only === undefined && profileFromJson === undefined) {
@@ -125,10 +137,10 @@ for (const test of plan) {
     planProblems.push(`${test.id}: ${error instanceof Error ? error.message : String(error)}`)
     continue
   }
-  if (!isCorpusMode(test)) continue
+  if (!needsCorpus(test)) continue
   if (!hasCorpus(host)) {
     planProblems.push(
-      `${test.id}: корпусный тест (corpusSafe не false) на хосте «${host}», у которого нет корпуса uitest — ` +
+      `${test.id}: корпусный тест (corpusSafe не false или corpusTrack) на хосте «${host}», у которого нет корпуса uitest — ` +
         `объявите его в HOST_CORPORA (uitest/src/hosts.ts) и посейте, либо запишите тесту corpusSafe:false с причиной (GCY-D31)`,
     )
   } else if (!existsSync(corpusOf(host).metaPath)) {
