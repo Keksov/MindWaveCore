@@ -234,7 +234,7 @@ try {
   }
   if (picks.length !== 3) throw new Error(`не набрались три голоса (кандидатов ${candidates.length})`)
   for (const p of picks) {
-    console.log(`  · голос #${p.voice.id} ${p.voice.audioFilePath.split("\\").pop()}: центроид ${p.hz.toFixed(1)} Гц, положение на шкале проекта ${p.unit.toFixed(3)}; запуск ${p.launch.entry.startSec.toFixed(2)} с, звучит ${p.launch.playSec.toFixed(2)} с`)
+    console.log(`  · голос #${p.voice.id} ${p.voice.audioFilePath.split(/[\\/]/u).pop()}: центроид ${p.hz.toFixed(1)} Гц, положение на шкале проекта ${p.unit.toFixed(3)}; запуск ${p.launch.entry.startSec.toFixed(2)} с, звучит ${p.launch.playSec.toFixed(2)} с`)
   }
   const gaps = [picks[1]!.unit - picks[0]!.unit, picks[2]!.unit - picks[1]!.unit]
   check("три голоса различаются сильно (шаг по шкале проекта ≥ 0.15)", gaps.every((aG) => aG >= 0.15), gaps.map((aG) => aG.toFixed(3)).join(", "))

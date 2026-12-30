@@ -186,7 +186,7 @@ async function compareWithEngine(aTag: string, aSandbox: { baseUrl: string }, aF
     const r = await fetch(`${aSandbox.baseUrl}/api/audio/clip-summary?path=${encodeURIComponent(v.audioFilePath)}`)
     summaries[v.audioFilePath] = await r.json()
   }
-  const single = pcm.find((v) => !v.muted && v.audioFilePath.endsWith("\\21Nature.wav")) ?? pcm.find((v) => !v.muted)!
+  const single = pcm.find((v) => !v.muted && v.audioFilePath.split(/[\\/]/u).pop() === "21Nature.wav") ?? pcm.find((v) => !v.muted)!
   const t0 = Date.now()
   const renderSingle = await soloLevels(aSandbox, aFixture, [single.id])
   const renderMix = await soloLevels(aSandbox, aFixture, mix)

@@ -97,8 +97,10 @@ export async function waitFor<T>(aRead: () => Promise<T>, aOk: (aValue: T) => bo
   }
 }
 
+/** Имя клипа из пути голоса: путь — в виде СЕРВЕРА, на Linux и macOS с прямой чертой. */
+export const clipNameOf = (aVoice: ScheduleVoice): string => aVoice.audioFilePath.split(/[\\/]/u).pop() ?? ""
 export const pcmVoice = (aVoices: readonly ScheduleVoice[], aClip: string): ScheduleVoice => {
-  const voice = aVoices.find((aV) => aV.typeIndex === PCM_TYPE_INDEX && aV.audioFilePath.endsWith(`\\${aClip}`))
+  const voice = aVoices.find((aV) => aV.typeIndex === PCM_TYPE_INDEX && clipNameOf(aV) === aClip)
   if (voice === undefined) throw new Error(`нет голоса ${aClip}`)
   return voice
 }

@@ -157,7 +157,7 @@ try {
     if (tip.split("\n").filter((aL) => aL.trim() !== "").length > 1) more = tip
   }
   const hidden = more.split("\n").map((aL) => aL.trim()).filter((aL) => aL !== "")
-  const known = new Set(pcm.map((aV) => aV.audioFilePath.split("\\").pop()))
+  const known = new Set(pcm.map((aV) => aV.audioFilePath.split(/[\\/]/u).pop()))
   check("[3] «Клипы» 30 голосов: подсказка «+N» перечисляет несколько разных файлов Forest",
     hidden.length >= 2 && hidden.length < pcm.length && new Set(hidden).size === hidden.length && hidden.every((aN) => known.has(aN)),
     `${hidden.length}: ${hidden.slice(0, 4).join(", ")}${hidden.length > 4 ? ", …" : ""}`)

@@ -62,7 +62,7 @@ try {
     }
   }
   if (quiet === null) throw new Error("в окне нет клипа с тишиной после себя")
-  info(`тишина: голос ${quiet.voice.id} (${quiet.voice.audioFilePath.split("\\").pop()}) на ${quiet.silenceSec.toFixed(3)} с`)
+  info(`тишина: голос ${quiet.voice.id} (${quiet.voice.audioFilePath.split(/[\\/]/u).pop()}) на ${quiet.silenceSec.toFixed(3)} с`)
 
   const lanes = [
     volumeLane(1, binaural.id), lane(2, [binaural.id, long.id], "base"), lane(3, [long.id], "clips"),

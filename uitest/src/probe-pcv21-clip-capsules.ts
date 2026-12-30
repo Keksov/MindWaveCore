@@ -125,7 +125,7 @@ try {
   const voices = await waitFor(() => scheduleVoices(page1), (aV) => aV.length > 0, 60_000)
   check("расписание Forest загружено", voices.length === 31, `голосов ${voices.length}`)
   const binaural = voices.find((aV) => aV.typeIndex !== 2)
-  const pcm = voices.find((aV) => aV.typeIndex === 2 && aV.audioFilePath.endsWith(`\\${CLIP}`))
+  const pcm = voices.find((aV) => aV.typeIndex === 2 && aV.audioFilePath.split(/[\\/]/u).pop() === CLIP)
   if (pcm === undefined || binaural === undefined) throw new Error(`нет голоса ${CLIP}`)
   await waitFor(async () => projectId, (aId) => aId !== null, 30_000)
   if (projectId === null) throw new Error("id проекта не пойман")
