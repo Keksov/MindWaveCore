@@ -136,10 +136,12 @@ try {
         await sleep(OPEN_GAP_MS)
       }
       // Ждём ИСХОДА: оборванный рендер в снимок уже не попадёт и до конца не дойдёт — его ждать нечего.
-      const together = await waitUntil(() => renderProcs(sandboxDirName),
+      const seen = new Set<string>()
+      const states = (aProcs: readonly RenderProc[]): string => files.map((aFile, i) => `${i + 1}=${prioOf(aProcs, aFile)}`).join(", ")
+      const together = await waitUntil(async () => { const procs = await renderProcs(sandboxDirName); seen.add(states(procs)); return procs },
         (aProcs) => prioOf(aProcs, first) === "Idle" && prioOf(aProcs, second) === "Idle" && prioOf(aProcs, shown) === "Normal", 10_000, 50)
       check(`[1] ${mode}: в одном снимке ОС рендеры ушедших в фон — Idle, показанной — Normal`, together.ok,
-        files.map((aFile, i) => `${i + 1}=${prioOf(together.value, aFile)}`).join(", "))
+        together.ok ? states(together.value) : `снимки: ${[...seen].join(" | ")}`)
       const ended = await waitUntil(async () => { await trail.pump(); return files.every((aFile) => renderLines(aFile, mark, FINISHED).length + renderLines(aFile, mark, ABORTED).length > 0) }, (aOk) => aOk, 120_000, 200)
       await waitNoRenders(`[1] ${mode}: рендеры кончились`)
       check(`[1] ${mode}: первые два понижены как ФОНОВЫЕ, показанный — нет`,
@@ -265,7 +267,7 @@ try {
       gone.ok && lines.every((aLine) => aLine.includes(`file=${files[0]!.stem}.gnaural `)), `за ${gone.ms} мс: ${short(lines)}`)
     check("[4] вытеснение пришло без новой регистрации анализа", lines.length > 0 && registered.length === 0, short(registered))
     check("[4] показанный третий цел: кадр на месте, запросов к вытесненному анализу после вытеснения нет",
-      await showsMark(page, files[2]!.stem) && await frameDrawn(page) && lastEviction >= 0 && trail.since(lastEviction, /request for unknown analysis/u).length === 0)
+      (await waitFrame(page, files[2]!, 15_000)).ok && lastEviction >= 0 && trail.since(lastEviction, /request for unknown analysis/u).length === 0)
     info(`decodedMB перед вытеснениями: ${lines.map((aLine) => /decodedMB=(\d+)/u.exec(aLine)?.[1]).join(", ")}`)
   })
 } finally {
