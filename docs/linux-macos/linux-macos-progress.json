@@ -1412,18 +1412,28 @@
       "id": "LMX7.5",
       "phase": "7. Тесты на платформах",
       "title": "52 некорпусных аудио-сценария gnauralcity на ВМ (серийно)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX7.4",
         "LMX7.2",
         "LMX6.9"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/render-pass.ts",
+        "GnauralCore/server/render-pass.test.ts",
+        "MindWaveCore/uitest/src/processes.ts",
+        "vm/kkmw-vm.ts"
+      ],
       "verify": "Итог прогона в evidence",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Прогон на ВМ (Ubuntu 24.04, 4 ядра, 4 ГБ), хост gnauralcity: зелёные все 67 некорпусных аудио-сценариев. Первый проход — T-22…T-226, 55 из 58; красные T-118, T-215, T-226 исправлены; второй проход — эти три и остальные девять; T-229 — отдельно, 259 с. (В плане стояло 52: опись с тех пор выросла.)",
+        "Найдена и исправлена ошибка продукта: вне Windows приоритет процесса нельзя вернуть без прав администратора, и рендер, один раз ставший фоновым, оставался медленным, когда его файл открывали. Теперь вне Windows приоритет снижается только после секунды без спроса (GnauralCore 97f6eb3); под Windows поведение прежнее.",
+        "Стенд ВМ дополнен: файл подкачки 4 ГБ (без него система убивала раннер в T-229) и диск 24 ГБ под /tmp (`kkmw-vm.ts scratch`; без него рендеру не хватало места).",
+        "Под Windows после правок зелёные T-118, T-138, T-215, T-226 и 74 теста render-pass и соседей."
+      ]
     },
     {
       "id": "LMX7.6",
@@ -1464,33 +1474,51 @@
       "id": "LMX8.1",
       "phase": "8. Windows на TS, правила, приёмка",
       "title": "Windows-режим bootstrap.ts (зовёт .bat MindWave-частей и Windows-сборок FPC и FFTW)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX5.6",
         "LMX4.5",
         "LMX2.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/scripts/bootstrap.ts",
+        "HostKitCore/scripts/prerequisites.ts",
+        "HostKitCore/scripts/prerequisites.test.ts",
+        "VendorsCore/MindWave/scripts/win_sdk_download.bat"
+      ],
       "verify": "Прогон на Windows-клоне в scratchpad",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "bootstrap.ts на чистом Windows-клоне из локальных копий репозиториев: первый прогон остановился кодом 5 — win_sdk_download.bat звал unzip.bat по голому имени (исправлено, VendorsCore f8c6f7e); повторный продолжил с этого места и дошёл до конца, код 0, 201 с. Предупреждения — три ожидаемых: SDK NeuroSky и AppCore двух хостов (их в рабочем пространстве нет).",
+        "Добавлено: проверка git и powershell до первого шага (код 2, как у .bat) и строка в конце, если воркер спектров не собран. Тесты бутстрапа — 23, 0 красных."
+      ]
     },
     {
       "id": "LMX8.2",
       "phase": "8. Windows на TS, правила, приёмка",
       "title": "Паритет .bat и .ts на чистом клоне из локальных bundle: список исключений, замер двух сборок одного исходника, сценарии отказа, FPC не по --latest, воркер и AppCore учтены",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX8.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "win_x64-bootstrap.bat",
+        "HostKitCore/scripts/bootstrap.ts",
+        "VendorsCore/fpc/scripts/win_x64/fpc_release_setup.bat"
+      ],
       "verify": "Расхождения объяснены или устранены; цена загрузок записана",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Два чистых клона, один поднят .bat (255 с), другой .ts; сравнены 56 331 файл (в node_modules — размеры, в остальном sha256). Различаются 43: 42 промежуточных файла компилятора и архив Bun. Gnaural.exe и BodyMonitor.exe совпали байт в байт.",
+        "Промежуточные файлы объяснены замером: 37 .ppu отличаются двумя байтами — временем файла исходника; при одинаковом времени исходников они совпадают. 5 .a (библиотеки импорта) несут время сборки и различаются даже у двух сборок в одной папке.",
+        "Список исключений: .git, время файлов, .ppu и .a в cli/build/**/dcu, node_modules/.cache, MindWaveCore/server/tmp/bun/bun-windows-x64.zip (54 МБ: .bat хранит скачанный архив, .ts копирует Bun, которым запущен). .bat клонирует одну ветку, .ts — все.",
+        "Сценарии отказа: 17 поломок в обоих клонах — неверные ключи, нет git, не клонируется репозиторий, испорченные hosts.json, bun-version и package.json, отказ каждого вложенного скрипта; коды выхода совпали все.",
+        "FPC берётся по закреплённому тегу, не по --latest. Цена загрузок чистого клона: архив FPC около 150 МБ, Bun 54 МБ, SDK 9,4 МБ, SimpleBLE и пакеты npm; попутно исправлено, что архив FPC скачивался заново при каждом запуске."
+      ]
     },
     {
       "id": "LMX8.3",
@@ -1765,6 +1793,11 @@
       "at": "2026-12-30",
       "step": "LMX5.7",
       "note": "Всё для остановки готово: 48 из 48 случаев спектра на Linux и на маке равны Windows до бита, программы тестов зелёные. Вопросы владельцу — LMX-D26 и разрешение поставить opusfile на мак."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX7.5",
+      "note": "67 некорпусных сценариев зелёные на Linux; исправлен приоритет рендера вне Windows."
     }
   ]
 }
