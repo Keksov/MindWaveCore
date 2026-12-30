@@ -52,8 +52,14 @@ if (profileIds === undefined) {
 const plannedIds = only === undefined ? profileIds : only.split(",").map((aS) => aS.trim())
 
 // Порядок: дешёвые наборы и сборка, затем суиты SpectrumCore (pwsh + пересборка FPC), затем корпус.
-const plannedSpectrum = spectrumSteps.filter((aStep) => (aStep.locks ?? []).some((aId) => plannedIds.includes(aId)))
-const steps: readonly Step[] = withVerify ? [...verifySteps, ...plannedSpectrum, uiStep] : [uiStep]
+const spectrumLocks = spectrumSteps.flatMap((aStep) => aStep.locks ?? [])
+const spectrumPlanned = spectrumLocks.some((aId) => plannedIds.includes(aId))
+const plannedSpectrum = spectrumSteps.filter((aStep) =>
+  aStep.locks === undefined ? spectrumPlanned : aStep.locks.some((aId) => plannedIds.includes(aId)))
+const allSteps: readonly Step[] = withVerify ? [...verifySteps, ...plannedSpectrum, uiStep] : [uiStep]
+const fitsPlatform = (aStep: Step): boolean => aStep.platforms === undefined || aStep.platforms.includes(process.platform)
+const steps = allSteps.filter(fitsPlatform)
+const otherPlatform = allSteps.filter((aStep) => !fitsPlatform(aStep))
 const uiCostSec = plannedIds.reduce((aSum, aId) => aSum + (testsJson.tests.find((aT) => aT.id === aId)?.costSec ?? 0), 0)
 // Верификационная часть меряна руками: typecheck+build ≈ 1 мин, три набора ≈ 2 мин (2026-08-17:
 // server 51 с, GnauralCore 40 с, ui 1 с).
@@ -61,6 +67,7 @@ const estimateMin = Math.round((uiCostSec + (withVerify ? 180 : 0)) / 60)
 
 console.log(`ночной прогон: ${steps.length} шагов, ${only === undefined ? `профиль ${profile}` : `тесты ${only}`} (${plannedIds.length} шт.), оценка ≈ ${estimateMin} мин`)
 for (const step of steps) console.log(`  · ${step.id.padEnd(24)} ${step.title}`)
+for (const step of otherPlatform) console.log(`  – ${step.id.padEnd(24)} не для этой системы (${process.platform})`)
 if (dry) process.exit(0)
 
 const runDir = join(uitestDir, "artifacts", `night-${new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19)}`)
@@ -82,6 +89,7 @@ const run = (aStep: Step): Promise<{ code: number; ms: number; tail: string }> =
     }
     child.stdout.on("data", take)
     child.stderr.on("data", take)
+    child.on("error", (aError) => { take(Buffer.from(`[night-run] ${aStep.cmd} не запустился: ${aError.message}\n`)) })
     child.on("close", (aCode) => {
       const full = chunks.join("")
       void writeFile(join(runDir, `${aStep.id}.log`), full).catch(() => undefined)

@@ -16,7 +16,6 @@
 // вовсе, и замок упирается в собственную страховку от пустого прогона, ничего не проверив.
 //
 // Запуск: node src/probe-render-concurrency.ts [--headed]
-import { execSync } from "node:child_process"
 import { copyFile, mkdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -25,6 +24,7 @@ import { chromium } from "playwright"
 
 import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
+import { engineProcs } from "./processes.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
 
@@ -55,25 +55,9 @@ const sandboxName = basename(bigDir)
 const OPEN_RENDER_CEILING_MS = 240_000
 
 /** Живые процессы рендера прямо сейчас: pid -> командная строка (по ней видно, ЧТО он рендерит). */
-const liveRenders = (): Map<number, string> => {
-  const found = new Map<number, string>()
-  try {
-    const out = execSync(
-      "powershell -NoProfile -Command \"Get-CimInstance Win32_Process -Filter \\\"Name='Gnaural.exe'\\\" | " +
-      "ForEach-Object { $_.ProcessId.ToString() + '|' + $_.CommandLine }\"",
-      { encoding: "utf8", timeout: 10_000 },
-    )
-    for (const line of out.split(/\r?\n/u)) {
-      const [pid, ...rest] = line.trim().split("|")
-      // Только рендеры ЭТОЙ песочницы (её имя — в путях командной строки): чужой Gnaural.exe не ответ на вопрос.
-      const cmd = rest.join("|")
-      if (pid !== undefined && /^\d+$/u.test(pid) && cmd.includes(sandboxName)) found.set(Number(pid), cmd)
-    }
-  } catch {
-    // перепись не удалась — пропускаем такт, а не роняем замер
-  }
-  return found
-}
+const liveRenders = (): Map<number, string> =>
+  // Только рендеры ЭТОЙ песочницы (её имя — в путях командной строки): чужой движок не ответ на вопрос.
+  new Map(engineProcs(sandboxName).map((aProc) => [aProc.pid, aProc.commandLine]))
 
 interface Seen { readonly pid: number; readonly cmd: string; readonly from: number; to: number }
 

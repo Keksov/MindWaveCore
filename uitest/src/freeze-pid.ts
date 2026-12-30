@@ -1,7 +1,7 @@
 // score-levels-wait SLW2.2 (SLW-D17) — заморозка/разморозка процесса по PID для замка застоя (scenario-render-stall.ts).
 // Раннер uitest — node, `bun:ffi` ему недоступен: сценарий запускает ЭТОТ скрипт под bun.exe хоста (host.bunExe):
 //   bun.exe freeze-pid.ts suspend|resume <pid>
-// Печатает одну строку JSON: {"ok":true,"action":"suspend","pid":123,"status":0} (status — NTSTATUS, 0 = успех).
+// В Linux и macOS — SIGSTOP и SIGCONT. Печатает одну строку JSON: {"ok":true,"action":"suspend","pid":123,"status":0} (status — NTSTATUS, 0 = успех).
 // Код выхода 0 — успех, 1 — процесс не открыт или NTSTATUS ≠ 0, 2 — неверные аргументы.
 // Код под bun зовёт `freezePid` прямо: запуск отдельного bun.exe на занятой машине длится секунды.
 import { dlopen, FFIType } from "bun:ffi"
@@ -12,6 +12,14 @@ export type FreezeAction = "suspend" | "resume"
 
 /** Заморозить или разморозить процесс; `ok` — ядро подтвердило. */
 export const freezePid = (action: FreezeAction, pid: number): { readonly ok: boolean; readonly status?: number; readonly error?: string } => {
+  if (process.platform !== "win32") {
+    try {
+      process.kill(pid, action === "suspend" ? "SIGSTOP" : "SIGCONT")
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: String(error) }
+    }
+  }
   const kernel32 = dlopen("kernel32.dll", {
     OpenProcess: { args: [FFIType.u32, FFIType.i32, FFIType.u32], returns: FFIType.ptr },
     CloseHandle: { args: [FFIType.ptr], returns: FFIType.i32 },

@@ -19,6 +19,7 @@
 //   редактор = файл → Ctrl+Z возвращает прежнее время.
 //   [4] refs.json держит открытым на чтение ДРУГОЙ процесс и отпускает через 200 мс: append отвечает 200 после ухода
 //       держателя, указатель обновлён. Предпосылка на месте: голый rename поверх refs.json при держателе отказывает.
+//       Только Windows: на Linux и macOS открытый файл замене не мешает, и ждать ухода держателя нечего (LMX7.5).
 // До LFJ1.1 (старый Gnaural.exe через GNAURAL_EXE) падают [2] и [3], до LFJ1.2 (version-log-store.ts копией) — [4].
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
@@ -255,7 +256,8 @@ async function busyRefsRound(): Promise<void> {
 
 try {
   for (const round of ROUNDS) await journalRound(round)
-  await busyRefsRound()
+  if (process.platform === "win32") await busyRefsRound()
+  else info(`[4] пропущен: на ${process.platform} открытый другим процессом файл замене не мешает`)
   say("")
   check("ошибок страницы нет", pageErrors.length === 0, pageErrors.join(" | "))
 } finally {

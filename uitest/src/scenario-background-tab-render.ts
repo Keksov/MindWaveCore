@@ -37,6 +37,7 @@ import {
   check, closeTab, editBaseFreq, finish, frameDrawn, gnauralXml, info, newRunMark, openAppWindow, openTrackEditor, removeOwnSandbox,
   renderProcs, say, showsMark, sleep, startTrail, waitUntil, type AppWindow, type AppWindowOptions, type RenderProc,
 } from "./et-scenario-kit.ts"
+import { PRIORITY_RETURNS } from "./processes.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
@@ -176,7 +177,7 @@ try {
     await closeTab(page, third.path)
     const shown = await waitUntil(() => showsMark(page, first.stem), (aOk) => aOk, 15_000, 50)
     check("[2] предусловие: третья закрыта и брошена, показана первая", shown.ok && await waitLine(third, returned, ABANDONED, 10_000))
-    const raised = await waitUntil(() => renderProcs(sandboxDirName), (aProcs) => prioOf(aProcs, first) === "Normal", 15_000, 50)
+    const raised = await waitUntil(() => renderProcs(sandboxDirName), (aProcs) => !PRIORITY_RETURNS || prioOf(aProcs, first) === "Normal", 15_000, 50)
     await trail.pump()
     check("[2] рендер показанной вернулся на обычный приоритет (строка спроса и класс процесса ОС), процесс тот же",
       raised.ok && procOf(raised.value, first)?.pid === pid && renderLines(first, returned, NORMAL).length > 0,

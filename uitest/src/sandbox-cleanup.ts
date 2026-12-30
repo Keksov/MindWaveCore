@@ -22,10 +22,11 @@
 //
 // Модуль без побочных действий при импорте: обработчик выхода ставит installSandboxCleanup. Замок —
 // MindWaveCore/server/uitest-sandbox-cleanup.test.ts.
-import { spawnSync } from "node:child_process"
 import { existsSync, lstatSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
+
+import { killProcessTreeSync } from "../../../HostKitCore/server/process-tree.ts"
 
 /** Корень своих песочниц прогонов. */
 export const SANDBOX_ROOT = join(tmpdir(), "mindwave-uitest")
@@ -195,7 +196,7 @@ export function createSandboxCleanup(aOptions: SandboxCleanupOptions): SandboxCl
       for (const pids of owned.values()) {
         for (const livePid of pids) {
           const pid = livePid()
-          if (pid !== undefined) spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" })
+          if (pid !== undefined) killProcessTreeSync(pid)
         }
       }
       const kept: string[] = []

@@ -7,7 +7,7 @@
 //       в след другого хоста (песочница уже доказала проводку на старте; здесь — что не перепутан файл);
 //   (3) данные — в песочнице: корень данных сервера — `<sandbox>/localappdata/<dataRootName>`, страница
 //       хоста (`route` реестра) заводит в нём проект, корней других хостов в песочнице нет, а настоящий
-//       `%LOCALAPPDATA%\<dataRootName>` не тронут;
+//       (`%LOCALAPPDATA%\<dataRootName>`, на Linux и macOS `~/.<dataroot>`) не тронут;
 //   (4) ключи вида — с префиксом хоста (GCY-D22: `configureHostKeys` в boot-файле хоста), с префиксом
 //       другого хоста — ни одного.
 //
@@ -16,6 +16,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
+import { homedir } from "node:os"
 import { join } from "node:path"
 
 import { chromium } from "playwright"
@@ -57,9 +58,11 @@ if (ownPrefix === undefined) {
 console.log(`[host-check] хост процесса: ${processHostId()} (${host.title}); сервер ${host.serverDir}`)
 
 /** Снимок настоящего корня данных хоста: есть ли, mtime корня и его projects, список проектов. */
-const realDataRoot = process.env["LOCALAPPDATA"] === undefined ? null : join(process.env["LOCALAPPDATA"], host.dataRootName)
+const localAppData = process.env["LOCALAPPDATA"] ?? ""
+// То же правило, что `defaultUserDataRoot` сервера (GnauralCore/server/project-store.ts).
+const realDataRoot = localAppData === "" ? join(homedir(), `.${host.dataRootName.toLowerCase()}`) : join(localAppData, host.dataRootName)
 const snapshotRealRoot = (): string => {
-  if (realDataRoot === null || !existsSync(realDataRoot)) return "нет"
+  if (!existsSync(realDataRoot)) return "нет"
   const projects = join(realDataRoot, "projects")
   const list = existsSync(projects) ? readdirSync(projects).sort() : []
   return JSON.stringify({
@@ -166,7 +169,7 @@ try {
 }
 
 const realAfter = snapshotRealRoot()
-check(`настоящий %LOCALAPPDATA%\\${host.dataRootName} не тронут`, realAfter === realBefore, realDataRoot ?? "LOCALAPPDATA не задан")
+check(`настоящий корень данных ${host.dataRootName} не тронут`, realAfter === realBefore, `${realDataRoot}: ${realBefore === "нет" ? "нет" : "есть"}`)
 
 console.log(failures === 0 ? `sandbox-host-check (${host.id}): OK` : `sandbox-host-check (${host.id}): ${failures} FAILURES`)
 process.exit(failures === 0 ? 0 : 1)

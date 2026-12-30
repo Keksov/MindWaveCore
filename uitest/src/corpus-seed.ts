@@ -16,7 +16,6 @@
 // corpus-host.ts (ими пользуется раннер), типы и сверка персиста оттуда же реэкспортируются. У хоста без
 // объявленного корпуса импорт этого модуля ГРОМКО отказывает: посеять, откатить или открыть корпус, которого
 // нет, — значит молча работать на чужом.
-import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
@@ -33,6 +32,7 @@ import {
   type ProjectPersistFile,
 } from "./corpus-host.ts"
 import { HOST_CORPORA, processHostId } from "./hosts.ts"
+import { commandLineOf } from "./processes.ts"
 import { checkScheduleInvariant } from "./schedule-invariant.ts"
 
 export {
@@ -139,6 +139,9 @@ async function seed(aSourceDir: string, aReseed: boolean): Promise<void> {
 // остановленном сервере. Дальше — штатная цепочка: corpus-seed-persist (снимок посева), corpus-warmup, пре-ролл.
 //
 // Запуск: HK_UITEST_HOST=<хост> node src/corpus-seed.ts --from-host=<хост-источник>
+/** `files/<Проект>/<файл>` — место файла в корпусе: сам корпус мог приехать копией с другой системы (LMX-D19). */
+const seedTail = (aPath: string): string => aPath.split(/[\\/]/u).slice(-3).join("/").toLowerCase()
+
 async function seedFromHost(aFromHostId: string): Promise<void> {
   const toHostId = processHostId()
   const say = (aLine: string): void => console.log(`[corpus --from-host] ${aLine}`)
@@ -188,7 +191,7 @@ async function seedFromHost(aFromHostId: string): Promise<void> {
   let keep: Record<string, unknown> = {}
   for (const folder of Object.keys(sourceMeta.persist.projects)) {
     const seeded = JSON.parse(await readFile(join(source.persistSeedDir, folder, PROJECT_FILE_NAME), "utf8")) as ProjectPersistFile
-    if (resolve(seeded.source?.path ?? "").toLowerCase() !== resolve(sourceGnaural).toLowerCase()) continue
+    if (seedTail(seeded.source?.path ?? "") !== seedTail(sourceGnaural)) continue
     persistFolder = folder
     keep = Object.fromEntries(Object.entries(seeded.sections).filter(([aName]) => PERSIST_KEEP_SECTIONS.has(aName)))
   }
@@ -237,11 +240,7 @@ async function seedFromHost(aFromHostId: string): Promise<void> {
     opened = (await response.json()) as { id?: string }
     if (!response.ok || typeof opened.id !== "string") throw new Error(`POST /api/projects/open: ${response.status} ${JSON.stringify(opened)}`)
     // Останов — по PID этого сервера, со сверкой его командной строки: гасим ровно свой bun хоста, не чужой.
-    const commandLine = sandbox.pid === undefined ? "" : spawnSync(
-      "powershell",
-      ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${sandbox.pid}").CommandLine`],
-      { encoding: "utf8" },
-    ).stdout.trim()
+    const commandLine = sandbox.pid === undefined ? "" : commandLineOf(sandbox.pid)
     const ownServer = commandLine.toLowerCase().includes(sandbox.host.bunExe.toLowerCase()) && commandLine.includes(sandbox.host.serverEntry)
     say(`сервер песочницы PID ${String(sandbox.pid)}: ${commandLine}`)
     if (!ownServer) throw new Error(`PID ${String(sandbox.pid)} — не сервер хоста ${sandbox.host.id} (${sandbox.host.bunExe} ${sandbox.host.serverEntry}): останов отменён`)
@@ -249,8 +248,9 @@ async function seedFromHost(aFromHostId: string): Promise<void> {
     await sandbox.stop()
   }
   if (sandbox.pid !== undefined) {
-    const alive = spawnSync("powershell", ["-NoProfile", "-Command", `[bool](Get-Process -Id ${sandbox.pid} -ErrorAction SilentlyContinue)`], { encoding: "utf8" }).stdout.trim()
-    if (alive !== "False") throw new Error(`сервер PID ${sandbox.pid} после останова жив (${alive}): остановлено`)
+    // Убитому процессу система ещё дописывает конец: ждём, но недолго.
+    for (const deadline = Date.now() + 5_000; commandLineOf(sandbox.pid) !== "" && Date.now() < deadline;) await new Promise((aResolve) => setTimeout(aResolve, 100))
+    if (commandLineOf(sandbox.pid) !== "") throw new Error(`сервер PID ${sandbox.pid} после останова жив: остановлено`)
   }
   say(`проект заведён сервером: ${opened.id}; сервер остановлен`)
 

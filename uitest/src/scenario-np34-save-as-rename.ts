@@ -66,7 +66,7 @@
 //
 // Запуск: node src/scenario-np34-save-as-rename.ts [--headed]
 import { spawnSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { chmodSync, existsSync } from "node:fs"
 import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
@@ -446,16 +446,24 @@ async function formFailureText(aPage: Page): Promise<string> {
   return (await banner.innerText()).trim()
 }
 
-/** Буква диска, которого на этой машине нет: на неё «сохранить» нельзя по построению. */
-function missingDriveLetter(): string | null {
+/** Правила имени и путей — той системы, где работает сервер песочницы, то есть этой (LMX-D17). */
+const ON_WINDOWS = process.platform === "win32"
+
+/** Папка вне песочницы, куда «сохранить» нельзя по построению: диск, которого нет; на Linux и macOS — корень системы. */
+function unreachableDir(): string | null {
+  if (!ON_WINDOWS) return "/np73"
   for (const letter of "QRSTUVWXYZ") {
-    if (!existsSync(`${letter}:\\`)) return letter
+    if (!existsSync(`${letter}:\\`)) return `${letter}:\\np73`
   }
   return null
 }
 
-/** Папка песочницы, в которую текущему пользователю запрещено ДОБАВЛЯТЬ файлы (icacls, Everyone). */
+/** Папка песочницы, в которую текущему пользователю запрещено ДОБАВЛЯТЬ файлы (icacls, Everyone; на Linux и macOS — права 555). */
 function denyWrite(aDir: string, aDeny: boolean): boolean {
+  if (!ON_WINDOWS) {
+    chmodSync(aDir, aDeny ? 0o555 : 0o755)
+    return process.getuid?.() !== 0 // root пишет и сюда: запрета нет
+  }
   // Только «создать файл» и «создать папку» (WD, AD): полное (W) несёт SYNCHRONIZE и запрещает даже
   // перечислить папку — замерено первой редакцией пробы (EPERM на scandir).
   const args = aDeny ? [aDir, "/deny", "*S-1-1-0:(WD,AD)"] : [aDir, "/remove:d", "*S-1-1-0"]
@@ -1495,16 +1503,19 @@ try {
   // (а) Негодное имя: «Создать» серая, поле называет причину — до всякого запроса.
   await newFolderButton.click({ timeout: 20_000 })
   await waitSingleNewFolderForm(page)
-  await newFolderField(page).fill("CON")
+  const badName = ON_WINDOWS ? "CON" : "а/б" // имя устройства — запрет Windows, «/» — запрет Linux и macOS
+  await newFolderField(page).fill(badName)
   // Сама подпись, а не её контейнер: ЗАМЕРЕНО (разовая проба np716-diag) — на время анимации у поля
   // ДВА `.q-field__messages`, первый (уходящий) пуст, и `.first()` читал пустоту при живой подписи.
   const conAlert = page.locator('.q-dialog .q-field__messages [role="alert"]').first()
   await conAlert.waitFor({ timeout: 10_000 }).catch(() => undefined)
-  check("ИМЯ «CON»: «Создать» серая — имя устройства Windows не уходит на сервер",
+  check(`ИМЯ «${badName}»: «Создать» серая — негодное имя не уходит на сервер`,
     await newFolderOk(page).isDisabled())
   const conMessage = (await conAlert.innerText().catch(() => "")).trim()
-  check("ИМЯ «CON»: поле называет причину по-русски",
-    conMessage === "Имя папки «CON» недопустимо в Windows (точка или пробел в конце, имя устройства).", conMessage)
+  check(`ИМЯ «${badName}»: поле называет причину по-русски`,
+    conMessage === (ON_WINDOWS
+      ? "Имя папки «CON» недопустимо (точка или пробел в конце, имя устройства)."
+      : "Символ / в имени файла или папки запрещён."), conMessage)
 
   // (б) Занятое имя — отказ ЖИВОГО сервера (EEXIST → reason «exists»), подпись по-русски, форма снова
   // открыта с набранным именем: владелец правит имя, а не начинает заново.
@@ -1603,13 +1614,13 @@ try {
   // юнитом (project-store.test.ts, «нет диска» БЕЗ забора). Здесь — что отказ забора дошёл до формы
   // словами интерфейса. Диск взят несуществующим нарочно: даже если забор пропадёт, сценарий ничего
   // не запишет вне песочницы (а сама пропажа забора красит T-07, sandbox-check.ts).
-  const letter = missingDriveLetter()
-  if (letter === null) {
+  const outside = unreachableDir()
+  if (outside === null) {
     info("свободной буквы диска Q..Z нет — ветка «вне забора» пропущена")
   } else {
-    await submitProjectName(page, `${letter}:\\np73\\Диск NP73`)
+    await submitProjectName(page, join(outside, "Диск NP73"))
     const driveText = await formFailureText(page)
-    check(`ВНЕ ЗАБОРА (${letter}:\\np73) — «нет доступа на запись…», по-русски`,
+    check(`ВНЕ ЗАБОРА (${outside}) — «нет доступа на запись…», по-русски`,
       driveText === ACCESS_TEXT, driveText)
   }
 
@@ -1619,7 +1630,7 @@ try {
   const locked = denyWrite(lockedDir, true)
   try {
     if (!locked) {
-      info("icacls не поставил запрет записи — ветка «нет прав» пропущена")
+      info("запрет записи не поставлен — ветка «нет прав» пропущена")
     } else {
       await submitProjectName(page, join(lockedDir, "Замок NP73"))
       const accessText = await formFailureText(page)

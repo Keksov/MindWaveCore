@@ -142,7 +142,7 @@ export function uitestHost(aId: string): UitestHost {
     uiDirRel: entry.uiDir,
     uiDir: join(workspaceDir, entry.uiDir),
     serverDir,
-    bunExe: join(serverDir, "bun.exe"),
+    bunExe: join(serverDir, process.platform === "win32" ? "bun.exe" : "bun"),
     serverEntry: SERVER_ENTRY,
     publicIndexHtml: join(serverDir, "public", "index.html"),
     uiDiagPath: join(serverDir, "var", "ui-diag.log"),

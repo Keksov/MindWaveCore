@@ -201,7 +201,7 @@ async function compareWithEngine(aTag: string, aSandbox: { baseUrl: string }, aF
   const inFile = join(sandboxDir, `model-${aTag}-in.json`)
   const outFile = join(sandboxDir, `model-${aTag}-out.json`)
   await writeFile(inFile, JSON.stringify({ schedule: aSchedule, summaries, mix, single: single.id, buckets, bucketSec: 0.05 }))
-  const bunExe = fileURLToPath(new URL("../../server/bun.exe", import.meta.url))
+  const bunExe = sandbox.host.bunExe
   const t1 = Date.now()
   const run = spawnSync(bunExe, [fileURLToPath(import.meta.url), "--model", inFile, outFile], { encoding: "utf8", timeout: 300_000, maxBuffer: 64 * 1024 * 1024 })
   if (run.status !== 0) throw new Error(`модель (bun) упала: ${run.status} ${run.stderr}${run.stdout}`)

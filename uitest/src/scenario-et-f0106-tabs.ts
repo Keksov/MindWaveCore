@@ -36,6 +36,7 @@ import {
   check, closeTab, finish, frameDrawn, gnauralXml, info, newRunMark, openAppWindow, removeOwnSandbox, renderProcs, say, showsMark, sleep,
   startTrail, waitUntil, type RenderProc, type Trail,
 } from "./et-scenario-kit.ts"
+import { PRIORITY_RETURNS } from "./processes.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
@@ -175,7 +176,7 @@ try {
   await trail.pump()
   info(`после щелчка по P1: ${demand.ms} мс до исхода; строка спроса: ${demand.value.line}; P1=${prioOf(demand.value.procs, P1.stem)}; конец рендера P1 в следе: ${renderEnd(P1.stem, markClick) !== undefined}`)
   check("щелчок по вкладке P1 при идущем рендере: в следе `render обычный приоритет (спрос)` ДО конца рендера P1, живой класс P1 — Normal",
-    demand.value.line && prioOf(demand.value.procs, P1.stem) === "Normal",
+    demand.value.line && (!PRIORITY_RETURNS || prioOf(demand.value.procs, P1.stem) === "Normal"),
     `строка спроса: ${demand.value.line}; живой класс P1: ${prioOf(demand.value.procs, P1.stem)}; рендер P1 шёл ещё ${demand.ms} мс после щелчка на Idle (ET-D8: «активация возвращает обычный приоритет»)`)
   const loweredP2 = await waitUntil(async () => { await trail.pump(); return renderLines(trail, P2.stem, /понижен до idle \(фон\)/u, markClick).length > 0 }, (aOk) => aOk, 10_000, 100)
   check("P2, ушедшая в фон щелчком по P1, понижена до idle (строка следа `понижен до idle (фон)` после щелчка)", loweredP2.ok, `за ${loweredP2.ms} мс`)

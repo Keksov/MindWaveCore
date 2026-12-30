@@ -10,7 +10,7 @@
 // тесты РАЗНЫХ хостов и берёт корпус каждого по id — отсюда. Импорт этого модуля ничего не читает и не
 // бросает; отказ «у хоста нет корпуса» — в `corpusOf`.
 import { readdir, readFile } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { join, win32 } from "node:path"
 import { createHash } from "node:crypto"
 
 import { corpusDirFor, uitestHost } from "./hosts.ts"
@@ -112,7 +112,8 @@ export function corpusOf(aHostId: string): HostCorpus {
     readMeta,
     gnauralPath: async () => {
       const meta = await readMeta()
-      return join(dir, "files", basename(meta.source), meta.gnauralName)
+      // win32: путь посева мог быть записан под Windows, а корпус — приехать копией на ВМ (LMX-D19); он режет и «/».
+      return join(dir, "files", win32.basename(meta.source), meta.gnauralName)
     },
     listProjects: async () => {
       const projects: CorpusProject[] = []

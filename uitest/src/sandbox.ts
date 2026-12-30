@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url"
 // поэтому ворота достаются всем сценариям разом, а новый не может забыть их подключить. Подробности
 // и правило падения — в самом console-gate.ts.
 import "./console-gate.ts"
+import { killProcessTree } from "../../../HostKitCore/server/process-tree.ts"
 import { processHost, uiDiagTrailFor, type UitestHost } from "./hosts.ts"
 import { installSandboxCleanup, SANDBOX_ROOT } from "./sandbox-cleanup.ts"
 import type { UiDiagTrail } from "./ui-diag-trail.ts"
@@ -157,7 +158,7 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
     throw new Error(`${host.publicIndexHtml} отсутствует — соберите UI хоста ${host.id}: cd ${host.uiDirRel} && bun run build`)
   }
   if (!existsSync(host.bunExe)) {
-    throw new Error(`${host.bunExe} отсутствует — установите хост ${host.id}: HostKitCore/scripts/init-host.bat ${host.serverDir}`)
+    throw new Error(`${host.bunExe} отсутствует — установите хост ${host.id}: HostKitCore/scripts/init-host${process.platform === "win32" ? ".bat" : ".sh"} ${host.serverDir}`)
   }
   if (!(await portIsFree(port))) {
     throw new Error(`порт ${port} уже занят — останови процесс или задай HK_UITEST_PORT`)
@@ -238,8 +239,7 @@ export async function startSandboxServer(aOptions: SandboxOptions = {}): Promise
   const stop = async (): Promise<void> => {
     if (!exited && child.pid !== undefined) {
       // Убиваем ДЕРЕВО процессов: bun мог породить gnaural/ffmpeg-детей (правило: не оставлять сирот).
-      const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
-      await new Promise((aResolve) => killer.on("exit", aResolve))
+      await killProcessTree(child.pid)
     }
     await new Promise((aResolve) => serverLog.end(aResolve))
   }

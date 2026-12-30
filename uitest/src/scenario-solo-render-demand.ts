@@ -33,7 +33,6 @@
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-solo-render-demand.ts [--headed]
-import { execFileSync } from "node:child_process"
 import { writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -41,6 +40,7 @@ import { basename, join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { firstOpen, openForest, putSection } from "./pcm-clip-kit.ts"
+import { engineProcs as gnauralProcesses, PRIORITY_SETTLE_MS } from "./processes.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -139,21 +139,6 @@ const spectraState = async (aPage: Page): Promise<SpectraState> =>
   }, NO_ANALYSIS)
 const allDrawn = (aState: SpectraState): boolean => aState.colors.length > 0 && aState.colors.every((aCount) => aCount >= DRAWN_COLORS)
 
-/** Процессы Gnaural.exe, чья командная строка содержит метку песочницы: PID и класс приоритета ОС. */
-const gnauralProcesses = (aMark: string): Array<{ pid: number; priority: string }> => {
-  const script =
-    `Get-CimInstance Win32_Process -Filter "Name='Gnaural.exe'" | Where-Object { $_.CommandLine -like '*${aMark}*' } | ` +
-    `ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($null -ne $p) { '{0} {1}' -f $_.ProcessId, $p.PriorityClass } }`
-  const out = execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" })
-  return out
-    .split(/\r?\n/u)
-    .map((aLine) => aLine.trim())
-    .filter((aLine) => aLine !== "")
-    .map((aLine) => {
-      const [pid, priority] = aLine.split(" ")
-      return { pid: Number(pid), priority: priority ?? "?" }
-    })
-}
 
 const trailCursor = createUiDiagCursor(uiDiagTrail)
 const lines: string[] = []
@@ -227,6 +212,7 @@ try {
   // Дать последним открытиям дойти до сервера и отменам — до пропуска, и сразу мерить ОС.
   await sleep(800)
   const seriesEnd = Date.now()
+  await sleep(PRIORITY_SETTLE_MS - 800)
   const processes = gnauralProcesses(sandboxMark)
   await pumpTrail()
   say(`    серия: ${CLICKS} щелчков за ${seriesEnd - seriesStart} мс; наборы ${path.map(labelOf).join(" → ")}; Gnaural.exe песочницы: ${processes.map((aP) => `${aP.pid}:${aP.priority}`).join(" ") || "нет"}`)

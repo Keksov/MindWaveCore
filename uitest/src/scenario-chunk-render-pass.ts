@@ -31,7 +31,6 @@
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-chunk-render-pass.ts [--headed]
-import { execFileSync } from "node:child_process"
 import { writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -40,6 +39,7 @@ import { chromium, type Page } from "playwright"
 
 import { editBaseFreq, openTrackEditor } from "./et-scenario-kit.ts"
 import { firstOpen, openForest, putSection } from "./pcm-clip-kit.ts"
+import { engineProcs as gnauralProcesses, PRIORITY_RETURNS, PRIORITY_SETTLE_MS } from "./processes.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -135,21 +135,6 @@ const lane1Print = async (aPage: Page): Promise<Print | null> =>
   })
 const showPrint = (aP: Print | null): string => (aP === null ? "нет холста" : `${aP.w}x${aP.h} sha ${aP.sha}`)
 
-/** Процессы Gnaural.exe, чья командная строка содержит метку песочницы: PID и класс приоритета ОС (как в T-200). */
-const gnauralProcesses = (aMark: string): Array<{ pid: number; priority: string }> => {
-  const script =
-    `Get-CimInstance Win32_Process -Filter "Name='Gnaural.exe'" | Where-Object { $_.CommandLine -like '*${aMark}*' } | ` +
-    `ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($null -ne $p) { '{0} {1}' -f $_.ProcessId, $p.PriorityClass } }`
-  const out = execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" })
-  return out
-    .split(/\r?\n/u)
-    .map((aLine) => aLine.trim())
-    .filter((aLine) => aLine !== "")
-    .map((aLine) => {
-      const [pid, priority] = aLine.split(" ")
-      return { pid: Number(pid), priority: priority ?? "?" }
-    })
-}
 const showProcesses = (aList: ReadonlyArray<{ pid: number; priority: string }>): string => aList.map((aP) => `${aP.pid}:${aP.priority}`).join(" ") || "нет"
 
 const trailCursor = createUiDiagCursor(uiDiagTrail)
@@ -221,7 +206,7 @@ try {
   // ---- скрыть дорожки 2–7 ----
   const hideFrom = lines.length
   for (const id of HIDDEN_LANES) await page.locator(`[data-gtrack-lane-bar="${id}"] .lane-view__eye`).click()
-  await sleep(800)
+  await sleep(PRIORITY_SETTLE_MS)
   const afterHide = gnauralProcesses(sandboxMark)
   await pumpTrail()
   say(`    скрыты дорожки ${HIDDEN_LANES.join(", ")}; Gnaural.exe песочницы сразу после: ${showProcesses(afterHide)}`)
@@ -269,7 +254,8 @@ try {
   check(withdrawnWaiters.length >= hiddenInFlight && withdrawnProducers.length >= hiddenInFlight,
     `[2] ждущие кусков скрытых графиков отозваны: в пропуске ${withdrawnWaiters.length}, производители сессии ${withdrawnProducers.length} (нужно ≥ ${hiddenInFlight}) — ${strip(withdrawnWaiters[0])}`)
   const demoted = ownChunk(sinceHide, "понижен до idle (брошен)")
-  check(demoted.length >= hiddenInFlight, `[2] куски скрытых брошены и понижены до idle: ${demoted.length} (нужно ≥ ${hiddenInFlight}) — ${strip(demoted[0])}`)
+  if (!PRIORITY_RETURNS) say(`    [2] понижений до idle ${demoted.length}: на ${process.platform} сервер ждёт секунду, кусок успевает кончиться или оборваться — не проверяется`)
+  else check(demoted.length >= hiddenInFlight, `[2] куски скрытых брошены и понижены до idle: ${demoted.length} (нужно ≥ ${hiddenInFlight}) — ${strip(demoted[0])}`)
   const aborted = ownChunk(sinceHide, "ОБОРВАН брошенный (третий)")
   const abortNeed = Math.max(0, hiddenInFlight - ABANDONED_CEILING)
   check(aborted.length >= abortNeed, `[2] сверх потолка брошенных (${ABANDONED_CEILING}) старейшие куски оборваны: ${aborted.length} (нужно ≥ ${abortNeed}) — ${strip(aborted[0])}`)

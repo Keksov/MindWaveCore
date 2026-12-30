@@ -23,7 +23,6 @@
 // Хост — gnauralcity; нужна свежая сборка Gnauralcity/ui. Звук не запускается.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-spectrum-worker-audit.ts [--headed] [--rounds=1,2,3,4]
 // (часть раундов — для разбора; замком считается только полный прогон, и частичный в конце так и называется).
-import { spawnSync } from "node:child_process"
 import { copyFile, mkdir, rename, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -36,6 +35,7 @@ import {
   openTrackEditor, removeOwnSandbox, say, sleep, startTrail, waitUntil,
 } from "./et-scenario-kit.ts"
 import { viewKey } from "./hosts.ts"
+import { spectrumWorkers } from "./processes.ts"
 import { startSandboxServer } from "./sandbox.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 
@@ -43,7 +43,6 @@ const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3485)
 const roundsArg = process.argv.find((aArg) => aArg.startsWith("--rounds="))?.slice("--rounds=".length)
 const rounds = new Set((roundsArg ?? "1,2,3,4").split(","))
-const WORKER_NAME = "SpectrumCoreFftwWorkerProbe.exe"
 const RATE = 44100
 const VISIBLE_DELTA = 8
 const CANVAS = `${ACTIVE_PANEL_SELECTOR} canvas.spectrogram-view__canvas`
@@ -197,12 +196,7 @@ const lineThickness = (aShot: Shot): number => {
 }
 
 /** Живые воркеры спектра сервера ЭТОЙ песочницы (его прямые потомки). */
-const ownWorkers = (): number[] => {
-  const result = spawnSync("powershell", ["-NoProfile", "-Command",
-    `Get-CimInstance Win32_Process -Filter "Name='${WORKER_NAME}' and ParentProcessId=${sandbox.pid ?? -1}" | ForEach-Object { $_.ProcessId }`],
-  { encoding: "utf8" })
-  return result.stdout.split(/\s+/u).filter((aText) => aText !== "").map(Number)
-}
+const ownWorkers = (): number[] => spectrumWorkers(sandbox.pid ?? -1).map((aWorker) => aWorker.pid)
 
 const round = async (aId: string, aTitle: string, aRun: () => Promise<void>): Promise<void> => {
   if (!rounds.has(aId)) return

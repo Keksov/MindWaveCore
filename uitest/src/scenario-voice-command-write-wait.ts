@@ -10,7 +10,7 @@
 //
 // Раскладка: свой файл (имя с отметкой прогона), три голоса A (100@0, 110@100, 120@400), B (200…), C (300…); по дорожке
 // на голос. Окно записи — детерминированное: ответ на чтение документа записи (GET /api/audio/editor?path=…) задержан
-// маршрутом Playwright на 2 с; задерживается только первый GET после взвода — GET автозаписи правки.
+// маршрутом Playwright на 2 с и до конца жеста (жест на медленной машине длиннее 2 с, LMX7.5); задерживается только первый GET после взвода — GET автозаписи правки.
 // Каждый раунд: «Параметры точки» на A@100, база +1, Enter; ждём УСЛОВИЯ (не паузы): в следе «auto-write fires» и
 // задержанный GET на маршруте — и тогда настоящий жест команды:
 //   [1] щелчок «Без звука» в баре дорожки B — после записи иконка volume_off, в дампе сервера muted B = true, правка
@@ -61,6 +61,8 @@ const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3476)
 const GEOMETRY = { durationSec: 400 }
 const GET_DELAY_MS = 2000
+/** Дольше GET не держат и ради незаконченного жеста: предусловие «пока запись держала GET» тогда честно красное. */
+const GET_DELAY_MAX_MS = 8000
 const PALETTE_CELL = 10
 
 const runMark = newRunMark()
@@ -124,6 +126,7 @@ const baseField = (aPage: Page): Locator => panelOf(aPage).locator('[data-step-f
 
 /** Задержка ответа на чтение документа записи; задерживается только первый GET после `arm()`. */
 let armed = false
+let gestureEnded = false
 const getDelay = { delayed: 0, done: 0 }
 /** Порядок событий сети: ответ на запись файла и запросы записи секции voiceState. */
 interface NetEvent { readonly kind: "file-saved" | "voice-state" | "voice-state-done"; readonly at: number; readonly body: string }
@@ -151,6 +154,7 @@ await page.route(/\/api\/audio\/editor\?/u, async (aRoute) => {
   armed = false
   getDelay.delayed += 1
   await sleep(GET_DELAY_MS)
+  await waitUntil(async () => gestureEnded, (aEnded) => aEnded, GET_DELAY_MAX_MS - GET_DELAY_MS, 20)
   await aRoute.continue()
   getDelay.done += 1
 })
@@ -191,6 +195,7 @@ async function round(aLabel: string, aGesture: () => Promise<void>, aApplied: ()
   const delayedBefore = getDelay.delayed
   const doneBefore = getDelay.done
   armed = true
+  gestureEnded = false
   base += 1
   await baseField(page).fill(String(base))
   await baseField(page).press("Enter")
@@ -205,6 +210,7 @@ async function round(aLabel: string, aGesture: () => Promise<void>, aApplied: ()
   await aGesture()
   const tGesture = Date.now() - tEnter
   const heldAtGesture = getDelay.done === doneBefore
+  gestureEnded = true
   await waitUntil(async () => getDelay.done, (aN) => aN === doneBefore + 1, 10_000)
   const written = await waitUntil(async () => {
     journal.push(...(await takeJournal()))

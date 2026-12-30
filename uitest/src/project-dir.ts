@@ -52,14 +52,15 @@ export const PROJECT_FILE_NAME = "project.scp.json"
 
 /**
  * Ключ тождества проекта — КОПИЯ `projectIdentityKey` из server/project-store.ts
- * (нормализованный абсолютный путь, сложенный в нижний регистр). Пустой путь — ошибка, как и
+ * (нормализованный абсолютный путь, вне Linux сложенный в нижний регистр). Пустой путь — ошибка, как и
  * там: `resolve("")` вернул бы рабочий каталог и молча совпал бы не с тем проектом.
  */
 export const projectIdentityKey = (aSourcePath: string): string => {
   const trimmed = aSourcePath.trim()
   if (trimmed === "") throw new Error("projectIdentityKey: путь пуст — адресовать нечего")
 
-  return resolve(trimmed).toLowerCase()
+  // Регистр имени различает только Linux (LMX-D14, path-platform.ts сервера; сверяет тот же замок).
+  return process.platform === "linux" ? resolve(trimmed) : resolve(trimmed).toLowerCase()
 }
 
 /**

@@ -70,6 +70,9 @@ interface TestEntry {
    * без него берёт MindWave (D31: «по умолчанию — MindWave») и говорит об этом строкой.
    */
   readonly host?: string
+  /** LMX7.4: системы, где тест имеет смысл (`process.platform`); нет поля — любая. Причина — рядом, в `platformReason`. */
+  readonly platforms?: readonly string[]
+  readonly platformReason?: string
 }
 interface TestsJson {
   readonly profiles: Record<string, readonly string[]>
@@ -87,7 +90,7 @@ if (only === undefined && profileFromJson === undefined) {
   throw new Error(`неизвестный профиль: ${profileName} (есть: ${Object.keys(testsJson.profiles).join(", ")})`)
 }
 const profileIds = only ?? profileFromJson ?? []
-const plan = profileIds
+const planned = profileIds
   .filter((aId) => !skip.has(aId))
   .map((aId) => {
     const t = byId.get(aId)
@@ -98,6 +101,13 @@ const plan = profileIds
   // SpectrumCore — в шагах spectrum-* night-run. Эта строка молча роняла пять замков в никуда,
   // пока вторая половина не существовала (F-0059); теперь их исполненность сверяет validate-qa.js.
   .filter((aT) => aT.kind !== "unit")
+const fitsPlatform = (aTest: TestEntry): boolean => aTest.platforms === undefined || aTest.platforms.includes(process.platform)
+const plan = planned.filter(fitsPlatform)
+/** LMX7.4: тесты другой системы не запускаются и названы в начале и в сводке — пропуск не должен сойти за зелёный. */
+const otherPlatform = planned.filter((aT) => !fitsPlatform(aT))
+const sayOtherPlatform = (): void => {
+  for (const test of otherPlatform) console.log(`  ${test.id}: НЕ ДЛЯ ЭТОЙ СИСТЕМЫ (${process.platform}) — ${test.platformReason ?? "причина не записана"}`)
+}
 
 // GCY5.1 (GCY-D31): хост и корпус каждого теста — сверка ДО прогона. Корпусный тест хоста без корпуса на
 // чужом корпусе — прогон не того, что заявлено; на пустой песочнице — зелёный ни о чём. Поэтому отказ.
@@ -222,6 +232,7 @@ const rows: Row[] = []
 const dirtyHosts = new Set<string>()
 
 console.log(`[runner] профиль: ${plan.map((aT) => aT.id).join(", ")}`)
+sayOtherPlatform()
 for (const host of [...new Set(plan.map(hostOf))]) {
   console.log(`[runner] хост ${host}: ${hasCorpus(host) ? `корпус ${corpusOf(host).dir}` : "корпуса нет (корпусных тестов на нём в плане нет)"}`)
 }
@@ -326,6 +337,7 @@ for (const row of rows) {
   }
   console.log(`  ${row.id}: тест=${row.exit} откат=${row.rollbackExit} ${row.seconds}с ${verdict}${trail}`)
 }
+sayOtherPlatform()
 const failed = rows.filter(rowFailed)
 console.log(`[runner] итог: ${rows.length - failed.length}/${rows.length} OK`)
 process.exit(failed.length > 0 ? 1 : 0)

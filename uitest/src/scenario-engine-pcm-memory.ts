@@ -33,7 +33,6 @@
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-engine-pcm-memory.ts [--headed]
-import { execFileSync } from "node:child_process"
 import { open, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, isAbsolute, join } from "node:path"
@@ -41,6 +40,7 @@ import { basename, dirname, isAbsolute, join } from "node:path"
 import { chromium, type Page } from "playwright"
 
 import { PCM_TYPE_INDEX, firstOpen, forestSandbox, openForest, putSection, type ScheduleVoice } from "./pcm-clip-kit.ts"
+import { engineProcs } from "./processes.ts"
 import { uiDiagTrail } from "./sandbox.ts"
 import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -187,11 +187,7 @@ const drawn = (aState: GraphState, aKeys: readonly string[]): boolean =>
 const showState = (aState: GraphState): string => Object.entries(aState.colors).map(([aKey, aList]) => `${aKey}:${aList.join("/")}`).join(" ")
 
 /** Gnaural.exe, чья командная строка содержит метку песочницы (рабочие копии расписаний лежат в ней). */
-const sandboxRenders = (aMark: string): number => {
-  const script =
-    `@(Get-CimInstance Win32_Process -Filter "Name='Gnaural.exe'" | Where-Object { $_.CommandLine -like '*${aMark}*' }).Count`
-  return Number(execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }).trim())
-}
+const sandboxRenders = (aMark: string): number => engineProcs(aMark).length
 
 const pageErrors: string[] = []
 

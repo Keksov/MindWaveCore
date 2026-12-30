@@ -16,6 +16,7 @@ import type { Browser, BrowserContext, Page } from "playwright"
 
 import { normalizeTabPath, readEditorStrip, TRACKS_PANEL_SELECTOR, type EditorStripTab } from "./app-driver.ts"
 import { viewKeyPrefix } from "./hosts.ts"
+import { engineProcs, type EngineProc } from "./processes.ts"
 import type { SandboxServer } from "./sandbox.ts"
 import { uiDiagTrail } from "./sandbox.ts"
 
@@ -329,12 +330,7 @@ export const hourglasses = async (aPage: Page): Promise<number> => await aPage.e
 
 // ── процессы рендера ────────────────────────────────────────────────────────────────────────────
 
-export interface RenderProc {
-  readonly pid: number
-  /** Класс приоритета процесса сейчас: Idle / Normal / … */
-  readonly priority: string
-  readonly commandLine: string
-}
+export type RenderProc = EngineProc
 
 /**
  * Живые процессы Gnaural.exe ЭТОЙ песочницы (по каталогу песочницы в командной строке) и их класс приоритета —
@@ -342,18 +338,7 @@ export interface RenderProc {
  * и считать можно только то, чья командная строка называет НАШУ песочницу.
  */
 export async function renderProcs(aSandboxDirName: string): Promise<RenderProc[]> {
-  if (!/^[A-Za-z0-9._-]+$/u.test(aSandboxDirName)) throw new Error(`renderProcs: недопустимое имя каталога песочницы «${aSandboxDirName}»`)
-  const script =
-    "Get-CimInstance Win32_Process -Filter \"Name='Gnaural.exe'\" | Where-Object { $_.CommandLine -like '*" + aSandboxDirName + "*' } | " +
-    "ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($p) { \"$($_.ProcessId)|$($p.PriorityClass)|$($_.CommandLine)\" } }"
-  const { execFile } = await import("node:child_process")
-  const out = await new Promise<string>((aResolve) => {
-    execFile("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, maxBuffer: 1 << 22 }, (_aError, aStdout) => aResolve(String(aStdout ?? "")))
-  })
-  return out.split(/\r?\n/u).filter((aLine) => aLine.includes("|")).map((aLine) => {
-    const [pid, priority, ...rest] = aLine.split("|")
-    return { pid: Number(pid), priority: priority ?? "?", commandLine: rest.join("|") }
-  })
+  return engineProcs(aSandboxDirName)
 }
 
 // ── уборка ──────────────────────────────────────────────────────────────────────────────────────

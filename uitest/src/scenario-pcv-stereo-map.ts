@@ -204,7 +204,7 @@ async function runModel(aJob: ModelJob): Promise<ModelOut> {
   const inFile = join(sandboxDir, `model-${modelRuns}-in.json`)
   const outFile = join(sandboxDir, `model-${modelRuns}-out.json`)
   await writeFile(inFile, JSON.stringify(aJob))
-  const bunExe = fileURLToPath(new URL("../../server/bun.exe", import.meta.url))
+  const bunExe = sandbox.host.bunExe
   const run = spawnSync(bunExe, [fileURLToPath(import.meta.url), "--model", inFile, outFile], { encoding: "utf8", timeout: 300_000, maxBuffer: 64 * 1024 * 1024 })
   if (run.status !== 0) throw new Error(`модель (bun) упала: ${run.status} ${run.stderr}${run.stdout}`)
   return JSON.parse(await readFile(outFile, "utf8")) as ModelOut

@@ -32,7 +32,6 @@
 //
 // Хост — gnauralcity (аудио-сценарий, AGENTS.md QA п. 4); нужна свежая сборка Gnauralcity/ui.
 // Запуск: HK_UITEST_HOST=gnauralcity node src/scenario-analysis-memory-map.ts [--headed]
-import { spawnSync } from "node:child_process"
 import { open, readdir, stat } from "node:fs/promises"
 import { freemem, tmpdir } from "node:os"
 import { join } from "node:path"
@@ -41,6 +40,7 @@ import { chromium, type Page } from "playwright"
 
 import { closeLaneForm, openLaneFormOf } from "./lane-form-kit.ts"
 import { firstOpen, forestSandbox, openForest, putSection } from "./pcm-clip-kit.ts"
+import { spectrumWorkers as workersOf, type WorkerMem } from "./processes.ts"
 import { uiDiagTrail } from "./sandbox.ts"
 import { createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
@@ -49,7 +49,6 @@ const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3474)
 const LANES = 8
 const PATCH_VOICE_ID = 0
-const WORKER_NAME = "SpectrumCoreFftwWorkerProbe.exe"
 const MIN_AVAILABLE_BYTES = 1024 ** 3
 const DRAWN_COLORS = 40
 const OPEN_CEILING_MS = 600_000
@@ -67,40 +66,6 @@ const check = (aOk: boolean, aWhat: string): void => {
 }
 const sleep = (aMs: number): Promise<void> => new Promise((aResolve) => setTimeout(aResolve, aMs))
 
-interface WorkerMem {
-  readonly pid: number
-  readonly created: string
-  readonly privateBytes: number
-}
-/** Воркеры спектра в дереве процесса aRootPid (потомок не старше родителя — защита от переиспользованного PID). */
-const workersOf = (aRootPid: number): WorkerMem[] => {
-  const script = [
-    "$all = @(Get-CimInstance Win32_Process)",
-    "$byParent = @{}",
-    "foreach ($p in $all) { $k = [int]$p.ParentProcessId; if (-not $byParent.ContainsKey($k)) { $byParent[$k] = @() }; $byParent[$k] += $p }",
-    `$root = $all | Where-Object { [int]$_.ProcessId -eq ${aRootPid} } | Select-Object -First 1`,
-    "$found = @()",
-    "if ($null -ne $root) {",
-    "  $queue = [System.Collections.Generic.Queue[object]]::new(); $queue.Enqueue($root)",
-    "  while ($queue.Count -gt 0) {",
-    "    $parent = $queue.Dequeue()",
-    "    foreach ($c in @($byParent[[int]$parent.ProcessId])) {",
-    "      if ($null -eq $c -or $c.CreationDate -lt $parent.CreationDate) { continue }",
-    `      if ($c.Name -eq '${WORKER_NAME}') { $found += $c }`,
-    "      $queue.Enqueue($c)",
-    "    }",
-    "  }",
-    "}",
-    "$out = @($found | ForEach-Object { $gp = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($null -ne $gp) {",
-    "  [pscustomobject]@{ pid = [int]$_.ProcessId; created = $_.CreationDate.ToString('o'); privateBytes = [long]$gp.PrivateMemorySize64 } } })",
-    "ConvertTo-Json -InputObject $out -Compress",
-  ].join("\n")
-  const result = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" })
-  const text = result.stdout.trim()
-  if (text === "") return []
-  const parsed = JSON.parse(text) as WorkerMem | WorkerMem[]
-  return Array.isArray(parsed) ? parsed : [parsed]
-}
 
 /** Байты данных WAV (чанк data) — у стерео 16 бит это кадры × 4, ровно одна float-копия канала в воркере. */
 const wavDataBytes = async (aPath: string): Promise<number> => {
