@@ -1424,17 +1424,25 @@
       "id": "LMX7.4",
       "phase": "7. Тесты на платформах",
       "title": "uitest переносим: process-tree.ts и обработчики сигналов, Bun из платформы, ps вместо CIM, вшитые пути, Windows-only сценарии помечены, verify-steps.ts и validate-qa.js знают платформу",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.2",
         "LMX7.2"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "MindWaveCore/uitest",
+        "HostKitCore/server/process-tree.ts",
+        "MindWaveCore/docs/qa/tests.json"
+      ],
       "verify": "под Windows аудио-сценарии gnauralcity — как в базе LMX0.4",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Переносимость uitest — 74c4d09 (Bun из платформы, process-tree.ts, ps вместо CIM, platforms в каталоге; замок T-265); доводка — 7e65167 и 3815017.",
+        "Windows, хост gnauralcity, все 134 включённых сценария зелёные. Без корпуса 67: 62 сразу, T-71, T-80, T-115, T-212 и T-229 — повтором в одиночку (в первый раз одновременно шли сценарии на ВМ). С корпусом и его дорожкой 63: 62 сразу, каждый откат точный. Ещё четыре, T-121, T-219, T-222, T-231, — отдельным прогоном.",
+        "T-216 краснел на своём предусловии: движок с -O2 рендерит слой за 28 с, а сценарий стережёт ожидание дольше 32 с. Теперь его песочница рендерит в два потока, 58 с; зелёный дважды."
+      ]
     },
     {
       "id": "LMX7.5",

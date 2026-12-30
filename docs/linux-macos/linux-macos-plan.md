@@ -701,7 +701,7 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
 - **LMX7.4** uitest переносим: остановка и чистка через `process-tree.ts` и обработчики сигналов;
   Bun из платформы; `ps` вместо CIM; вшитые пути; Windows-only сценарии помечены с причиной;
   `verify-steps.ts` и `validate-qa.js` знают платформу. Verify: под Windows аудио-сценарии
-  gnauralcity — как в базе LMX0.4.
+  gnauralcity — как в базе LMX0.4. *(done)*
 - **LMX7.5** 52 некорпусных аудио-сценария gnauralcity на ВМ (серийно). Verify: Итог прогона в evidence. *(done)*
 - **LMX7.6** Корпус на ВМ (LMX-D19): копия байтов засеваемой базы `corpus/forest`, посев
   `--from-host=mindwave`, проверка, зависят ли сценарии от накопленного состояния, затем 55
