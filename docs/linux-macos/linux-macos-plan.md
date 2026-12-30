@@ -515,12 +515,12 @@ LMX-D7; «CI» — запуск workflow координатором по вет�
   (A/A), и сборка после шага равна базе `LMX0.4`. *(done)*
 - **LMX1.4 PAUSE.** Отчёт аудита. Владелец публикует SpectrumCore и синхронизирует GitHub
   (`push-workspace.bat` + `git push` корня). Verify: `gh repo view --json visibility` = PUBLIC;
-  `ahead` = 0 по всем девяти репо.
+  `ahead` = 0 по всем девяти репо. *(done)*
 - **LMX1.5** Workflow в корне KKMindWave: `workflow_dispatch` с ref на каждый репо (по умолчанию —
   ветка по умолчанию репо), джобы `ubuntu-24.04` и `macos-15`, клон по `workspace-repos.txt` плюс
   корень, факты среды (arch, clang, xcode, наличие аудиоустройства, AVX2, лимиты). Коммитится только
-  свой файл в `.github/workflows/`. Verify: actionlint или эквивалентная проверка синтаксиса; файл в коммите корня.
-- **LMX1.6 PAUSE.** Владелец пушит `main` корня с workflow.
+  свой файл в `.github/workflows/`. Verify: actionlint или эквивалентная проверка синтаксиса; файл в коммите корня. *(done)*
+- **LMX1.6 PAUSE.** Владелец пушит `main` корня с workflow. *(done)*
 - **LMX1.7** Первый ручной запуск: зелёный, факты среды — в evidence (на них опираются LMX-D12 и
   фаза 3). Verify: Зелёный запуск, ссылка и факты в evidence.
 

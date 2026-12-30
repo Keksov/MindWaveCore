@@ -408,47 +408,62 @@
       "id": "LMX1.4",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "PAUSE: отчёт аудита; владелец публикует SpectrumCore и синхронизирует GitHub (push-workspace.bat + git push корня)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX1.3",
         "LMX0.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "SpectrumCore на GitHub: PUBLIC"
+      ],
       "verify": "`gh repo view --json visibility` = PUBLIC; `ahead` = 0 по всем девяти репо",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Слово владельца 2026-12-30: «Все репозитории из этого проекта можно сделать публичными, разрешаю» и «да, отправь все коммиты и продолжай».",
+        "gh repo view: PUBLIC у всех девяти репозиториев. Перед открытием SpectrumCore проверена вся его история на GitHub (одна ветка, тегов и релизов нет): секретов нет.",
+        "Отправлены накопленные коммиты восьми репозиториев; в них секретов и адресов личных машин поиск не нашёл. ahead = 0 и behind = 0 у всех девяти. Отправлено координатором по слову владельца, git push в каждом репозитории."
+      ]
     },
     {
       "id": "LMX1.5",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "Workflow в корне KKMindWave: workflow_dispatch с ref на каждый репо (по умолчанию ветка репо), ubuntu-24.04 + macos-15, клон восьми репо + корень, факты среды; коммит только своего файла в .github/workflows/",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX1.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        ".github/workflows/platforms.yml"
+      ],
       "verify": "actionlint или эквивалентная проверка синтаксиса; файл в коммите корня",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "platforms.yml: только ручной запуск; вход на каждый из восьми репозиториев, пустой — ветка из workspace-repos.txt; джобы ubuntu-24.04 и macos-15; права — только чтение. actionlint 1.7.12 — без замечаний.",
+        "Коммит корня 67afeea, в нём один этот файл."
+      ]
     },
     {
       "id": "LMX1.6",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "PAUSE: владелец пушит main корня с workflow",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX1.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        ".github/workflows/platforms.yml"
+      ],
       "verify": "Workflow виден в gh workflow list",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "main корня с workflow отправлен координатором по слову владельца 2026-12-30 («да, отправь все коммиты и продолжай» в ответ на вопрос, где этот push назван). GitHub принял запуск workflow."
+      ]
     },
     {
       "id": "LMX1.7",
