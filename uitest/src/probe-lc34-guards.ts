@@ -77,6 +77,8 @@ const PROXY_PORT = Number(argOf("proxy-port", "3399"))
 const DEAD_CHANNEL_SILENCE_MS = 4912
 /** Наблюдение после жеста. Обязано быть заметно длиннее срока: ждём либо обрыв, либо его отсутствие. */
 const WATCH_MS = 9000
+/** Потолок того же наблюдения на машине без свободного процессора (см. `watchForDrop`). */
+const WATCH_CAP_MS = 60_000
 /** Задержка между взведением часов и подачей синтетического ответа: часы уже идут, но срок далеко. */
 const DELIVER_AFTER_MS = 1200
 const SCHEDULE_SEC = 600
@@ -149,6 +151,7 @@ const LC34_INIT = `(() => {
           socket: index,
           type: msg && typeof msg.type === 'string' ? msg.type : '(не разобрано)',
           requestId: msg && typeof msg.requestId === 'string' ? msg.requestId : null,
+          busyMs: msg && msg.type === 'ui_cpu_busy' && Number.isFinite(msg.ms) ? msg.ms : 0,
           synthetic: ev.__lc34synthetic === true,
         })
       })
@@ -186,6 +189,7 @@ interface Inbound {
   readonly socket: number
   readonly type: string
   readonly requestId: string | null
+  readonly busyMs: number
   readonly synthetic: boolean
 }
 
@@ -340,17 +344,29 @@ async function armClock(aPage: Page, aTag: string): Promise<{ ok: boolean; reque
 }
 
 /** Дождаться следа обрыва (или убедиться, что его нет) за отведённое время. */
-async function watchForDrop(aFromCount: number, aMs: number): Promise<{ dropped: boolean; ms: number; text: string }> {
+/**
+ * Ждёт обрыва `WATCH_MS` плюс всё время без свободного процессора, о котором сервер сказал окну с `aArmedAt`: часы
+ * продукта на столько же продлевают свой срок (LAD-D1). Без этой добавки на занятой машине наблюдение кончается раньше
+ * срока — «обрыва нет» ничего не значило бы ни в фазе 2, ни в фазе 4.
+ */
+async function watchForDrop(
+  aPage: Page,
+  aFromCount: number,
+  aArmedAt: number,
+): Promise<{ dropped: boolean; ms: number; text: string }> {
   const startedAt = Date.now()
-  const found = await waitUntil(
-    async () => dropTraces().length - aFromCount,
-    (aCount) => aCount > 0,
-    aMs,
-    100,
-  )
+  let busyMs = 0
+  while (dropTraces().length <= aFromCount) {
+    busyMs = (await inbound(aPage))
+      .filter((aItem) => aItem.t >= aArmedAt)
+      .reduce((aSum, aItem) => aSum + aItem.busyMs, 0)
+    if (Date.now() - startedAt >= Math.min(WATCH_MS + busyMs, WATCH_CAP_MS)) break
+    await sleep(100)
+  }
+  if (busyMs > 0) info(`процессор был занят ${busyMs} мс с взведения часов — наблюдение продлено на столько же`)
   const trace = dropTraces()[aFromCount]
   return {
-    dropped: found.ok,
+    dropped: trace !== undefined,
     ms: Date.now() - startedAt,
     text: trace === undefined ? "" : trace.text,
   }
@@ -450,6 +466,7 @@ try {
   const currentSocket = socketsAtPhase2 - 1
   info(`сокетов создано ${socketsAtPhase2}; текущий — #${currentSocket}`)
 
+  const armedAt2 = Date.now()
   const arm2 = await armClock(page, "ФАЗА 2")
   check("ФАЗА 2 — часы взведены настоящей командой (парное эхо ушло)", arm2.ok, arm2.detail)
 
@@ -457,7 +474,7 @@ try {
   await sleep(DELIVER_AFTER_MS)
   const delivered2 = await deliver(page, currentSocket, { type: "ui_echo_ack", requestId: arm2.requestId })
   info(`положил в сокет #${currentSocket} ответ с ПРАВИЛЬНЫМ requestId=${arm2.requestId}: ${delivered2}`)
-  const watch2 = await watchForDrop(drops2Before, WATCH_MS)
+  const watch2 = await watchForDrop(page, drops2Before, armedAt2)
 
   const synth2 = (await inbound(page)).filter((aItem) => aItem.synthetic && aItem.requestId === arm2.requestId)
   check(
@@ -479,6 +496,7 @@ try {
   say("════ ФАЗА 3 (охранник M1) — ответ с ЧУЖИМ requestId часы НЕ гасит ════")
   if (!phase2Ok) say("  ! ВНИМАНИЕ: фаза 2 красная — результат этой фазы недоказателен")
 
+  const armedAt3 = Date.now()
   const arm3 = await armClock(page, "ФАЗА 3")
   check("ФАЗА 3 — часы взведены заново (парное эхо ушло)", arm3.ok, arm3.detail)
   const foreignId = `${arm3.requestId}-CHUZHOY-LC34`
@@ -488,7 +506,7 @@ try {
   const delivered3 = await deliver(page, currentSocket, { type: "ui_echo_ack", requestId: foreignId })
   info(`положил в сокет #${currentSocket} ответ с ЧУЖИМ requestId=${foreignId} (часы ждут ${arm3.requestId})`)
   info(`подан через ${Date.now() - armedAt} мс после взведения — часы заведомо ещё идут`)
-  const watch3 = await watchForDrop(drops3Before, WATCH_MS)
+  const watch3 = await watchForDrop(page, drops3Before, armedAt3)
 
   check(
     "ФАЗА 3 — чужой ответ ДЕЙСТВИТЕЛЬНО доставлен (иначе «часы не погасли» доказывало бы только недоставку)",
@@ -529,13 +547,14 @@ try {
     `умерщвлено ${killed4}; односторонних пар ${stand.oneWayWebSocketPairs()}`,
   )
 
+  const armedAt4 = Date.now()
   const arm4 = await armClock(page, "ФАЗА 4")
   check("ФАЗА 4 — часы взведены на НОВОМ подключении (парное эхо ушло)", arm4.ok, arm4.detail)
   const drops4Before = dropTraces().length
   await sleep(DELIVER_AFTER_MS)
   const delivered4 = await deliver(page, staleSocket, { type: "ui_echo_ack", requestId: arm4.requestId })
   info(`положил в СТАРЫЙ сокет #${staleSocket} ответ с ПРАВИЛЬНЫМ requestId=${arm4.requestId} — тем самым, которого ждут часы`)
-  const watch4 = await watchForDrop(drops4Before, WATCH_MS)
+  const watch4 = await watchForDrop(page, drops4Before, armedAt4)
 
   const synth4 = (await inbound(page)).filter(
     (aItem) => aItem.synthetic && aItem.requestId === arm4.requestId && aItem.socket === staleSocket,
