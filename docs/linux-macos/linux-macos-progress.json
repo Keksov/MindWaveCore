@@ -638,16 +638,27 @@
       "id": "LMX3.4",
       "phase": "3. Тулчейн FPC",
       "title": "Тот же скрипт на маке владельца из того же локального архива (aarch64-darwin.tar, -XR от xcrun)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX3.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "VendorsCore/fpc/scripts/fpc-build.ts",
+        "VendorsCore/fpc/work/release-assets/fpc-main-darwin-aarch64.tar.gz (локально, гитигнор; в релиз — по слову владельца на LMX3.2)"
+      ],
       "verify": "как LMX3.3 + `file` → Mach-O arm64",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммит VendorsCore c8cbaa1: линкер macOS пишет в dylib полный путь сборки (с логином); скрипт ставит @rpath/<имя>, подпись после этого верна (codesign -v). В архиве нет ни домашней папки, ни логина, ни имени машины.",
+        "Мак владельца (M1, 8 потоков, nice 19): make all — 247 с. fpc -iVD = 3.3.1 2026/11/20, цель aarch64-darwin; ppca64 и fpc — Mach-O 64-bit executable arm64; 2018 .ppu — все с RELEASE=1; -O2 — во всех 7 строках сборки pp.pas.",
+        "Архив: 4377 файлов, 118 872 953 байт, sha256 72a385534fbd5d3ca66b673a963699c26327bf22b767a81d6e9d87a990337483; две полные сборки подряд дали один и тот же файл. Копия на Windows — та же sha256.",
+        "Проба из распакованного архива (cthreads, TThread, TProcess, fpjson; -n @probe.cfg, -XR от xcrun): сборка и запуск — код 0, вывод верный, Mach-O arm64.",
+        "Контроль: RTL без RELEASE=1 — отказ, 102 из 102, код 5.",
+        "Windows: bun test в VendorsCore/fpc/scripts — 14 pass, 0 fail; typecheck MindWaveCore/server зелёный.",
+        "Не проверялось: другая версия macOS (CI macos-15, LMX7.7); сборка наших продуктов (LMX4.7, фаза 5)."
+      ]
     },
     {
       "id": "LMX3.5",
@@ -1494,6 +1505,11 @@
       "at": "2026-12-30",
       "step": "LMX3.4",
       "note": "Пробная сборка на маке 2026-12-29 несёт путь с логином в libpas2jslib.dylib: проверка fpc-build.ts на нём откажет, пока это не решено. Бутстрап aarch64-darwin уже лежит на маке, sha256 закреплён в скрипте."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX3.5",
+      "note": "Архивы обеих платформ лежат в VendorsCore/fpc/work/release-assets, их sha256 — в evidence LMX3.3 и LMX3.4; закреплять их в стадии «тулчейн». На маке готовый архив оставлен в нашей папке."
     }
   ]
 }
