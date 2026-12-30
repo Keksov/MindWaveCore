@@ -475,18 +475,24 @@ async function runCase(aCase: string, aRoute: "list" | "dialog", aWitness: Page)
     // способен увидеть сообщение, и что «после жеста ничего не появилось» — утверждение о
     // продукте, а не о слепом сканере.
     const SENTINEL = "FSC3.1 ZAGLUSHKA PERED ZHESTOM"
-    if (!mutated("no-sentinel")) {
+    const seedSentinel = async (): Promise<void> => {
+      if (mutated("no-sentinel")) return
       await page.evaluate(`(() => {
         const root = document.querySelector('#q-app')
         const pinia = root && root.__vue_app__ && root.__vue_app__.config.globalProperties.$pinia
         const store = pinia ? pinia._s.get('audio') : undefined
         if (store) store.setClientError(${JSON.stringify(SENTINEL)})
       })()`)
-    } else {
-      info(`${aCase}: МУТАЦИЯ no-sentinel — заглушка НЕ кладётся`)
     }
+    if (mutated("no-sentinel")) info(`${aCase}: МУТАЦИЯ no-sentinel — заглушка НЕ кладётся`)
+    await seedSentinel()
     const seeded = await waitUntil(
-      () => visibleLines(page),
+      async () => {
+        const lines = await visibleLines(page)
+        // Сообщение сервера, принятое до разрыва и разобранное после, стирает заглушку: на медленной машине так и было.
+        if (!lines.some((aLine) => aLine.includes(SENTINEL))) await seedSentinel()
+        return lines
+      },
       (aLines) => aLines.some((aLine) => aLine.includes(SENTINEL)),
       mutated("no-sentinel") ? 3000 : 10_000,
       100,
