@@ -814,17 +814,30 @@
       "id": "LMX4.5",
       "phase": "4. Движок Gnaural",
       "title": "GnauralCore/cli/build.ts (движок + генераторы рядом с примерами, unix-имена в .gitignore), каталоги по LMX-D2, gnaural-path.ts по платформе, стадия «движок» в bootstrap.ts",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX4.4",
         "LMX3.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/cli/build.ts",
+        "GnauralCore/cli/fpc-linux-x86_64.cfg",
+        "GnauralCore/cli/fpc-macos-arm64.cfg",
+        "GnauralCore/examples/fpc-linux-x86_64.cfg",
+        "GnauralCore/examples/fpc-macos-arm64.cfg",
+        "GnauralCore/server/gnaural-path.ts",
+        "HostKitCore/scripts/bootstrap.ts"
+      ],
       "verify": "на Windows `build.ts` даёт побайтно тот же Gnaural.exe и генераторы, что `.bat`; оба хоста находят движок; база движка — .lmx-baseline/2026-12-29-lmx44 (Gnaural-f0185.exe); build.ts собирает движок с теми же -O2 и -B, что fpc-x64.cfg (GRS-D2), и проверка флагов T-248 охватывает и его",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Windows: Gnaural.exe, circle.exe, hypnosis.exe, solfeggio.exe и восемь DLL из build.ts побайтно равны собранным .bat и прежним (движок 203d7a7808bb). Перед записью прежняя программа удаляется, поэтому совпадение — не старый файл. Копия — .lmx-baseline/2026-12-30-lmx45.",
+        "Папка сборки у build.ts и у хостов одна — gnauralBuildDirName в gnaural-path.ts: x64 под Windows, linux-x86_64, macos-arm64. Замки — T-248 (дополнен тремя тестами) и T-255.",
+        "ВМ с нуля: ./bootstrap.sh — код 0 за 83 с, движок и три генератора собраны, git их не видит. Стадия идёт сразу за компилятором, код отказа 8, пересобирает каждый раз.",
+        "Наборы под Windows: GnauralCore ui 2896 pass, server 1012 pass и 13 skip, MindWaveCore/server 131 pass, HostKitCore 268 pass; 0 fail. Typecheck программы сервера (теперь и GnauralCore/cli) и validate-qa зелёные. GNAURAL_AUDIO_TESTS=1 не запускался."
+      ]
     },
     {
       "id": "LMX4.6",
