@@ -469,16 +469,23 @@
       "id": "LMX1.7",
       "phase": "1. Стенды, публикация, синхронизация, CI",
       "title": "Первый ручной запуск workflow: факты среды (arch, clang, xcode, аудиоустройство, AVX2, лимиты)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX1.6"
       ],
-      "artifacts": [],
+      "artifacts": [
+        ".github/workflows/platforms.yml"
+      ],
       "verify": "Зелёный запуск, ссылка и факты в evidence",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Зелёный запуск на обеих системах: https://github.com/Keksov/KKMindWave/actions/runs/52805621992 (24 с и 30 с). Все восемь репозиториев клонируются без входа в GitHub.",
+        "ubuntu-24.04: Ubuntu 24.04.5, 4 ядра Xeon с AVX2, 15,7 ГБ памяти и 3 ГБ подкачки, свободно 88 ГБ диска, gcc 13.3, Node 22.23.5. Звуковой карты нет, модуля snd-dummy для этого ядра тоже нет.",
+        "macos-15: Apple M1 (виртуальный), 3 ядра, 7 ГБ памяти, свободно 44 ГБ, Xcode 16.4, SDK 15.5, clang 17, Node 22.24. Есть виртуальные звуковые устройства, в том числе Null Audio Device; диск APFS.",
+        "Из системных пакетов prerequisites.ts на обеих машинах не нашёл только звуковые библиотеки: portaudio, sndfile, mpg123, opusfile (на Linux ещё alsa-utils для стенда)."
+      ]
     },
     {
       "id": "LMX2.1",
@@ -1868,6 +1875,11 @@
       "at": "2026-12-30",
       "step": "LMX1.4",
       "note": "Владелец 2026-12-30: «Все репозитории из этого проекта можно сделать публичными, разрешаю». SpectrumCore открыт, gh repo view: PUBLIC у всех девяти. Перед открытием в истории на GitHub секретов не найдено. Остался push: слова на него ещё нет, поэтому шаг не закрыт."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX1.7",
+      "note": "На раннере Linux нет звуковой карты: для сценариев устройством станет пустой приёмник PulseAudio."
     }
   ]
 }
