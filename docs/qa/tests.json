@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 257,
+  "nextId": 258,
   "profiles": {
     "fast": [
       "T-85",
@@ -5125,6 +5125,23 @@
       "notes": "Заведён шагом LMX3.3 плана docs/linux-macos (fpc-build.ts). Сама сборка идёт минуты и гоняется руками на стендах.",
       "guards": [
         "QA-I140"
+      ]
+    },
+    {
+      "id": "T-257",
+      "title": "Установка тулчейна FPC на Linux и macOS: локальный архив без сети, иначе из релиза; файл с другой sha256 отвергается, неудачная загрузка не оставляет следов",
+      "file": "../VendorsCore/fpc/scripts/fpc-install.test.ts",
+      "cmd": "bun test (в VendorsCore/fpc/scripts; ночью — шаг vendors-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0,
+      "costSec": 1,
+      "notes": "Заведён шагом LMX3.5 плана docs/linux-macos. Распаковка и запуск компилятора проверяются на стендах руками; место стадии в бутстрапе и её код держит T-255.",
+      "guards": [
+        "QA-I141"
       ]
     }
   ]

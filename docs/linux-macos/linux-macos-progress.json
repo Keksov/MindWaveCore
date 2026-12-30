@@ -664,17 +664,30 @@
       "id": "LMX3.5",
       "phase": "3. Тулчейн FPC",
       "title": "Стадия «тулчейн» в bootstrap.ts: архив из локальной папки, а если его нет — из релиза; закреплённая sha256",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX3.4",
         "LMX2.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "VendorsCore/fpc/scripts/fpc-install.ts",
+        "VendorsCore/fpc/scripts/fpc-install.test.ts",
+        "VendorsCore/fpc/scripts/fpc-build.ts",
+        "HostKitCore/scripts/bootstrap.ts"
+      ],
       "verify": "бутстрап до этой стадии с нуля на `kkmw-clean` из локального архива; архив с другой sha256 — отказ с ненулевым кодом",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: VendorsCore e714e08, HostKitCore 2906380, корень 31bd334.",
+        "ВМ с нуля (kkmw-clean + доставка девяти репо + локальный архив): ./bootstrap.sh — код 0 за 82 с, повтор — 2 с. Проба (cthreads, TThread, TProcess, fpjson) собрана установленным VendorsCore/fpc/fpc-main и работает.",
+        "Отказы бутстрапа там же, код 4: архива нет ни локально, ни в релизе (настоящий GitHub, 404); локальный архив с другой sha256 — файл не тронут, в сеть не ходит, fpc-main не создан.",
+        "Скачивание — с подменного адреса (FPC_RELEASE_URL, сервер на loopback): верный файл ставится и остаётся в work/release-assets, чужой и отсутствующий — код 3 у fpc-install.ts, следов нет, прежний fpc-main работает. Тулчейн с другой отметкой заменён.",
+        "Мак: fpc-install.ts из локального архива — код 0, повтор ничего не делает, fpc -iVD = 3.3.1 2026/11/20.",
+        "Windows: bun test в VendorsCore/fpc/scripts — 20 pass, 0 fail (замок T-257, инвариант QA-I141); HostKitCore bun run test — 268 pass, 0 fail; typecheck MindWaveCore/server и validate-qa зелёные.",
+        "Не проверялось: скачивание с настоящего релиза — после LMX3.2; полный бутстрап с этой стадией на маке."
+      ]
     },
     {
       "id": "LMX3.2",
@@ -1510,6 +1523,11 @@
       "at": "2026-12-30",
       "step": "LMX3.5",
       "note": "Архивы обеих платформ лежат в VendorsCore/fpc/work/release-assets, их sha256 — в evidence LMX3.3 и LMX3.4; закреплять их в стадии «тулчейн». На маке готовый архив оставлен в нашей папке."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX3.2",
+      "note": "К загрузке готовы три файла в VendorsCore/fpc/work/release-assets: fpc-main-src-ea5abcd3.tar.gz, fpc-main-linux-x86_64.tar.gz, fpc-main-darwin-aarch64.tar.gz. Тег — fpc-3.3.1-20261120-o2 (там нынешний win64 той же ревизии); fpc-install.ts ждёт их по этому адресу."
     }
   ]
 }
