@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 267,
+  "nextId": 268,
   "profiles": {
     "fast": [
       "T-85",
@@ -5321,6 +5321,23 @@
       "lastRun": "2026-12-30",
       "lastResult": "pass",
       "flaky": 0
+    },
+    {
+      "id": "T-267",
+      "title": "Сценарий видит идущий рендер в следе и не принимает его молчание за покой",
+      "file": "server/uitest-render-watch.test.ts",
+      "cmd": "bun run test (в MindWaveCore/server)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I81"
+      ],
+      "costSec": 1,
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0,
+      "notes": "Заведён шагом LMX7.6 плана docs/linux-macos: на медленной ВМ первый рендер шёл дольше срока тишины, и T-49, T-51, T-141 правили ещё не нарисованный файл."
     }
   ]
 }
