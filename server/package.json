@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "HK_DEV=1 ./bun run ../../HostKitCore/server/dev-watch.ts --entry server.ts --default-port 3300",
     "start": "./bun run server.ts",
+    "app": "./bun run ../../HostKitCore/scripts/run-app.ts --default-port 3300",
     "typecheck": "\"$npm_execpath\" ../ui/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "test": "NO_PROXY=localhost,127.0.0.1,::1 ./bun test"
   },
