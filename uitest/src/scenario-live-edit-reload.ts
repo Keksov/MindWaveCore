@@ -16,7 +16,7 @@
 // ждём по следу ui-diag строку перезагрузки ЭТОЙ записи; Enter.
 //   [1] предусловие — по следу, а не по паузе: после шага A «live BEGIN» формы стоит РАНЬШЕ строки перезагрузки записи
 //       шага A, «live END» между ними нет, один инстанс. Окно не поймано — повтор с базы (новый файл, задержка набора
-//       подстраивается по следу), всего до 10 попыток; затем КРАСНЫЙ «окно не поймано», а не пропуск;
+//       подстраивается по следу), всего до 4 попыток; затем КРАСНЫЙ «окно не поймано», а не пропуск;
 //   [2] двинулась точка B, начатая в форме (база 210: 100 → 350), точка 300 с (база 230) на месте — по дампу сервера;
 //       голос A — правка A на месте;
 //   [3] журнал сервера согласован: у каждого шага сторона «до» = состояние цепочки перед ним (id, значения, индекс);
@@ -43,7 +43,9 @@ import { uitestPort, withdrawSandboxDirEnv } from "./uitest-env.ts"
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3471)
 const GEOMETRY = { durationSec: 400 }
-const MAX_ATTEMPTS = 10 // на медленной машине набор опаздывает на полсекунды против цели (CI macOS: 763 мс вместо 300)
+const MAX_ATTEMPTS = 4 // первая + до трёх повторов с базы
+/** Ответ на запись придерживается: без этого окно — десяток мс, и на медленной машине набор мимо него (CI macOS, LMX7.7). */
+const SAVE_HOLD_MS = 700
 
 const runMark = newRunMark()
 
@@ -170,6 +172,11 @@ async function openPage(aFile: string): Promise<Page> {
   page.on("pageerror", (aError) => pageErrors.push(String(aError)))
   // «Показывать выбранную точку» выключена: выбор точки иначе сдвигает окно графиков, и найденные координаты вершин уплывают.
   await page.addInitScript(() => { localStorage.setItem("gnauralcity-follow-viewport", "false") })
+  await page.route("**/api/audio/editor/save", async (aRoute) => {
+    const response = await aRoute.fetch()
+    await sleep(SAVE_HOLD_MS)
+    await aRoute.fulfill({ response }).catch(() => undefined) // страницу уже закрыли
+  })
   await page.goto(sandbox.appUrl, { waitUntil: "load" })
   await sleep(800)
   await preloadFixture(page, aFile)
@@ -303,7 +310,7 @@ async function attempt(aFile: string, aDelayMs: number): Promise<{ outcome: Outc
 }
 
 try {
-  let delay = 300
+  let delay = 500
   let caught: { page: Page; reload: string } | null = null
   for (let n = 1; n <= MAX_ATTEMPTS && caught === null; n += 1) {
     if (n > 1) current = await seedFile(n)
