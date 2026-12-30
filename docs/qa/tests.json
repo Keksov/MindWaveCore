@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 256,
+  "nextId": 257,
   "profiles": {
     "fast": [
       "T-85",
@@ -5108,6 +5108,23 @@
       "notes": "Заведён шагом LMX2.4 плана docs/linux-macos (scripts/bootstrap.ts, bootstrap.sh корня). План строится на настоящих workspace-repos.txt и hosts.json. Сама установка проверяется на ВМ и маке руками.",
       "guards": [
         "QA-I138"
+      ]
+    },
+    {
+      "id": "T-256",
+      "title": "Тулчейн FPC для Linux и macOS: RELEASE=1 в каждом .ppu, -O2 у компилятора, раскладка win64 и нужные пакеты, входы — с закреплёнными sha256, в архиве нет времени сборки и путей машины",
+      "file": "../VendorsCore/fpc/scripts/fpc-build.test.ts",
+      "cmd": "bun test (в VendorsCore/fpc/scripts; ночью — шаг vendors-tests)",
+      "kind": "unit",
+      "host": "mindwave",
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0,
+      "costSec": 1,
+      "notes": "Заведён шагом LMX3.3 плана docs/linux-macos (fpc-build.ts). Сама сборка идёт минуты и гоняется руками на стендах.",
+      "guards": [
+        "QA-I140"
       ]
     }
   ]

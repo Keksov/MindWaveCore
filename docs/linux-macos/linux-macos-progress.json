@@ -607,17 +607,32 @@
       "id": "LMX3.3",
       "phase": "3. Тулчейн FPC",
       "title": "VendorsCore/fpc/scripts/fpc-build.ts (unix) на ВМ из локальных архивов, доставленных по ssh: бутстрап 3.2.2 и исходники со сверкой sha256, SOURCE_DATE_EPOCH, make с RELEASE=1, проверка .ppu, раскладка win64; правка «Pascal Files» в AGENTS.md (LMX-D22)",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX3.1",
         "LMX2.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "VendorsCore/fpc/scripts/fpc-build.ts",
+        "VendorsCore/fpc/scripts/fpc-build.test.ts",
+        "VendorsCore/fpc/README.md",
+        "AGENTS.md",
+        "VendorsCore/fpc/work/release-assets/fpc-main-linux-x86_64.tar.gz (локально, гитигнор; в релиз — по слову владельца на LMX3.2)"
+      ],
       "verify": "`fpc -iVD` = `3.3.1 2026/11/20`; проба с `cthreads`, `TThread`, `TProcess`, `fpjson` собирается с `-n @cfg` и запускается; признак `-Ur` — во всех `.ppu`, и проверка красная на RTL, собранной без `RELEASE=1`; `-O2` — в строке сборки `pp.pas` журнала make",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "Коммиты: VendorsCore ac276e1 и 95485a6, MindWaveCore b9d5836, корень 1e37219 (правило «Pascal Files», LMX-D22).",
+        "Бутстрап fpc-3.2.2.x86_64-linux.tar: sha256 5adac308a5534b6a76446d8311fc340747cbb7edeaacfe6b651493ff3fe31e83, 86 978 560 байт — одинаков с downloads.freepascal.org и SourceForge.",
+        "ВМ (kkmw-clean, 4 ядра): make all — 191 с. fpc -iVD = 3.3.1 2026/11/20, цель x86_64-linux; 1502 .ppu — все с RELEASE=1; -O2 — во всех 7 строках сборки pp.pas. Архив: 3650 файлов, 101 015 301 байт, sha256 c1b4ce728c9a6011f04ae8bf8219eddf2fcfdd99153203877ba85859f715fb30; две полные сборки подряд дали один и тот же файл.",
+        "Проба из распакованного архива (cthreads, TThread, TProcess, fpjson; -n @probe.cfg с относительными путями): сборка и запуск — код 0, вывод верный.",
+        "Контроль: RTL того же дерева, собранная без RELEASE=1, — отказ, 106 из 106, код 5.",
+        "Отказы: лишний аргумент — 1, нет входа и чужой файл вместо него — 3, папка без .ppu — 5.",
+        "Windows: bun test в VendorsCore/fpc/scripts — 14 pass, 0 fail (замок T-256, инвариант QA-I140); HostKitCore bun run test — 268 pass, 0 fail; typecheck MindWaveCore/server и validate-qa зелёные. Тулчейн win64 не тронут.",
+        "Не проверялось: мак (LMX3.4); сборка наших продуктов этим компилятором (фазы 4 и 5)."
+      ]
     },
     {
       "id": "LMX3.4",
@@ -1474,6 +1489,11 @@
       "at": "2026-12-30",
       "step": "LMX2.5",
       "note": "На ВМ сервер при старте пишет, что приоритет процесса не поднят (uv_os_setpriority, EACCES), и работает с обычным; спектральный воркер — exe-missing до фазы 5. Оба сообщения ожидаемы."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX3.4",
+      "note": "Пробная сборка на маке 2026-12-29 несёт путь с логином в libpas2jslib.dylib: проверка fpc-build.ts на нём откажет, пока это не решено. Бутстрап aarch64-darwin уже лежит на маке, sha256 закреплён в скрипте."
     }
   ]
 }
