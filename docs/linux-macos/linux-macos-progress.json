@@ -174,6 +174,13 @@
       "decidedAt": "2026-12-30",
       "by": "claude",
       "rationale": "Bun не перезаписывает унаследованный npm_execpath: хост, запущенный из чужого bun run, встал бы на чужой Bun вместо закреплённого (LMX-D9). typecheck нужен там, где хост не установлен и своего Bun нет (MindWave на Linux)."
+    },
+    {
+      "id": "LMX-D25",
+      "title": "Клиент на другой машине ходит к серверу через ssh-туннель; сервер по-прежнему слушает только 127.0.0.1",
+      "decidedAt": "2026-12-30",
+      "by": "claude",
+      "rationale": "Владелец просит бекенд на маке и на Linux, а клиент — у себя на ноутбуке. Сервер не знает, кто к нему пришёл, и отдаёт файлы только своему компьютеру; открыть его в сеть значило бы завести вход и права. Туннель даёт то же без правки охранников. Обозреватель файлов слушает второй порт — HK_FS_BROWSER_PORT делает его известным заранее."
     }
   ],
   "steps": [
@@ -1027,92 +1034,142 @@
       "id": "LMX6.1",
       "phase": "6. Переносимый TS-слой",
       "title": "База «красное на Linux» (LMX-D21) на ВМ: GnauralCore bun run test с *_LOCKS=skip, HostKitCore bun test, Gnauralcity typecheck и build, MindWave-сервер typecheck; проба schedule-watcher при temp+rename",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX2.5"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "логи ~/61*.log на ВМ"
+      ],
       "verify": "Итоги прогонов и результат пробы в evidence",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "ВМ, до правок фазы 6, SPECTRUMCORE_WORKER_LOCKS=skip, движок собран: GnauralCore server 908 прошло / 91 пропущено / 26 красных; ui 2872 / 6 / 18; HostKitCore 265 / 2 / 1 (повышение приоритета: EACCES). Gnauralcity/ui build — rc 0; typecheck сперва падал на импорте gnaural-path (моя ошибка LMX4.5, исправлена листом platform-dir.ts); typecheck MindWave-сервера на ВМ — rc 0 (снят уже после правок фазы).",
+        "Красные server: отображение WAV в память (EPM1.1, EPM1.2, EPM2.1), ESR-D10, регистр пути, файл «только для чтения», запреты имён Windows, assertSameVolume, пульс SLW1.3, sweepStaleRenderTemps. Красные ui шли под параллельной нагрузкой — повтор в LMX7.2.",
+        "Проба schedule-watcher при temp+rename: Windows и macOS видят каждое переименование, Linux — только первое. Значит, LMX6.8 нужен."
+      ]
     },
     {
       "id": "LMX6.2",
       "phase": "6. Переносимый TS-слой",
       "title": "Гашение дерева (LMX-D15): process-tree.ts, dev-watch.ts, render-pass.ts, добивание сироты",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "HostKitCore/server/process-tree.ts",
+        "HostKitCore/server/process-tree.test.ts",
+        "HostKitCore/server/dev-watch.ts",
+        "GnauralCore/server/render-pass.ts"
+      ],
       "verify": "замок «нет потомков» на ВМ и под Windows; Windows-verify",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "HostKitCore/server/process-tree.ts — лист без Bun: Windows — taskkill /T /F, Linux и macOS — SIGSTOP, повторный обход ps по родителям, SIGKILL. dev-watch.ts и render-pass.ts зовут его; выход наблюдателя добивает дерево синхронно на всех системах.",
+        "Замок process-tree.test.ts (дерево из трёх поколений, проверка по ps) — 4 из 4 на Windows, на ВМ и на маке. Windows: HostKitCore 272, GnauralCore server 1020 / 13 пропущено, MindWaveCore/server 131, красных 0."
+      ]
     },
     {
       "id": "LMX6.3",
       "phase": "6. Переносимый TS-слой",
       "title": "Серверные пути (LMX-D17): gnaural-schedule-refs.ts, schedule-dump.ts, assertSameVolume, чужая ОС как битая ссылка",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.1",
         "LMX4.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/path-platform.ts",
+        "GnauralCore/server/path-platform.test.ts",
+        "GnauralCore/server/gnaural-schedule-refs.ts",
+        "GnauralCore/server/schedule-dump.ts",
+        "GnauralCore/server/project-store.ts",
+        "GnauralCore/server/local-name-rule.ts"
+      ],
       "verify": "замки обеих форм под Windows; прежние замки зелёные без правки",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "server/path-platform.ts — правила путей системы параметром, по умолчанию — система сервера. Ссылки расписания, file://-адрес дампа, путь исходника и его ключ, копия дерева проектов и правило имени идут по нему. Обе формы проверяются под Windows.",
+        "assertSameVolume на POSIX кода не потребовал: EXDEV от rename уже становится 409, а переименование документа остаётся в его папке.",
+        "Дельта на ВМ против LMX6.1: server 905 / 91 / 37. Новых красных 11, все — ожидания Windows: ссылки вида C:\\ (absolutizeScheduleRefs, writeScheduleWorkCopy) и «путь в другом регистре — тот же файл». Прежние 26 те же. Перевод этих тестов — LMX7.1."
+      ]
     },
     {
       "id": "LMX6.4",
       "phase": "6. Переносимый TS-слой",
       "title": "Платформа в UI (LMX-D17): поле в /api/fs/info, parseProjectDirectory, правила имён UI",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.3"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/ui/composables/server-platform.ts",
+        "GnauralCore/ui/composables/server-platform.test.ts",
+        "GnauralCore/ui/composables/project-name-rules.ts",
+        "GnauralCore/server/server-module.ts",
+        "Gnauralcity/ui/src/boot/host.ts"
+      ],
       "verify": "замки на трёх платформах под Windows; оба хоста typecheck и build",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "/api/fs/info отдаёт platform (только своему компьютеру); ui/composables/server-platform.ts берёт её до первой страницы, без ответа — Windows, как прежде. По ней идут разбор папки проекта, правила имени, сравнение путей и ссылка на аудиофайл.",
+        "Windows: GnauralCore ui 2902 прошло, 0 красных; typecheck обоих хостов и сервера, сборка обоих UI — rc 0.",
+        "Живой прогон в Chromium с Windows против серверов на ВМ и на маке: обозреватель открыл пример, «Сохранить как» принял «/home/…» и «/Users/…» с кириллицей и отверг путь вида C:/…"
+      ]
     },
     {
       "id": "LMX6.5",
       "phase": "6. Переносимый TS-слой",
       "title": "Регистр идентичности (LMX-D14), полный список мест",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.4"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/path-platform.ts",
+        "GnauralCore/server/version-log-store.ts",
+        "GnauralCore/server/gnaural-editor-store.ts",
+        "GnauralCore/ui/composables/server-platform.ts"
+      ],
       "verify": "замки на трёх платформах",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "pathCaseKey и projectIdentityKey (сервер), pathIdentityKey (UI) — одно правило: Linux регистр различает, Windows и macOS нет. На нём ключ проекта, замки записи документа и журнала, подписки на расписание, список проектов, вкладка настроек.",
+        "Замки трёх систем — path-platform.test.ts и server-platform.test.ts; зелёные на Windows, на ВМ и на маке."
+      ]
     },
     {
       "id": "LMX6.6",
       "phase": "6. Переносимый TS-слой",
       "title": "«Показать в папке» через open/xdg-open; тексты i18n без привязки к ОС",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/routes/projects.ts",
+        "GnauralCore/ui/i18n/ru.json",
+        "GnauralCore/ui/i18n/en.json"
+      ],
       "verify": "Замок ручки на трёх платформах; Windows-verify",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "revealCommand: explorer.exe, open, xdg-open; команда не запустилась — 501 с её именем. Тексты про имя папки и про окно больше не называют Windows и Проводник там, где это не про Windows.",
+        "Замок трёх систем в path-platform.test.ts; Windows-наборы зелёные (числа — в LMX6.2 и LMX6.4)."
+      ]
     },
     {
       "id": "LMX6.7",
@@ -1133,16 +1190,22 @@
       "id": "LMX6.8",
       "phase": "6. Переносимый TS-слой",
       "title": "schedule-watcher: правка и замок, если проба LMX6.1 красная; иначе шаг закрывается фактом",
-      "status": "pending",
+      "status": "done",
       "dependsOn": [
         "LMX6.1"
       ],
-      "artifacts": [],
+      "artifacts": [
+        "GnauralCore/server/schedule-watcher.ts",
+        "GnauralCore/server/path-platform.test.ts"
+      ],
       "verify": "Проба на ВМ зелёная после правки (или зелёная изначально)",
-      "startedAt": null,
-      "finishedAt": null,
+      "startedAt": "2026-12-30",
+      "finishedAt": "2026-12-30",
       "blockedReason": null,
-      "evidence": []
+      "evidence": [
+        "На Linux наблюдается папка с отбором по имени: наблюдатель самого файла держится за старый inode и после temp+rename молчит.",
+        "Проба через приложение: три замены файла подряд на сервере (sed, mv) — каждая дошла до открытой страницы на ВМ и на маке. Замок в path-platform.test.ts зелёный на трёх системах."
+      ]
     },
     {
       "id": "LMX6.9",
@@ -1561,6 +1624,21 @@
       "at": "2026-12-30",
       "step": "LMX7.1",
       "note": "Под unix ждут Windows-поведения: gnaural-render-stats.test.ts (peakPrivateMB, «PCM mapped», EBUSY на запись); gnaural-start-cancel — порог окна 20 мс на null-карте; gnaural-generator-deadline целиком пропущен вне Windows."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX7.1",
+      "note": "Из LMX6: на macOS (и везде, где корень доступа лежит за символической ссылкой, как /var → /private/var) отсутствующий файл даёт 403 «outside the allowed roots» вместо 404: настоящий путь есть у корня, а у отсутствующего файла его нет. Чужим адресам по-прежнему 403. Красный там F-0099 в server-module.test.ts — его часть про loopback."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX7.1",
+      "note": "Из LMX6.3: в тексте ошибки движка путь с кириллицей закодирован процентами, поэтому schedule-dump.ts не подменяет в нём адрес пробы на имя файла (так же и под Windows)."
+    },
+    {
+      "at": "2026-12-30",
+      "step": "LMX6",
+      "note": "Проверяемая версия (просьба владельца от 2026-12-30): бекенд Gnauralcity на ВМ и на маке, клиент — браузер на Windows через ssh-туннель, vm/kkmw-remote.ts. Прогон в Chromium на обоих: открыть пример с генератором, «Сохранить как», правка точки, Ctrl+S, отмена, повтор, перезагрузка страницы — содержимое файла верное; на ВМ ещё проигрывание и пауза (на маке звук не включался). Не работает: общая волна и спектры — нет воркера SpectrumCore (фаза 5); «Выход» в браузере сохраняет, но ничего не закрывает (LMX6.9)."
     }
   ]
 }

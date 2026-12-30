@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-30",
-  "nextId": 258,
+  "nextId": 261,
   "profiles": {
     "fast": [
       "T-85",
@@ -5143,6 +5143,58 @@
       "guards": [
         "QA-I141"
       ]
+    },
+    {
+      "id": "T-258",
+      "title": "Процесс гасится вместе со всеми потомками на каждой системе; чужие процессы не задеты",
+      "file": "../HostKitCore/server/process-tree.test.ts",
+      "cmd": "bun run test (в HostKitCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 1,
+      "notes": "Заведён шагом LMX6.2 плана docs/linux-macos. Настоящее дерево процессов той системы, где идёт прогон.",
+      "guards": [
+        "QA-I142"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-259",
+      "title": "Пути и имена по правилам системы сервера: ссылки расписания, ключ проекта, длина имени; наблюдатель видит каждую замену файла; «показать папку» зовёт файловый менеджер системы",
+      "file": "../GnauralCore/server/path-platform.test.ts",
+      "cmd": "bun run test (в GnauralCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 2,
+      "notes": "Заведён шагами LMX6.3, LMX6.5, LMX6.6, LMX6.8 плана docs/linux-macos. Формы трёх систем проверяются на любой; наблюдатель — на настоящей файловой системе прогона.",
+      "guards": [
+        "QA-I143",
+        "QA-I144"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-260",
+      "title": "UI узнаёт систему сервера и по ней судит путь, имя документа и «тот же ли это файл»; старый сервер — Windows",
+      "file": "../GnauralCore/ui/composables/server-platform.test.ts",
+      "cmd": "bun run test (в GnauralCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "costSec": 1,
+      "notes": "Заведён шагом LMX6.4 плана docs/linux-macos.",
+      "guards": [
+        "QA-I143"
+      ],
+      "state": "enabled",
+      "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
     }
   ]
 }
