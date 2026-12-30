@@ -203,3 +203,20 @@ export function createUiDiagCursor(aTrail: UiDiagTrail): UiDiagCursor {
     },
   }
 }
+
+/**
+ * Идёт ли рендер по следу: скармливать каждую порцию НОВЫХ строк. Рендер пишет строку в начале и в конце, а между ними
+ * молчит — на медленной машине дольше, чем сценарии ждут тишины, и правка приходилась на ещё не нарисованный файл (LMX7.6).
+ */
+export function createRenderWatch(): (aLines: readonly string[]) => boolean {
+  const live = new Set<string>()
+  return (aLines) => {
+    for (const line of aLines) {
+      const started = /server \| render процесс pid=(\d+)/u.exec(line)?.[1]
+      const ended = /server \| render (?:завершён|ОБОРВАН|ОСТАНОВЛЕН).* pid=(\d+)/u.exec(line)?.[1]
+      if (started !== undefined) live.add(started)
+      if (ended !== undefined) live.delete(ended)
+    }
+    return live.size > 0
+  }
+}

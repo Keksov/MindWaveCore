@@ -34,6 +34,7 @@ import { chromium, type Page } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { createRenderWatch } from "./ui-diag-trail.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3382)
@@ -52,14 +53,16 @@ const fixture = sandbox.fixturePaths[0]!
 
 /** Ждать, пока серверный след затихнет — «рендер закончился». */
 let logMark = 0
+const renderIsLive = createRenderWatch()
 const waitQuiet = async (aQuietMs = 6000, aMaxMs = 120_000): Promise<void> => {
   const deadline = Date.now() + aMaxMs
   let lastActivity = Date.now()
   for (;;) {
     const lines = (await uiDiagTrail.readText()).split("\n")
+    const rendering = renderIsLive(lines.slice(logMark))
     const fresh = lines.slice(logMark).filter((aLine) => /source acquire|acquireMs|chunk |patch solo|tile warm/u.test(aLine))
     logMark = lines.length
-    if (fresh.length > 0) lastActivity = Date.now()
+    if (rendering || fresh.length > 0) lastActivity = Date.now()
     if (Date.now() - lastActivity >= aQuietMs || Date.now() > deadline) return
     await sleep(500)
   }

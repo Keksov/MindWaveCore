@@ -114,7 +114,9 @@ try {
     return framedAt !== null && renderEnd(L3.stem, mark1) !== undefined
   }, (aDone) => aDone, 240_000, 100)
   await trail.pump()
-  const together = snapshots.find((aSnap) => [L1, L2, L3].every((aFile) => procOf(aSnap.procs, aFile.stem) !== undefined))
+  // Вне Windows рендер понижают через секунду без спроса (PRIORITY_SETTLE_MS): первый общий снимок застаёт прежние классы.
+  const allThree = snapshots.filter((aSnap) => [L1, L2, L3].every((aFile) => procOf(aSnap.procs, aFile.stem) !== undefined))
+  const together = PRIORITY_RETURNS ? allThree[0] : allThree.at(-1)
   info(`фаза 1: опрос ${phase1.ms} мс, снимков ${snapshots.length}; кадр L3 нарисован ${framedAt === null ? "НЕ" : `в +${framedAt - snapshots[0]!.at} мс от первого снимка`}`)
   check("три рендера шли одновременно (в одном снимке ОС живы процессы L1, L2 и L3) — очереди друг за другом нет",
     together !== undefined, together === undefined ? `снимков ${snapshots.length}, лучший: ${Math.max(...snapshots.map((aSnap) => aSnap.procs.length))} процесс(а)` : `pid ${together.procs.map((aProc) => aProc.pid).join(", ")}`)

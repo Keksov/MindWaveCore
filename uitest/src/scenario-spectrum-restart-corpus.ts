@@ -34,7 +34,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { dataRootOf } from "./project-dir.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
-import { createUiDiagCursor } from "./ui-diag-trail.ts"
+import { createRenderWatch, createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
@@ -86,6 +86,7 @@ interface Settled {
  * тайлов aQuietMs подряд. Возвращает момент последней активности, поэтому измеренное время НЕ
  * включает само ожидание тишины.
  */
+const renderIsLive = createRenderWatch()
 const settle = async (aQuietMs = 8000, aStartMs = 90_000, aMaxMs = 600_000): Promise<Settled> => {
   const lines: string[] = []
   const t0 = Date.now()
@@ -93,11 +94,13 @@ const settle = async (aQuietMs = 8000, aStartMs = 90_000, aMaxMs = 600_000): Pro
   let started = false
   let lastActivityAt = Date.now()
   while (Date.now() - t0 < aMaxMs) {
-    const fresh = (await takeTrail()).filter((aLine) => INTERESTING.test(aLine))
+    const taken = await takeTrail()
+    const rendering = renderIsLive(taken)
+    const fresh = taken.filter((aLine) => INTERESTING.test(aLine))
     const now = await tiles()
     const grew = [...now].some((aName) => !known.has(aName))
     known = now
-    if (fresh.length > 0 || grew) {
+    if (rendering || fresh.length > 0 || grew) {
       lines.push(...fresh)
       started = true
       lastActivityAt = Date.now()

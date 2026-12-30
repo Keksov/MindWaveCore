@@ -20,6 +20,7 @@ import { chromium } from "playwright"
 import { preloadFixture } from "./app-driver.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { createRenderWatch } from "./ui-diag-trail.ts"
 
 const PORT = uitestPort(3386)
 const sleep = async (aMs: number): Promise<void> => await new Promise((aResolve) => setTimeout(aResolve, aMs))
@@ -61,13 +62,15 @@ const waitTrail = async (aPattern: RegExp, aMaxMs: number): Promise<string | nul
   }
   return null
 }
+const renderIsLive = createRenderWatch()
 const waitQuiet = async (aQuietMs = 8000, aMaxMs = 300_000): Promise<void> => {
   const deadline = Date.now() + aMaxMs
   let last = Date.now()
   while (Date.now() < deadline) {
-    const fresh = (await takeTrail()).filter((aLine) =>
+    const lines = await takeTrail()
+    const fresh = lines.filter((aLine) =>
       /source acquire|acquireMs|chunk |patch solo|background render|wav /u.test(aLine))
-    if (fresh.length > 0) last = Date.now()
+    if (renderIsLive(lines) || fresh.length > 0) last = Date.now()
     else if (Date.now() - last >= aQuietMs) return
     await sleep(500)
   }

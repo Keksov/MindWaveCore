@@ -25,6 +25,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { createRenderWatch } from "./ui-diag-trail.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3381)
@@ -95,13 +96,14 @@ const takeTrail = async (): Promise<string[]> => {
 }
 
 /** Ждать, пока серверный след ЗАТИХНЕТ: это и есть «полный рендер закончился». */
+const renderIsLive = createRenderWatch()
 const waitQuiet = async (aQuietMs = 8000, aMaxMs = 240_000): Promise<string[]> => {
   const collected: string[] = []
   const deadline = Date.now() + aMaxMs
   let lastActivity = Date.now()
   while (Date.now() < deadline) {
     const fresh = await takeTrail()
-    if (fresh.length > 0) {
+    if (renderIsLive(fresh) || fresh.length > 0) {
       collected.push(...fresh)
       lastActivity = Date.now()
     } else if (Date.now() - lastActivity >= aQuietMs) {

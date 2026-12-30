@@ -35,7 +35,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { dataRootOf } from "./project-dir.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
-import { createUiDiagCursor } from "./ui-diag-trail.ts"
+import { createRenderWatch, createUiDiagCursor } from "./ui-diag-trail.ts"
 import { uitestPort } from "./uitest-env.ts"
 
 const headed = process.argv.includes("--headed")
@@ -88,13 +88,15 @@ const trailCursor = createUiDiagCursor(uiDiagTrail)
 const takeTrail = async (): Promise<string[]> => await trailCursor.take()
 
 /** Ждать, пока след затихнет: рендеры открытия закончились (образец T-48). */
+const renderIsLive = createRenderWatch()
 const waitQuiet = async (aQuietMs = 8000, aMaxMs = 300_000): Promise<void> => {
   const deadline = Date.now() + aMaxMs
   let lastActivity = Date.now()
   while (Date.now() < deadline) {
-    const fresh = (await takeTrail()).filter((aLine) =>
+    const lines = await takeTrail()
+    const fresh = lines.filter((aLine) =>
       /source acquire|acquireMs|chunk |patch solo|background render|wav (взят|ОТРЕНДЕРЕН|дождался|СОБРАН)/u.test(aLine))
-    if (fresh.length > 0) lastActivity = Date.now()
+    if (renderIsLive(lines) || fresh.length > 0) lastActivity = Date.now()
     else if (Date.now() - lastActivity >= aQuietMs) return
     await sleep(500)
   }

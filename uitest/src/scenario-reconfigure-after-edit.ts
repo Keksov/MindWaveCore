@@ -29,6 +29,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { viewKey } from "./hosts.ts"
 import { startSandboxServer, uiDiagTrail, type SandboxServer } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { createRenderWatch } from "./ui-diag-trail.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3408)
@@ -57,15 +58,17 @@ const trailStart = (await trailLines()).length
 const trailSince = async (aMark: number): Promise<string[]> => (await trailLines()).slice(aMark)
 
 /** Ждать, пока серверный след затихнет — «рендер, заплатка и переоткрытие закончились». */
+const renderIsLive = createRenderWatch()
 const waitQuiet = async (aQuietMs = 6000, aMaxMs = 120_000): Promise<void> => {
   const deadline = Date.now() + aMaxMs
   let mark = (await trailLines()).length
   let lastActivity = Date.now()
   for (;;) {
     const lines = await trailLines()
+    const rendering = renderIsLive(lines.slice(mark))
     const fresh = lines.slice(mark).filter((aLine) => /source acquire|acquireMs|chunk |patch solo|tile warm|reconfigure/u.test(aLine))
     mark = lines.length
-    if (fresh.length > 0) lastActivity = Date.now()
+    if (rendering || fresh.length > 0) lastActivity = Date.now()
     if (Date.now() - lastActivity >= aQuietMs || Date.now() > deadline) return
     await sleep(500)
   }

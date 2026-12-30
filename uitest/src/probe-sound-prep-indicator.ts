@@ -22,6 +22,7 @@ import { preloadFixture } from "./app-driver.ts"
 import { corpusGnauralPath } from "./corpus-seed.ts"
 import { startSandboxServer, uiDiagTrail } from "./sandbox.ts"
 import { uitestPort } from "./uitest-env.ts"
+import { createRenderWatch } from "./ui-diag-trail.ts"
 
 const headed = process.argv.includes("--headed")
 const PORT = uitestPort(3387)
@@ -54,13 +55,15 @@ const takeTrail = async (): Promise<string[]> => {
   logMark = lines.length
   return fresh
 }
+const renderIsLive = createRenderWatch()
 const waitQuiet = async (aQuietMs = 8000, aMaxMs = 300_000): Promise<void> => {
   const deadline = Date.now() + aMaxMs
   let last = Date.now()
   while (Date.now() < deadline) {
-    const fresh = (await takeTrail()).filter((aLine) =>
+    const lines = await takeTrail()
+    const fresh = lines.filter((aLine) =>
       /source acquire|acquireMs|chunk |patch solo|background render|wav /u.test(aLine))
-    if (fresh.length > 0) last = Date.now()
+    if (renderIsLive(lines) || fresh.length > 0) last = Date.now()
     else if (Date.now() - last >= aQuietMs) return
     await sleep(500)
   }
