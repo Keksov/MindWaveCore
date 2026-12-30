@@ -138,14 +138,14 @@ try {
   await clickPoint(DURATION, true)
   await panel.locator(".point-table").waitFor({ timeout: 10_000 })
   check("[3] в таблице выбранных точек подсказка под строками", (await panel.locator(".point-table [data-point-mirrors-first]").count()) === 1)
-  /** Текст подсказки целиком внутри видимой части таблицы — и до прокрутки вбок, и после. */
+  /** Текст подсказки целиком внутри видимой части таблицы — и до прокрутки вбок, и после. Прокрутка дробная: край уходит на долю пикселя. */
   const noteInside = async (aRoot: Locator): Promise<string> => await aRoot.locator(".point-table__table").first().evaluate((aBox) => {
     const parts: string[] = []
     for (const left of [0, aBox.scrollWidth]) {
       aBox.scrollLeft = left
       const box = aBox.getBoundingClientRect()
       const note = aBox.querySelector("[data-point-mirrors-first] div")!.getBoundingClientRect()
-      parts.push(note.width > 50 && note.left >= box.left && note.right <= box.left + aBox.clientWidth + 0.5 ? "да" : `нет ${Math.round(note.left - box.left)}…${Math.round(note.right - box.left)} из ${aBox.clientWidth}`)
+      parts.push(note.width > 50 && note.left >= box.left - 1 && note.right <= box.left + aBox.clientWidth + 1 ? "да" : `нет ${Math.round(note.left - box.left)}…${Math.round(note.right - box.left)} из ${aBox.clientWidth}`)
     }
     const scrolled = aBox.scrollLeft
     aBox.scrollLeft = 0
