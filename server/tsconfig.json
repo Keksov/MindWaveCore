@@ -53,6 +53,7 @@
     "../../HostKitCore/server/**/*.ts",
     // linux-macos LMX2.2: установка хоста (init-host.ts) и её тест.
     "../../HostKitCore/scripts/**/*.ts",
+    "../../VendorsCore/fpc/scripts/**/*.ts",
     // GCY2.1: сервер второго хоста, Gnauralcity (каркас HostKitCore без модулей), — та же программа:
     // каждый .ts под server/ каждого репо обязан быть в ней (validate-qa.js, F-0089).
     "../../Gnauralcity/server/**/*.ts"

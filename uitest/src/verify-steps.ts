@@ -68,6 +68,8 @@ export const verifySteps: readonly Step[] = [
   // появится в MindWaveCore/ui, этот шаг не достанет — его покрасит validate-qa.js как «run by nothing».
   // Скриптом, а не голым `bun test` (слово владельца 2026-12-23): `test` корневого package.json HostKitCore
   // выставляет NO_PROXY ДО старта процесса (F-0012) — admin-restart.test.ts ходит fetch-ем на loopback.
+  // LMX3.3 (linux-macos): скрипты тулчейна FPC. Каталог — сами скрипты, а не корень VendorsCore: рядом лежат исходники FPC.
+  { id: "vendors-tests", title: "VendorsCore/fpc/scripts — bun test", cwd: join(workspaceDir, "VendorsCore", "fpc", "scripts"), cmd: "bun", args: ["test"], fatal: false },
   { id: "hostkit-tests", title: "HostKitCore — bun run test", cwd: join(workspaceDir, "HostKitCore"), cmd: "bun", args: ["run", "test"], fatal: false },
   // QF14 (F-0089, QF-D11): серверный код и серверные тесты MindWaveCore, GnauralCore и BodyMonitorCore —
   // одна программа tsc (типы bun — рантайм сервера), tsc 5.7.3 по пути из ui/node_modules, без bunx.
