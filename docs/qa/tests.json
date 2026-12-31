@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-30",
-  "nextId": 270,
+  "updatedAt": "2026-12-31",
+  "nextId": 273,
   "profiles": {
     "fast": [
       "T-85",
@@ -148,7 +148,8 @@
       "T-247",
       "T-248",
       "T-249",
-      "T-245"
+      "T-245",
+      "T-271"
     ],
     "full": [
       "T-85",
@@ -330,7 +331,8 @@
       "T-247",
       "T-248",
       "T-249",
-      "T-245"
+      "T-245",
+      "T-271"
     ],
     "soak": [
       "T-05",
@@ -518,7 +520,8 @@
       "T-247",
       "T-248",
       "T-249",
-      "T-245"
+      "T-245",
+      "T-271"
     ]
   },
   "tests": [
@@ -5381,6 +5384,59 @@
       "notes": "Заведён шагом LMX7.7 плана docs/linux-macos: на маке Ctrl+A в поле — «в начало строки», и T-198, T-201, T-210 правили не то.",
       "state": "enabled",
       "lastRun": "2026-12-30",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-270",
+      "title": "Кто попрощался и когда звук останавливать: молчаливый разрыв, перезагрузка, окно панели, «Отмена», пауза, загрузка; настоящий срок 30 с",
+      "file": "../GnauralCore/server/server-ws.test.ts",
+      "cmd": "bun run test (в GnauralCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I151"
+      ],
+      "costSec": 3,
+      "notes": "Блок «F-0186»; срок на ускоренных часах — `page-absence.test.ts`, слово страницы — `ui/ws-routes-page-closing.test.ts`.",
+      "state": "enabled",
+      "lastRun": "2026-12-31",
+      "lastResult": "pass",
+      "flaky": 0
+    },
+    {
+      "id": "T-271",
+      "title": "Закрытая страница настоящего браузера останавливает звук через 30 с, перезагруженная и погибшая вкладка — нет",
+      "file": "uitest/src/scenario-closed-page-sound.ts",
+      "cmd": "node src/scenario-closed-page-sound.ts",
+      "kind": "scenario",
+      "host": "gnauralcity",
+      "guards": [
+        "QA-I151"
+      ],
+      "costSec": 75,
+      "notes": "С прежним server-ws.ts красен: страница закрыта, а через 90 с движок играет. Файл почти беззвучный. Нужны звуковое устройство и свежая сборка Gnauralcity/ui. Порт 3427. Идёт и на Linux.",
+      "corpusSafe": false,
+      "state": "enabled",
+      "lastRun": "2026-12-31",
+      "lastResult": "pass",
+      "flaky": 0,
+      "corpusUnsafeReason": "запускает и останавливает движок и роняет вкладку; работает только в своей песочнице"
+    },
+    {
+      "id": "T-272",
+      "title": "Чужие строки stderr движка странице не уходят; свои отказы доходят сразу; умерший движок называет причину",
+      "file": "../GnauralCore/server/gnaural-foreign-stderr.test.ts",
+      "cmd": "bun run test (в GnauralCore)",
+      "kind": "unit",
+      "host": "mindwave",
+      "guards": [
+        "QA-I152"
+      ],
+      "costSec": 1,
+      "notes": "Строки сняты со стенда kkmw-ubuntu. С прежним gnaural-session.ts красны 3 из 4.",
+      "state": "enabled",
+      "lastRun": "2026-12-31",
       "lastResult": "pass",
       "flaky": 0
     }

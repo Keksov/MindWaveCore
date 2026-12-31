@@ -23,6 +23,7 @@ MindWaveCore `be5b510`, Gnauralcity `3aa6059`, SpectrumCore `3cdce80`, SharedPas
 | А3 | `GnauralCore/cli/core/GnauralSchedule.pas` `GENERATOR_TIMEOUT_MS` | 30 с | движок — программу-генератор | `TerminateProcess`, рендер отказывает | LAD2.3 |
 | А4 | `GnauralCore/server/stale-render-temps.ts` `STALE_RENDER_TEMP_MS` | 2 мин | уборка — «рендер старше не идёт» | удаляется рабочая копия расписания; если движок её ещё не прочёл — рендер падает. Часы тут не нужны: в имени есть PID хозяина, копии живого сервера не трогать | LAD2.5 |
 | А5 | `HostKitCore/server/admin.ts` `BUN_RESTART_DELAY_SEC` | 2 с | новый сервер — выход старого | порт ещё занят — новый сервер не поднимется, приложение без сервера. Лечится ожиданием порта, а не часами. Только по кнопке «Действия Bun» | LAD2.5 |
+| А20 | `GnauralCore/server/page-absence.ts` `PAGE_ABSENCE_MS` | 30 с | сервер — возвращение страницы, которая попрощалась (перезагрузка) | воспроизведение останавливается | F-0186, сразу на терпеливых часах |
 
 ### Клиент
 
